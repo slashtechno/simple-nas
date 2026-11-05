@@ -23,6 +23,14 @@ caddy_enabled: true   # names with real certificates for the services here
 tinyauth_enabled: true   # a login in front of every web service here that has no login of its own: https://auth.pinas.example.com
 dozzle_enabled: true   # container logs: https://dozzle.pinas.example.com
 scrutiny_enabled: true   # drive health: https://scrutiny.pinas.example.com
+# One Tinyauth login opens these (docs/auth-reference.md#sign-in-with-tinyauth-oidc, docs/services.md#copyparty-accounts-and-volumes).
+immich_sso_enabled: true
+gitea_sso_enabled: true
+pics_sso_enabled: true
+copyparty_sso_enabled: true
+copyparty_sso_admins: [angad]
+# Who may open pics (each is a full owner); a service not listed is open to every Tinyauth user.
+service_users: {pics: [angad]}
 # Names under pinas.example.com reach this host over the tailnet only, with Let's Encrypt certificates (docs/caddy-reference.md#web-addresses-and-https).
 caddy_private_domains: [pinas.example.com]
 # The root of the server: https://pinas.example.com opens the start page.
