@@ -205,6 +205,8 @@ Password, GitHub, Google and Tailscale logins each give the session a different 
 <details>
 <summary>Session settings</summary>
 
-`TINYAUTH_AUTH_SESSIONEXPIRY` is in seconds. The default is one day, and it slides while you use the site. `TINYAUTH_AUTH_SESSIONMAXLIFETIME` caps the total age (default none). Tinyauth keeps sessions in `tinyauth_data_dir`, so a redeploy keeps them.
+`tinyauth_session_expiry` is in seconds. The default here is two weeks (1209600), and it slides while you use the site, so it is how long you can stay away before logging in again. (Tinyauth's own default is one day.) `TINYAUTH_AUTH_SESSIONMAXLIFETIME`, set in `tinyauth_environment`, caps the total age (default none). Tinyauth keeps sessions in `tinyauth_data_dir`, so a redeploy keeps them.
+
+To log everyone out (reroll the sessions), stop Tinyauth, delete its database in `tinyauth_data_dir`, and start it again. Keep the `oidc` folder there, which holds the keys apps use to sign in through Tinyauth.
 
 </details>
