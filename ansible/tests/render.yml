@@ -313,13 +313,13 @@
           - deploys[0]['ansible.builtin.import_role'].name == item.key
           - deploys[0].when == item.key ~ '_enabled | bool'
           - site_text is search('loop[:] .[{][{] plugin_services [}][}].')
-          - site_text is search('name[:] .[{][{] item.key [}][}].')
-          - site_text is search('tags[:] \\[.[{][{] item.key [}][}]., plugins\\]')
-          - site_text is search('item.key ~ ._enabled.\\) \\| bool\\n +tags[:] \\[always\\]')
+          - site_text is search('name[:] .[{][{] plugin.key [}][}].')
+          - site_text is search('tags[:] \\[.[{][{] plugin.key [}][}]., plugins\\]')
+          - site_text is search('plugin.key ~ ._enabled.\\) \\| bool\\n +tags[:] \\[always\\]')
         fail_msg: >-
           site.yml needs one task for {{ item.key }}: import_role name {{ item.key }}, tags [{{ item.key }}],
-          when: {{ item.key }}_enabled | bool; and a loop over plugin_services with include_role of item.key, apply tags
-          [item.key, plugins], a when on the flag and tags [always] (docs/writing-a-plugin.md)
+          when: {{ item.key }}_enabled | bool; and a loop over plugin_services with include_role of plugin.key, apply tags
+          [plugin.key, plugins], a when on the flag and tags [always] (docs/writing-a-plugin.md)
         quiet: true
       loop: "{{ core_services }}"
       loop_control:
