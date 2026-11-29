@@ -16,6 +16,7 @@ gitea_enabled: true
 homebridge_enabled: true
 cloudflared_enabled: true
 pics_enabled: true
+pdfquote_enabled: true   # quotes from the books you read
 garage_enabled: true    # needs post-deploy init (see docs/services.md#garage-s3)
 crafty_enabled: true   # Minecraft server manager (Crafty Controller); needs RAM headroom, see ansible/plugins/crafty/README.md
 # No second copy of any video: Immich is a mirror and photo dump here, and the copies were 38 GB of HDR phone video.
