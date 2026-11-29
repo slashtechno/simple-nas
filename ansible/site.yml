@@ -244,13 +244,14 @@
     # `apply` tags the plugin's own tasks: --tags <key> deploys one plugin, --tags plugins all of them, --skip-tags plugins none.
     - name: Deploy the plugins
       ansible.builtin.include_role:
-        name: "{{ item.key }}"
+        name: "{{ plugin.key }}"
         apply:
-          tags: ["{{ item.key }}", plugins]
+          tags: ["{{ plugin.key }}", plugins]
       loop: "{{ plugin_services }}"
       loop_control:
-        label: "{{ item.key }}"
-      when: lookup('ansible.builtin.vars', item.key ~ '_enabled') | bool
+        loop_var: plugin   # not `item`: a plugin's own loops would collide with it
+        label: "{{ plugin.key }}"
+      when: lookup('ansible.builtin.vars', plugin.key ~ '_enabled') | bool
       tags: [always]
 
     - name: Deploy backup
