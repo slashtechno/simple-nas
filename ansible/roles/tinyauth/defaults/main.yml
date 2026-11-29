@@ -2,8 +2,10 @@
 # Extra Tinyauth settings, as environment variables: {NAME: value}. Any TINYAUTH_* variable from
 # https://tinyauth.app/docs/reference/configuration/ works, which is how OAuth logins, email whitelists and the session
 # lifetime are set (docs/auth-reference.md). Keep a secret in a vault.yml and refer to it by its name in double braces.
-# Example: {TINYAUTH_AUTH_SESSIONEXPIRY: "604800"} keeps a login for a week.
 tinyauth_environment: {}
+# Seconds a login lasts. It slides: every visit pushes it out again, so this is how long you can stay away. Tinyauth's own
+# default is one day. Two weeks here. (tinyauth_environment can still set TINYAUTH_AUTH_SESSIONEXPIRY and wins.)
+tinyauth_session_expiry: 1209600
 # Whether tinyauth_environment sets an OAuth login (GitHub, Google, ...). Then the email whitelists are made from
 # vault_tinyauth_users and service_users (docs/auth-reference.md#sign-in-with-github-google-or-another-openid-connect-provider).
 tinyauth_oauth_enabled: "{{ tinyauth_environment.keys() | select('match', '^TINYAUTH_OAUTH_PROVIDERS_') | list | length > 0 }}"
