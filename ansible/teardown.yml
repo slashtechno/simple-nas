@@ -181,11 +181,12 @@
           tags: [pi]
           ansible.builtin.import_tasks: roles/pi/tasks/remove.yml
 
-        - name: Remove the cloud-init network drop-in
+        - name: Remove the network drop-ins
           tags: [network]
           ansible.builtin.file:
-            path: "{{ cloud_init_network_dropin }}"
+            path: "{{ item }}"
             state: absent
+          loop: ["{{ cloud_init_network_dropin }}", "{{ wifi_powersave_dropin }}"]
 
         # The zram size returns to the OS default at the next boot; the package stays installed.
         - name: Remove the zram size drop-ins

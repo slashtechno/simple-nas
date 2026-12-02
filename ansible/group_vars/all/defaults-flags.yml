@@ -87,3 +87,7 @@ usb_automount_enabled: false
 # Check every 2 minutes that the host can open TCP connections to the internet, and reconnect its network connection
 # when it cannot (docs/networking.md#connectivity-watchdog). Needs NetworkManager to reconnect.
 connectivity_watchdog_enabled: false
+
+# Keep the Wi-Fi radio out of power saving, for a host that is managed or served over Wi-Fi and must not stall
+# (docs/networking.md#wi-fi-power-saving). Needs NetworkManager. Takes effect at the next Wi-Fi reconnect.
+wifi_powersave_off_enabled: false
