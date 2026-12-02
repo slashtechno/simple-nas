@@ -52,6 +52,8 @@ immich_job_concurrency: {thumbnailGeneration: 1, metadataExtraction: 1, smartSea
 
 # Direct Ethernet link, a cable from the Pi to a laptop (explained in group_vars/all/defaults-direct-link.yml).
 direct_link_enabled: true
+# Reconnect the Wi-Fi when it answers ping but nothing connects out, which drops the host off the tailnet (docs/networking.md#connectivity-watchdog).
+connectivity_watchdog_enabled: true
 
 # --- Drives ---
 # What each drive is for is explained in ../vars.yml.example. The T7 fills fast and primary.
