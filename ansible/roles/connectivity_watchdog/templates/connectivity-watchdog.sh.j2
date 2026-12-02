@@ -52,6 +52,17 @@ if [ -z "$interface" ] || [ -z "$connection" ]; then
   exit 0
 fi
 
+# The fault is gone once the connection is reset, so write down what it looks like first: packet errors, the
+# gateway's ARP entry, which access point and signal wifi uses, and the host's TCP failure counters.
+gateway=$(ip route show default dev "$interface" | awk '{print $3; exit}')
+{
+  echo "State before reconnecting $connection on $interface:"
+  ip -s link show dev "$interface"
+  ip neigh show to "$gateway" dev "$interface"
+  nmcli -f IN-USE,BSSID,CHAN,SIGNAL,RATE device wifi list ifname "$interface" 2> /dev/null
+  nstat -az TcpAttemptFails TcpRetransSegs TcpExtTCPTimeouts
+} 2>&1 | logger -t connectivity
+
 echo "$((reconnects + 1))" > "$state/reconnects"
 echo "$now" > "$state/last_reconnect"
 logger -t connectivity "Reconnecting $connection on $interface"

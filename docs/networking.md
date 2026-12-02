@@ -64,7 +64,8 @@ A host can stay on wifi with a valid address and working ping while every TCP co
 - After 3 failed checks in a row it runs `nmcli connection down` and `up` on the connection that carries the default route. That is wifi or Ethernet, never the direct link, which has no gateway.
 - It waits 30 minutes between reconnects and stops after 6 per outage, so a real internet outage does not loop. It never reboots.
 - A host without NetworkManager only logs.
-- Every step is in the system log (`journalctl -t connectivity`). When the check works again after an outage, one alert goes through `alert.sh` ([ntfy](./services.md#ntfy-failure-alerts)).
+- Every step is in the system log (`journalctl -t connectivity`). Before each reconnect it logs the link's packet errors, the gateway's ARP entry, the wifi access point and signal, and the TCP failure counters, because the fault is gone once the connection resets. When the check works again after an outage, one alert goes through `alert.sh` ([ntfy](./services.md#ntfy-failure-alerts)).
+- To look at a live fault before it resets, `sudo apt install tcpdump iw` (the deploy does not install them). `sudo iw dev wlan0 link` and `get power_save` only read, so they do not conflict with NetworkManager.
 
 Deploy it with `just deploy connectivity_watchdog --limit <host>`. Run `just deploy common` first if alerts are new. Setting the flag to false removes its cron job and script on the next deploy.
 
