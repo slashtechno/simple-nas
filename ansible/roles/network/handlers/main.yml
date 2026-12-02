@@ -10,3 +10,10 @@
   ansible.builtin.command: netplan apply
   changed_when: true
   when: not ansible_check_mode
+
+# NetworkManager reads conf.d at start and on reload; the setting applies to a Wi-Fi connection when it next connects.
+- name: Reload NetworkManager
+  ansible.builtin.systemd:
+    name: NetworkManager
+    state: reloaded
+  when: not ansible_check_mode

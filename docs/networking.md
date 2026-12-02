@@ -6,6 +6,7 @@ Manage wifi profiles on the host with `nmcli`, not Ansible. Ansible sets up the 
 |---|---|
 | Reach a host that dropped off the network | [If a host drops off the network](#if-a-host-drops-off-the-network) |
 | Reconnect automatically when TCP stops working | [Connectivity watchdog](#connectivity-watchdog) |
+| Stop the Wi-Fi stalling under load | [Wi-Fi power saving](#wi-fi-power-saving) |
 | Copy big files over a cable | [Direct Ethernet link](#direct-ethernet-link) |
 | Change network settings safely | [Rules for changing network config](#rules-for-changing-network-config) |
 
@@ -68,6 +69,18 @@ A host can stay on wifi with a valid address and working ping while every TCP co
 - To look at a live fault before it resets, `sudo apt install tcpdump iw` (the deploy does not install them). `sudo iw dev wlan0 link` and `get power_save` only read, so they do not conflict with NetworkManager.
 
 Deploy it with `just deploy connectivity_watchdog --limit <host>`. Run `just deploy common` first if alerts are new. Setting the flag to false removes its cron job and script on the next deploy.
+
+## Wi-Fi power saving
+
+NetworkManager leaves the Wi-Fi radio's power saving on, which can add delay or stalls on a host that serves traffic all day. `wifi_powersave_off_enabled: true` (default off) writes `/etc/NetworkManager/conf.d/wifi-powersave-off.conf` with `wifi.powersave = 2` (off) for every Wi-Fi profile. The deploy stops with a message on a host without NetworkManager. Its name sorts after Ubuntu's own `default-wifi-powersave-on.conf`, so it wins. A Wi-Fi profile that sets `powersave` itself keeps its own value. The setting applies the next time the Wi-Fi connects (a reboot, or the watchdog's reconnect). To apply it at once over another link:
+
+```bash
+sudo nmcli connection down "<wifi profile>"   # drop the Wi-Fi (not the connection you are logged in over)
+sudo nmcli connection up "<wifi profile>"     # bring it back with the new setting
+sudo iw dev wlan0 get power_save              # shows "Power save: off"
+```
+
+Setting the flag to false removes the file on the next deploy.
 
 ## Direct Ethernet link
 
