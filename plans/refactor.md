@@ -1,0 +1,144 @@
+# Plan: refactor the whole repo
+
+**Status: active plan, not started. Work happens on the branch `refactor`. This file is deleted when the branch merges.**
+
+For this refactor the owner lets Claude run host commands, previews and deploys, on three conditions: never destroy real user data, clean up scratch copies, and never print secrets. The one step the owner keeps is the Beszel test.
+
+## Why
+
+The owner's grievances:
+
+- Config is modeled, passed through, or impossible (a Tailscale exit node).
+- The owner's config lives in the tool repo, so anyone else has to fork.
+- Secrets work from one laptop only.
+- The code can be read but not extended without an AI.
+- There is no clear list of the options.
+- There is no monitoring.
+- The docs run to 36k words.
+- There is too much hand-written code.
+- Putting a Tinyauth-protected service on Cloudflare is awkward.
+- The UX is poor.
+
+Audits found that about 5,000 lines exist only because Ansible generates every compose file from a registry.
+
+## The rule
+
+Every part is either an established upstream tool with its own docs, or our own code short enough to read in one sitting. Simplicity does not override UX or maintainable DX. Backups stay safe throughout.
+
+**The acceptance test:** the owner adds Beszel alone, from `docs/extending.md`, without an AI.
+
+## End state
+
+```
+.gitignore                      # lists config/
+config/                         # the owner's: gitignored here, optionally its own git repo
+  inventory.yml                 # hosts; per host `stacks: [caddy, ntfy, immich]`
+  group_vars/all/{vars,vault}.yml
+  host_vars/<host>/{vars,vault}.yml
+  stacks/<name>/compose.yml               # the owner's own apps
+  stacks/<name>/compose.override.yml      # changes to a shipped stack (merged natively by Compose)
+config.example/                 # the same shape, commented
+ansible/
+  site.yml                      # host roles, then the stacks role
+  remove.yml                    # one stack: compose down, remove its folder; data stays
+  roles/  base/ (common + network)  tailscale/  storage/  encryption/ (incl. the unlock page's host socket)
+          pi/  zram/  watchdog/  backup/ (resticprofile)  stacks/ (the one generic deploy task)
+          each: tasks/, defaults/main.yml, meta/argument_specs.yml; a role switched off removes its own files
+  stacks/ _template/ caddy/ tinyauth/ cloudflared/ homepage/ dockge/ dozzle/ ntfy/ homebridge/ immich/
+          gitea/ copyparty/ garage/ scrutiny/ crafty/ unlock-page/ beszel/ beszel-agent/
+          each: compose.yml (image versions pinned here), .env.j2 (commented settings), setup.yml?, dump.sh?, README.md?
+  tools/  setup.py  edit.py  secrets.py  settings.py  check_links.py  check_platforms.py (reads stacks/*/compose.yml)
+  tests/  stacks.yml (render each .env.j2 from config.example and run `docker compose config`)
+          layouts.yml (plus a pass with no drives and pi_enabled: false), encryption.yml, the script tests
+docs/   setup.md  operate.md  backups.md  drives.md  encryption.md  web-and-login.md  troubleshooting.md  extending.md
+.github/workflows/check.yml
+```
+
+### Decisions
+
+- **Config:** owner config is the gitignored `config/`. No `ansible/group_vars/` remains: playbook-side `group_vars/all` outranks inventory-side, so tool defaults there would beat the owner's values. Every default lives once, in a role's `defaults/main.yml` or in a stack's `.env.j2`.
+- **Discoverability:**
+  - Host roles declare type, required and description in `meta/argument_specs.yml`, with no `default:` (a spec's default is documentation only).
+  - A stack's options are its commented `.env.j2`.
+  - `just settings` prints both.
+  - Editor support comes free: the VS Code YAML extension validates compose files, and the Ansible extension covers the roles.
+- **Secrets:**
+  - The vault stays.
+  - `tools/secrets.py` (~105 lines) stores timestamped snapshots on the hosts themselves: each host keeps its own vault, and the shared vault and inventory go on every host.
+  - `just edit vault` and `just deploy` sync automatically. `just secrets push | pull | list | prune | wipe | diff` cover the rest.
+  - No merging: a conflict is refused, and `--force` keeps the losing copy in history.
+  - The vault password never leaves the laptops.
+  - The same helper carries untracked `config/` files.
+  - tailcat is the documented one-off for a new laptop when no host is reachable.
+- **Other machines and CI:** clone, then `just secrets pull`, then supply `.vault-pass`. `docs/extending.md` has one CI example: a Tailscale action plus the vault password as a CI secret.
+- **Stacks:**
+  - The deploy copies the folder, renders `.env.j2` to a mode-0600 `.env`, runs `docker compose up -d`, then runs `setup.yml` if there is one.
+  - Caddy names come from container labels. caddy-docker-proxy is already the mechanism; the owner's Dockge apps use it today.
+  - Homepage tiles come from `homepage.*` labels.
+  - App internals go in the app's own format: Immich's config file, Copyparty's conf, Tinyauth's env.
+  - Garage keeps `--single-node` only while its layout is version 1; check pinas with `garage layout show`.
+- **Public hostnames:** one wildcard tunnel rule and DNS record point at Caddy. A stack is public exactly when its compose carries a Caddy label under the public domain. Private names stay on a separate domain, and admin UIs (Garage, Dozzle, Dockge) never get a public label.
+- **Backups:**
+  - resticprofile and systemd timers, with the **same path sets** as today, so restic's snapshot groups do not change.
+  - Alerts come from the failure hook to ntfy, plus a ~15-line timer that alerts when the status file is too old, which catches a backup that never ran.
+  - **Backup viewer:** a pretty, read-only web UI for status, what changed between snapshots, file search, browse and restore. It never schedules or prunes, and it sits behind Tinyauth. This is an upstream UI if one fits, otherwise a small hand-written stack replacing today's ~880-line dashboard, with a hard size limit (decided in phase 5).
+- **Monitoring:** a Beszel hub and agents, as stacks, alerting to ntfy, signing in through Tinyauth.
+- **Homepage:** one combined page. It reads tiles from container labels, locally and on every other host, through a read-only `docker-socket-proxy` stack bound to that host's Tailscale address.
+
+## Deleted by the end
+
+- **The registry and generation:**
+  - `group_vars/all/services.yml`, `derived.yml`, `versions.yml`, `defaults.yml` and every `defaults-*.yml`
+  - `plugins.yml`
+  - `roles/compose_service`
+  - every `docker-compose.yml.j2`
+- **Service roles** (each becomes a stack): caddy, cloudflared, cloudflare_zone_records, copyparty, dockge, dozzle, garage, gitea, homebridge, homepage, immich, ntfy, scrutiny, tinyauth. Also the unlock page's container half.
+- **The plugin system:**
+  - `plugins/` (Crafty becomes a stack), `plugin-template/`, `plugins_prepare.yml`, `update_plugins.yml`
+  - `roles/git_clone` (Compose builds from a git URL)
+  - `tests/plugins.sh`, `tests/fixture-plugin`, `tests/load_plugin_entries.yml`
+- **Backups:**
+  - `roles/backup_status` and its test (replaced by the backup viewer)
+  - the backup and check shell templates, `backup-paths.txt.j2`, `status-report.j2`, `mount-guards.j2`, the per-target exclude templates, `find_uncovered.yml`
+- **Teardown and checks:**
+  - `teardown.yml`, `teardown_service.yml`, `check_data_dirs.yml`
+  - `tests/render.yml`, `check_keys.yml`, `copyparty_refuse.yml`, `precedence.sh`
+  - `tools/check_vars.py`
+- **Owner files leave git:** `group_vars/all/vars.yml`, `host_vars/pi4/`, `host_vars/pinas/`, `inventory/`. Their history stays: the owner judged them not sensitive.
+- **Docs:** the twelve current files and `ansible/README.md`, replaced by the eight above. `docs/research/config-and-tooling.md` is deleted.
+
+## Phases
+
+Every phase ends with `just check`, then the owner's `just preview` on each host, then a deploy.
+
+| # | Phase | The owner, by hand | Deletes |
+|---|---|---|---|
+| 0 | **Baseline.** Freeze data paths until the end. The restic password is already in the owner's normal Bitwarden vault. | (Claude) a test restore into a scratch folder with today's setup, then delete it; save each host's snapshot list and backup path lists to `scratch/` | nothing |
+| 1 | **Config split and sync.** Create `config/`, move the owner's files, add `secrets.py`, move defaults into roles. | Preview shows **no changes** on either host: the proof the move was lossless | owner files from git, the `defaults*` files, `check_vars.py`, `precedence.sh` |
+| 2 | **Backups, before any stack moves.** resticprofile runs beside the old jobs, against a scratch repository, at another hour, under the same flock, calling today's dump script. Work through the checklist below. | Restore from the scratch repository. At cutover, one deploy points the profile at the real repositories and disables the old cron; first forget with `--dry-run`; restore from the first real snapshot. | after one clean week: the old backup templates and cron lists |
+| 3 | **Stack engine and pilot.** `roles/stacks`, `_template`, `docs/extending.md`; Dozzle, ntfy and Homebridge; trial the wildcard tunnel on ntfy. | **Add Beszel alone, from the recipe.** Stop and judge readability. | three roles and their registry entries |
+| 4 | **Remaining stacks,** each keeping its compose project name and folder so containers and volumes carry over. Order: Scrutiny, Homepage, Dockge, Crafty, Copyparty, Gitea, Garage, the unlock page, Tinyauth, Caddy, cloudflared, Immich last. Each database stack's `dump.sh` moves with it. | Preview each; `garage layout show` before Garage; a dump and backup run after each database stack (Claude) | each role, template and docs section as it moves |
+| 5 | **Remove the framework.** Add `remove.yml`, `tests/stacks.yml`, `just backups`, the stale-status timer. | Break a scratch run: a failure alert and a stale alert both arrive | the registry, `derived.yml`, `versions.yml`, the plugin system, `compose_service`, `git_clone`, teardown, `render.yml`, `backup_status` |
+| 6 | **Host layer.** Merge `base`; `argument_specs`; Tailscale exit-node setting (sysctl plus `tailscale set`); the no-drive test pass. | Preview shows only the intended changes | `common`, `network` |
+| 7 | **Docs and close.** The eight docs, rewritten AGENTS.md, the CI example. | A final test restore, then merge | the old docs, this plan |
+
+## Backup acceptance checklist (phase 2)
+
+Every item is shown in the scratch repository before cutover. An item resticprofile cannot do keeps its few lines of bash, as a hook.
+
+1. Refuse to run on an unmounted data drive (`mountpoint -q <mount>/.`).
+2. Keep the flock shared with `unlock.sh --lock`.
+3. Keep the `cap_dac_read_search` restic copy.
+4. Treat exit code 3 as partial and alert on it.
+5. Prune only after a successful backup.
+6. Keep old dumps when one dump fails.
+7. Keep only `gocryptfs.conf` from each encrypted copy.
+8. Never overwrite the rclone token.
+9. Keep the same password file behaviour.
+10. Use the same host and path set, so no new snapshot group starts.
+
+## Risks to settle early
+
+- **Phase 1:** a value read across hosts (`hostvars`) disappears once defaults move into roles. Homepage's tiles for other hosts are the known reader; they move to labels read through the socket proxy (phase 4).
+- **Phase 4:** renaming a compose project recreates its volumes. Keep every name.
+- **Phase 3:** the wildcard tunnel makes "public" one label away. Prove the guard that keeps admin UIs private before relying on it.
