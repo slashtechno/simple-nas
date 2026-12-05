@@ -36,3 +36,21 @@
     state: absent
   loop: "{{ script_alert_senders }}"
   when: alert_targets[item].url | length == 0 or alert_targets[item].token | length == 0
+
+# The daily disk check (docs/drives.md#corruption): filesystem and disk errors. Root, to read the kernel log. It alerts
+# through system_alert_to.
+- name: Install the disk check
+  ansible.builtin.copy:
+    src: disk-check.sh
+    dest: "{{ scripts_dir }}/disk-check.sh"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Run the disk check every morning
+  ansible.builtin.cron:
+    name: disk-check
+    user: root
+    hour: "7"
+    minute: "30"
+    job: "{{ (scripts_dir ~ '/disk-check.sh') | quote }} {{ (scripts_dir ~ '/alert.sh') | quote }}"
