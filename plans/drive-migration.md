@@ -46,13 +46,15 @@ Done: pinas's `backup` drive is the IronWolf at `/mnt/backup`, and the daily bac
 
 ## 2b. T7 to btrfs
 
-After step 2 the T7 holds only `fast` data (Immich's database, configs, `stacks`, the restic cache): small enough to park on the P10 while the T7 is reformatted. It is an SSD, so the databases on btrfs cost little ([drives.md](../docs/drives.md#btrfs)).
+No spare drive is needed. After step 2 the T7 holds only `fast` data, about 2 GB (Dec 5: Immich's database 0.4 GB, Homebridge 0.5 GB, configs, `stacks`, the restic cache). It is parked on the IronWolf's free space (4.6 TB) while the T7 is reformatted; `/mnt/backup` is not a backup source, so it is not backed up twice. It is an SSD, so the databases on btrfs cost little ([drives.md](../docs/drives.md#btrfs)). If the P10 is not used, the same steps park all of the T7 (362 GB), and take a couple of hours instead of minutes.
 
 - [ ] Run a backup with the stacks up (`sudo systemctl start backup-local`; the dumps need the databases running), then stop every stack (`docker compose down` in each `/opt/services/<stack>`).
-- [ ] Copy: `sudo rsync -aHAX /mnt/t7/ /mnt/main/t7-move/` (`-aHAX`: owners, times, hard links, ACLs and attributes). Check with `sudo rsync -aHAXn --delete --itemize-changes /mnt/t7/ /mnt/main/t7-move/` (`-n`: change nothing): it must list nothing.
-- [ ] Reformat: `sudo systemctl stop mnt-t7.automount mnt-t7.mount` (a plain umount is undone by the automount), then `sudo mkfs.btrfs -f -L t7 /dev/sdX1` (check the device with `lsblk -o NAME,SIZE,MODEL,SERIAL` first). Put the new UUID from `sudo blkid` and `fstype: btrfs` in the T7's `drives` entry; `just deploy storage --limit pinas`.
-- [ ] Copy back: `sudo rsync -aHAX /mnt/main/t7-move/ /mnt/t7/`, check as above, `just deploy`, check Immich and a few stacks.
-- [ ] After the next backup, `sudo rm -rf /mnt/main/t7-move`. That backup reads every T7 file again (a new filesystem), so it runs longer once.
+- [ ] Park: `sudo rsync -aHAX /mnt/t7/ /mnt/backup/t7-move/` (`-aHAX`: owners, times, hard links, ACLs and attributes). Check with `sudo rsync -aHAXn --delete --itemize-changes /mnt/t7/ /mnt/backup/t7-move/` (`-n`: change nothing): it must list nothing.
+- [ ] Reformat: `sudo systemctl stop mnt-t7.automount mnt-t7.mount` (a plain umount is undone by the automount), then `sudo apt install btrfs-progs` and `sudo mkfs.btrfs -f -L t7 /dev/sdX1` (check the device with `lsblk -o NAME,SIZE,MODEL,SERIAL` first). Put the new UUID from `sudo blkid` and `fstype: btrfs` in the T7's `drives` entry; `just deploy storage --limit pinas`.
+- [ ] Copy back: `sudo rsync -aHAX /mnt/backup/t7-move/ /mnt/t7/`, check as above, `just deploy '' --limit pinas`, check Immich and a few stacks.
+- [ ] After the next backup, `sudo rm -rf /mnt/backup/t7-move`. That backup reads every T7 file again (a new filesystem), so it runs longer once.
+
+The IronWolf stays ext4. Reformatting it would put the restic repository (337 GB) on the P10 for the window, next to the photos it backs up, and it holds 518 GB of Takeout and `tmp` that no backup covers. restic checksums every pack itself, and `restic check` is its scrub.
 
 ## 3. Backup follow-up after the split
 
