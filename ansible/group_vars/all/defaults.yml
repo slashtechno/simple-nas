@@ -23,11 +23,6 @@ encrypted_folders: []
 # (explained in host_vars/vars.yml.example).
 drives: []
 
-# The plugins fetched from git: each entry's fields are in docs/writing-a-plugin.md#from-a-git-repository. The owner sets the
-# list in group_vars/all/vars.yml (vars.yml.example shows it), for every host, never in host_vars. A plugin kept in ansible/plugins/
-# needs no entry.
-plugins: []
-
 # false: plugged-in drives are read-only. true: Copyparty can change and delete files on them.
 usb_automount_writable: false
 

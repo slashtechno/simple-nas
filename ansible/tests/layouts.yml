@@ -25,23 +25,12 @@
         - "{{ repo }}/group_vars/all/vars.yml.example"
         - "{{ repo }}/group_vars/all/vault.yml.example"
         - "{{ repo }}/group_vars/all/versions.yml"
-        - "{{ repo }}/group_vars/all/services.yml"
 
     # After include_vars, which would reset drives to the example's empty list and the stacks folder to tests/stacks.
     - name: Give the host its fixture drives and the shipped stacks
       ansible.builtin.set_fact:
         drives: "{{ fixture_drives }}"
         stacks_shipped_dir: "{{ repo }}/stacks"
-
-    # Every host loops over whole entries (site.yml's web check, Caddy, Homepage, teardown), so an entry must not need a
-    # drive role to render: a host with no fast or primary drive still has to get through them.
-    - name: Looping over every service entry needs no drive role
-      ansible.builtin.debug:
-        msg: "{{ item }}"
-        verbosity: 4
-      loop: "{{ services + web_services }}"
-      loop_control:
-        label: "{{ item.key }}"
 
     # The flags follow the fixture: local when it claims a backup drive, cloud when it says so.
     - name: Turn the backups on as the fixture says
@@ -138,15 +127,14 @@
             offsite_script: "{{ cloud_files.results[0].content | b64decode }}"
             offsite_paths: "{{ cloud_files.results[1].content | b64decode }}"
             offsite_excludes: "{{ cloud_files.results[2].content | b64decode }}"
-            # Every directory an enabled service leaves out of the backup (no_backup), and every folder inside its data
-            # directories it leaves out (no_backup_in).
-            enabled: "{{ services | selectattr('key', 'in', enabled_service_keys) | list }}"
+            # Every line the host's stacks leave out of the backup (their backup-exclude.j2).
             left_out: >-
-              {%- set out = query('ansible.builtin.vars', *(enabled | map(attribute='no_backup', default=[]) | flatten | select | list)) | list -%}
-              {%- for entry in enabled | map(attribute='no_backup_in', default={}) -%}
-              {%- for setting, folder in entry.items() -%}
-              {%- set _ = out.append(lookup('ansible.builtin.vars', setting) ~ '/' ~ folder) -%}
-              {%- endfor -%}
+              {%- set out = [] -%}
+              {%- for stack in stacks if (stacks_shipped_dir ~ '/' ~ stack ~ '/backup-exclude.j2') is file -%}
+              {%-   for line in lookup('ansible.builtin.template', stacks_shipped_dir ~ '/' ~ stack ~ '/backup-exclude.j2').splitlines()
+                      if line | trim and not line.startswith('#') -%}
+              {%-     set _ = out.append(line | trim) -%}
+              {%-   endfor -%}
               {%- endfor -%}
               {{ out }}
           ansible.builtin.assert:
@@ -183,14 +171,6 @@
         - name: Every service's data is inside a locally backed-up path
           ansible.builtin.import_tasks: ../roles/backup/tasks/check_coverage.yml
           when: backup_local_enabled | bool
-
-        # Every service with data turned on, on each layout that has a fast and a primary role (a layout without one cannot
-        # resolve the paths). On a single drive the fast and primary folders are one folder, which is where a part could collide.
-        - name: No data directory is the same as, or inside, another
-          ansible.builtin.include_tasks: ../check_data_dirs.yml
-          vars:
-            enabled_service_keys: "{{ services | selectattr('data', 'defined') | map(attribute='key') | list }}"
-          when: "'fast' in drive_mounts and 'primary' in drive_mounts"
 
         - name: A data directory outside every backed-up path is refused
           when: backup_local_enabled | bool

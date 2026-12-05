@@ -1,12 +1,9 @@
 # Ansible-managed (stacks/homepage/setup.yml). One group per host in the inventory: a tile for each container there with
-# homepage.* labels, then one per enabled service in services.yml (web_services in derived.yml), then homepage_links.
+# homepage.* labels, then homepage_links.
 # Values go through to_json so a colon or quote in a name or description stays valid YAML.
 {% for host in groups['servers'] %}
 {% set run = homepage_labels.results | selectattr('item', 'equalto', host) | first %}
 {% set labelled = (run.stdout_lines | default([]) | map('from_json') | list) if run is not unreachable else [] %}
-{% set domains = hostvars[host].caddy_private_domains %}
-{% set has_names = hostvars[host].caddy_enabled | bool and domains | length > 0 %}
-{# A tile needs a link: a Caddy name or a host port. #}
 {% if labelled | length > 0 %}
 - {{ host }}:
 {% endif %}
@@ -21,26 +18,6 @@
         description: {{ (labels['homepage.description'] | default('') ~ (' · ' ~ host if groups['servers'] | length > 1 else '')) | to_json }}
         icon: {{ labels['homepage.icon'] | default('') | to_json }}
         siteMonitor: {{ labels['homepage.href'] | default('') | to_json }}
-{% endfor %}
-{% for tile in web_services if hostvars[host][tile.key ~ '_enabled'] | bool
-     and (tile.port is defined or hostvars[host][tile.key ~ '_port'] | default('') != '' or (has_names and hostvars[host][tile.key ~ '_subdomain'] != '')) %}
-{% if loop.first and labelled | length == 0 %}
-- {{ host }}:
-{% endif %}
-{% set sub = hostvars[host][tile.key ~ '_subdomain'] if tile.port is not defined else '' %}
-{# A service with a name under the host's private domain links to that name (HTTPS on port 443), or to the address its tile_url setting holds (services.yml); otherwise to host:port. #}
-{% if has_names and sub != '' %}
-{% set href = (hostvars[host][tile.tile_url] | regex_replace('/$', '')) if tile.tile_url is defined else 'https://' ~ sub ~ '.' ~ domains[0] %}
-{% else %}
-{% set port = tile.port if tile.port is defined else hostvars[host][tile.key ~ '_port'] | default('') %}
-{% set href = (tile.scheme | default('http')) ~ '://' ~ hostvars[host].ansible_host | default(host) ~ ':' ~ port %}
-{% endif %}
-    - {{ tile.name | to_json }}:
-        href: {{ href | to_json }}
-{# With more than one host, the description names the host: the search lists tiles by name and description only, so two hosts' Dozzle tiles would look the same. #}
-        description: {{ (tile.description ~ ' · ' ~ host if groups['servers'] | length > 1 else tile.description) | to_json }}
-        icon: {{ tile.icon | to_json }}
-        siteMonitor: {{ href | to_json }}
 {% endfor %}
 {% endfor %}
 {% if homepage_links | default([]) | length > 0 %}

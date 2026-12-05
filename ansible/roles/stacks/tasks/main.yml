@@ -18,3 +18,28 @@
   loop_control:
     loop_var: stack   # not `item`: the stack's own loops would collide with it
   tags: [always]
+
+# Each dump runs before every backup (docs/backups.md), so one left behind by a stack this host no longer runs, or whose
+# dump.sh is gone, would fail the backup against a container that is gone. Every other file there is removed.
+- name: Find the installed database dumps
+  ansible.builtin.find:
+    paths: "{{ service_dump_scripts_dir }}"
+    patterns: "*.sh"
+  register: stacks_installed_dumps
+  check_mode: false
+
+- name: Remove the dumps of stacks this host does not run
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ stacks_installed_dumps.files | map(attribute='path') | reject('in', wanted) | list }}"
+  vars:
+    wanted: >-
+      {%- set out = [] -%}
+      {%- for stack in stacks -%}
+      {%-   set src = stacks_shipped_dir ~ '/' ~ stack if (stacks_shipped_dir ~ '/' ~ stack) is directory else stacks_owner_dir ~ '/' ~ stack -%}
+      {%-   if (src ~ '/dump.sh') is file -%}
+      {%-     set _ = out.append(service_dump_scripts_dir ~ '/' ~ stack ~ '.sh') -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ out }}

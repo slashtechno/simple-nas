@@ -29,13 +29,11 @@ except ImportError:   # plain python3 without rich: the same lines, uncoloured
 ANSIBLE = Path(__file__).resolve().parent.parent
 # A longer literal value is cut off; a long template is labelled computed (read the file for either).
 MAX_VALUE = 70
-# vars.yml and vault.yml are the owner's; services.yml is the service list and derived.yml holds computed values, neither a setting.
+# vars.yml and vault.yml are the owner's; derived.yml holds computed values, not settings.
 # vault.yml is never read: only the names of vault entries appear, as in a default of "{{ vault_x }}".
-NOT_DEFAULTS = {"vars.yml", "vault.yml", "services.yml", "derived.yml"}
+NOT_DEFAULTS = {"vars.yml", "vault.yml", "derived.yml"}
 DEFAULT_FILES = sorted(str(p.relative_to(ANSIBLE)) for p in (ANSIBLE / "group_vars/all").glob("*.yml") if p.name not in NOT_DEFAULTS)
 DEFAULT_FILES += sorted(str(p.relative_to(ANSIBLE)) for p in ANSIBLE.glob("roles/*/defaults/main.yml"))
-# A plugin's defaults.yml is in group_vars/all/plugins.yml (written by `just plugins`); its defaults/main.yml is read in place.
-DEFAULT_FILES += sorted(str(p.relative_to(ANSIBLE)) for pattern in ("plugins/*/defaults/main.yml", "plugins/.fetched/*/defaults/main.yml") for p in ANSIBLE.glob(pattern))
 OWNER_FILES = ["group_vars/all/vars.yml"] + sorted(str(p.relative_to(ANSIBLE)) for p in ANSIBLE.glob("host_vars/*/vars.yml"))
 
 
@@ -85,8 +83,7 @@ def main():
     overrides = owner_overrides()
     shown = 0
     for path in DEFAULT_FILES:
-        # plugin_services (group_vars/all/plugins.yml, written by `just plugins`) is the plugins' entries, not a setting.
-        rows = [row for row in top_level(path) if word in row[0] and row[0] != "plugin_services"]
+        rows = [row for row in top_level(path) if word in row[0]]
         if not rows:
             continue
         if console:

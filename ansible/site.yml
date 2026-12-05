@@ -1,38 +1,19 @@
 ---
 # Full deployment playbook.
-# Run with: just deploy, or ansible-playbook site.yml. The first step fetches the plugins (docs/writing-a-plugin.md); when they changed, it
-# stops once and the same command is run again.
+# Run with: just deploy, or ansible-playbook site.yml.
 #
 # One play over every server. The base roles (common, network) run everywhere, and so do storage and Tailscale unless their switches
-# (storage_enabled, tailscale_enabled; default true) are off; each service role runs where `<name>_enabled` is true, which host_vars/<host>/vars.yml sets
-# (default: false, in group_vars/all/defaults-flags.yml).
+# (storage_enabled, tailscale_enabled; default true) are off; the other host roles run where `<name>_enabled` is true, which
+# host_vars/<host>/vars.yml sets (default: false, in group_vars/all/defaults-flags.yml). Last, each stack in the host's `stacks`.
 # To deploy one host only:     --limit pi4
-# To deploy one service only:  --tags immich   (a plugin the same way; --tags plugins is all plugins, --skip-tags plugins none)
-# To stop deploying a service: set <name>_enabled: false for the host.
+# To deploy one stack only:    --tags immich
+# To stop running a stack:     take it out of `stacks`, then `just remove <host> <stack>`.
 
 - name: Deploy every server
   hosts: servers
   become: true
 
   pre_tasks:
-    # Ansible reads group_vars once, at start: a plugins.yml this changed is only read by the next run (docs/writing-a-plugin.md).
-    - name: Fetch and check the plugins   # noqa: run-once[task] one fetch on the control machine; the strategy is linear
-      ansible.builtin.import_tasks: plugins_prepare.yml
-      delegate_to: localhost
-      run_once: true
-      become: false
-      check_mode: false   # --check must fetch too
-      tags: [always]
-
-    - name: Stop when the plugins changed since this run started   # noqa: run-once[task] same reason as the fetch
-      ansible.builtin.fail:
-        msg: >-
-          The plugins changed, and group_vars/all/plugins.yml is rewritten now. Ansible reads it only at start: run the same command
-          again.
-      when: plugins_file_written is changed   # noqa: no-handler a handler cannot stop the run before the next task
-      run_once: true
-      tags: [always]
-
     - name: Check the host runs a Debian-family OS
       ansible.builtin.assert:
         that: ansible_facts['os_family'] == "Debian"
@@ -55,76 +36,6 @@
           Docker is installed as a snap on {{ inventory_hostname }}. Remove it (sudo snap remove docker)
           and let this playbook install Docker from Docker's apt repo.
         quiet: true
-      tags: [always]
-
-    # A web service needs a host port, or a Caddy name (caddy_enabled, a private domain and a subdomain); with neither, nothing can reach it.
-    - name: Check every web service has a host port or a Caddy name
-      ansible.builtin.assert:
-        that: >-
-          lookup('ansible.builtin.vars', item.key ~ '_port', default='') != ''
-          or (caddy_enabled | bool and caddy_private_domains | length > 0 and lookup('ansible.builtin.vars', item.key ~ '_subdomain', default='') != '')
-        fail_msg: >-
-          {{ item.name }} has no host port ({{ item.key }}_port: "") and no Caddy name. Give it a port, or turn on
-          caddy_enabled and caddy_private_domains and keep {{ item.key }}_subdomain non-empty (docs/caddy-reference.md).
-        quiet: true
-      loop: "{{ web_services | rejectattr('port', 'defined') | list }}"
-      loop_control:
-        label: "{{ item.name }}"
-      when: lookup('ansible.builtin.vars', item.key ~ '_enabled', default='') | bool
-      tags: [always]
-
-    # The login field and the data it needs agree, for every built-in and plugin entry (services.yml).
-    - name: Check every service's login matches its oidc and oidc_secret
-      ansible.builtin.assert:
-        that:
-          - item.login | default('own') in ['own', 'tinyauth', 'tinyauth_users']
-          - (item.login | default('') in ['tinyauth', 'tinyauth_users']) == (item.oidc is defined and item.oidc_secret is defined)
-          - (item.oidc is defined) == (item.oidc_secret is defined)
-        fail_msg: >-
-          {{ item.name }}: login is own, tinyauth or tinyauth_users (or absent), and oidc and oidc_secret are set exactly
-          when it is tinyauth or tinyauth_users (see the header of group_vars/all/services.yml).
-        quiet: true
-      loop: "{{ services }}"
-      loop_control:
-        label: "{{ item.name }}"
-      tags: [always]
-
-    # An app that signs in through Tinyauth needs the login page's name (Tinyauth with Caddy and a private domain) and
-    # the client secret Tinyauth checks (oidc in services.yml, docs/auth-reference.md#sign-in-with-tinyauth-oidc).
-    - name: Check every app that signs in through Tinyauth has what it needs
-      ansible.builtin.assert:
-        that:
-          - tinyauth_enabled | bool
-          - caddy_enabled | bool
-          - caddy_private_domains | length > 0
-          - lookup('ansible.builtin.vars', item.oidc_secret, default='') != ''
-          - item.oidc | select('search', '://[.]') | list | length == 0   # an empty subdomain or private domain
-        fail_msg: >-
-          Signing {{ item.name }} in through Tinyauth needs tinyauth and caddy switched on with a caddy_private_domains
-          entry, and {{ item.oidc_secret }} in the vault that applies to {{ inventory_hostname }}
-          (vault.yml.example says how to make it).
-        quiet: true
-      loop: "{{ services | selectattr('key', 'in', oidc_service_keys) | list }}"
-      loop_control:
-        label: "{{ item.name }}"
-      tags: [always]
-
-    # An app that lets in only the users in service_users (login tinyauth_users) with nobody listed would lock everyone out.
-    - name: Check every app that limits its own users has some
-      ansible.builtin.assert:
-        that: service_users[item.key] | default([]) | length > 0
-        fail_msg: >-
-          Signing {{ item.name }} in through Tinyauth needs service_users.{{ item.key }}: the Tinyauth user names that may open {{ item.name }}, e.g.
-          service_users: {{ '{' }}{{ item.key }}: [alice]{{ '}' }} (docs/auth-reference.md#who-may-use-what).
-        quiet: true
-      loop: "{{ services | selectattr('key', 'in', oidc_service_keys) | selectattr('login', 'eq', 'tinyauth_users') | list }}"
-      loop_control:
-        label: "{{ item.name }}"
-      tags: [always]
-
-    # The data directories of the enabled services are apart: none the same as, or inside, another.
-    - name: Check the data directories are apart
-      ansible.builtin.import_tasks: check_data_dirs.yml
       tags: [always]
 
   tasks:
@@ -176,21 +87,6 @@
     # Docker restarts here, before any service container exists.
     - name: Apply the base roles' handlers
       ansible.builtin.meta: flush_handlers
-
-    # The plugins (docs/writing-a-plugin.md), after everything they may rely on and before the backup, which checks their dump scripts.
-    # include_role, not import_role (AGENTS.md exception): import_role cannot loop. The loop carries `always` so --tags reaches it, and
-    # `apply` tags the plugin's own tasks: --tags <key> deploys one plugin, --tags plugins all of them, --skip-tags plugins none.
-    - name: Deploy the plugins
-      ansible.builtin.include_role:
-        name: "{{ plugin.key }}"
-        apply:
-          tags: ["{{ plugin.key }}", plugins]
-      loop: "{{ plugin_services }}"
-      loop_control:
-        loop_var: plugin   # not `item`: a plugin's own loops would collide with it
-        label: "{{ plugin.key }}"
-      when: lookup('ansible.builtin.vars', plugin.key ~ '_enabled') | bool
-      tags: [always]
 
     - name: Deploy backup
       ansible.builtin.import_role:

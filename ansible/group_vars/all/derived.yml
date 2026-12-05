@@ -1,7 +1,7 @@
 ---
 # Values worked out from the shared settings and your vars.yml, and lists fixed by the roles (the backup scripts and cron
 # jobs). Not settings: change the inputs, not these.
-# Here, not in a role, because several roles and teardown.yml read them.
+# Here, not in a role, because several roles, the stacks and teardown.yml read them.
 
 # Files the common, network and zram roles write outside our directories; teardown.yml removes them.
 journald_dropin: /etc/systemd/journald.conf.d/50-journal-storage.conf
@@ -95,23 +95,6 @@ restic_copy_path: /usr/local/bin/restic-backup
 # remove.yml, which teardown.yml also runs, removes it.
 encryption_alert_cron_job: unlock-alert-boot
 
-# Every service: the built-in ones (services.yml) and the plugins' (plugin_services, written by `just plugins` into plugins.yml, which is
-# absent until it runs). Everything that reads the services reads this list, so a new reader cannot forget the plugins.
-services: "{{ core_services + plugin_services | default([]) }}"
-
-# Lists worked out from the services in services.yml and this host's switches.
-# The entries with a web UI, in the order above.
-web_services: "{{ services | selectattr('icon', 'defined') | list }}"
-
-# The keys of the entries whose <key>_enabled is true on this host (lookup reads a setting named from the key, which a
-# filter cannot). Example: immich_enabled and caddy_enabled true give [immich, caddy].
-enabled_service_keys: >-
-  {%- set on = [] -%}
-  {%- for service in services if lookup('ansible.builtin.vars', service.key ~ '_enabled') | bool -%}
-  {%- set _ = on.append(service.key) -%}
-  {%- endfor -%}
-  {{ on }}
-
 # True when the deploy sets something through Immich's API (stacks/immich/setup.yml), which needs vault_immich_api_key and a port.
 immich_api_settings_set: >-
   {{ immich_sso_enabled | bool or immich_job_concurrency | length > 0 or immich_transcode_policy != ""
@@ -128,39 +111,6 @@ cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
 # Whether tinyauth_environment sets an OAuth login (GitHub, Google, ...). Then the email whitelists are made from
 # vault_tinyauth_users and service_users (docs/auth-reference.md#sign-in-with-github-google-or-another-openid-connect-provider).
 tinyauth_oauth_enabled: "{{ tinyauth_environment.keys() | select('match', '^TINYAUTH_OAUTH_PROVIDERS_') | list | length > 0 }}"
-
-# The keys of the services Tinyauth sits in front of: those without login or a fixed port (services.yml), plus Copyparty when its
-# single sign-on is on. Tinyauth's cookie covers one parent domain, so these are served under the first private domain only.
-# Example: [dockge, dozzle, scrutiny] on a host with Tinyauth, [] on one without.
-protected_service_keys: >-
-  {{ [] if not (tinyauth_enabled | bool) else
-     (web_services | rejectattr('login', 'defined') | rejectattr('port', 'defined') | map(attribute='key') | list)
-     + (['copyparty'] if copyparty_sso_enabled | bool else []) }}
-
-# The keys service_users may name: the services Tinyauth limits (above) and the apps that limit their own users from service_users
-# (login tinyauth_users). Not cut down to this host's switches: with <key>_sso_enabled off during a Tinyauth outage, service_users.<key>
-# must not stop the deploy.
-# Example: [dockge, dozzle, scrutiny].
-limitable_service_keys: >-
-  {{ protected_service_keys + (services | selectattr('login', 'defined') | selectattr('login', 'eq', 'tinyauth_users') | map(attribute='key') | list) }}
-
-# The keys of the enabled entries marked dump_required: their live database is left out of the backup, so the deploy
-# checks their dump script is installed (roles/backup/tasks/checks.yml).
-# Example: [immich] on a host that runs Immich, [] on one that does not.
-dump_service_keys: >-
-  {{ services | selectattr('key', 'in', enabled_service_keys) | selectattr('dump_required', 'defined')
-     | selectattr('dump_required') | map(attribute='key') | list }}
-
-# The keys of the enabled entries with login tinyauth or tinyauth_users whose <key>_sso_enabled is true: the apps Tinyauth is an
-# OpenID Connect provider for on this host.
-# Example: [gitea, immich] on a host with both switched on and signing in through Tinyauth.
-oidc_service_keys: >-
-  {%- set on = [] -%}
-  {%- for service in services if service.login | default('') in ['tinyauth', 'tinyauth_users'] and lookup('ansible.builtin.vars', service.key ~ '_enabled') | bool
-      and lookup('ansible.builtin.vars', service.key ~ '_sso_enabled') | bool -%}
-  {%- set _ = on.append(service.key) -%}
-  {%- endfor -%}
-  {{ on }}
 
 # copyparty_folders with every dir, access and root filled in: {name: {dir, access, root}}. The folder's directory is what the container mounts.
 copyparty_volumes: >-
@@ -190,7 +140,7 @@ copyparty_parents: >-
   {%- endfor -%}
   {{ out }}
 
-# The address of the Tinyauth login page; Tinyauth and every OIDC client (Immich, Gitea, the plugins) read it.
+# The address of the Tinyauth login page; Tinyauth and every app that signs in through it read it.
 tinyauth_url: "https://{{ tinyauth_subdomain }}.{{ caddy_private_domains[0] }}"
 
 # The alert senders that alert.sh sends for: backup jobs and the connectivity watchdog (system) and unlock.sh (unlock). The services

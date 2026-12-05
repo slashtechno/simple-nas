@@ -1,0 +1,41 @@
+---
+# Stops one stack on one host and deletes its folder ({{ services_dir }}/<stack>) and its database dump. Its data folders
+# stay: delete them yourself once you are sure (their paths are the *_DIR lines of the stack's .env, which this deletes, so
+# note them first). Take the stack out of the host's `stacks` first, or the next deploy starts it again.
+# Run with: just remove <host> <stack>
+- name: Remove a stack
+  hosts: "{{ host | default('no-host-given') }}"   # without -e host it matches no host and does nothing
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Check the stack is named and taken out of `stacks`
+      ansible.builtin.assert:
+        that:
+          - stack is defined and stack is match('^[a-z0-9][a-z0-9_-]*$')
+          - stack not in stacks
+        fail_msg: >-
+          Name one stack (just remove <host> <stack>), and take it out of `stacks` in host_vars/{{ inventory_hostname }}/vars.yml
+          first: the next deploy would start it again.
+        quiet: true
+
+    - name: Look for the stack's folder
+      ansible.builtin.stat:
+        path: "{{ services_dir }}/{{ stack }}"
+      register: remove_folder
+
+    # Its containers and its own network; named volumes stay, like the data folders.
+    - name: Stop the stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ services_dir }}/{{ stack }}"
+        state: absent
+        remove_volumes: false
+      when: remove_folder.stat.exists
+
+    - name: Remove the stack's folder and its database dump
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ services_dir }}/{{ stack }}"
+        - "{{ service_dump_scripts_dir }}/{{ stack }}.sh"

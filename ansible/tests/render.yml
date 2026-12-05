@@ -3,7 +3,7 @@
 # Runs on your machine only (no Pi, no vault): `just _test` runs this, then
 # shellchecks the rendered scripts. It catches:
 #   - a template using a variable that isn't defined in the shared defaults files, vars.yml.example,
-#     vault.yml.example, versions.yml, services.yml or the role's defaults/
+#     vault.yml.example, versions.yml or the role's defaults/
 #   - a key in a vars.yml (group_vars/all, host_vars/<host>) that no example or role defaults
 #     file declares
 #   - template syntax errors
@@ -21,25 +21,6 @@
     - name: Load the values worked out from them
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../group_vars/all/derived.yml"
-
-    # A plugin's settings and entry reach every host through group_vars/all/plugins.yml; the test loads them the same way.
-    - name: Find the plugins' settings and entries
-      ansible.builtin.find:
-        paths: ["{{ playbook_dir }}/../plugins", "{{ playbook_dir }}/../plugin-template", "{{ playbook_dir }}/fixture-plugin"]
-        patterns: ["defaults.yml", "service.yml"]
-        recurse: true
-      register: peer_plugin_files
-
-    - name: Load the plugins' settings
-      ansible.builtin.include_vars:
-        file: "{{ item }}"
-      loop: "{{ peer_plugin_files.files | map(attribute='path') | select('search', '/defaults[.]yml$') | reject('search', '/[.]fetched/') | sort }}"
-
-    - name: Load the plugins' entries
-      ansible.builtin.include_tasks: load_plugin_entries.yml
-      vars:
-        entry_files: >-
-          {{ peer_plugin_files.files | map(attribute='path') | select('search', '/service[.]yml$') | reject('search', '/[.]fetched/') | sort }}
 
     - name: Turn on two services
       ansible.builtin.set_fact:
@@ -79,29 +60,17 @@
     ansible_user: pi
     ansible_facts: {mounts: []}   # gathered on a real host
   tasks:
-    # The template plugin, the test's made-up one (tests/fixture-plugin/) and the plugins kept in this repo are rendered like roles. Fetched plugins
-    # (plugins/.fetched) are not here: CI has none, and `just preview` is their check.
-    - name: Find every role's and plugin's defaults and templates
+    - name: Find every role's defaults and templates
       ansible.builtin.find:
-        paths: ["{{ repo }}/roles", "{{ repo }}/plugins", "{{ repo }}/plugin-template", "{{ repo }}/tests/fixture-plugin"]
-        patterns: ["main.yml", "defaults.yml", "service.yml", "*.j2", "vars.yml.example", "vault.yml.example"]
+        paths: ["{{ repo }}/roles"]
+        patterns: ["main.yml", "*.j2"]
         recurse: true
-      register: found_all
-
-    - name: Leave out the fetched plugins
-      ansible.builtin.set_fact:
-        found: "{{ {'files': found_all.files | rejectattr('path', 'search', '/[.]fetched/') | list} }}"
+      register: found
 
     - name: Split into defaults and constants files (roles/*/defaults and roles/*/vars) and templates
       ansible.builtin.set_fact:
         defaults_files: "{{ found.files | map(attribute='path') | select('search', '/(defaults|vars)/main.yml$') | sort }}"
         template_files: "{{ found.files | map(attribute='path') | select('search', '/templates/[^/]*\\.j2$') | sort }}"
-        plugin_defaults_files: >-
-          {{ found.files | map(attribute='path') | select('search', '/(plugins/[^/]+|plugin-template|tests/fixture-plugin)/defaults[.]yml$') | sort }}
-        plugin_service_files: >-
-          {{ found.files | map(attribute='path') | select('search', '/(plugins/[^/]+|plugin-template|tests/fixture-plugin)/service[.]yml$') | sort }}
-        plugin_example_files: >-
-          {{ found.files | map(attribute='path') | select('search', '/(plugins/[^/]+|plugin-template|tests/fixture-plugin)/v[a-z]+[.]yml[.]example$') | sort }}
         shared_defaults_files: "{{ query('ansible.builtin.fileglob', repo ~ '/group_vars/all/*.yml') | select('search', shared_defaults_regex) | sort }}"
 
     # A glob that silently matches nothing would make this whole test pass while testing nothing.
@@ -116,28 +85,21 @@
       ansible.builtin.include_vars:
         file: "{{ item }}"
       loop: >-
-        {{ defaults_files + shared_defaults_files + plugin_defaults_files
+        {{ defaults_files + shared_defaults_files
            + [repo + '/group_vars/all/derived.yml',
               repo + '/group_vars/all/vars.yml.example',
               repo + '/group_vars/all/versions.yml',
-              repo + '/group_vars/all/services.yml',
               repo + '/host_vars/vars.yml.example',
               repo + '/host_vars/vault.yml.example',
-              repo + '/group_vars/all/vault.yml.example'] + plugin_example_files }}
+              repo + '/group_vars/all/vault.yml.example'] }}
 
-    # What `just plugins` would put in plugin_services: the template plugin and the plugins kept in this repo.
-    - name: Add the plugins' entries to the services
-      ansible.builtin.include_tasks: load_plugin_entries.yml
-      vars:
-        entry_files: "{{ plugin_service_files }}"
-
-    # Every service on, so every template renders. Branches behind other settings (Copyparty's folders, extra ports
+    # Both backups on, so every backup template renders. Branches behind other settings (Copyparty's folders, extra ports
     # and volumes, USB volumes; the Gitea runner; the optional Copyparty lines) are
     # switched on in the tasks after this one, and the render step asserts their lines reached the output.
-    - name: Enable every service
+    - name: Enable both backups
       ansible.builtin.set_fact:
         "{{ item }}_enabled": true
-      loop: "{{ services | map(attribute='key') | list + ['backup_local', 'backup_cloud'] }}"
+      loop: [backup_local, backup_cloud]
 
     - name: The default folder list is one folder for the admins' files
       ansible.builtin.assert:
@@ -176,16 +138,12 @@
         tinyauth_environment: {TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET: "s$ecret"}
         immich_port: ""
         immich_extra_origins: ["https://photos.example.org"]
-        fixture_extra_origins: ["http://nas:8100"]
         # Copyparty's single sign-on, with a $ in the secret to check the compose escaping.
         copyparty_sso_enabled: true
         vault_copyparty_idp_key: "idp$key"
         # Gitea's and Immich's sign-in through Tinyauth, with a $ in each secret to check the escaping.
         gitea_sso_enabled: true
         immich_sso_enabled: true
-        fixture_sso_enabled: true
-        service_users: {fixture: [owner, second]}
-        vault_fixture_oidc_secret: "fixture$secret"
         vault_gitea_oidc_secret: "gitea$secret"
         vault_immich_oidc_secret: "immich$secret"
         cloudflare_api_token: render-test-token
@@ -266,129 +224,8 @@
       ansible.builtin.set_fact:
         docker_data_root: "{{ docker_data_root_before }}"
 
-    # Each service is written down in group_vars/all/services.yml, and these checks name the line another file is
-    # missing. Roles that are not a service are listed here on purpose.
-    - name: Find the roles
-      ansible.builtin.find:
-        paths: "{{ repo }}/roles"
-        file_type: directory
-        depth: 1
-      register: role_dirs
-
-    - name: Every role is a service in services.yml or a role that is not a service
-      vars:
-        not_services:
-          - backup
-          - cloudflare_zone_records
-          - common
-          - compose_service
-          - connectivity_watchdog
-          - encryption
-          - git_clone
-          - network
-          - pi
-          - stacks
-          - storage
-          - tailscale
-          - zram
-        role_dir_names: "{{ role_dirs.files | map(attribute='path') | map('basename') | list }}"
-        unlisted: "{{ role_dir_names | difference(core_services | map(attribute='key') | list) | difference(not_services) }}"
-      ansible.builtin.assert:
-        that: unlisted | length == 0
-        fail_msg: >-
-          roles/{{ unlisted | join(', roles/') }} is neither a service in group_vars/all/services.yml (add an entry)
-          nor a role listed in not_services in tests/render.yml.
-        quiet: true
-
-    # The plugins have no task of their own: one looped task deploys each, and `just deploy <key>` and `--tags plugins` rely on
-    # its tags, so the last four checks read that task.
-    - name: Every service is deployed by site.yml with its tag and its flag
-      vars:
-        site_tasks: "{{ (site_yml.content | b64decode | from_yaml)[0].tasks }}"
-        deploys: "{{ site_tasks | selectattr('tags', 'defined') | selectattr('tags', 'contains', item.key) | list }}"
-        site_text: "{{ site_yml.content | b64decode }}"
-      ansible.builtin.assert:
-        that:
-          - deploys | length == 1
-          - deploys[0]['ansible.builtin.import_role'].name == item.key
-          - deploys[0].when == item.key ~ '_enabled | bool'
-          - site_text is search('loop[:] .[{][{] plugin_services [}][}].')
-          - site_text is search('name[:] .[{][{] plugin.key [}][}].')
-          - site_text is search('tags[:] \\[.[{][{] plugin.key [}][}]., plugins\\]')
-          - site_text is search('plugin.key ~ ._enabled.\\) \\| bool\\n +tags[:] \\[always\\]')
-        fail_msg: >-
-          site.yml needs one task for {{ item.key }}: import_role name {{ item.key }}, tags [{{ item.key }}],
-          when: {{ item.key }}_enabled | bool; and a loop over plugin_services with include_role of plugin.key, apply tags
-          [plugin.key, plugins], a when on the flag and tags [always] (docs/writing-a-plugin.md)
-        quiet: true
-      loop: "{{ core_services }}"
-      loop_control:
-        label: "{{ item.key }}"
-
-    # The vault names are written out in services.yml, so tools/check_vars.py checks they are documented; the switch
-    # name is built from the key, so check it here.
-    - name: A service with oidc has its sso switch in the shared defaults files
-      vars:
-        shared_defaults: "{{ query('ansible.builtin.file', *shared_defaults_files) | map('from_yaml') | list | combine }}"
-      ansible.builtin.assert:
-        that: item.key ~ '_sso_enabled' in shared_defaults
-        fail_msg: "{{ item.key }} has oidc, so {{ item.key }}_sso_enabled must be in the shared defaults files."
-        quiet: true
-      loop: "{{ core_services | selectattr('oidc', 'defined') | list }}"
-      loop_control:
-        label: "{{ item.key }}"
-
-    - name: Every service has its flag, and a web service its port and subdomain, in the shared defaults files
-      vars:
-        shared_defaults: "{{ query('ansible.builtin.file', *shared_defaults_files) | map('from_yaml') | list | combine }}"
-        # Garage's web UI and the unlock page have no port setting: Tinyauth is their only way in.
-        needed: >-
-          {{ [item.key ~ '_enabled']
-             + ([item.key ~ '_port'] if item.icon is defined and item.port is not defined and item.key not in ['garage'] else [])
-             + ([item.key ~ '_subdomain'] if item.icon is defined and item.port is not defined else []) }}
-      ansible.builtin.assert:
-        that: needed | difference(shared_defaults.keys()) | length == 0
-        fail_msg: the shared defaults files in group_vars/all/ need {{ needed | difference(shared_defaults.keys()) }} (with a comment above each).
-        quiet: true
-      loop: "{{ core_services }}"
-      loop_control:
-        label: "{{ item.key }}"
-
-    # The built-in expected keys are written out by hand, so a dump_required dropped from an entry by mistake fails here; update
-    # them when one is added. A plugin's own entries are not listed: a fork may delete the bundled ones.
-    - name: Only the enabled services that need a dump are in dump_service_keys
-      ansible.builtin.assert:
-        that: >-
-          dump_service_keys | select('in', core_services | map(attribute='key')) | sort
-          == ([] | select('in', enabled_service_keys) | list | sort)
-        fail_msg: dump_service_keys must be the enabled entries with dump_required in services.yml; update the list in tests/render.yml
-        quiet: true
-
-    - name: Every service has a row in docs/services.md
-      ansible.builtin.assert:
-        that: "('roles/' ~ item.key) in lookup('ansible.builtin.file', repo + '/../docs/services.md')"
-        fail_msg: docs/services.md needs a row naming `roles/{{ item.key }}` in its table.
-        quiet: true
-      loop: "{{ core_services }}"
-      loop_control:
-        label: "{{ item.key }}"
-
-    # A data entry that names a setting nobody defines fails here with "undefined"; one that resolves to a
-    # relative path would make the backup coverage check and teardown act on the wrong place.
-    - name: Every data directory of every service is an absolute path
-      vars:
-        dirs: "{{ ((item.data | default([])) + (item.no_backup | default([])) + (item.keep | default([]))) | select | list }}"
-        paths: "{{ query('ansible.builtin.vars', *dirs) }}"
-      ansible.builtin.assert:
-        that: paths | reject('match', '^/') | list | length == 0
-        fail_msg: "{{ item.key }} has data directories that are not absolute paths: {{ paths }}"
-        quiet: true
-      loop: "{{ services }}"
-      loop_control:
-        label: "{{ item.key }}"
-
-    # services.yml and defaults-data-dirs.yml must name the same settings. A setting missing from services.yml is skipped by
-    # the backup coverage check and by teardown. A data directory defined in a role's defaults is not visible to them.
+    # The stacks and defaults-data-dirs.yml must name the same settings: a default no stack reads is dead, and a name a stack
+    # reads without a default fails its render.
     - name: Find each stack's settings and backup exclusions
       ansible.builtin.find:
         paths: "{{ repo }}/stacks"
@@ -404,16 +241,15 @@
       loop_control:
         label: "{{ item.path | basename }}"
 
-    - name: Every data directory setting is named in services.yml, and every name there has a default
+    - name: Every data directory setting is read by a stack, and every one a stack reads has a default
       vars:
         defined: >-
           {{ (lookup('ansible.builtin.file', repo ~ '/group_vars/all/defaults-data-dirs.yml') | from_yaml).keys()
              | difference(['fast_appdata_dir', 'primary_appdata_dir']) | list }}
-        # The names in services.yml and the stack files; the backup's own folders are in defaults-backups.yml, and the unlock
-        # page's socket folder and the stacks' own folders (Tinyauth reads each stack's OIDC client there) are not data.
+        # The names in the stack files; the backup's own folders are in defaults-backups.yml, and the unlock page's socket
+        # folder and the stacks' own folders (Tinyauth reads each stack's OIDC client there) are not data.
         named: >-
-          {{ (lookup('ansible.builtin.file', repo ~ '/group_vars/all/services.yml') | regex_replace('(?m)^\s*#.*$', '')
-             ~ (stack_texts | default('')) | regex_replace('(?m)^\s*#.*$', ''))
+          {{ (stack_texts | default('') | regex_replace('(?m)^\s*#.*$', ''))
              | regex_findall('[a-z0-9_]+_(?:dir|location)\b') | unique
              | reject('match', '^(backup|stacks)_') | reject('eq', 'unlock_page_socket_dir') | list }}
       ansible.builtin.assert:
@@ -422,8 +258,8 @@
           - defined | difference(named) | reject('in', lookup('ansible.builtin.file', repo ~ '/group_vars/all/derived.yml')) | list == []
           - named | difference(defined) == []
         fail_msg: >-
-          defaults-data-dirs.yml and services.yml (with the stacks) differ: only in defaults {{ defined | difference(named) }},
-          only in services.yml {{ named | difference(defined) }}
+          defaults-data-dirs.yml and the stacks differ: only in defaults {{ defined | difference(named) }},
+          only in the stacks {{ named | difference(defined) }}
         quiet: true
 
     # The layout rule (defaults-data-dirs.yml): a service's folder is {{ fast_appdata_dir }}/<key> or {{ primary_appdata_dir }}/<key>, with
@@ -458,72 +294,6 @@
       loop_control:
         label: "{{ item | dirname | dirname | basename }}"
 
-    # teardown.yml builds each service's data_paths from the same entries: the stacks are the owner's and stay, the
-    # database and hist directories that the backup skips go.
-    - name: Teardown deletes the right directories
-      vars:
-        by_key: "{{ dict(services | map(attribute='key') | zip(services)) }}"
-        names: "{{ ((by_key[item.key].data | default([])) + (by_key[item.key].no_backup | default([]))) | select | list }}"
-        deleted: "{{ query('ansible.builtin.vars', *names) }}"
-      ansible.builtin.assert:
-        that:
-          - deleted | length == deleted | unique | length
-        quiet: true
-      loop: "{{ services }}"
-      loop_control:
-        label: "{{ item.key }}"
-
-    # The two lists teardown.yml prints before it asks for confirmation: the same expressions as its delete_paths and keep_paths.
-    - name: Teardown names what it deletes and what stays
-      vars:
-        selected_services: "{{ services | selectattr('key', 'in', ['fixture']) | list }}"
-        delete_names: >-
-          {{ (selected_services | map(attribute='data', default=[]) | flatten + selected_services | map(attribute='no_backup', default=[]) | flatten)
-             | select | list }}
-        delete_paths: "{{ query('ansible.builtin.vars', *delete_names) | map('regex_replace', '/+$', '') | list }}"
-        keep_paths: "{{ query('ansible.builtin.vars', *(selected_services | map(attribute='keep', default=[]) | flatten | select | list)) }}"
-      ansible.builtin.assert:
-        that:
-          - fixture_data_dir in delete_paths
-          - keep_paths == []
-        quiet: true
-
-    # teardown.yml refuses remove_data when a data folder is, or holds, an encrypted folder (docs/encryption.md#turning-it-off).
-    # The same selection of data settings and the same comparison, with the folder above the fixture's data folder listed with a trailing slash.
-    - name: List the folder above the fixture's data folder as encrypted, with a trailing slash
-      ansible.builtin.set_fact:
-        encrypted_folders: ["{{ fixture_data_dir | dirname }}/"]
-
-    - name: Teardown finds the fixture's data inside it
-      vars:
-        selected: "{{ services | selectattr('key', 'in', ['fixture']) | list }}"
-        names: "{{ (selected | map(attribute='data', default=[]) | flatten + selected | map(attribute='no_backup', default=[]) | flatten) | select | list }}"
-        paths: "{{ query('ansible.builtin.vars', *names) | map('regex_replace', '/+$', '') | list }}"
-      ansible.builtin.assert:
-        that: item[0] == item[1] or item[0].startswith(item[1] ~ '/') or item[1].startswith(item[0] ~ '/')
-        quiet: true
-      loop: "{{ paths | product(encrypted_pairs | map(attribute='mount') | list) | list }}"
-      loop_control:
-        label: "{{ item[0] }}"
-      when: item[0] == fixture_data_dir
-
-    - name: Put the encrypted folder of the fixture back
-      ansible.builtin.set_fact:
-        encrypted_folders: [/mnt/primary/immich/]
-
-    - name: Every service's compose directory is the one its role deploys to
-      vars:
-        deployed_by: >-
-          {{ lookup("ansible.builtin.pipe", "grep -rlE 'services_dir }}/" ~ item.compose ~ "([^a-z0-9_-]|$)|compose_service_name: " ~ item.compose
-             ~ "([^a-z0-9_-]|$)' " ~ repo ~ "/roles " ~ repo ~ "/site.yml || true") }}
-      ansible.builtin.assert:
-        that: deployed_by | length > 0
-        fail_msg: "No role or site.yml deploys {{ item.key }} to {{ services_dir }}/{{ item.compose }}: fix `compose` in services.yml."
-        quiet: true
-      loop: "{{ core_services | selectattr('compose', 'defined') | list }}"
-      loop_control:
-        label: "{{ item.key }}"
-
     # Tinyauth's client id is the stack's name (stacks/tinyauth/.env.j2); each app is told the same id in its setup.yml, and
     # a changed id orphans the accounts linked to it.
     - name: Each app uses its stack's name as its Tinyauth client id
@@ -549,21 +319,6 @@
         patterns: ["vars.yml"]
         recurse: true
       register: host_vars_found
-
-    # CI has no fetched plugins, so a key that starts with the name of a plugin in the plugins list, or kept in plugins/, is accepted.
-    - name: Find the plugins kept in this repo
-      ansible.builtin.find:
-        paths: ["{{ repo }}/plugins"]
-        file_type: directory
-        recurse: false
-      register: plugin_folders
-
-    - name: Work out the plugin names
-      ansible.builtin.set_fact:
-        plugin_prefixes: >-
-          {{ (lookup('ansible.builtin.file', repo ~ '/group_vars/all/vars.yml', errors='ignore') | from_yaml | default({}, true)).plugins | default([])
-             | map(attribute='key') | list
-             + (plugin_folders.files | map(attribute='path') | map('basename') | reject('match', '[.]') | list) }}
 
     # include_tasks, not import_tasks: each file in the loop is checked with its own variables.
     - name: Every key in each vars.yml must also be in its example
@@ -592,19 +347,6 @@
         job: {name: backup-local, description: Daily backup, when: "*-*-* 02:00", command: /usr/local/bin/resticprofile local.backup}
         backup_stale_limits: {local: 30, cloud-1: 192}
 
-    # Compose rejects a service whose `environment:`, `volumes:`, `labels:` or `ports:` key has no value, which is what a
-    # template leaves behind when its last entry is removed.
-    - name: Every rendered compose file has a value under each service's environment, volumes, labels and ports
-      ansible.builtin.assert:
-        that: >-
-          (lookup('ansible.builtin.file', out_dir ~ '/' ~ item.0 ~ '/docker-compose.yml') | from_yaml).services.values()
-          | map(attribute=item.1, default='x') | select('none') | list | length == 0
-        quiet: true
-      loop: >-
-        {{ template_files | select('search', '/docker-compose.yml.j2$') | map('dirname') | map('dirname') | map('basename')
-        | product(['environment', 'volumes', 'labels', 'ports']) | list }}
-
-    # The watchdog must probe every configured address, never reboot or name a network port, and alert with its own tag.
     - name: The connectivity watchdog script probes, reconnects and alerts as designed
       vars:
         watchdog: "{{ lookup('ansible.builtin.file', out_dir ~ '/connectivity_watchdog/connectivity-watchdog.sh') }}"
@@ -642,7 +384,6 @@
       ansible.builtin.set_fact:
         caddy_site: "{{ dict(sites | map(attribute='value') | zip(sites | map(attribute='key'))) }}"
 
-    # A plugin's entry (here the template's) reaches every reader without a line in the core.
     # What stacks/homepage/setup.yml reads from each host: one labelled container here, and the peer is down.
     - name: Give Homepage one labelled container on this host and none from the peer
       ansible.builtin.set_fact:
@@ -659,18 +400,6 @@
         dest: "{{ out_dir }}/homepage-{{ item | regex_replace('\\.j2$', '') }}"
         mode: "0644"
       loop: [services.yaml.j2, settings.yaml.j2, .env.j2]
-
-    - name: The template plugin is a service everywhere
-      ansible.builtin.assert:
-        that:
-          - "'example' in services | map(attribute='key')"
-          - "'example' in web_services | map(attribute='key')"
-          - "'example' in enabled_service_keys"
-          - "'example' not in oidc_service_keys and 'example' not in dump_service_keys"
-          - "'example' in protected_service_keys"
-          - "'Example' in lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml')"
-          - "('image: ' ~ example_image) in lookup('ansible.builtin.file', out_dir ~ '/plugin-template/docker-compose.yml')"
-        quiet: true
 
     # The optional branches above only count as tested if their lines reach the output.
     - name: Make a folder for the Copyparty stack's files
@@ -835,11 +564,6 @@
             ~ 'https://immich.second.example.com/user-settings,https://photos.example.org/auth/login,'
             ~ "https://photos.example.org/user-settings,app.immich:///oauth-callback'")
             in tinyauth_compose
-          - "\"TINYAUTH_OIDC_CLIENTS_FIXTURE_CLIENTID='fixture'\" in tinyauth_compose"
-          - "\"TINYAUTH_OIDC_CLIENTS_FIXTURE_CLIENTSECRET='fixture$secret'\" in tinyauth_compose"
-          - >-
-            ("TINYAUTH_OIDC_CLIENTS_FIXTURE_TRUSTEDREDIRECTURIS='https://fixture.pi4.example.com/callback,"
-            ~ "https://fixture.second.example.com/callback,http://nas:8100/callback'") in tinyauth_compose
           # An unlisted service has no per-app rule.
           - "'TINYAUTH_APPS_CRAFTY' not in tinyauth_compose"
           # Caddy answers the login page's name inside the Docker network, so the app containers can read its settings.
@@ -862,7 +586,6 @@
           - "(copyparty_config_dir ~ '/copyparty') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')"
           - "(tinyauth_data_dir ~ '/oidc') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')"
           - "(gitea_data_dir ~ '/ssh') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')"
-          - "(fixture_data_dir ~ '/cache') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')"
           - "'--fsck=' in lookup('ansible.builtin.file', out_dir ~ '/storage/98-usb-automount.rules')"
           - >-
             drives | map(attribute='uuid') | map('lower') | reject('in', lookup('ansible.builtin.file', out_dir ~ '/storage/98-usb-automount.rules')) | list
@@ -880,7 +603,7 @@
             == ['render-full', 'Links']
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[0]['render-full']
-            | length == (web_services | map(attribute='key') | select('in', enabled_service_keys) | list | length) + 1
+            | length == 1
           # The labelled container's tile comes first, with the host in its description.
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[0]['render-full'][0].Dozzle
@@ -1173,7 +896,6 @@
       ansible.builtin.set_fact:
         gitea_sso_enabled: false
         immich_sso_enabled: false
-        fixture_sso_enabled: false
 
     - name: Render Caddy's compose without them
       ansible.builtin.template:

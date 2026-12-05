@@ -40,8 +40,7 @@
 - name: Every key in {{ real_file | basename }} must be declared somewhere
   vars:
     unknown: >-
-      {{ real_vars.keys() | list | difference(known_keys)
-         | reject('match', '^(' ~ (plugin_prefixes | default([]) | join('|') or '(?!)') ~ ')_') | list }}
+      {{ real_vars.keys() | list | difference(known_keys) | list }}
   ansible.builtin.assert:
     that: unknown | length == 0
     fail_msg: "In {{ real_file }} but declared in no example or role defaults: {{ unknown }}"
