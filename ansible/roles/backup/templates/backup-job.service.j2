@@ -1,7 +1,7 @@
 # Ansible-managed (roles/backup). Run now: sudo systemctl start {{ job.name }}   Log: journalctl -u {{ job.name }}
 [Unit]
 Description={{ job.description }}
-OnFailure=backup-alert@%n.service
+OnFailure=backup-alert@%N.service
 
 [Service]
 Type=oneshot
