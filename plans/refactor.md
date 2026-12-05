@@ -2,7 +2,7 @@
 
 **Status: active plan, not started. Work happens on the branch `refactor`. This file is deleted when the branch merges.**
 
-For this refactor the owner lets Claude run host commands, previews and deploys, on three conditions: never destroy real user data, clean up scratch copies, and never print secrets. The one step the owner keeps is the Beszel test.
+For this refactor the owner lets Claude run host commands, previews and deploys, on three conditions: never destroy real user data, clean up scratch copies, and never print secrets. The one step the owner keeps is the Beszel test, which comes last.
 
 ## Why
 
@@ -25,7 +25,7 @@ Audits found that about 5,000 lines exist only because Ansible generates every c
 
 Every part is either an established upstream tool with its own docs, or our own code short enough to read in one sitting. Simplicity does not override UX or maintainable DX. Backups stay safe throughout.
 
-**The acceptance test:** the owner adds Beszel alone, from `docs/extending.md`, without an AI.
+**The acceptance test, last:** with everything else done, docs included, the owner adds Beszel alone, from `docs/extending.md`, without an AI.
 
 ## End state
 
@@ -81,7 +81,7 @@ docs/   setup.md  operate.md  backups.md  drives.md  encryption.md  web-and-logi
 - **Backups:**
   - resticprofile and systemd timers, with the **same path sets** as today, so restic's snapshot groups do not change.
   - Alerts come from the failure hook to ntfy, plus a ~15-line timer that alerts when the status file is too old, which catches a backup that never ran.
-  - **Backup viewer:** a pretty, read-only web UI for status, what changed between snapshots, file search, browse and restore. It never schedules or prunes, and it sits behind Tinyauth. This is an upstream UI if one fits, otherwise a small hand-written stack replacing today's ~880-line dashboard, with a hard size limit (decided in phase 5).
+  - **Backup viewer:** a small hand-written read-only stack (hard limit ~300 lines) replacing today's ~880-line dashboard. It shows status per repository, what changed (`restic diff`), search (`restic find`), browse and download (`ls`, `dump`), every call with `--no-lock`, behind Tinyauth. No upstream UI was chosen: none has diff or search (checked December 2026). Zerobyte runs an exclusive-lock `check` daily and its login cannot be switched off; Backrest is unmaintained since July 2026, and both have destructive buttons.
 - **Monitoring:** a Beszel hub and agents, as stacks, alerting to ntfy, signing in through Tinyauth.
 - **Homepage:** one combined page. It reads tiles from container labels, locally and on every other host, through a read-only `docker-socket-proxy` stack bound to that host's Tailscale address.
 
@@ -116,11 +116,12 @@ Every phase ends with `just check`, then the owner's `just preview` on each host
 | 0 | **Baseline.** Freeze data paths until the end. The restic password is already in the owner's normal Bitwarden vault. | (Claude) a test restore into a scratch folder with today's setup, then delete it; save each host's snapshot list and backup path lists to `scratch/` | nothing |
 | 1 | **Config split and sync.** Create `config/`, move the owner's files, add `secrets.py`, move defaults into roles. | Preview shows **no changes** on either host: the proof the move was lossless | owner files from git, the `defaults*` files, `check_vars.py`, `precedence.sh` |
 | 2 | **Backups, before any stack moves.** resticprofile runs beside the old jobs, against a scratch repository, at another hour, under the same flock, calling today's dump script. Work through the checklist below. | Restore from the scratch repository. At cutover, one deploy points the profile at the real repositories and disables the old cron; first forget with `--dry-run`; restore from the first real snapshot. | after one clean week: the old backup templates and cron lists |
-| 3 | **Stack engine and pilot.** `roles/stacks`, `_template`, `docs/extending.md`; Dozzle, ntfy and Homebridge; trial the wildcard tunnel on ntfy. | **Add Beszel alone, from the recipe.** Stop and judge readability. | three roles and their registry entries |
+| 3 | **Stack engine and pilot.** `roles/stacks`, `_template`, `docs/extending.md`; Dozzle, ntfy and Homebridge; trial the wildcard tunnel on ntfy. | Preview and deploy (Claude) | three roles and their registry entries |
 | 4 | **Remaining stacks,** each keeping its compose project name and folder so containers and volumes carry over. Order: Scrutiny, Homepage, Dockge, Crafty, Copyparty, Gitea, Garage, the unlock page, Tinyauth, Caddy, cloudflared, Immich last. Each database stack's `dump.sh` moves with it. | Preview each; `garage layout show` before Garage; a dump and backup run after each database stack (Claude) | each role, template and docs section as it moves |
 | 5 | **Remove the framework.** Add `remove.yml`, `tests/stacks.yml`, `just backups`, the stale-status timer. | Break a scratch run: a failure alert and a stale alert both arrive | the registry, `derived.yml`, `versions.yml`, the plugin system, `compose_service`, `git_clone`, teardown, `render.yml`, `backup_status` |
 | 6 | **Host layer.** Merge `base`; `argument_specs`; Tailscale exit-node setting (sysctl plus `tailscale set`); the no-drive test pass. | Preview shows only the intended changes | `common`, `network` |
-| 7 | **Docs and close.** The eight docs, rewritten AGENTS.md, the CI example. | A final test restore, then merge | the old docs, this plan |
+| 7 | **Docs and close.** The eight docs, rewritten AGENTS.md, the CI example. | A final test restore (Claude) | the old docs |
+| 8 | **The owner's test.** Everything above is done and deployed. | **The owner adds Beszel alone, from `docs/extending.md`, without an AI.** Then they judge readability, and the branch merges. | this plan |
 
 ## Backup acceptance checklist (phase 2)
 
