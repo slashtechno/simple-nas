@@ -100,4 +100,4 @@ cloudflared_ingress:
 # scrutiny: drive health, https://scrutiny.pinas.example.com
 # homepage: the start page, with a tile for every labelled container on every host, https://pinas.example.com
 # crafty: Minecraft servers; needs RAM headroom (stacks/crafty/compose.yml), https://crafty.pinas.example.com
-stacks: [backups, homebridge, dozzle, scrutiny, homepage, crafty]
+stacks: [backups, homebridge, dozzle, scrutiny, crafty, homepage]   # homepage last: it reads the others' labels

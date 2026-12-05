@@ -33,6 +33,7 @@ usb_automount_writable: false
 
 # The stacks this host runs, by folder name: a shipped one in ansible/stacks/, or one of your own in stacks_owner_dir.
 # Example: [caddy, tinyauth, ntfy, dozzle]. A name you take out stays running until `just remove <host> <name>`.
+# They deploy in this order: list homepage last, since it reads the tiles from the others' labels.
 stacks: []
 
 # Where your own stacks, and your compose.override.yml for a shipped stack, live (docs/extending.md).
