@@ -1,6 +1,6 @@
 ---
 # --- DNS: one proxied CNAME per hostname, pointing at <tunnel id>.cfargotunnel.com ---
-# Every record this role writes carries a comment (cloudflared_dns_comment) that says it is
+# Every record this stack writes carries a comment (cloudflared_dns_comment) that says it is
 # managed here. The plan below is worked out from read-only calls, so --check shows it in full.
 # The zone of each hostname is in cloudflared_hostnames (check.yml).
 #

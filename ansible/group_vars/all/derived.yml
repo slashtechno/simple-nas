@@ -122,6 +122,8 @@ immich_api_settings_set: >-
 tinyauth_enabled: "{{ 'tinyauth' in stacks }}"
 # Whether this host runs Caddy: the caddy stack is in `stacks`.
 caddy_enabled: "{{ 'caddy' in stacks }}"
+# Whether this host runs a Cloudflare Tunnel: the cloudflared stack is in `stacks`.
+cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
 
 # Whether tinyauth_environment sets an OAuth login (GitHub, Google, ...). Then the email whitelists are made from
 # vault_tinyauth_users and service_users (docs/auth-reference.md#sign-in-with-github-google-or-another-openid-connect-provider).

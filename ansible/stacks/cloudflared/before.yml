@@ -3,7 +3,7 @@
 # a token. A deploy makes Cloudflare match cloudflared_ingress: it creates the tunnel if it does not
 # exist, sets the rules, and creates, corrects and deletes DNS records so they match (plan shown first).
 # Cloudflare's API: https://developers.cloudflare.com/api/
-#   check.yml   the settings, and each hostname's zone
+#   check.yml   the settings, and each hostname's zone (files in this folder)
 #   tunnel.yml  find or create the tunnel
 #   rules.yml   the tunnel's hostname rules
 #   dns.yml     the DNS records
@@ -21,6 +21,12 @@
     ansible.builtin.uri:
       headers:
         Authorization: "Bearer {{ cloudflare_api_token }}"
+  vars:
+    # Every DNS record this stack writes carries this comment; a later deploy treats a record with it as its own.
+    # Changing it orphans the records: the next deploy refuses to touch them.
+    cloudflared_dns_comment: "managed by simple-nas, tunnel {{ cloudflared_tunnel_name }}"
+    # A tunnel's DNS records are CNAMEs to <tunnel id> followed by this.
+    cloudflared_tunnel_suffix: .cfargotunnel.com
   block:
     - name: Find or create the tunnel
       ansible.builtin.import_tasks: tunnel.yml
@@ -34,15 +40,6 @@
 
         - name: Set the DNS records
           ansible.builtin.import_tasks: dns.yml
-
-# --- On the server ---
-- name: Create the cloudflared directory
-  ansible.builtin.file:
-    path: "{{ services_dir }}/cloudflared"
-    state: directory
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0755"
 
 # The token is how the container proves it is this tunnel. It is fetched on every deploy, so it
 # can always be rewritten, and it can be revoked in Cloudflare without touching the API token.
@@ -69,11 +66,4 @@
     mode: "0400"
   no_log: true
   when: cloudflared_tunnel_id | length > 0
-  notify: Restart cloudflared
-
-- name: Deploy cloudflared
-  ansible.builtin.import_role:
-    name: compose_service
-  vars:
-    compose_service_name: cloudflared
-  when: cloudflared_tunnel_id | length > 0   # empty only in --check, before the tunnel exists
+  register: cloudflared_token_written   # setup.yml restarts the container when it changed

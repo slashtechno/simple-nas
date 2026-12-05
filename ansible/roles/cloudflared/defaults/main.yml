@@ -1,4 +1,0 @@
----
-# One tunnel per host, found by name on each deploy. A host that already has a tunnel under another name
-# sets cloudflared_tunnel_name in host_vars/<host>/vars.yml so that tunnel is kept.
-cloudflared_tunnel_name: "{{ inventory_hostname }}-tunnel"

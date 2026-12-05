@@ -8,9 +8,6 @@ restic_image: restic/restic:0.19.1
 # The base image of the backup-status dashboard and the unlock page (both built on the host)
 python_image: python:3.14.9-slim
 
-# Cloudflare Tunnel: https://github.com/cloudflare/cloudflared/releases (needs 2025.4.0+ for --token-file)
-cloudflared_image: cloudflare/cloudflared:2026.10.3
-
 # Zellij terminal multiplexer: https://github.com/zellij-org/zellij/releases
 # Static (musl) builds. The sha256 is of the .tar.gz, as GitHub shows it on the release page.
 zellij_version: v0.45.1

@@ -177,12 +177,6 @@
     - name: Apply the base roles' handlers
       ansible.builtin.meta: flush_handlers
 
-    - name: Deploy cloudflared
-      ansible.builtin.import_role:
-        name: cloudflared
-      tags: [cloudflared]
-      when: cloudflared_enabled | bool
-
     # The plugins (docs/writing-a-plugin.md), after everything they may rely on and before the backup, which checks their dump scripts.
     # include_role, not import_role (AGENTS.md exception): import_role cannot loop. The loop carries `always` so --tags reaches it, and
     # `apply` tags the plugin's own tasks: --tags <key> deploys one plugin, --tags plugins all of them, --skip-tags plugins none.

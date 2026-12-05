@@ -1,5 +1,5 @@
 ---
-# Cloudflare account and tunnel (roles/cloudflared and stacks/caddy; teardown does not read them).
+# Cloudflare account and tunnel (stacks/cloudflared and stacks/caddy; teardown does not read them).
 # Same rules as defaults.yml: tracked defaults for every host; override in vars.yml, never edit here.
 
 # API token, from the vault. It needs Zone:DNS:Edit on every zone below; the tunnel also needs Account:Cloudflare Tunnel:Edit.
@@ -21,3 +21,6 @@ cloudflare_api_url: https://api.cloudflare.com/client/v4
 
 # Public hostnames this host's tunnel serves, as {hostname, service} entries; a host that runs the tunnel lists its own (docs/services.md#cloudflare-add-a-public-hostname).
 cloudflared_ingress: []
+# One tunnel per host, found by name on each deploy. A host that already has a tunnel under another name
+# sets cloudflared_tunnel_name in host_vars/<host>/vars.yml so that tunnel is kept.
+cloudflared_tunnel_name: "{{ inventory_hostname }}-tunnel"

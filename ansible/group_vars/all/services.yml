@@ -4,6 +4,4 @@
 # Every field is explained in docs/plugin-reference.md. To add a service here, add an entry; README's "Add a new service" lists the
 # other steps. Per-host tuning stays in plain settings (<key>_port, <key>_subdomain, the data directories in defaults-data-dirs.yml):
 # a list is replaced whole by a host, so keep values out of it.
-core_services:
-  # The tunnel itself lives at Cloudflare and is found by name on the next deploy.
-  - {name: Cloudflare Tunnel, key: cloudflared, compose: cloudflared}
+core_services: []

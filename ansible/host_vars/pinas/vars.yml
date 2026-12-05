@@ -10,7 +10,6 @@ copyparty_folders:
   collab: {access: "{{ vault_copyparty_collab_access }}"}   # who may use /collab is in the vault, with the user names
   services/pics/photos: {dir: "{{ primary_appdata_dir }}/pics/photos", access: {pics: rwm}}
   services/pics/trash: {dir: "{{ primary_appdata_dir }}/pics/trash", access: {pics: rwmd}}
-cloudflared_enabled: true
 # No second copy of any video: Immich is a mirror and photo dump here, and the copies were 38 GB of HDR phone video.
 immich_transcode_policy: disabled
 # A backlog of smart search or face detection can otherwise take all the RAM (docs/memory.md#memory-limits).
@@ -101,4 +100,4 @@ cloudflared_ingress:
 # crafty: Minecraft servers; needs RAM headroom (stacks/crafty/compose.yml), https://crafty.pinas.example.com
 # caddy first: the others reach Tinyauth by its login-page alias. tinyauth next: gitea, immich and pics sign in
 # through it. homepage last: it reads the others' labels.
-stacks: [caddy, tinyauth, gitea, immich, backups, homebridge, dozzle, scrutiny, crafty, copyparty, pics, pdfquote, garage, homepage]
+stacks: [caddy, cloudflared, tinyauth, gitea, immich, backups, homebridge, dozzle, scrutiny, crafty, copyparty, pics, pdfquote, garage, homepage]
