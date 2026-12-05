@@ -1,6 +1,10 @@
 # Plan: refactor the whole repo
 
-**Status: active plan, not started. Work happens on the branch `refactor`. This file is deleted when the branch merges.**
+**Status: active plan, in progress (phase 0). Work happens on the branch `refactor`, checked out in the worktree `../simple-nas-refactor`. This file is deleted when the branch merges.**
+
+**Order of work:** 0, 2, 3, 4, 5, then 1 and 6 together, then 7 and 8. The config split waits until the stacks have taken the per-service defaults (ports, names, versions) out of `group_vars/all`, so only host-layer defaults move into roles.
+
+**`main` is for rollback only.** After the first deploy from `refactor`, a deploy from `main` undoes it: the old cron jobs return, or an old compose file lands in a converted stack's folder. A hotfix is made on `refactor` and cherry-picked to `main`. At merge, `cmp` the vault files in both checkouts.
 
 For this refactor the owner lets Claude run host commands, previews and deploys, on three conditions: never destroy real user data, clean up scratch copies, and never print secrets. The one step the owner keeps is the Beszel test, which comes last.
 
