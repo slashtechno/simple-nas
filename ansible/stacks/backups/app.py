@@ -12,6 +12,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
 STATUS_FILE = "/logs/status.json"
+# The Tinyauth users who may use the page; Caddy's Tinyauth forwarder names the signed-in user in Remote-User.
+ALLOWED_USERS = {name.strip() for name in os.environ.get("ALLOWED_USERS", "").split(",") if name.strip()}
 SNAPSHOT_ID = re.compile(r"^[0-9a-f]{8,64}$")
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Backups</title><link rel="stylesheet" href="/pico.min.css"></head><body><main class="container">
@@ -122,6 +124,8 @@ PAGES = {"/": status_page, "/ls": ls_page, "/diff": diff_page, "/find": find_pag
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.headers.get("Remote-User") not in ALLOWED_USERS:
+            return self.send(403, "text/plain", b"Not a user of the backup viewer (backup_viewer_users).")
         url = urlparse(self.path)
         query = {key: values[0] for key, values in parse_qs(url.query).items()}
         try:

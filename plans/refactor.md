@@ -146,4 +146,5 @@ Every item is shown in the scratch repository before cutover. An item resticprof
 
 - **Phase 1:** a value read across hosts (`hostvars`) disappears once defaults move into roles. Homepage's tiles for other hosts are the known reader; they move to labels read through the socket proxy (phase 4).
 - **Phase 4:** renaming a compose project recreates its volumes. Keep every name.
+- **Phase 4 (Caddy):** apps that trust Tinyauth's `Remote-User` header (Dozzle, the backup viewer) are reachable by any container on the shared network, which could forge it. Give each such app a network shared only with Caddy.
 - **Phase 3:** the wildcard tunnel makes "public" one label away. Prove the guard that keeps admin UIs private before relying on it.

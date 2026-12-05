@@ -22,6 +22,7 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
+  register: stack_folder
 
 # Every file but the ones this role reads itself; folders are kept (a Dockerfile's context, an app's config folder).
 - name: Copy the {{ stack }} files
@@ -79,6 +80,8 @@
     pull: "{{ docker_pull_policy }}"
     recreate: "{{ docker_recreate }}"
     build: "{{ 'always' if 'build:' in lookup('ansible.builtin.file', stack_src ~ '/compose.yml') else 'never' }}"
+  # A preview of a new stack has no folder on the host to start from.
+  when: not (ansible_check_mode and stack_folder is changed)
 
 - name: Configure {{ stack }}
   ansible.builtin.include_tasks: "{{ stack_src }}/setup.yml"

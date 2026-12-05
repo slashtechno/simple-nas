@@ -35,6 +35,9 @@ restic_local_keep: {daily: 7, weekly: 4, monthly: 1}
 restic_cloud_keep: {weekly: 12, monthly: 6}
 # resticprofile's record of each backup job's last run: the viewer and the stale-backup check read it.
 backup_status_file: "{{ backup_logs_dir }}/status.json"
+# The Tinyauth users the backup viewer (stack `backups`) lets in; it can download any backed-up file.
+# Default: the first user in vault_tinyauth_users.
+backup_viewer_users: "{{ vault_tinyauth_users[:1] | map(attribute='name') | list }}"
 
 # rclone's default Google Drive client is shared by all rclone users, so a burst of small uploads can
 # fail with 403 RATE_LIMIT_EXCEEDED. This throttle avoids that; no custom OAuth client (docs/backups.md).

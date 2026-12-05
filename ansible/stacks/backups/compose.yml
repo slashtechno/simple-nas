@@ -20,6 +20,7 @@ services:
       RESTIC_REPOSITORY: /repo
       RESTIC_PASSWORD_FILE: /password
       RESTIC_CACHE_DIR: /cache
+      ALLOWED_USERS: ${ALLOWED_USERS:?}
     labels:
       caddy: ${CADDY_HOST:?}
       caddy.import: tinyauth_forwarder
