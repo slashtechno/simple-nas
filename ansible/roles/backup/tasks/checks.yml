@@ -69,8 +69,7 @@
     quiet: true
   when: backup_local_enabled | bool
 
-# The cron jobs in local.yml and cloud.yml send a failed run through alert.sh, which the base role installs. A deploy
-# of the backup role alone (the documented habit after a teardown) would otherwise leave jobs whose alerts go nowhere.
+# A failed backup job alerts through alert.sh, which the base role installs; without it the alerts would go nowhere.
 - name: Look for the alert script the cron jobs call
   ansible.builtin.stat:
     path: "{{ scripts_dir }}/alert.sh"

@@ -1,8 +1,9 @@
-# Raspberry Pi tweaks (pi_enabled). auto, the default, runs them on a Pi and skips any other host; false never gets here.
+# Raspberry Pi tweaks (pi_enabled). auto, the default, applies them on a Pi; false takes them out again (remove.yml). A host that
+# is not a Pi is left alone either way.
 # Add a new Pi-only tweak as a task in the block below.
 - name: Check pi_enabled is auto or false
   ansible.builtin.assert:
-    that: pi_enabled | string | lower == 'auto'
+    that: pi_enabled | string | lower in ['auto', 'false']
     fail_msg: "pi_enabled is {{ pi_enabled }}; use auto, or false to skip the Pi tweaks (docs/memory.md)."
     quiet: true
 
@@ -24,7 +25,7 @@
     pi_is_raspberry: "{{ pi_model_stat.stat.exists and 'Raspberry Pi' in (pi_model.content | b64decode) }}"
 
 - name: Tune a Raspberry Pi
-  when: pi_is_raspberry
+  when: pi_is_raspberry and pi_enabled | string | lower == 'auto'
   block:
     - name: Look for the firmware command line file
       ansible.builtin.stat:
@@ -64,3 +65,7 @@
           ansible.builtin.copy:
             content: "{{ (pi_words + pi_missing) | join(' ') }}\n"
             dest: "{{ pi_cmdline_file }}"
+
+- name: Take the tweaks out again when pi_enabled is false
+  ansible.builtin.import_tasks: remove.yml
+  when: pi_is_raspberry and pi_enabled | string | lower == 'false'

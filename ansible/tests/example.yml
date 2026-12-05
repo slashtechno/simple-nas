@@ -1,0 +1,30 @@
+---
+# The example config as a new owner copies it (`cp -r config.example config`): renders each stack its example host lists,
+# from the role defaults and config.example's values only, and asks Compose to check the result. `just _test` runs it with
+# config.example/inventory.yml as the inventory, so config.example's group_vars and host_vars load the way config/'s do.
+# Needs the docker CLI with Compose; no daemon.
+- name: Render the example host's stacks
+  hosts: servers
+  become: false
+  gather_facts: false
+  vars:
+    ansible_connection: local
+    stacks_shipped_dir: "{{ playbook_dir | dirname }}/stacks"
+  tasks:
+    # The deploy's own loading: each role's defaults and vars, below the inventory's values. when: false runs no task.
+    - {name: Load the storage settings, ansible.builtin.import_role: {name: storage}, when: false}
+    - {name: Load the base settings, ansible.builtin.import_role: {name: base}, when: false}
+    - {name: Load the encryption settings, ansible.builtin.import_role: {name: encryption}, when: false}
+    - {name: Load the backup settings, ansible.builtin.import_role: {name: backup}, when: false}
+    - {name: Load the stack settings, ansible.builtin.import_role: {name: stacks}, when: false}
+
+    - name: The example host runs stacks
+      ansible.builtin.assert:
+        that: stacks | length > 0
+        quiet: true
+
+    - name: Render and check each stack
+      ansible.builtin.include_tasks: example_stack.yml
+      loop: "{{ stacks }}"
+      loop_control:
+        loop_var: stack

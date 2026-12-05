@@ -30,7 +30,7 @@ documented = set()
 for path in VAULT_EXAMPLES:
     documented |= set(re.findall(r"^(vault_[a-z0-9_]+):", path.read_text(), re.M))
 sources = [p for p in list(ANSIBLE.glob("roles/**/*")) + list(ANSIBLE.glob("stacks/**/*")) if p.is_file()]
-sources += [ANSIBLE / "site.yml", ANSIBLE / "teardown.yml"]
+sources += [ANSIBLE / "site.yml", ANSIBLE / "remove.yml"]
 for path in sources:
     try:
         text = path.read_text()

@@ -1,6 +1,6 @@
 ---
 # Removes the unlock page's socket and request script (unlock_page.yml): run by the role when the page is not in `stacks` or
-# no folder is encrypted, and by teardown.yml.
+# no folder is encrypted.
 - name: Stop listening on the unlock page's socket
   ansible.builtin.systemd:
     name: unlock-page.socket

@@ -1,5 +1,5 @@
 ---
-# Files this role writes outside our directories; teardown.yml removes them.
+# Files this role writes outside our directories.
 journald_dropin: /etc/systemd/journald.conf.d/50-journal-storage.conf
 
 cloud_init_network_dropin: /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg

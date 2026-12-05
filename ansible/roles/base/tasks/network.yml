@@ -151,8 +151,7 @@
         mode: "0644"
       notify: Restart direct-link dnsmasq
 
-# Symmetric revert: flipping direct_link_enabled back to false and redeploying
-# undoes the block above, without needing the full destructive teardown.yml.
+# direct_link_enabled false undoes the block above.
 - name: Tear down direct Ethernet link
   ansible.builtin.import_tasks: remove_direct_link.yml
   when: not (direct_link_enabled | bool)

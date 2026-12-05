@@ -1,5 +1,5 @@
 ---
-# Removes what the backup role installs (teardown.yml). The repositories, the dumps, the logs and the password file stay.
+# Removes what the backup role installs, when both backups are off. The repositories, the dumps, the logs and the password file stay.
 # The dump scripts in dump.d belong to the stacks: the stacks role removes each with its stack.
 - name: Stop the backup timers
   ansible.builtin.systemd_service:
@@ -14,10 +14,7 @@
     path: /etc/systemd/system/{{ item }}
     state: absent
   loop: "{{ backup_all_job_names | product(['service', 'timer']) | map('join', '.') | list + ['backup-alert@.service'] }}"
-
-- name: Reload systemd
-  ansible.builtin.systemd_service:
-    daemon_reload: true
+  notify: Reload systemd
 
 - name: Remove the backup scripts, profiles and the copy of restic
   ansible.builtin.file:

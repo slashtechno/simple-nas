@@ -3,5 +3,5 @@
 # false: off (docs/memory.md#memory-limits).
 pi_enabled: auto
 
-# The Raspberry Pi firmware's kernel command line: one line of arguments (the pi role edits it, teardown.yml reverts it).
+# The Raspberry Pi firmware's kernel command line: one line of arguments (the pi role edits it, and reverts it with pi_enabled: false).
 pi_cmdline_file: /boot/firmware/cmdline.txt

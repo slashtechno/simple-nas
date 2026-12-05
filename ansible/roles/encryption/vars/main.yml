@@ -17,5 +17,5 @@ encrypted_pairs: >-
   {{ pairs }}
 
 # The cron job the encryption role creates, which alerts after boot while a folder is locked (docs/encryption.md#alert-while-locked).
-# remove.yml, which teardown.yml also runs, removes it.
+# remove.yml removes it.
 encryption_alert_cron_job: unlock-alert-boot

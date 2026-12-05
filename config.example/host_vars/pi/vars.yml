@@ -4,6 +4,9 @@
 # The stacks this host runs, in order (ansible/stacks/ holds the shipped ones; your own go in config/stacks/).
 # Caddy first, homepage last. Taking one out does not stop it: `just remove <host> <stack>` does.
 stacks: [caddy, tinyauth, ntfy, dozzle, homepage]
+# The domain Caddy serves this host's stacks under (dozzle.pi.example.com, ...): a domain or subdomain of one in
+# cloudflare_zones, which gets DNS records pointing at this host and Let's Encrypt certificates (docs/caddy-reference.md).
+caddy_private_domains: [pi.example.com]
 
 # Direct Ethernet link, a cable from the Pi to a laptop (its address and port settings are in roles/base/defaults/main.yml).
 # direct_link_enabled: true
@@ -22,8 +25,10 @@ stacks: [caddy, tinyauth, ntfy, dozzle, homepage]
 # list out; its default is [] (roles/storage/defaults/main.yml).
 # The roles (fast, primary, backup), what an unclaimed one does, UUIDs and the one-, two- and three-drive examples:
 # docs/storage.md.
-# drives:
-#   - { uuid: "...", mount: /mnt/data, roles: [fast, primary] }
+# This example keeps everything in a folder on the root drive (an entry without uuid is only a folder). For a real drive,
+# give its uuid and mount point instead: - { uuid: "...", mount: /mnt/data, roles: [fast, primary] }
+drives:
+  - { mount: /srv/nas, roles: [fast, primary] }
 
 # --- Encryption ---
 # Folders stored encrypted with gocryptfs; unlock by hand after each boot (docs/encryption.md).

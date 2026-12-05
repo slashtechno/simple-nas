@@ -87,6 +87,10 @@
   ansible.builtin.import_tasks: terminal.yml
   when: terminal_tools_enabled | bool
 
+- name: Remove the terminal tools when they are off
+  ansible.builtin.import_tasks: terminal_remove.yml
+  when: not terminal_tools_enabled | bool
+
 - name: Set where Docker keeps its data
   ansible.builtin.import_tasks: docker_data_root.yml
 

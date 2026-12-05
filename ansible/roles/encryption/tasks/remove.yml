@@ -1,7 +1,6 @@
 ---
-# Removes what the encryption role installs. Used by the role (no encrypted folders) and by teardown.yml.
-# The scripts you added to the hooks directory are never touched; the directory goes only when it is empty, so
-# teardown.yml can then remove the scripts directory above it.
+# Removes what the encryption role installs, when no folder is encrypted. The scripts you added to the hooks directory are
+# never touched; the directory goes only when it is empty.
 # Data in encrypted folders is not touched either.
 - name: Remove the encryption scripts
   ansible.builtin.file:

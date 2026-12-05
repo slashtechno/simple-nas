@@ -27,7 +27,7 @@ _lint:
 
 # The playbooks parse
 _syntax:
-    ansible-playbook --syntax-check site.yml teardown.yml remove.yml
+    ansible-playbook --syntax-check site.yml remove.yml
 
 # Render every template with the example vars, then shellcheck the rendered scripts
 _test:
@@ -42,6 +42,7 @@ _test:
     python3 -I tests/test_alert_sh.py "$out/sso-off/own-alert.sh" "$out/sso-off/own-alert-off.sh"
     ansible-playbook -i tests/inventory.yml tests/layouts.yml -e "out_dir=$out"
     ansible-playbook -i tests/inventory.yml tests/encryption.yml
+    ansible-playbook -i ../config.example/inventory.yml tests/example.yml -e "out_dir=$out"
     find "$out" -name '*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
     echo "Rendered templates are in $out"
 
@@ -66,7 +67,7 @@ deploy tags='' *flags: (_tags tags)
     python3 tools/secrets.py push
     ansible-playbook site.yml --vault-password-file .vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} {{ flags }}
 
-# Stops a deploy, preview or teardown whose tag matches no role: ansible runs nothing for an unknown tag and exits 0.
+# Stops a deploy or preview whose tag matches no role: ansible runs nothing for an unknown tag and exits 0.
 _tags tags playbook='site.yml':
     #!/usr/bin/env bash
     set -euo pipefail
@@ -82,14 +83,6 @@ _tags tags playbook='site.yml':
 # Stop one stack and delete its folder; its data stays (remove.yml). Take it out of the host's `stacks` first: `just remove pinas garage`
 remove host stack *flags:
     ansible-playbook remove.yml -e host={{ host }} -e stack={{ stack }} --vault-password-file .vault-pass {{ flags }}
-
-# Remove what the host roles installed, after every stack is removed (teardown.yml): `just teardown pi4`, or one part: `just teardown pi4 --tags backup`
-teardown host *flags:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    tags=$(echo " {{ flags }} " | { grep -oE -- ' (--tags|-t)[= ][^ ]+' || true; } | sed -E 's/^ (--tags|-t)[= ]//' | paste -sd, -)
-    just _tags "$tags" teardown.yml
-    ansible-playbook teardown.yml --limit {{ host }} --vault-password-file .vault-pass {{ flags }}
 
 # apt upgrade on every server, or one: `just os-upgrade pinas`. Reboot afterwards if the kernel or firmware changed.
 os-upgrade limit='servers' *flags:

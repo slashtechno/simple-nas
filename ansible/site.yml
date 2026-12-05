@@ -2,9 +2,9 @@
 # Full deployment playbook.
 # Run with: just deploy, or ansible-playbook site.yml.
 #
-# One play over every server. The base role runs everywhere, and so do storage and Tailscale unless their switches
-# (storage_enabled, tailscale_enabled; default true) are off; the other host roles run where `<name>_enabled` is true, which
-# config/host_vars/<host>/vars.yml sets (default: false, in the role's defaults/main.yml). Last, each stack in the host's `stacks`.
+# One play over every server. Each host role runs on every host and does what its switch says: on installs its part, off
+# removes the files it wrote (never data, drives or packages). The switches are `<name>_enabled` settings in each role's
+# defaults/main.yml; set them per host in config/host_vars/<host>/vars.yml. Last, each stack in the host's `stacks`.
 # To deploy one host only:     --limit pi4
 # To deploy one stack only:    --tags immich
 # To stop running a stack:     take it out of `stacks`, then `just remove <host> <stack>`.
@@ -55,19 +55,16 @@
       ansible.builtin.import_role:
         name: pi
       tags: [pi]
-      when: pi_enabled | string | lower != 'false'
 
-    - name: Set up zram swap
+    - name: Set up or remove zram swap
       ansible.builtin.import_role:
         name: zram
       tags: [zram]
-      when: zram_enabled | bool
 
     - name: Install Tailscale
       ansible.builtin.import_role:
         name: tailscale
       tags: [tailscale]
-      when: tailscale_enabled | bool
 
     - name: Set up encryption
       ansible.builtin.import_role:
@@ -80,14 +77,13 @@
       tags: [connectivity_watchdog]
 
     # Docker restarts here, before any service container exists.
-    - name: Apply the base roles' handlers
+    - name: Apply the host roles' handlers
       ansible.builtin.meta: flush_handlers
 
-    - name: Deploy backup
+    - name: Deploy or remove the backups
       ansible.builtin.import_role:
         name: backup
       tags: [backup]
-      when: backup_local_enabled | bool or backup_cloud_enabled | bool
 
     # Last: a stack may rely on any part above (Caddy's snippets, the backup's password file).
     - name: Deploy the stacks

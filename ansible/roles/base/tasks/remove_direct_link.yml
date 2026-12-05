@@ -1,5 +1,5 @@
 ---
-# Undoes the direct Ethernet link. Used by the base role (direct_link_enabled false) and by teardown.yml.
+# Undoes the direct Ethernet link. Used by the base role when direct_link_enabled is false.
 # Runs only where the link was set up (its dnsmasq file exists): a host that never had the link, including
 # one that copied the example's "false", keeps its own port profile untouched.
 # The link is a netplan file on Ubuntu Server and an nmcli profile where NetworkManager runs.
