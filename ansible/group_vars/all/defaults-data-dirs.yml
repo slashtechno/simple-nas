@@ -70,3 +70,6 @@ ntfy_data_dir: "{{ fast_appdata_dir }}/ntfy"
 
 # Homebridge's configuration and pairings.
 homebridge_data_dir: "{{ fast_appdata_dir }}/homebridge"
+
+# Crafty's servers, worlds and configuration.
+crafty_data_dir: "{{ primary_appdata_dir }}/crafty"

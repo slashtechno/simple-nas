@@ -1,0 +1,40 @@
+# Crafty Controller: Minecraft servers. One container runs every server, so they share its memory cap, data folder and
+# published ports. The panel (HTTPS, self-signed) has its own login: the first admin password is in
+# <DATA_DIR>/config/default-creds.txt (change it in the panel, then delete the file). Behind Tinyauth it is the second
+# login. Players join over the LAN, Tailscale or a router port-forward of a game port; never forward the panel port.
+# Each server needs a port in MC_PORTS. For Bedrock servers, publish "19132:19132/udp" in a compose.override.yml.
+services:
+  crafty:
+    image: registry.gitlab.com/crafty-controller/crafty-4:4.11.0
+    container_name: crafty
+    restart: unless-stopped
+    # All servers together; leave room for the other services (docs/memory.md#memory-limits).
+    mem_limit: ${MEMORY_LIMIT:-3g}
+    environment:
+      TZ: ${TZ:-UTC}
+    ports:
+      - "${PANEL_PORT:-28443}:8443"
+      # A range is one docker-proxy process per port, so keep it small.
+      - "${MC_PORTS:-25565-25575}:${MC_PORTS:-25565-25575}"
+    volumes:
+      - ${DATA_DIR:?}/servers:/crafty/servers
+      - ${DATA_DIR:?}/backups:/crafty/backups
+      - ${DATA_DIR:?}/logs:/crafty/logs
+      - ${DATA_DIR:?}/config:/crafty/app/config
+      - ${DATA_DIR:?}/import:/crafty/import
+    labels:
+      caddy: ${CADDY_HOST:?}
+      caddy.import: tinyauth_forwarder
+      caddy.reverse_proxy: https://crafty:8443
+      caddy.reverse_proxy.transport: http
+      caddy.reverse_proxy.transport.tls_insecure_skip_verify: ""
+      homepage.group: ${HOST:?}
+      homepage.name: Crafty
+      homepage.icon: crafty-controller
+      homepage.href: https://${CADDY_HOST}
+      homepage.description: Minecraft servers
+
+networks:
+  default:
+    name: ${DOCKER_NETWORK:-services}
+    external: true
