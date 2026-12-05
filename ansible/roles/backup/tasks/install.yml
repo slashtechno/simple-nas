@@ -94,4 +94,3 @@
 
 - name: Install resticprofile and its jobs
   ansible.builtin.import_tasks: resticprofile.yml
-
