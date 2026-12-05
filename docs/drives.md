@@ -6,7 +6,7 @@ You list a host's drives in `config/host_vars/<host>/vars.yml` (`drives`, defaul
 |---|---|
 | `mount` | The drive's mount point (required) |
 | `uuid` | The drive's UUID ([read it](#preparing-a-drive)). No `uuid`: a folder on the root drive ([below](#using-the-root-drive-for-fast-or-primary)) |
-| `fstype` | Filesystem, default `ext4` |
+| `fstype` | Filesystem, default `ext4`. `btrfs` is recommended for a drive with files you cannot replace ([why](#btrfs)) |
 | `reserved_percent` | Optional, ext2/3/4 only: the share kept for root ([why](#reserved-space)). Needs a `uuid` |
 | `options` | Mount options, default `defaults` |
 | `roles` | The roles the drive fills. None means only mounted |
@@ -115,9 +115,12 @@ For a drive new to the host, before it goes in `drives`. Run on the host.
 
    ```bash
    sudo wipefs -a /dev/sdX1                                       # erase the old filesystem's signature; skip if no partition
-   sudo parted -s /dev/sdX mklabel gpt mkpart data ext4 1MiB 100% # one partition over the whole drive
+   sudo parted -s /dev/sdX mklabel gpt mkpart data 1MiB 100%      # one partition over the whole drive
+   sudo mkfs.btrfs -L <label> /dev/sdX1                           # btrfs (fstype: btrfs); or, for ext4:
    sudo mkfs.ext4 -L <label> -m 0 /dev/sdX1                       # -m 0: no root reserve (see Reserved space)
    ```
+
+   Which one: [btrfs](#btrfs).
 
 5. **Read the UUID** with `sudo blkid /dev/sdX1` (`lsblk` can lag) and put it in the `drives` entry.
 
@@ -276,6 +279,120 @@ To go back, set `docker_data_root: ""` and repeat. Do not `rsync` layers: whiteo
 docker ps -a --filter volume=<name>   # prints nothing when no container uses it
 docker volume rm <name>
 ```
+
+</details>
+
+## Corruption
+
+What protects the data from a drive that goes bad, and what does not:
+
+| Layer | Catches | Misses |
+|---|---|---|
+| Daily disk-error check (every host) | errors the kernel found on a filesystem (root drive too), and disk read/write errors; alerts through `system_alert_to` | damage the kernel never read |
+| ext4 drives in `drives` turn read-only on damage | damage spreading through further writes | the damage already done |
+| [SMART](#drive-damage-and-wear) and the Scrutiny stack | a hard drive or SSD wearing out | USB flash sticks and SD cards, which have no SMART |
+| Encrypted folders ([encryption.md](./encryption.md)) | a changed block reads as an error, not as wrong data | a block of zeros, a file's size |
+| Backups: daily snapshots, and a weekly check reading 5% of the repository | a lost or damaged file, restored from an older snapshot | a file damaged longer ago than the oldest snapshot kept |
+
+**Silent rot** (a drive returning a file's content changed, with no error) is not seen by ext4 or the daily check. A
+[btrfs](#btrfs) drive finds it. Immich also re-hashes its original photos and videos each night and lists a mismatch
+under Administration → Maintenance. restic keeps the good copy of a file that rots unread, because it does not read a
+file whose size and times are unchanged.
+
+On a cheap or worn drive:
+
+- **Vet it first:** SMART and a read-only scan ([below](#drive-damage-and-wear)), and a long write test for a drive that
+  may be SMR. Never give it the `backup` role or the only copy of anything.
+- **Power is the usual cause** of a damaged filesystem on a bus-powered host: a drive that drops off USB mid-write. Use a
+  powered hub or dock for more than one drive.
+- **Keep free space:** a full drive makes apps fail mid-write (and flash wears faster when full). Keep a USB stick or SD
+  card for data that a backup or a rebuild can replace.
+
+## btrfs
+
+Recommended for a drive that holds files you cannot replace: the `primary` drive (photos, Copyparty files). Set
+`fstype: btrfs` on its `drives` entry after [formatting it](#preparing-a-drive), or [move an ext4 drive](#move-an-ext4-drive-to-btrfs).
+
+**What it adds over ext4.** ext4 checks its own structure (journal, directories) but stores no checksum of what is in
+a file, so a drive that returns wrong bytes without an error hands them to the app. btrfs stores a checksum of every
+4 KB block. A read that no longer matches fails with an error naming the file, instead of returning bad data. A
+**monthly scrub** reads every block, so a file nobody opens is checked too. btrfs keeps two copies of its own structure
+and repairs one from the other. It never overwrites in place, so a power cut leaves the old or the new version of a
+block, not half of each.
+
+**What it does not do:**
+
+- **It finds a bad file; it does not fix it.** One drive holds one copy of each file. [Restore that file](./troubleshooting.md#a-filesystem-reported-errors)
+  from the backup. btrfs tells you a file went bad; only the backup gets it back.
+- It does not stop a drive dying: SMART, power and backups still matter.
+
+**What the deploy sets up:** Debian's `btrfsmaintenance` scrubs every btrfs drive in `drives` on the 1st of each month
+(`systemctl list-timers btrfs-scrub`). The daily disk check alerts on what a scrub or a read found, from the kernel log
+and from btrfs's error counters (`sudo btrfs device stats <mount>`), which stay set until cleared.
+
+**Differences from ext4:**
+
+- **Free space:** `sudo btrfs filesystem usage <mount>`. `df` can show space a write cannot use. Keep 10 GB or more free.
+- **Never run `btrfs check --repair`**, the habit from ext4's `fsck -y`: btrfs's own docs say to use it only on a developer's advice.
+  A drive that will not mount: [troubleshooting](./troubleshooting.md#a-drive-will-not-mount).
+- Leave quotas off, and put no swapfile on it.
+
+**Keep ext4 for:**
+
+- **The `backup` drive.** restic checksums its own repository, and the weekly check reads it.
+- **A hard drive that holds `fast`.** Databases rewrite their files in place, and btrfs's copy-on-write scatters those
+  writes, which slows a hard drive. On an SSD this costs little, so an SSD with `fast` and `primary` can be btrfs.
+- **USB sticks, SD cards, and any drive that drops off USB.** A drive that loses writes when power fails can leave btrfs
+  unmountable, where ext4 usually mounts again, possibly with damage it cannot see. Fix the power first ([below](#drive-damage-and-wear)).
+- **Files that are not backed up.** btrfs would only tell you what you lost.
+
+<details>
+<summary>How the scrub runs</summary>
+
+`btrfsmaintenance` installs a timer per job; its config is `/etc/default/btrfsmaintenance`, where the deploy sets
+`BTRFS_SCRUB_MOUNTPOINTS` (Debian's default period is `monthly`, and its balance, trim and defrag jobs are off). The
+scrub reads only used space, at most of the drive's speed: a few hours per TB on a USB hard drive. Each bad block it
+finds is logged as `BTRFS warning ... checksum error ... (path: <file>)`. The job itself always ends as succeeded, which is
+why the daily check reads the log and the counters instead. Run one now: `sudo btrfs scrub start -B <mount>`, then
+`sudo btrfs scrub status <mount>`.
+
+</details>
+
+### Move an ext4 drive to btrfs
+
+Reformatting erases the drive, so its files have to sit somewhere else for a while. Either:
+
+- **On another drive** with room: copy them there, reformat, copy back. Use the steps of [Move one service's data](#move-one-services-data)
+  with the stacks stopped, or the full swap in [Adding, replacing or retiring a drive](#adding-replacing-or-retiring-a-drive)
+  when the files are moving to a new drive anyway.
+- **In the backup**, with no spare space: restore them after reformatting. Anything the backup leaves out (see
+  [what is backed up](./backups.md#what-is-backed-up-where)) is lost, so check that first.
+
+The restore path, on the host:
+
+```bash
+rp local.check --read-data-subset 100%   # read the whole repository (the later value wins over the profile's 5%); stop on any error
+rp local.backup                        # with the stacks stopped, so the newest snapshot holds everything
+sudo umount <mount>
+sudo mkfs.btrfs -f -L <label> /dev/sdX1           # -f: overwrite the ext4 filesystem
+sudo blkid /dev/sdX1                              # the new UUID, for the drives entry
+```
+
+Then set the new `uuid` and `fstype: btrfs` in `drives`, run `just deploy storage --limit <host>`, and restore:
+
+```bash
+rp local.restore latest --include <mount> --target /    # back to the original paths
+```
+
+Run `just deploy` to start the stacks. The next backup reads every file again (new filesystem), which takes longer once.
+
+<details>
+<summary>Why not convert in place</summary>
+
+`btrfs-convert` turns ext4 into btrfs without copying, but it needs free space it cannot predict, keeps the old
+filesystem as an image until you delete it, and its own docs say a new filesystem and a copy may be better. Recent
+versions fixed several conversion bugs that wrote wrong data or left a drive unmountable. A reformat and a copy or
+restore uses tools that are tested every day.
 
 </details>
 

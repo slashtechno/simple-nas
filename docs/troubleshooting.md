@@ -65,12 +65,54 @@ A deploy that breaks the only connection it runs over leaves the host reachable 
 
 4. Start the stacks again (`just deploy '' --limit <host>`). Files they wrote to the root drive meanwhile sit under the mount point: remove them after `sudo umount <mount>`.
 
+**A btrfs drive** that logs `parent transid verify failed` or will not mount lost writes it had confirmed, usually in a
+power cut. Do not run `btrfs check --repair`. Mount it read-only with `sudo mount -o ro,rescue=all /dev/disk/by-uuid/<uuid> /mnt/rescue`,
+copy off anything newer than the last backup, then reformat and restore ([move an ext4 drive to btrfs](./drives.md#move-an-ext4-drive-to-btrfs)
+has the restore steps).
+
 For worse damage, restore from a backup ([backups.md](./backups.md)). An exFAT drive has no journal: `fsck.exfat -n /dev/sdX1` (or `diskutil verifyVolume` on a Mac) only reads, `-y` repairs.
 
 <details>
 <summary>Why</summary>
 
 The repair discards a journal that fails its checksum, losing the writes since the last good mount. systemd gives up the automount after five failed mounts in 10 seconds, leaving a plain folder ([how a drive is mounted](./drives.md#how-a-drive-is-mounted)).
+
+</details>
+
+## A filesystem reported errors
+
+The alert "Disk errors on <host>" names a filesystem with recorded errors, or the kernel's disk errors since yesterday. A
+data drive that hit damage is also read-only: its apps fail to write. On the host:
+
+On an ext4 drive:
+
+1. Find the drive and read its health: `dmesg | grep -iE "I/O error|EXT4-fs"` names the device (`sda`), and
+   [SMART](./drives.md#drive-damage-and-wear) says whether the drive itself is failing.
+2. Stop the stacks that use it, unmount it, then check and repair as in [A drive will not mount](#a-drive-will-not-mount)
+   (step 2). The repair clears the error count, which stops the daily alert.
+3. Run a backup and look at what changed: a file the repair emptied or moved to `lost+found` shows as modified or removed
+   ([inspect a snapshot](./backups.md#inspecting-a-snapshot)). Restore those from an older snapshot.
+
+**A btrfs drive** stays writable. The alert names each damaged file (`path: <file>`, from the drive's top folder).
+Restore each one from the newest snapshot ([restore: files](./backups.md#restore-files)): restic keeps the good copy of a
+file that rotted unread. Then clear the error counters so the daily alert stops, and run a scrub to confirm:
+
+```bash
+sudo btrfs device stats -z <mount>    # -z: print and reset the counters
+sudo btrfs scrub start -B <mount>     # -B: wait for it; it ends with a summary
+```
+
+If restic's copy is damaged too (`rp local.restore` fails or the file differs), take it from an older snapshot.
+
+For the root drive, reboot: the boot-time check repairs a root filesystem marked with errors when the last field of its
+`/etc/fstab` line is 1, as it is on Raspberry Pi OS (`grep ' / ' /etc/fstab`).
+
+<details>
+<summary>Why</summary>
+
+The kernel counts each error it finds on an ext4 filesystem and stores the count on the drive until `e2fsck` clears it;
+the daily check (`disk-check.sh`, 07:30) reads those counts and the kernel log. Kernel I/O errors with no filesystem
+errors point at the drive, its cable or USB bridge, or power: check SMART's counter 199 and [power](./drives.md#drive-damage-and-wear).
 
 </details>
 

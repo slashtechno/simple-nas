@@ -1,6 +1,6 @@
 # Research: finding silent file corruption
 
-**Status: research note. Nothing here is built. It is not kept current (checked November 2026).**
+**Status: research note, not kept current (checked November and December 2026). Built from it: btrfs with a monthly scrub, and the daily disk check ([drives.md](../drives.md#btrfs)). The rest is not built.**
 
 A backup copies what is on the drive. This note asks how the owner learns that a file went bad without a read error, and which existing tools do that.
 
@@ -14,9 +14,46 @@ A backup copies what is on the drive. This note asks how the owner learns that a
 
 ## What the current setup already covers
 
+- **Immich verifies its originals.** Since v3.0, Immich re-hashes every uploaded original against the SHA-1 it stored at
+  upload (`integrity.service.ts`). The check runs an hour a night from 03:00, is on by default, and resumes where it stopped.
+  A mismatch, a read error or a missing file is listed under Administration → Maintenance and in the `integrity_report`
+  table ([docs](https://docs.immich.app/administration/system-integrity)). It sends no notification.
+  - Not covered: sidecars, thumbnails, transcodes, external libraries.
+  - Never use the report's delete button to fix a mismatch: it trashes the asset.
+  - On pinas (14,729 assets, December 2026), a full pass took 11 minutes, at 44 ms per asset.
 - **Restic.** It decides what to read from size, modification time, change time and inode ([restic docs](https://restic.readthedocs.io/en/stable/040_backup.html)). `backup --force` reads every file again. Then `restic diff` shows what changed ([forum thread](https://forum.restic.net/t/checking-local-files-integrity-agains-repo/3445/3)). A forced backup stores a corrupt file as the newest version.
 - **gocryptfs.** Each block has an authentication tag. A changed block fails to read with an I/O error ([security notes](https://nuetzlich.net/cgit/gocryptfs/tree/SECURITY.md?h=v0.5-rc1)). A block of all zeros and the file size are not protected.
 - **Restic through gocryptfs.** Restic reads the unlocked folder, so a damaged block should make a backup report an error. This was not tested.
+
+## How others handle it
+
+Home labs, archives and enterprise storage all follow one pattern:
+
+1. Record a checksum when the data comes in.
+2. Re-read every copy on a schedule and compare.
+3. Keep at least two independent copies, one elsewhere.
+4. Repair a bad copy from a good one.
+5. Record each check, and alert on a failure.
+6. Verify on every move, and test restores.
+
+- **Home lab.** ZFS and btrfs checksum every block and repair from redundancy during a scheduled scrub. TrueNAS scrubs
+  each pool every 35 days ([TrueNAS](https://www.truenas.com/docs/scale/scaletutorials/dataprotection/scrubtasksscale)), and
+  Debian's ZFS package scrubs monthly ([cron file](https://sources.debian.org/src/zfs-linux/2.3.2-2/debian/zfsutils-linux.cron.d)).
+  SnapRAID scrubs a share each week so every bit is checked within three months; it needs a parity disk
+  ([manual](https://www.snapraid.it/manual)). Unraid users add a per-file hash plugin, which only detects. The community order
+  is copies first, then scheduled verification, then repair tooling.
+- **Archives** call it fixity. The NDSA Levels of Digital Preservation put two then three copies first, then checksums at
+  ingest and on every move, then checks at fixed intervals with recorded outcomes, then repair
+  ([NDSA](https://ndsa.org/publications/levels-of-digital-preservation/)). Of the archives that check on a schedule, 46% do so
+  at least monthly, 21% quarterly and 29% yearly
+  ([survey](https://blogs.loc.gov/thesignal/2012/03/file-fixity-and-digital-preservation-storage-more-results-from-the-ndsa-storage-survey/)).
+  BagIt ([RFC 8493](https://www.rfc-editor.org/rfc/rfc8493.html)) is their checksum manifest for static collections.
+- **Enterprise.** T10 Protection Information checks every sector end to end; it needs enterprise SAS or NVMe drives
+  ([paper](https://oss.oracle.com/~mkp/docs/dix.pdf)). Arrays read every sector in the background ("patrol read"). Ceph
+  deep-scrubs weekly ([docs](https://docs.ceph.com/en/latest/rados/configuration/osd-config-ref/)), MinIO heals from erasure-coded
+  shards, and Veeam health-checks the latest restore point monthly
+  ([docs](https://helpcenter.veeam.com/docs/vbr/userguide/backup_health_check.html)). On top of all of these sits a scheduled
+  test restore. No public account was found of how Google Photos or iCloud check integrity.
 
 ## Options
 
