@@ -159,7 +159,7 @@ export RESTIC_PASSWORD_FILE=~/.restic-password
 export RESTIC_REPOSITORY=/mnt/backup/restic-repo   # local repo (restic_repo_path)
 ```
 
-For the cloud repository: `export RESTIC_REPOSITORY="<your restic_cloud_repository>"` and `export RCLONE_CONFIG="<rclone_config_dir>/rclone.conf"` (default `~/.config/rclone/rclone.conf`), and add `-o rclone.args="<restic_cloud_rclone_args>"` (default `serve restic --stdio --tpslimit=10`) to each restic command.
+For the cloud repository: `export RESTIC_REPOSITORY="<your restic_cloud_repository>"` and `export RCLONE_CONFIG="<rclone_config_dir>/rclone.conf"` (default `~/.config/rclone/rclone.conf`), and add `-o rclone.args="<restic_cloud_rclone_args>"` (default `serve restic --stdio --tpslimit=4`) to each restic command.
 
 ## Inspecting a snapshot
 

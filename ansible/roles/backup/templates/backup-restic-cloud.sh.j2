@@ -19,6 +19,9 @@ set -o pipefail
 
 # Throttles rclone's request rate to stay under Google Drive's quota (restic_cloud_rclone_args in group_vars).
 RESTIC_RCLONE_OPT=(-o "rclone.args={{ restic_cloud_rclone_args }}")
+# 64 MiB packs instead of restic's 16 MiB: a quarter of the upload requests, which are what Google Drive's
+# per-minute quota counts (the shared rclone client ran out on every weekly run in November 2026).
+export RESTIC_PACK_SIZE=64
 
 # The paths to back up: backup-paths.txt next to this script. Comment lines are skipped.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
