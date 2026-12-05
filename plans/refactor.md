@@ -1,6 +1,8 @@
 # Plan: refactor the whole repo
 
-**Status: active plan, in progress (phase 0). Work happens on the branch `refactor`, checked out in the worktree `../simple-nas-refactor`. This file is deleted when the branch merges.**
+**Status: active plan, in progress. Done and deployed on both hosts: phase 0, phase 2 (resticprofile, the backups viewer stack; the old templates are deleted, the scratch trial and real runs passed), phase 3 (roles/stacks, tests/stacks.yml; Dozzle, ntfy, Homebridge). Next: phase 4 from Scrutiny.**
+
+**Status details:** Work happens on the branch `refactor`, checked out in the worktree `../simple-nas-refactor`. This file is deleted when the branch merges.**
 
 **Order of work:** 0, 2, 3, 4, 5, then 1 and 6 together, then 7 and 8. The config split waits until the stacks have taken the per-service defaults (ports, names, versions) out of `group_vars/all`, so only host-layer defaults move into roles.
 
