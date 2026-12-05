@@ -25,6 +25,11 @@ services:
       caddy: ${CADDY_HOST:?}
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: backups:8080
+      homepage.group: ${HOST:?}
+      homepage.name: Backups
+      homepage.icon: restic
+      homepage.href: https://${CADDY_HOST}
+      homepage.description: Backup status
 
 volumes:
   cache:
