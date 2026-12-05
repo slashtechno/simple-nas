@@ -7,12 +7,12 @@ services:
     restart: unless-stopped
     command: serve
     ports:
-      - "${PORT:?}:80"   # the address the alerts of every host send to
+      - "${NTFY_PORT:?}:80"   # the address the alerts of every host send to
     volumes:
-      - ${DATA_DIR:?}:/var/lib/ntfy
+      - ${NTFY_DATA_DIR:?}:/var/lib/ntfy
     environment:
       TZ: ${TZ:-UTC}
-      NTFY_BASE_URL: ${BASE_URL:?}
+      NTFY_BASE_URL: ${NTFY_BASE_URL:?}
       NTFY_LISTEN_HTTP: ":80"
       # Behind Caddy: the visitor is the rightmost X-Forwarded-For address, which Caddy sets, so rate limits are per client.
       NTFY_BEHIND_PROXY: "true"
@@ -29,7 +29,7 @@ services:
       homepage.group: ${HOST:?}
       homepage.name: ntfy
       homepage.icon: ntfy
-      homepage.href: ${BASE_URL}
+      homepage.href: ${NTFY_BASE_URL}
       homepage.description: Alerts
 
 networks:

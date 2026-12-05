@@ -453,7 +453,7 @@
           # and only after the loop that restarts the running ones.
           # The unlock page stores no key and no passphrase: it mounts the socket's folder read-only, and the request script on the host
           # compares one word with three fixed strings, running nothing it received.
-          - "'${SOCKET:?}:/run/unlock:ro' in lookup('ansible.builtin.file', repo ~ '/stacks/unlock-page/compose.yml')"
+          - "'${UNLOCK_PAGE_SOCKET_DIR:?}:/run/unlock:ro' in lookup('ansible.builtin.file', repo ~ '/stacks/unlock-page/compose.yml')"
           - "('ListenStream=' ~ unlock_page_socket_dir ~ '/unlock.sock') in lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock-page.socket')"
           - "'SocketMode=0600' in lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock-page.socket')"
           - "('[ -s ' ~ encryption_stopped_file ~ ' ]') in unlock_sh"
@@ -573,7 +573,7 @@
           - "':2283\"' not in lookup('ansible.builtin.file', out_dir ~ '/immich-compose.yml')"
           - "'CADDY_HOSTS=git.pi4.example.com git.second.example.com' in lookup('ansible.builtin.file', out_dir ~ '/gitea.env')"
           # Caddy's DNS token is in its .env only, and it is its own token, not the account one.
-          - "\"DNS_TOKEN='render-dns-token'\" in lookup('ansible.builtin.file', out_dir ~ '/caddy/.env')"
+          - "\"CADDY_DNS_API_TOKEN='render-dns-token'\" in lookup('ansible.builtin.file', out_dir ~ '/caddy/.env')"
           - "'render-dns-token' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/compose.yml')"
           - "'render-test-token' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/.env')"
           - "'caddy.acme_dns: cloudflare' in lookup('ansible.builtin.file', out_dir ~ '/caddy/compose.yml')"
@@ -857,7 +857,7 @@
               home: {url: "http://pi4:8090/alerts", token: "{{ vault_ntfy_token }}"}
             scrutiny_alert_to: home
 
-    # Gitea's tile links to gitea_root_url (homepage.href: ${ROOT_URL}); its Caddy names stay on the private domains.
+    # Gitea's tile links to gitea_root_url (homepage.href: ${GITEA_ROOT_URL}); its Caddy names stay on the private domains.
     - name: Give Gitea a public address of its own
       ansible.builtin.set_fact:
         gitea_root_url_before: "{{ gitea_root_url }}"
@@ -872,10 +872,10 @@
     - name: Gitea's address and tile move to the public address, its Caddy names do not
       ansible.builtin.assert:
         that:
-          - "'ROOT_URL=https://git.example.org/' in lookup('ansible.builtin.file', out_dir ~ '/gitea-public-url.env')"
-          - "'DOMAIN=git.example.org' in lookup('ansible.builtin.file', out_dir ~ '/gitea-public-url.env')"
+          - "'GITEA_ROOT_URL=https://git.example.org/' in lookup('ansible.builtin.file', out_dir ~ '/gitea-public-url.env')"
+          - "'GITEA_DOMAIN=git.example.org' in lookup('ansible.builtin.file', out_dir ~ '/gitea-public-url.env')"
           - "'CADDY_HOSTS=git.pi4.example.com' in lookup('ansible.builtin.file', out_dir ~ '/gitea-public-url.env')"
-          - "'homepage.href: ${ROOT_URL}' in lookup('ansible.builtin.file', repo ~ '/stacks/gitea/compose.yml.j2')"
+          - "'homepage.href: ${GITEA_ROOT_URL}' in lookup('ansible.builtin.file', repo ~ '/stacks/gitea/compose.yml.j2')"
         quiet: true
 
     - name: Put Gitea's address back

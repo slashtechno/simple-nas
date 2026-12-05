@@ -11,7 +11,7 @@ services:
     restart: unless-stopped
     command: ["start.sh", "immich"]
     volumes:
-      - ${PHOTOS_DIR:?}:/data
+      - ${IMMICH_PHOTOS_DIR:?}:/data
     environment:
       TZ: ${TZ:-UTC}
       DB_HOSTNAME: immich_postgres
@@ -21,7 +21,7 @@ services:
       DB_DATABASE_NAME: immich
 {% if immich_port | string | length > 0 %}
     ports:
-      - "${PORT:?}:2283"
+      - "${IMMICH_PORT:?}:2283"
 {% endif %}
     networks: [shared]
     depends_on: [immich_postgres, immich_redis, immich_machine_learning]
@@ -41,7 +41,7 @@ services:
     container_name: immich_machine_learning
     restart: unless-stopped
 {% if immich_machine_learning_memory_limit | length > 0 %}
-    mem_limit: ${ML_MEMORY_LIMIT:?}
+    mem_limit: ${IMMICH_MACHINE_LEARNING_MEMORY_LIMIT:?}
 {% endif %}
     volumes:
       - model-cache:/cache   # the downloaded models: Immich fetches them again when the volume is gone
@@ -62,7 +62,7 @@ services:
       POSTGRES_DB: immich
       POSTGRES_INITDB_ARGS: --data-checksums
     volumes:
-      - ${POSTGRES_DIR:?}:/var/lib/postgresql/data
+      - ${IMMICH_POSTGRES_DIR:?}:/var/lib/postgresql/data
     networks: [shared]
 
   immich_redis:

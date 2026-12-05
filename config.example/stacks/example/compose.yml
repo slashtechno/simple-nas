@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     volumes:
       # Every writable folder is a *_DIR line of .env, so the backup knows to cover it (docs/backups.md).
-      - ${DATA_DIR:?}:/data
+      - ${EXAMPLE_DATA_DIR:?}:/data
     environment:
       TZ: ${TZ:-UTC}
     labels:

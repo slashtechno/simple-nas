@@ -8,8 +8,8 @@ services:
     container_name: copyparty
     restart: unless-stopped
     volumes:
-      - ${CONFIG_DIR:?}:/cfg:rw
-      - ${HIST_DIR:?}:/hist:rw
+      - ${COPYPARTY_CONFIG_DIR:?}:/cfg:rw
+      - ${COPYPARTY_HIST_DIR:?}:/hist:rw
 {% if usb_automount_enabled | bool %}
       # USB drives plugged into the host; rslave shows one plugged in after the container started.
       - /run/media/system:/host/usb:rslave
@@ -20,7 +20,7 @@ services:
     environment:
       TZ: ${TZ:-UTC}
     ports:
-      - "${PORT:-3923}:3923"
+      - "${COPYPARTY_PORT:-3923}:3923"
     labels:
 {% if copyparty_sso_enabled | bool %}
       # Behind Tinyauth, on the first private domain only (its cookie covers one domain).

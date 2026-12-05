@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     network_mode: host
     volumes:
-      - ${DATA_DIR:?}:/homebridge
+      - ${HOMEBRIDGE_DATA_DIR:?}:/homebridge
     environment:
       TZ: ${TZ:-UTC}
     labels:

@@ -9,11 +9,11 @@ services:
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ${DATA_DIR:?}:/app/data
+      - ${DOCKGE_DATA_DIR:?}:/app/data
       # Dockge needs the same stacks path inside and outside its container.
-      - ${STACKS_DIR:?}:${STACKS_DIR:?}
+      - ${DOCKGE_STACKS_DIR:?}:${DOCKGE_STACKS_DIR:?}
     environment:
-      DOCKGE_STACKS_DIR: ${STACKS_DIR:?}
+      DOCKGE_STACKS_DIR: ${DOCKGE_STACKS_DIR:?}
     labels:
       caddy: ${CADDY_HOST:?}
       caddy.import: tinyauth_forwarder

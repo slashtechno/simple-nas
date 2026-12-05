@@ -9,19 +9,19 @@ services:
     container_name: crafty
     restart: unless-stopped
     # All servers together; leave room for the other services (docs/setup.md#memory-limits).
-    mem_limit: ${MEMORY_LIMIT:-3g}
+    mem_limit: ${CRAFTY_MEMORY_LIMIT:-3g}
     environment:
       TZ: ${TZ:-UTC}
     ports:
-      - "${PANEL_PORT:-28443}:8443"
+      - "${CRAFTY_PORT:-28443}:8443"
       # A range is one docker-proxy process per port, so keep it small.
-      - "${MC_PORTS:-25565-25575}:${MC_PORTS:-25565-25575}"
+      - "${CRAFTY_MC_PORTS:-25565-25575}:${CRAFTY_MC_PORTS:-25565-25575}"
     volumes:
-      - ${DATA_DIR:?}/servers:/crafty/servers
-      - ${DATA_DIR:?}/backups:/crafty/backups
-      - ${DATA_DIR:?}/logs:/crafty/logs
-      - ${DATA_DIR:?}/config:/crafty/app/config
-      - ${DATA_DIR:?}/import:/crafty/import
+      - ${CRAFTY_DATA_DIR:?}/servers:/crafty/servers
+      - ${CRAFTY_DATA_DIR:?}/backups:/crafty/backups
+      - ${CRAFTY_DATA_DIR:?}/logs:/crafty/logs
+      - ${CRAFTY_DATA_DIR:?}/config:/crafty/app/config
+      - ${CRAFTY_DATA_DIR:?}/import:/crafty/import
     labels:
       caddy: ${CADDY_HOST:?}
       caddy.import: tinyauth_forwarder

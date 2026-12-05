@@ -41,7 +41,8 @@ On the host the stack's folder is `/opt/services/<name>` (`services_dir`), so it
 ## Settings and secrets
 
 Compose reads `${NAME}` values from `.env`, which Ansible renders from `.env.j2`. Any Ansible setting can be used there
-(`just settings` lists them all), for example `{{ timezone }}` or `{{ fast_appdata_dir }}`.
+(`just settings` lists them all), for example `{{ timezone }}` or `{{ fast_appdata_dir }}`. Name a line after the
+setting it carries, in capitals (`MYAPP_PORT={{ myapp_port }}`), so one search finds every place it is used.
 
 - **A setting of your own:** give it a default in `.env.j2`, such as `{{ myapp_port | default(8080) }}`, and set it per host in
   `config/host_vars/<host>/vars.yml` when one host needs another value.

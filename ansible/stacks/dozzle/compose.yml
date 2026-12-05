@@ -8,7 +8,7 @@ services:
     volumes:
       # `:ro` does not restrict the Docker API: the socket allows all of it.
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      - ${DATA_DIR:?}:/data   # per-user settings
+      - ${DOZZLE_DATA_DIR:?}:/data   # per-user settings
     environment:
       TZ: ${TZ:-UTC}
       DOZZLE_AUTH_PROVIDER: forward-proxy   # the user comes from the Remote-User header Tinyauth sets

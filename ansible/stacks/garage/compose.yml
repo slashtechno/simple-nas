@@ -10,8 +10,8 @@ services:
     command: ["/garage", "server"]
     volumes:
       - ./garage.toml:/etc/garage.toml:ro
-      - ${META_DIR:?}:/var/lib/garage/meta
-      - ${BLOCKS_DIR:?}:/var/lib/garage/data
+      - ${GARAGE_META_DIR:?}:/var/lib/garage/meta
+      - ${GARAGE_BLOCKS_DIR:?}:/var/lib/garage/data
     environment:
       GARAGE_CONFIG_FILE: /etc/garage.toml
 
@@ -22,7 +22,7 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
-      - "${S3_PORT:-3900}:3900"
+      - "${GARAGE_S3_PORT:-3900}:3900"
     networks: [default, shared]
 
   garage-webui:

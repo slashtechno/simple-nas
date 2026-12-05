@@ -13,7 +13,7 @@ services:
       TZ: ${TZ:-UTC}
     volumes:
       # The socket's folder, read-only: the page can ask the host for three things and nothing else.
-      - ${SOCKET:?}:/run/unlock:ro
+      - ${UNLOCK_PAGE_SOCKET_DIR:?}:/run/unlock:ro
     networks: [login]
     labels:
       caddy: ${CADDY_HOST:?}
