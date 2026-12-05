@@ -28,7 +28,6 @@ usb_automount_enabled: true   # plug in a card or drive and it shows up under /d
 homepage_enabled: true   # start page with a tile for every service on every host
 caddy_enabled: true   # names with real certificates for the services here
 tinyauth_enabled: true   # a login in front of every web service here that has no login of its own: https://auth.pinas.example.com
-scrutiny_enabled: true   # drive health: https://scrutiny.pinas.example.com
 # One Tinyauth login opens these (docs/auth-reference.md#sign-in-with-tinyauth-oidc, docs/services.md#copyparty-folders-and-logins).
 immich_sso_enabled: true
 immich_extra_origins: ["https://immich.example.com"]   # the tunnel hostname
@@ -100,4 +99,5 @@ cloudflared_ingress:
 # backups: the read-only backup viewer, https://backups.pinas.example.com
 # homebridge: HomeKit, http://pinas:8581
 # dozzle: container logs, https://dozzle.pinas.example.com
-stacks: [backups, homebridge, dozzle]
+# scrutiny: drive health, https://scrutiny.pinas.example.com
+stacks: [backups, homebridge, dozzle, scrutiny]

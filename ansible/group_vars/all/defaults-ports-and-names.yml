@@ -20,8 +20,6 @@ dockge_port: 5001
 # Tinyauth's login page. Its address is https, so it needs a Caddy name; "" publishes no host port.
 tinyauth_port: ""
 
-# Scrutiny's web UI. "" publishes no host port.
-scrutiny_port: ""
 
 
 # The Homepage start page: no login of its own. Behind Tinyauth by default; a host without Tinyauth must set a port and accepts that anyone on the network can open it.
@@ -56,8 +54,6 @@ unlock_page_subdomain: unlock
 # Tinyauth's login page.
 tinyauth_subdomain: auth
 
-# Scrutiny's name.
-scrutiny_subdomain: scrutiny
 
 # Garage's web UI name (its S3 endpoint has none: it is on garage_s3_port and the tunnel).
 garage_subdomain: garage

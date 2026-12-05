@@ -21,6 +21,14 @@
 # Docker's images and layers: root-owned and rebuilt by pulling.
 {{ docker_data_root }}
 {% endif %}
+# What each stack this host runs leaves out: its backup-exclude.j2 (docs/extending.md), shipped or your own.
+{% for stack in stacks | default([]) %}
+{% set file = [playbook_dir ~ '/stacks/' ~ stack ~ '/backup-exclude.j2',
+               (stacks_owner_dir | default(playbook_dir ~ '/../config/stacks')) ~ '/' ~ stack ~ '/backup-exclude.j2'] | select('file') | first | default('') %}
+{% if file %}
+{{ lookup('ansible.builtin.template', file) | trim }}
+{% endif %}
+{% endfor %}
 # The directories each enabled service lists as no_backup in group_vars/all/services.yml, and the folders inside its
 # data directories that it lists as no_backup_in (the reason is in services.yml). To back one up, add its "!" line to
 # restic_local_rules or restic_cloud_rules (docs/backups.md).

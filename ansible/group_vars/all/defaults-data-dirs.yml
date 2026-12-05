@@ -62,3 +62,11 @@ garage_meta_dir: "{{ fast_appdata_dir }}/garage/meta"
 # Garage's object blocks, plain files.
 garage_blocks_dir: "{{ primary_appdata_dir }}/garage/data"
 
+# Dozzle's per-user settings; little is lost without them.
+dozzle_data_dir: "{{ fast_appdata_dir }}/dozzle"
+
+# ntfy's message history and user database; little is lost without it.
+ntfy_data_dir: "{{ fast_appdata_dir }}/ntfy"
+
+# Homebridge's configuration and pairings.
+homebridge_data_dir: "{{ fast_appdata_dir }}/homebridge"

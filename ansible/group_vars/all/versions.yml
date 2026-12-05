@@ -47,9 +47,6 @@ caddy_cloudflare_dns_version: 0.2.4
 # Tinyauth (login in front of the web services): https://github.com/tinyauthapp/tinyauth/releases
 tinyauth_image: ghcr.io/tinyauthapp/tinyauth:v5.2.0
 
-# Scrutiny (disk SMART dashboard), the Starosdev fork of AnalogJ/scrutiny: https://github.com/Starosdev/scrutiny/releases
-# Image tags have no "v". A release tags its image a few minutes after the GitHub release.
-scrutiny_image: ghcr.io/starosdev/scrutiny:1.79.1-omnibus
 
 # Zellij terminal multiplexer: https://github.com/zellij-org/zellij/releases
 # Static (musl) builds. The sha256 is of the .tar.gz, as GitHub shows it on the release page.

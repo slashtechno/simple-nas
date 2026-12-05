@@ -43,9 +43,6 @@ cloudflared_enabled: false
 # services.yml (docs/services.md#tinyauth-login). Here, not in the tinyauth role, because Caddy and Homepage read it.
 tinyauth_enabled: false
 
-# Scrutiny, a web dashboard of each drive's SMART health (docs/services.md#scrutiny-drive-health).
-scrutiny_enabled: false
-
 # Dockge, a web UI for your own compose stacks.
 dockge_enabled: false
 

@@ -32,9 +32,6 @@ core_services:
   # could not write back into a root-owned folder.
   - {name: Tinyauth, key: tinyauth, compose: tinyauth, data: [tinyauth_data_dir], no_backup_in: {tinyauth_data_dir: oidc},
      container: tinyauth, container_port: 3000, login: own, icon: mdi-shield-account, description: Login}
-  - {name: Scrutiny, key: scrutiny, compose: scrutiny,
-     data: [scrutiny_config_dir], no_backup: [scrutiny_influx_dir],
-     container: scrutiny, container_port: 8080, alert_to: true, icon: scrutiny, description: Disk health}
   # No data directory: the page keeps nothing, not even the passphrase (roles/unlock_page).
   - {name: Unlock, key: unlock_page, compose: unlock-page,
      container: unlock-page, container_port: 8080, icon: mdi-lock-open-variant, description: Unlock encrypted folders}

@@ -170,15 +170,15 @@ copyparty_parents: >-
 tinyauth_url: "https://{{ tinyauth_subdomain }}.{{ caddy_private_domains[0] }}"
 
 # The alert senders that alert.sh sends for: backup jobs and the connectivity watchdog (system) and unlock.sh (unlock). The services
-# with alert_to (services.yml) send themselves, from their own containers.
+# and stacks with a <name>_alert_to setting send themselves, from their own containers.
 script_alert_senders: [system, unlock]
 
-# The address and login of each alert sender, from its *_alert_to name and ntfy_destinations ("" gives url "" and token ""). A name that
+# The address and login of each alert sender (every setting named <sender>_alert_to), from that name and ntfy_destinations ("" gives url "" and token ""). A name that
 # is not in ntfy_destinations, or a destination with no url, stops the deploy. The roles read alert_targets.<sender>.url and .token. Never print it: it holds tokens.
 alert_targets: >-
-  {%- set senders = {'system': system_alert_to, 'unlock': unlock_alert_to} -%}
-  {%- for service in services | selectattr('alert_to', 'defined') | selectattr('alert_to') -%}
-  {%- set _ = senders.update({service.key: lookup('ansible.builtin.vars', service.key ~ '_alert_to')}) -%}
+  {%- set senders = {} -%}
+  {%- for setting in query('ansible.builtin.varnames', '^[a-z0-9_]+_alert_to$') -%}
+  {%- set _ = senders.update({setting[:-9]: lookup('ansible.builtin.vars', setting)}) -%}
   {%- endfor -%}
   {%- set out = {} -%}
   {%- for sender, name in senders.items() -%}

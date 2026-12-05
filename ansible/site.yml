@@ -254,12 +254,6 @@
       tags: [backup]
       when: backup_local_enabled | bool or backup_cloud_enabled | bool
 
-    - name: Deploy scrutiny
-      ansible.builtin.import_role:
-        name: scrutiny
-      tags: [scrutiny]
-      when: scrutiny_enabled | bool
-
     - name: Deploy the unlock page
       ansible.builtin.import_role:
         name: unlock_page

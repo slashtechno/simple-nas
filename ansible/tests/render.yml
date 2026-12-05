@@ -187,12 +187,11 @@
         gitea_sso_enabled: true
         immich_sso_enabled: true
         fixture_sso_enabled: true
-        service_users: {fixture: [owner, second], scrutiny: [owner]}
+        service_users: {fixture: [owner, second], dockge: [owner]}
         vault_fixture_oidc_secret: "fixture$secret"
         vault_gitea_oidc_secret: "gitea$secret"
         vault_immich_oidc_secret: "immich$secret"
         dockge_port: ""
-        scrutiny_devices: [/dev/sdb]   # the render test replaces the host's smartctl scan
         cloudflare_api_token: render-test-token
         caddy_dns_api_token: render-dns-token   # Caddy's token is its own setting, not the account token
         encrypted_folders: [/mnt/primary/immich/]   # the trailing slash is tolerated
@@ -390,20 +389,38 @@
 
     # services.yml and defaults-data-dirs.yml must name the same settings. A setting missing from services.yml is skipped by
     # the backup coverage check and by teardown. A data directory defined in a role's defaults is not visible to them.
+    - name: Find each stack's settings and backup exclusions
+      ansible.builtin.find:
+        paths: "{{ repo }}/stacks"
+        patterns: [.env.j2, backup-exclude.j2]
+        hidden: true
+        recurse: true
+      register: stack_setting_files
+
+    - name: Read them
+      ansible.builtin.set_fact:
+        stack_texts: "{{ (stack_texts | default('')) ~ '\n' ~ lookup('ansible.builtin.file', item.path) }}"
+      loop: "{{ stack_setting_files.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+
     - name: Every data directory setting is named in services.yml, and every name there has a default
       vars:
         defined: >-
           {{ (lookup('ansible.builtin.file', repo ~ '/group_vars/all/defaults-data-dirs.yml') | from_yaml).keys()
              | difference(['fast_appdata_dir', 'primary_appdata_dir']) | list }}
+        # The names in services.yml and the stack files; the backup's own folders are in defaults-backups.yml.
         named: >-
-          {{ lookup('ansible.builtin.file', repo ~ '/group_vars/all/services.yml') | regex_replace('(?m)^\s*#.*$', '')
-             | regex_findall('[a-z0-9_]+_(?:dir|location)\b') | unique | list }}
+          {{ (lookup('ansible.builtin.file', repo ~ '/group_vars/all/services.yml') | regex_replace('(?m)^\s*#.*$', '')
+             ~ (stack_texts | default('')) | regex_replace('(?m)^\s*#.*$', ''))
+             | regex_findall('[a-z0-9_]+_(?:dir|location)\b') | unique
+             | reject('match', '^backup_') | list }}
       ansible.builtin.assert:
         that:
           - defined | difference(named) == []
           - named | difference(defined) == []
         fail_msg: >-
-          defaults-data-dirs.yml and services.yml differ: only in defaults {{ defined | difference(named) }},
+          defaults-data-dirs.yml and services.yml (with the stacks) differ: only in defaults {{ defined | difference(named) }},
           only in services.yml {{ named | difference(defined) }}
         quiet: true
 
@@ -753,7 +770,7 @@
           - "'USERATTRIBUTES_SECOND' not in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           # A GitHub login is limited by the emails of the listed users, globally and per limited app.
           - "'TINYAUTH_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
-          - "'TINYAUTH_APPS_SCRUTINY_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
+          - "'TINYAUTH_APPS_DOCKGE_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
           - "':JBSWY3DPEHPK3PXP\\'' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           - "'pass$word' not in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           - "'TINYAUTH_APPURL: \"https://auth.pi4.example.com\"' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
@@ -776,7 +793,7 @@
             ('TINYAUTH_OIDC_CLIENTS_FIXTURE_TRUSTEDREDIRECTURIS: "https://fixture.pi4.example.com/callback,'
             ~ 'https://fixture.second.example.com/callback,http://nas:8100/callback"') in tinyauth_compose
           # service_users: the app id has dashes, the host is matched exactly, an unlisted service has no rule
-          - "'TINYAUTH_APPS_SCRUTINY_CONFIG_DOMAIN: \"scrutiny.pi4.example.com\"' in tinyauth_compose"
+          - "'TINYAUTH_APPS_DOCKGE_CONFIG_DOMAIN: \"dockge.pi4.example.com\"' in tinyauth_compose"
           - "'TINYAUTH_APPS_CRAFTY' not in tinyauth_compose"
           # Caddy answers the login page's name inside the Docker network, so the app containers can read its settings.
           - >-
@@ -787,13 +804,6 @@
           # Dockge's port is empty here, which makes Tinyauth its only login; the role writes that switch into
           # Dockge's database at run time (roles/dockge/tasks/own_login.yml), where no template test reaches.
           - "'ports:' not in lookup('ansible.builtin.file', out_dir ~ '/dockge/docker-compose.yml')"
-          - "'SYS_RAWIO' in lookup('ansible.builtin.file', out_dir ~ '/scrutiny/docker-compose.yml')"
-          - "'- /dev/sdb:/dev/sdb' in lookup('ansible.builtin.file', out_dir ~ '/scrutiny/docker-compose.yml')"
-          - "'8086' not in lookup('ansible.builtin.file', out_dir ~ '/scrutiny/docker-compose.yml')"
-          # The destination's url and token reach both apps in their own URL syntax; the compose file escapes the `$`.
-          - >-
-            'SCRUTINY_NOTIFY_URLS: "ntfy://:tk_a$$b@pi4:8090/alerts?scheme=http"'
-            in lookup('ansible.builtin.file', out_dir ~ '/scrutiny/docker-compose.yml')
           - "'2283' not in lookup('ansible.builtin.file', out_dir ~ '/immich/docker-compose.yml')"
           - "'git.pi4.example.com git.second.example.com' in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
           - "'CLOUDFLARE_API_TOKEN: \"render-dns-token\"' in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
@@ -931,16 +941,16 @@
 
     - name: Render the two apps' files with it
       ansible.builtin.template:
-        src: "{{ repo }}/roles/{{ item }}"
-        dest: "{{ out_dir }}/sso-off/hosted-{{ item | basename | regex_replace('\\.j2$', '') }}"
+        src: "{{ repo }}/{{ item }}"
+        dest: "{{ out_dir }}/sso-off/hosted-scrutiny.env"
         mode: "0644"
       loop:
-        - scrutiny/templates/docker-compose.yml.j2
+        - stacks/scrutiny/.env.j2
 
     - name: The hosted topic keeps its https scheme and carries no token
       ansible.builtin.assert:
         that:
-          - "'SCRUTINY_NOTIFY_URLS: \"ntfy://ntfy.sh/my-topic?scheme=https\"' in lookup('ansible.builtin.file', out_dir ~ '/sso-off/hosted-docker-compose.yml')"
+          - "\"NOTIFY_URLS='ntfy://ntfy.sh/my-topic?scheme=https'\" in lookup('ansible.builtin.file', out_dir ~ '/sso-off/hosted-scrutiny.env')"
           - "alert_targets.fixture.url == 'https://ntfy.sh/my-topic' and alert_targets.fixture.token == ''"
         quiet: true
 
@@ -952,16 +962,16 @@
 
     - name: Render the two apps' files with alerts off
       ansible.builtin.template:
-        src: "{{ repo }}/roles/{{ item }}"
-        dest: "{{ out_dir }}/sso-off/off-{{ item | basename | regex_replace('\\.j2$', '') }}"
+        src: "{{ repo }}/{{ item }}"
+        dest: "{{ out_dir }}/sso-off/off-scrutiny.env"
         mode: "0644"
       loop:
-        - scrutiny/templates/docker-compose.yml.j2
+        - stacks/scrutiny/.env.j2
 
     - name: Neither file has an alert address
       ansible.builtin.assert:
         that:
-          - "'SCRUTINY_NOTIFY_URLS' not in lookup('ansible.builtin.file', out_dir ~ '/sso-off/off-docker-compose.yml')"
+          - "\"NOTIFY_URLS=''\" in lookup('ansible.builtin.file', out_dir ~ '/sso-off/off-scrutiny.env')"
           - "alert_targets.fixture.url == ''"
         quiet: true
 
@@ -989,19 +999,19 @@
 
     - name: Render the senders' files with them
       ansible.builtin.template:
-        src: "{{ repo }}/roles/{{ item }}"
-        dest: "{{ out_dir }}/sso-off/own-{{ item | basename | regex_replace('\\.j2$', '') }}"
+        src: "{{ repo }}/{{ item.src }}"
+        dest: "{{ out_dir }}/sso-off/own-{{ item.dest }}"
         mode: "0644"
       loop:
-        - scrutiny/templates/docker-compose.yml.j2
-        - common/templates/alert.sh.j2
+        - {src: stacks/scrutiny/.env.j2, dest: scrutiny.env}
+        - {src: roles/common/templates/alert.sh.j2, dest: alert.sh}
 
     - name: Each sender uses its own URL and token
       ansible.builtin.assert:
         that:
           - >-
-            'SCRUTINY_NOTIFY_URLS: "ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https"'
-            in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-docker-compose.yml')
+            "NOTIFY_URLS='ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https'"
+            in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-scrutiny.env')
           - "alert_targets.fixture.url == 'https://ntfy.sh/fixture-topic'"
           # alert.sh has one branch per sender, with its own address and its own token file (only the unlock destination has a token).
           - "'https://ntfy.sh/host-topic' in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"

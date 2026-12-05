@@ -13,7 +13,10 @@
     mode: "0600"
   when: (stack_dir ~ '/.env.j2') is file
 
+# A `$` in a value (a password hash, a token) that Compose reads as a variable gives this warning and a wrong value.
 - name: Compose accepts {{ stack_dir | basename }}
   ansible.builtin.command:
     cmd: docker compose --project-directory {{ (out_dir ~ '/stacks/' ~ stack_dir | basename) | quote }} config --quiet
+  register: compose_config
   changed_when: false
+  failed_when: compose_config.rc != 0 or 'variable is not set' in compose_config.stderr
