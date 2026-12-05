@@ -64,6 +64,11 @@
         "{{ item }}_enabled": true
       loop: "{{ expect.services | default([]) }}"
 
+    - name: Give the host the fixture's stacks
+      ansible.builtin.set_fact:
+        stacks: "{{ expect.stacks | default([]) }}"
+        gitea_root_url: https://git.example.com/   # the fixture hosts have no Caddy name for Gitea to default to
+
     - name: The paths follow the claimed roles
       vars:
         fixture_paths: "{{ expect.rules | default([]) | reject('match', '^- ') | list }}"

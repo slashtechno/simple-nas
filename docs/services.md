@@ -38,7 +38,7 @@ The `common` role runs on every host. It:
 |---|---|---|---|
 | [Immich](#immich) | Photo library (Google Photos alternative) | `roles/immich` | `primary` and `fast` drive roles, `vault_immich_db_password` |
 | [Copyparty](#copyparty-folders-and-logins) | File sharing | `roles/copyparty` | `primary` and `fast` drive roles, `vault_copyparty_accounts` with at least one `admin: true` login, `copyparty_folders` for folders besides the default `files` |
-| [Gitea](#gitea) | Git server | `roles/gitea` | `fast` drive role, `caddy_private_domains` or `gitea_root_url`, `vault_gitea_runner_token` optional |
+| [Gitea](#gitea) | Git server | `stacks/gitea` | `fast` drive role, `caddy_private_domains` or `gitea_root_url`, `vault_gitea_runner_token` optional |
 | [Homebridge](#homebridge) | HomeKit bridge | `roles/homebridge` | `fast` drive role |
 | [Garage](#garage-s3) | S3-compatible object storage | `roles/garage` | `fast` and `primary` drive roles, a Caddy name, `tinyauth_enabled`, `vault_garage_rpc_secret`, `vault_garage_admin_token` |
 | [ntfy](#ntfy-failure-alerts) | Push alerts for failed backups | `roles/ntfy` | `fast` drive role, `vault_ntfy_user`, `vault_ntfy_password`, `vault_ntfy_token` |
@@ -74,7 +74,7 @@ Git hosting with an optional Actions runner (it starts only when `vault_gitea_ru
 - **Address:** `gitea_root_url` defaults to `https://<gitea_subdomain>.<first private domain>/`. A host with no `caddy_private_domains` must set it. Set it too for another address (a public name through a tunnel), in `group_vars/all/vars.yml` or the host's `vars.yml`: links, clone URLs and Tinyauth sign-in use it.
 - **Names:** `gitea_domain` and `gitea_ssh_domain` default to the host in `gitea_root_url`. Set `gitea_ssh_domain` when SSH clones need another name (a Cloudflare tunnel carries only HTTP).
 - Web UI on `gitea_port` (3000), SSH clones on `gitea_ssh_port` (2222). Public access: a `cloudflared_ingress` entry pointing at `http://gitea:3000`.
-- `gitea_sso_enabled: true` lets a Tinyauth login open Gitea ([Sign in with Tinyauth](./auth-reference.md#sign-in-with-tinyauth-oidc)). `roles/gitea/files/dump.sh` dumps the database before each backup.
+- `gitea_sso_enabled: true` lets a Tinyauth login open Gitea ([Sign in with Tinyauth](./auth-reference.md#sign-in-with-tinyauth-oidc)). `stacks/gitea/dump.sh` dumps the database before each backup.
 
 ## Copyparty folders and logins
 

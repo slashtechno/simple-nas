@@ -160,7 +160,7 @@
           services/myapp/photos: {dir: /mnt/primary/appdata/myapp/photos, access: {myapp: rwm}}
           services/myapp/trash: {dir: /mnt/primary/appdata/myapp/trash, access: {myapp: rwmd}}
         copyparty_extra_conf: "[global]\n  sftp: 3922"
-        stacks: [tinyauth, copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude lists; the page needs its socket
+        stacks: [tinyauth, gitea, copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude lists; the page needs its socket
         usb_automount_enabled: true
 
     - name: Turn on the optional settings that change a template
@@ -360,7 +360,7 @@
       ansible.builtin.assert:
         that: >-
           dump_service_keys | select('in', core_services | map(attribute='key')) | sort
-          == (['gitea', 'immich'] | select('in', enabled_service_keys) | list | sort)
+          == (['immich'] | select('in', enabled_service_keys) | list | sort)
         fail_msg: dump_service_keys must be the enabled entries with dump_required in services.yml; update the list in tests/render.yml
         quiet: true
 
@@ -410,12 +410,12 @@
           {{ (lookup('ansible.builtin.file', repo ~ '/group_vars/all/defaults-data-dirs.yml') | from_yaml).keys()
              | difference(['fast_appdata_dir', 'primary_appdata_dir']) | list }}
         # The names in services.yml and the stack files; the backup's own folders are in defaults-backups.yml, and the unlock
-        # page's socket folder is not data.
+        # page's socket folder and the stacks' own folders (Tinyauth reads each stack's OIDC client there) are not data.
         named: >-
           {{ (lookup('ansible.builtin.file', repo ~ '/group_vars/all/services.yml') | regex_replace('(?m)^\s*#.*$', '')
              ~ (stack_texts | default('')) | regex_replace('(?m)^\s*#.*$', ''))
              | regex_findall('[a-z0-9_]+_(?:dir|location)\b') | unique
-             | reject('match', '^backup_') | reject('eq', 'unlock_page_socket_dir') | list }}
+             | reject('match', '^(backup|stacks)_') | reject('eq', 'unlock_page_socket_dir') | list }}
       ansible.builtin.assert:
         that:
           # derived.yml may read a default too (copyparty_shared_dir, through copyparty_volumes).
@@ -531,7 +531,6 @@
       vars:
         app_id_lines:
           immich: ["roles/immich/tasks/main.yml", "'clientId': 'immich'"]
-          gitea: ["roles/gitea/tasks/sso.yml", "--key gitea"]
       ansible.builtin.assert:
         that:
           - app_id_lines.keys() | list | sort == core_services | selectattr('oidc', 'defined') | map(attribute='key') | list | sort
@@ -677,11 +676,12 @@
         mode: "0644"
       loop: [copyparty.conf, compose.yml, .env]
 
-    - name: Render the Tinyauth stack's settings
+    - name: Render the Tinyauth and Gitea stacks' settings
       ansible.builtin.template:
-        src: "{{ repo }}/stacks/tinyauth/.env.j2"
-        dest: "{{ out_dir }}/tinyauth.env"
+        src: "{{ repo }}/stacks/{{ item }}/.env.j2"
+        dest: "{{ out_dir }}/{{ item }}.env"
         mode: "0644"
+      loop: [tinyauth, gitea]
 
     - name: The optional template branches rendered
       vars:
@@ -830,15 +830,14 @@
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml') | from_yaml).services.caddy.networks.services.aliases
             == ['auth.pi4.example.com', 'auth.second.example.com']
-          - "'GITEA__oauth2_client__OPENID_CONNECT_SCOPES: \"openid email profile\"' in lookup('ansible.builtin.file', out_dir ~ '/gitea/docker-compose.yml')"
-          - "'GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION: \"false\"' in lookup('ansible.builtin.file', out_dir ~ '/gitea/docker-compose.yml')"
           - "'2283' not in lookup('ansible.builtin.file', out_dir ~ '/immich/docker-compose.yml')"
-          - "'git.pi4.example.com git.second.example.com' in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
+          - "'CADDY_HOSTS=git.pi4.example.com git.second.example.com' in lookup('ansible.builtin.file', out_dir ~ '/gitea.env')"
           - "'CLOUDFLARE_API_TOKEN: \"render-dns-token\"' in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
           - "'render-test-token' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
           - "'caddy.acme_dns: cloudflare' in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
-          - "'gitea-runner:' in lookup('ansible.builtin.file', out_dir ~ '/gitea/docker-compose.yml')"
-          - "'runner$$token' in lookup('ansible.builtin.file', out_dir ~ '/gitea/docker-compose.yml')"
+          # The runner starts only with a token.
+          - "'COMPOSE_PROFILES=runner' in lookup('ansible.builtin.file', out_dir ~ '/gitea.env')"
+          - "\"RUNNER_TOKEN='runner$token'\" in lookup('ansible.builtin.file', out_dir ~ '/gitea.env')"
           - "garage_meta_dir in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')"
           - "(caddy_data_dir ~ '/caddy') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')"
           - "(copyparty_config_dir ~ '/copyparty') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')"
@@ -870,8 +869,8 @@
                 'siteMonitor': 'https://dozzle.pi4.example.com'}
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[0]['render-full'] | map('dict2items') | map('first')
-            | selectattr('key', 'in', ['Immich', 'Gitea']) | map(attribute='value') | map(attribute='href') | list
-            == ['https://immich.pi4.example.com', 'https://git.pi4.example.com']
+            | selectattr('key', 'eq', 'Immich') | map(attribute='value') | map(attribute='href') | list
+            == ['https://immich.pi4.example.com']
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[1].Links[0].Example.description == 'a: b'
           - >-
@@ -1119,25 +1118,25 @@
               home: {url: "http://pi4:8090/alerts", token: "{{ vault_ntfy_token }}"}
             scrutiny_alert_to: home
 
-    # A service whose entry has tile_url links to that setting's address; the default (checked above) equals its Caddy name.
+    # Gitea's tile links to gitea_root_url (homepage.href: ${ROOT_URL}); its Caddy names stay on the private domains.
     - name: Give Gitea a public address of its own
       ansible.builtin.set_fact:
         gitea_root_url_before: "{{ gitea_root_url }}"
         gitea_root_url: https://git.example.org/
 
-    - name: Render the Homepage tiles with it
+    - name: Render Gitea's settings with it
       ansible.builtin.template:
-        src: "{{ repo }}/stacks/homepage/services.yaml.j2"
-        dest: "{{ out_dir }}/homepage-public-url.yaml"
+        src: "{{ repo }}/stacks/gitea/.env.j2"
+        dest: "{{ out_dir }}/gitea-public-url.env"
         mode: "0644"
 
-    - name: Only Gitea's tile moves to the public address
+    - name: Gitea's address and tile move to the public address, its Caddy names do not
       ansible.builtin.assert:
         that:
-          - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage-public-url.yaml') | from_yaml)[0]['render-full'] | map('dict2items') | map('first')
-            | selectattr('key', 'in', ['Immich', 'Gitea']) | map(attribute='value') | map(attribute='href') | list
-            == ['https://immich.pi4.example.com', 'https://git.example.org']
+          - "'ROOT_URL=https://git.example.org/' in lookup('ansible.builtin.file', out_dir ~ '/gitea-public-url.env')"
+          - "'DOMAIN=git.example.org' in lookup('ansible.builtin.file', out_dir ~ '/gitea-public-url.env')"
+          - "'CADDY_HOSTS=git.pi4.example.com' in lookup('ansible.builtin.file', out_dir ~ '/gitea-public-url.env')"
+          - "'homepage.href: ${ROOT_URL}' in lookup('ansible.builtin.file', repo ~ '/stacks/gitea/compose.yml.j2')"
         quiet: true
 
     - name: Put Gitea's address back
@@ -1151,7 +1150,7 @@
         path: "{{ out_dir }}/oidc-off/{{ item }}"
         state: directory
         mode: "0755"
-      loop: [caddy, gitea, immich]
+      loop: [caddy, immich]
 
     - name: Turn the two OIDC logins off
       ansible.builtin.set_fact:
@@ -1159,12 +1158,12 @@
         immich_sso_enabled: false
         fixture_sso_enabled: false
 
-    - name: Render the three role templates that carry them
+    - name: Render the two role templates that carry them
       ansible.builtin.template:
         src: "{{ repo }}/roles/{{ item }}/templates/docker-compose.yml.j2"
         dest: "{{ out_dir }}/oidc-off/{{ item }}/docker-compose.yml"
         mode: "0644"
-      loop: [caddy, gitea, immich]
+      loop: [caddy, immich]
 
     - name: Render the Tinyauth stack's settings without them
       ansible.builtin.template:
@@ -1176,11 +1175,10 @@
       vars:
         tinyauth_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/tinyauth.env') }}"
         caddy_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/caddy/docker-compose.yml') }}"
-        gitea_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/gitea/docker-compose.yml') }}"
       ansible.builtin.assert:
         that:
           - "'TINYAUTH_OIDC_CLIENTS' not in tinyauth_compose"
-          - "'GITEA__oauth2_client__' not in gitea_compose"
+          - "not lookup('ansible.builtin.template', repo ~ '/stacks/gitea/oidc-client.yml.j2')"
           # The login page keeps its name inside the network whatever apps sign in through it.
           - "'auth.pi4.example.com' in caddy_compose"
         quiet: true

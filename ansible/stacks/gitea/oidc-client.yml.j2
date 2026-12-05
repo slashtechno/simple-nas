@@ -1,0 +1,7 @@
+{# Gitea's client at Tinyauth, read by stacks/tinyauth/.env.j2 when gitea is in `stacks`; empty when its sign-in is off.
+   The client id is the stack's name, which setup.yml also gives Gitea (--key gitea): a changed id orphans the linked accounts. #}
+{% if gitea_sso_enabled | bool %}
+name: Gitea
+secret: {{ vault_gitea_oidc_secret | to_json }}
+redirect_uris: ["https://{{ gitea_root_url | urlsplit('hostname') }}/user/oauth2/tinyauth/callback"]
+{% endif %}

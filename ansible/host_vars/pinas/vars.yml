@@ -11,7 +11,6 @@ copyparty_folders:
   collab: {access: "{{ vault_copyparty_collab_access }}"}   # who may use /collab is in the vault, with the user names
   services/pics/photos: {dir: "{{ pics_photos_dir }}", access: {pics: rwm}}
   services/pics/trash: {dir: "{{ pics_trash_dir }}", access: {pics: rwmd}}
-gitea_enabled: true
 cloudflared_enabled: true
 pics_enabled: true
 pdfquote_enabled: true   # quotes from the books you read
@@ -92,6 +91,7 @@ cloudflared_ingress:
     service: "http://garage-cors-proxy:3900"
 # The stacks this host runs (ansible/stacks/, docs/extending.md).
 # tinyauth: a login in front of every web app here that has none of its own, https://auth.pinas.example.com
+# gitea: git hosting, https://git.example.com (after tinyauth: it signs in through it)
 # backups: the read-only backup viewer, https://backups.pinas.example.com
 # homebridge: HomeKit, http://pinas:8581
 # copyparty: files, https://copyparty.pinas.example.com
@@ -100,4 +100,4 @@ cloudflared_ingress:
 # scrutiny: drive health, https://scrutiny.pinas.example.com
 # homepage: the start page, with a tile for every labelled container on every host, https://pinas.example.com
 # crafty: Minecraft servers; needs RAM headroom (stacks/crafty/compose.yml), https://crafty.pinas.example.com
-stacks: [tinyauth, backups, homebridge, dozzle, scrutiny, crafty, copyparty, garage, homepage]   # homepage last: it reads the others' labels
+stacks: [tinyauth, gitea, backups, homebridge, dozzle, scrutiny, crafty, copyparty, garage, homepage]   # homepage last: it reads the others' labels
