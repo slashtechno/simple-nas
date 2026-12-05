@@ -29,10 +29,11 @@
         - "{{ repo }}/group_vars/all/versions.yml"
         - "{{ repo }}/group_vars/all/services.yml"
 
-    # After include_vars, which would reset drives to the example's empty list.
-    - name: Give the host its fixture drives
+    # After include_vars, which would reset drives to the example's empty list and the stacks folder to tests/stacks.
+    - name: Give the host its fixture drives and the shipped stacks
       ansible.builtin.set_fact:
         drives: "{{ fixture_drives }}"
+        stacks_shipped_dir: "{{ repo }}/stacks"
 
     # Every host loops over whole entries (site.yml's web check, Caddy, Homepage, teardown), so an entry must not need a
     # drive role to render: a host with no fast or primary drive still has to get through them.
@@ -221,6 +222,26 @@
             - name: Only the coverage check may fail here
               ansible.builtin.assert:
                 that: "'/not-backed-up/photos' in ansible_failed_result.msg"
+
+        - name: A stack's data folder outside every backed-up path is refused, and one it leaves out is not named
+          when: backup_local_enabled | bool
+          block:
+            - name: Run Scrutiny with its settings on an uncovered path
+              ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
+              vars:
+                stacks: [scrutiny]
+                caddy_private_domains: [example.com]
+                scrutiny_config_dir: /not-backed-up/scrutiny
+                scrutiny_influx_dir: /not-backed-up/influxdb   # in its backup-exclude.j2
+            - name: The coverage check must have failed
+              ansible.builtin.fail:
+                msg: check_coverage.yml accepted a stack folder outside restic_local_rules
+          rescue:
+            - name: Only the coverage check may fail here, naming the settings folder but not the excluded one
+              ansible.builtin.assert:
+                that:
+                  - "'/not-backed-up/scrutiny' in ansible_failed_result.msg"
+                  - "'/not-backed-up/influxdb' not in ansible_failed_result.msg"
 
         # The Copyparty checks, on the first host only: good input passes, and each bad input is refused with a message that names it.
         # Each case's vars are laid over `good`.

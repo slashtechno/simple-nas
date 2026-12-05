@@ -6,7 +6,7 @@
     stack_override: "{{ stacks_owner_dir ~ '/' ~ stack ~ '/compose.override.yml' if shipped is directory else '' }}"
     stack_dest: "{{ services_dir }}/{{ stack }}"
   vars:
-    shipped: "{{ playbook_dir }}/stacks/{{ stack }}"
+    shipped: "{{ stacks_shipped_dir }}/{{ stack }}"
 
 - name: Check the {{ stack }} stack exists
   ansible.builtin.assert:

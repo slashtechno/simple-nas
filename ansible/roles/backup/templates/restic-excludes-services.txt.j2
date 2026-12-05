@@ -22,9 +22,9 @@
 {{ docker_data_root }}
 {% endif %}
 # What each stack this host runs leaves out: its backup-exclude.j2 (docs/extending.md), shipped or your own.
-{% for stack in stacks | default([]) %}
-{% set file = [playbook_dir ~ '/stacks/' ~ stack ~ '/backup-exclude.j2',
-               (stacks_owner_dir | default(playbook_dir ~ '/../config/stacks')) ~ '/' ~ stack ~ '/backup-exclude.j2'] | select('file') | first | default('') %}
+{% for stack in stacks %}
+{% set file = [stacks_shipped_dir ~ '/' ~ stack ~ '/backup-exclude.j2', stacks_owner_dir ~ '/' ~ stack ~ '/backup-exclude.j2']
+              | select('file') | first | default('') %}
 {% if file %}
 {{ lookup('ansible.builtin.template', file) | trim }}
 {% endif %}

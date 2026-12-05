@@ -31,6 +31,13 @@ plugins: []
 # false: plugged-in drives are read-only. true: Copyparty can change and delete files on them.
 usb_automount_writable: false
 
+# The stacks this host runs, by folder name: a shipped one in ansible/stacks/, or one of your own in stacks_owner_dir.
+# Example: [caddy, tinyauth, ntfy, dozzle]. A name you take out stays running until `just remove <host> <name>`.
+stacks: []
+
+# Where your own stacks, and your compose.override.yml for a shipped stack, live (docs/extending.md).
+stacks_owner_dir: "{{ playbook_dir }}/../config/stacks"
+
 # Name of the shared Docker network the services join.
 docker_network: services
 

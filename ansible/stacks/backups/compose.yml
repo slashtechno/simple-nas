@@ -12,7 +12,7 @@ services:
     restart: unless-stopped
     volumes:
       - ${REPO:?}:/repo:ro
-      - ${LOGS_DIR:?}:/logs:ro
+      - ${LOGS:?}:/logs:ro
       - ${PASSWORD_FILE:?}:/password:ro
       - cache:/cache   # restic's index cache, so a page does not re-read the whole index from the backup drive
     environment:

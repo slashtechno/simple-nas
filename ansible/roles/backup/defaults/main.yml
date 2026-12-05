@@ -34,8 +34,27 @@ restic_cache_dir: "{{ drive_mounts.fast ~ '/restic-cache' if 'fast' in drive_mou
 service_dumps_dir: "{{ backup_work_dir }}/service-dumps"
 # Where rclone keeps its remote's login. The cloud backup creates it and the backup lists never copy it.
 rclone_config_dir: "/home/{{ ansible_user }}/.config/rclone"
+# The data folders of the stacks this host runs: each line of a stack's .env whose name ends in _DIR (a convention
+# tests/stack_render.yml enforces: every writable folder a stack mounts is one), less the folders its backup-exclude.j2
+# leaves out on purpose. Example: the scrutiny stack gives [/mnt/fast/appdata/scrutiny/config].
+backup_stack_dirs: >-
+  {%- set dirs = [] -%}
+  {%- for stack in stacks -%}
+  {%- set src = [stacks_shipped_dir ~ '/' ~ stack, stacks_owner_dir ~ '/' ~ stack] | select('directory') | first | default('') -%}
+  {%- set skip = (lookup('ansible.builtin.template', src ~ '/backup-exclude.j2') if (src ~ '/backup-exclude.j2') is file else '')
+                 .splitlines() | map('trim') | map('regex_replace', '/$', '') | list -%}
+  {%- if (src ~ '/.env.j2') is file -%}
+  {%- for line in lookup('ansible.builtin.template', src ~ '/.env.j2').splitlines() if line is match('[A-Z0-9_]+_DIR=') -%}
+  {%- set dir = line.split('=', 1)[1] | trim | trim('\'"') | regex_replace('/$', '') -%}
+  {%- if dir not in skip -%}
+  {%- set _ = dirs.append(dir) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ dirs }}
 # The directories the backup must cover: the data of every service this host runs (group_vars/all/services.yml;
-# the `no_backup` ones are left out on purpose), plus the folders in encrypted_folders, which can be anywhere, and the
+# the `no_backup` ones are left out on purpose) and every stack (backup_stack_dirs), plus the folders in encrypted_folders, which can be anywhere, and the
 # hidden folder next to each that holds its gocryptfs.conf (the backups keep the conf, docs/encryption.md).
 # Used by roles/backup/tasks/check_coverage.yml and the offsite notice in cloud.yml.
 # Example: with Gitea and an encrypted folder /mnt/primary/photos it gives
@@ -44,6 +63,6 @@ backup_service_dirs: >-
   {{ query('ansible.builtin.vars',
            *(services | selectattr('key', 'in', enabled_service_keys) | map(attribute='data', default=[]) | flatten | select | list
              + services | selectattr('key', 'in', enabled_service_keys) | map(attribute='keep', default=[]) | flatten | select | list))
-     + encrypted_pairs | map(attribute='mount') | list + encrypted_pairs | map(attribute='cipher') | list }}
+     + backup_stack_dirs + encrypted_pairs | map(attribute='mount') | list + encrypted_pairs | map(attribute='cipher') | list }}
 # The resticprofile release installed from GitHub (https://github.com/creativeprojects/resticprofile/releases).
 resticprofile_version: "0.35.0"

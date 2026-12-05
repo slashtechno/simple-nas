@@ -192,3 +192,6 @@ alert_targets: >-
   {%- endif -%}
   {%- endfor -%}
   {{ out }}
+
+# The shipped stacks, ansible/stacks. The tests, which run from ansible/tests, set it to the same folder.
+stacks_shipped_dir: "{{ playbook_dir }}/stacks"

@@ -16,7 +16,32 @@
 # A `$` in a value (a password hash, a token) that Compose reads as a variable gives this warning and a wrong value.
 - name: Compose accepts {{ stack_dir | basename }}
   ansible.builtin.command:
-    cmd: docker compose --project-directory {{ (out_dir ~ '/stacks/' ~ stack_dir | basename) | quote }} config --quiet
+    cmd: docker compose --project-directory {{ (out_dir ~ '/stacks/' ~ stack_dir | basename) | quote }} config --format json
   register: compose_config
   changed_when: false
   failed_when: compose_config.rc != 0 or 'variable is not set' in compose_config.stderr
+
+# The backup's coverage check (backup_stack_dirs in roles/backup/defaults/main.yml) knows a stack's data folders only by
+# their .env names ending in _DIR. So every folder a stack mounts writable must be one, or a system path, or a file
+# the stack ships.
+- name: Every writable folder {{ stack_dir | basename }} mounts is a *_DIR setting
+  vars:
+    project: "{{ out_dir }}/stacks/{{ stack_dir | basename }}"
+    data_dirs: >-
+      {{ (lookup('ansible.builtin.file', project ~ '/.env') if (project ~ '/.env') is file else '').splitlines()
+         | select('match', '[A-Z0-9_]+_DIR=') | map('regex_replace', '^[^=]*=', '') | map('trim', '\'"')
+         | map('regex_replace', '/$', '') | list }}
+    writable: >-
+      {{ (compose_config.stdout | from_json).services.values() | map(attribute='volumes', default=[]) | flatten
+         | selectattr('type', 'equalto', 'bind') | rejectattr('read_only', 'defined') | map(attribute='source') | list
+         + (compose_config.stdout | from_json).services.values() | map(attribute='volumes', default=[]) | flatten
+         | selectattr('type', 'equalto', 'bind') | selectattr('read_only', 'defined') | rejectattr('read_only') | map(attribute='source') | list }}
+    unnamed: >-
+      {{ writable | map('regex_replace', '/$', '') | reject('in', data_dirs)
+         | reject('match', '^/(dev|run|var/run|sys|proc|etc)(/|$)') | reject('match', '^' ~ (project | regex_escape) ~ '(/|$)') | list }}
+  ansible.builtin.assert:
+    that: unnamed | length == 0
+    fail_msg: >-
+      {{ stack_dir | basename }} mounts {{ unnamed }} writable, but no .env line ending in _DIR names it, so the backup would
+      not check it is covered. Give the folder a <NAME>_DIR line in .env.j2, or mount it read-only.
+    quiet: true
