@@ -1,6 +1,6 @@
 # Plan: refactor the whole repo
 
-**Status: active plan, in progress. Done and deployed on both hosts: phase 0, phase 2 (resticprofile, the backups viewer stack; the old templates are deleted, the scratch trial and real runs passed), phase 3 (roles/stacks, tests/stacks.yml; Dozzle, ntfy, Homebridge). Next: phase 4 from Scrutiny.**
+**Status: active plan, in progress. Done and deployed on both hosts: phase 0, phase 2 (resticprofile, the backups viewer), phase 3 (roles/stacks; Dozzle, ntfy, Homebridge), and in phase 4 Scrutiny, Homepage and Dockge, the two networks only Caddy shares, and backup coverage of every stack's *_DIR folders. Next: phase 4 from Crafty.**
 
 **Status details:** Work happens on the branch `refactor`, checked out in the worktree `../simple-nas-refactor`. This file is deleted when the branch merges.**
 
@@ -89,7 +89,7 @@ docs/   setup.md  operate.md  backups.md  drives.md  encryption.md  web-and-logi
   - Alerts come from the failure hook to ntfy, plus a ~15-line timer that alerts when the status file is too old, which catches a backup that never ran.
   - **Backup viewer:** a small hand-written read-only stack (hard limit ~300 lines) replacing today's ~880-line dashboard. It shows status per repository, what changed (`restic diff`), search (`restic find`), browse and download (`ls`, `dump`), every call with `--no-lock`, behind Tinyauth. No upstream UI was chosen: none has diff or search (checked December 2026). Zerobyte runs an exclusive-lock `check` daily and its login cannot be switched off; Backrest is unmaintained since July 2026, and both have destructive buttons.
 - **Monitoring:** a Beszel hub and agents, as stacks, alerting to ntfy, signing in through Tinyauth.
-- **Homepage:** one combined page. It reads tiles from container labels, locally and on every other host, through a read-only `docker-socket-proxy` stack bound to that host's Tailscale address.
+- **Homepage:** one combined page. Its tiles are the `homepage.*` labels of every host's containers, read at deploy by `docker inspect --format '{{json .Config.Labels}}'` (labels only). No socket proxy: Homepage's status badge inspects containers, which would show their environment, secrets included, to anything that reaches the proxy.
 
 ## Deleted by the end
 
@@ -146,7 +146,7 @@ Every item is shown in the scratch repository before cutover. An item resticprof
 
 ## Risks to settle early
 
-- **Phase 1:** a value read across hosts (`hostvars`) disappears once defaults move into roles. Homepage's tiles for other hosts are the known reader; they move to labels read through the socket proxy (phase 4).
+- **Phase 1:** a value read across hosts (`hostvars`) disappears once defaults move into roles. Homepage's tiles come from labels (done), so only its fallback for services still in the registry reads `hostvars`, until phase 5.
 - **Phase 4:** renaming a compose project recreates its volumes. Keep every name.
-- **Phase 4 (Caddy):** apps that trust Tinyauth's `Remote-User` header (Dozzle, the backup viewer) are reachable by any container on the shared network, which could forge it. Give each such app a network shared only with Caddy.
+- **Done (phase 4):** apps behind Tinyauth are on `login_network`, shared only with Caddy; Dockge, whose own login is off, has `admin_network` to itself. Each such stack's `.env.j2` refuses to render without Tinyauth and Caddy. Tinyauth's per-app user limits (`service_users`) still read the registry: when Tinyauth becomes a stack, a stack must be able to name its users (its label provider).
 - **Phase 3:** the wildcard tunnel makes "public" one label away. Prove the guard that keeps admin UIs private before relying on it.
