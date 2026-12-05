@@ -46,3 +46,20 @@
       {{ stack_dir | basename }} mounts {{ unnamed }} writable, but no .env line ending in _DIR names it, so the backup would
       not check it is covered. Give the folder a <NAME>_DIR line in .env.j2, or mount it read-only.
     quiet: true
+
+# A named volume lives under /var/lib/docker, outside every backed-up path, so only rebuildable data may use one. Each
+# allowed volume is listed here with its reason.
+- name: "{{ stack_dir | basename }} keeps no data in a named volume"
+  vars:
+    allowed:
+      backups: [cache]   # restic's index cache, rebuilt from the repository
+    named: >-
+      {{ (compose_config.stdout | from_json).services.values() | map(attribute='volumes', default=[]) | flatten
+         | selectattr('type', 'equalto', 'volume') | map(attribute='source') | list }}
+    unlisted: "{{ named | reject('in', allowed[stack_dir | basename] | default([])) | list }}"
+  ansible.builtin.assert:
+    that: unlisted | length == 0
+    fail_msg: >-
+      {{ stack_dir | basename }} keeps {{ unlisted }} in a named volume, which no backup covers. Mount a *_DIR folder
+      instead, or list the volume in tests/stack_render.yml with the reason it can be rebuilt.
+    quiet: true
