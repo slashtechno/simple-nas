@@ -46,9 +46,6 @@ tinyauth_enabled: false
 # Dockge, a web UI for your own compose stacks.
 dockge_enabled: false
 
-# Homepage, a start page with a link to every enabled service (docs/services.md#homepage).
-homepage_enabled: false
-
 # Caddy reverse proxy that routes by container label.
 caddy_enabled: false
 

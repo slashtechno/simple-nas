@@ -1,0 +1,33 @@
+---
+# Writes Homepage's tiles and settings. Each tile is a container with a homepage.name label on a host in the inventory
+# (a stack's compose.yml sets them; so can a stack you make in Dockge), so a new one shows after the next deploy here.
+# Only the labels are read: `docker inspect` would also print each container's environment, which holds secrets.
+- name: Read the homepage labels on every host
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      docker ps --filter label=homepage.name --quiet
+      | xargs --no-run-if-empty docker inspect --format {% raw %}'{{ json .Config.Labels }}'{% endraw %}
+    executable: /bin/bash
+  delegate_to: "{{ item }}"
+  loop: "{{ groups['servers'] }}"
+  register: homepage_labels
+  changed_when: false
+  check_mode: false
+  # A host that is down has no tiles until the next deploy.
+  ignore_unreachable: true
+
+- name: Write the Homepage tiles and settings
+  ansible.builtin.template:
+    src: "{{ stack_src }}/{{ item }}.j2"
+    dest: "{{ stack_dest }}/config/{{ item }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  loop: [services.yaml, settings.yaml]
+  register: homepage_config
+
+# Homepage rereads services.yaml on its own, but not settings.yaml.
+- name: Restart Homepage for new settings
+  ansible.builtin.command: docker restart homepage
+  when: homepage_config.results[1] is changed

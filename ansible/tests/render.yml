@@ -636,6 +636,23 @@
         caddy_site: "{{ dict(sites | map(attribute='value') | zip(sites | map(attribute='key'))) }}"
 
     # A plugin's entry (here the template's) reaches every reader without a line in the core.
+    # What stacks/homepage/setup.yml reads from each host: one labelled container here, and the peer is down.
+    - name: Give Homepage one labelled container on this host and none from the peer
+      ansible.builtin.set_fact:
+        homepage_labels:
+          results:
+            - item: render-full
+              stdout_lines:
+                - '{"homepage.name": "Dozzle", "homepage.href": "https://dozzle.pi4.example.com", "homepage.icon": "dozzle", "homepage.description": "Logs"}'
+            - {item: render-peer, unreachable: true}
+
+    - name: Render Homepage's tiles and settings
+      ansible.builtin.template:
+        src: "{{ repo }}/stacks/homepage/{{ item }}"
+        dest: "{{ out_dir }}/homepage-{{ item | regex_replace('\\.j2$', '') }}"
+        mode: "0644"
+      loop: [services.yaml.j2, settings.yaml.j2, .env.j2]
+
     - name: The template plugin is a service everywhere
       ansible.builtin.assert:
         that:
@@ -646,7 +663,7 @@
           - "'example' in protected_service_keys"
           - "caddy_labels[caddy_site['example.pi4.example.com'] ~ '.import'] == 'tinyauth_forwarder'"
           - "caddy_labels[caddy_site['example.pi4.example.com'] ~ '.reverse_proxy'] == 'http://example:80'"
-          - "'Example' in lookup('ansible.builtin.file', out_dir ~ '/homepage/services.yaml')"
+          - "'Example' in lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml')"
           - "('image: ' ~ example_image) in lookup('ansible.builtin.file', out_dir ~ '/plugin-template/docker-compose.yml')"
         quiet: true
 
@@ -825,32 +842,37 @@
             drives | map(attribute='uuid') | map('upper') | reject('in', lookup('ansible.builtin.file', out_dir ~ '/storage/98-usb-automount.rules')) | list
             | length == 0
           - "(direct_link_ip ~ '/' ~ direct_link_prefix | string) in lookup('ansible.builtin.file', out_dir ~ '/network/direct-link-netplan.yaml')"
-          - "'homepage.pi4.example.com,homepage.second.example.com,' in lookup('ansible.builtin.file', out_dir ~ '/homepage/docker-compose.yml')"
-          - "'ports:' not in lookup('ansible.builtin.file', out_dir ~ '/homepage/docker-compose.yml')"
-          - "(',' ~ homepage_host ~ '\"') in lookup('ansible.builtin.file', out_dir ~ '/homepage/docker-compose.yml')"
           - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage/services.yaml') | from_yaml | map('dict2items') | map('first') | map(attribute='key') | list)
+            ('ALLOWED_HOSTS=homepage.pi4.example.com,homepage.second.example.com,' ~ ansible_host | default(inventory_hostname))
+            in lookup('ansible.builtin.file', out_dir ~ '/homepage-.env')
+          - >-
+            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml | map('dict2items') | map('first') | map(attribute='key') | list)
             == ['render-full', 'render-peer', 'Links']
           - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage/services.yaml') | from_yaml)[0]['render-full']
-            | length == (web_services | map(attribute='key') | select('in', enabled_service_keys) | list | length)
+            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[0]['render-full']
+            | length == (web_services | map(attribute='key') | select('in', enabled_service_keys) | list | length) + 1
+          # The labelled container's tile comes first, with the host in its description.
           - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage/services.yaml') | from_yaml)[0]['render-full'] | map('dict2items') | map('first')
+            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[0]['render-full'][0].Dozzle
+            == {'href': 'https://dozzle.pi4.example.com', 'description': 'Logs · render-full', 'icon': 'dozzle',
+                'siteMonitor': 'https://dozzle.pi4.example.com'}
+          - >-
+            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[0]['render-full'] | map('dict2items') | map('first')
             | selectattr('key', 'in', ['Immich', 'Gitea']) | map(attribute='value') | map(attribute='href') | list
             == ['https://immich.pi4.example.com', 'https://git.pi4.example.com']
           - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage/services.yaml') | from_yaml)[1]['render-peer'] | map('dict2items') | map('first')
+            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[1]['render-peer'] | map('dict2items') | map('first')
             | map(attribute='value') | map(attribute='href') | list == ['http://peer.example.com:5001']
           # With two hosts, the host is in each tile's description (the Homepage search shows no group).
           - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage/services.yaml') | from_yaml)[1]['render-peer'] | map('dict2items') | map('first')
+            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[1]['render-peer'] | map('dict2items') | map('first')
             | map(attribute='value') | map(attribute='description') | select('search', ' · render-peer$') | list | length == 1
           - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage/services.yaml') | from_yaml)[2].Links[0].Example.description == 'a: b'
+            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[2].Links[0].Example.description == 'a: b'
           - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage/services.yaml') | from_yaml)[2].Links[0].Example.icon == 'mdi-star'
+            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[2].Links[0].Example.icon == 'mdi-star'
           - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage/services.yaml') | from_yaml)[2].Links[0].Example.siteMonitor == 'https://example.com'
+            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[2].Links[0].Example.siteMonitor == 'https://example.com'
         quiet: true
 
     # Copyparty's own login is the default: no IdP lines in its config and nothing in front of its Caddy name.
@@ -1113,7 +1135,7 @@
 
     - name: Render the Homepage tiles with it
       ansible.builtin.template:
-        src: "{{ repo }}/roles/homepage/templates/services.yaml.j2"
+        src: "{{ repo }}/stacks/homepage/services.yaml.j2"
         dest: "{{ out_dir }}/homepage-public-url.yaml"
         mode: "0644"
 

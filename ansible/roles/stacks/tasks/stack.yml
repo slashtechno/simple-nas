@@ -31,7 +31,8 @@
     path: "{{ stack_dest }}/docker-compose.yml"
     state: absent
 
-# Every file but the ones this role reads itself; folders are kept (a Dockerfile's context, an app's config folder).
+# Every file but the ones this role reads itself and the templates (*.j2: this role renders .env.j2, a stack's setup.yml
+# any other); folders are kept (a Dockerfile's context, an app's config folder).
 - name: Copy the {{ stack }} files
   ansible.builtin.copy:
     src: "{{ file.src }}"
@@ -40,7 +41,7 @@
     group: "{{ ansible_user }}"
     mode: "{{ '0755' if file.path.endswith('.sh') else '0644' }}"
   loop: "{{ lookup('community.general.filetree', stack_src, wantlist=true) | selectattr('state', 'equalto', 'file')
-            | rejectattr('path', 'in', ['.env.j2', 'setup.yml', 'dump.sh', 'backup-exclude.j2', 'README.md']) | list }}"
+            | rejectattr('path', 'in', ['setup.yml', 'dump.sh', 'README.md']) | rejectattr('path', 'match', '.*\\.j2$') | list }}"
   loop_control:
     loop_var: file
     label: "{{ file.path }}"

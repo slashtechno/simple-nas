@@ -1,14 +1,30 @@
-# Ansible-managed — do not edit directly. One group per host in the inventory, with a tile per enabled service
-# (web_services in derived.yml, from the entries in services.yml), then homepage_links. Values go through to_json so a colon or
-# quote in a name or description stays valid YAML.
+# Ansible-managed (stacks/homepage/setup.yml). One group per host in the inventory: a tile for each container there with
+# homepage.* labels, then one per enabled service in services.yml (web_services in derived.yml), then homepage_links.
+# Values go through to_json so a colon or quote in a name or description stays valid YAML.
 {% for host in groups['servers'] %}
+{% set run = homepage_labels.results | selectattr('item', 'equalto', host) | first %}
+{% set labelled = (run.stdout_lines | default([]) | map('from_json') | list) if run is not unreachable else [] %}
 {% set domains = hostvars[host].caddy_private_domains %}
 {% set has_names = hostvars[host].caddy_enabled | bool and domains | length > 0 %}
 {# A tile needs a link: a Caddy name or a host port. #}
+{% if labelled | length > 0 %}
+- {{ host }}:
+{% endif %}
+{# Sorted by name: pairs of [name, labels], since sort(attribute=) would read homepage.name as a nested key. #}
+{% set by_name = [] %}
+{% for labels in labelled %}
+{% set _ = by_name.append([labels['homepage.name'], labels]) %}
+{% endfor %}
+{% for _name, labels in by_name | sort %}
+    - {{ labels['homepage.name'] | to_json }}:
+        href: {{ labels['homepage.href'] | default('') | to_json }}
+        description: {{ (labels['homepage.description'] | default('') ~ (' · ' ~ host if groups['servers'] | length > 1 else '')) | to_json }}
+        icon: {{ labels['homepage.icon'] | default('') | to_json }}
+        siteMonitor: {{ labels['homepage.href'] | default('') | to_json }}
+{% endfor %}
 {% for tile in web_services if hostvars[host][tile.key ~ '_enabled'] | bool
      and (tile.port is defined or hostvars[host][tile.key ~ '_port'] | default('') != '' or (has_names and hostvars[host][tile.key ~ '_subdomain'] != '')) %}
-{# The heading is printed once per host, before its first tile (loop.first). #}
-{% if loop.first %}
+{% if loop.first and labelled | length == 0 %}
 - {{ host }}:
 {% endif %}
 {% set sub = hostvars[host][tile.key ~ '_subdomain'] if tile.port is not defined else '' %}
@@ -27,7 +43,7 @@
         siteMonitor: {{ href | to_json }}
 {% endfor %}
 {% endfor %}
-{% if homepage_links | length > 0 %}
+{% if homepage_links | default([]) | length > 0 %}
 - Links:
 {% for link in homepage_links %}
     - {{ link.name | to_json }}:

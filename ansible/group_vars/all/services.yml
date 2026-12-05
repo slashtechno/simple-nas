@@ -35,8 +35,6 @@ core_services:
   # No data directory: the page keeps nothing, not even the passphrase (roles/unlock_page).
   - {name: Unlock, key: unlock_page, compose: unlock-page,
      container: unlock-page, container_port: 8080, icon: mdi-lock-open-variant, description: Unlock encrypted folders}
-  - {name: Homepage, key: homepage, compose: homepage,
-     container: homepage, container_port: 3000, icon: homepage, description: Start page}
   # The tile and Caddy name are the web UI (behind Tinyauth); the S3 endpoint is published by the garage role's own compose file.
   - {name: Garage, key: garage, compose: garage, dump_required: true, data: [garage_blocks_dir], no_backup: [garage_meta_dir],
      container: garage-webui, container_port: 3909, icon: garage, description: S3 storage}
