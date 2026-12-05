@@ -12,12 +12,13 @@
     dest: "{{ out_dir }}/stacks/{{ stack_dir | basename }}/compose.yml"
     mode: "0644"
 
-# compose.yml is readable and shows in a preview's diff; secrets belong in .env.
+# compose.yml is readable and shows in a preview's diff; secrets belong in .env. User names are not secrets.
 - name: "{{ stack_dir | basename }}'s compose.yml holds no vault value"
   vars:
     compose_text: "{{ lookup('ansible.builtin.file', out_dir ~ '/stacks/' ~ stack_dir | basename ~ '/compose.yml') }}"
     secrets: >-
-      {{ query('ansible.builtin.varnames', '^vault_') | map('extract', vars) | select('string') | select('match', '.{8}') | list }}
+      {{ query('ansible.builtin.varnames', '^vault_') | reject('search', '_users?$') | map('extract', vars) | select('string')
+         | select('match', '.{6}') | list }}
   ansible.builtin.assert:
     that: secrets | select('in', compose_text) | list | length == 0
     fail_msg: "{{ stack_dir | basename }}'s compose.yml holds a vault value; pass it through .env.j2 instead."

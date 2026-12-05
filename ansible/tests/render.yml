@@ -160,8 +160,7 @@
           services/myapp/photos: {dir: /mnt/primary/appdata/myapp/photos, access: {myapp: rwm}}
           services/myapp/trash: {dir: /mnt/primary/appdata/myapp/trash, access: {myapp: rwmd}}
         copyparty_extra_conf: "[global]\n  sftp: 3922"
-        copyparty_extra_ports: ["3922:3922"]
-        copyparty_extra_volumes: ["/mnt/fast/shared:/fast:ro"]
+        stacks: [copyparty]   # its backup-exclude.j2 reaches the exclude lists
         usb_automount_enabled: true
 
     - name: Turn on the optional settings that change a template
@@ -178,7 +177,6 @@
         immich_port: ""
         immich_extra_origins: ["https://photos.example.org"]
         fixture_extra_origins: ["http://nas:8100"]
-        copyparty_port: ""
         # Copyparty's single sign-on, with a $ in the secret to check the compose escaping.
         copyparty_sso_enabled: true
         vault_copyparty_idp_key: "idp$key"
@@ -219,9 +217,10 @@
         fail_msg: "site.yml tests {{ item }}_enabled, which group_vars/all/defaults-flags.yml does not declare."
       loop: "{{ site_yml.content | b64decode | regex_findall('(\\w+)_enabled') | unique }}"
 
-    # After include_vars, which would reset drives to the example's empty list.
-    - name: Claim every drive role on its own drive
+    # After include_vars, which would reset drives to the example's empty list and the stacks folder to tests/stacks.
+    - name: Claim every drive role on its own drive, and find the shipped stacks
       ansible.builtin.set_fact:
+        stacks_shipped_dir: "{{ repo }}/stacks"
         drives:
           - {uuid: "4444-DDDD", mount: /mnt/fast, roles: [fast]}
           - {uuid: "5555-EEEE", mount: /mnt/primary, roles: [primary]}
@@ -415,7 +414,8 @@
              | reject('match', '^backup_') | list }}
       ansible.builtin.assert:
         that:
-          - defined | difference(named) == []
+          # derived.yml may read a default too (copyparty_shared_dir, through copyparty_volumes).
+          - defined | difference(named) | reject('in', lookup('ansible.builtin.file', repo ~ '/group_vars/all/derived.yml')) | list == []
           - named | difference(defined) == []
         fail_msg: >-
           defaults-data-dirs.yml and services.yml (with the stacks) differ: only in defaults {{ defined | difference(named) }},
@@ -463,9 +463,6 @@
         deleted: "{{ query('ansible.builtin.vars', *names) }}"
       ansible.builtin.assert:
         that:
-          - item.key != 'copyparty' or copyparty_hist_dir in deleted
-          # collab names no dir, so it lives in copyparty_shared_dir, which is then a data directory
-          - item.key != 'copyparty' or copyparty_shared_dir in deleted
           - item.key != 'immich' or immich_postgres_dir in deleted
           - deleted | length == deleted | unique | length
         quiet: true
@@ -476,7 +473,7 @@
     # The two lists teardown.yml prints before it asks for confirmation: the same expressions as its delete_paths and keep_paths.
     - name: Teardown names what it deletes and what stays
       vars:
-        selected_services: "{{ services | selectattr('key', 'in', ['copyparty']) | list }}"
+        selected_services: "{{ services | selectattr('key', 'in', ['immich']) | list }}"
         delete_names: >-
           {{ (selected_services | map(attribute='data', default=[]) | flatten + selected_services | map(attribute='no_backup', default=[]) | flatten)
              | select | list }}
@@ -484,7 +481,7 @@
         keep_paths: "{{ query('ansible.builtin.vars', *(selected_services | map(attribute='keep', default=[]) | flatten | select | list)) }}"
       ansible.builtin.assert:
         that:
-          - copyparty_hist_dir in delete_paths
+          - immich_postgres_dir in delete_paths
           - keep_paths == []
         quiet: true
 
@@ -663,6 +660,19 @@
         quiet: true
 
     # The optional branches above only count as tested if their lines reach the output.
+    - name: Make a folder for the Copyparty stack's files
+      ansible.builtin.file:
+        path: "{{ out_dir }}/copyparty"
+        state: directory
+        mode: "0755"
+
+    - name: Render the Copyparty stack's files
+      ansible.builtin.template:
+        src: "{{ repo }}/stacks/copyparty/{{ item }}.j2"
+        dest: "{{ out_dir }}/copyparty/{{ item }}"
+        mode: "0644"
+      loop: [copyparty.conf, compose.yml, .env]
+
     - name: The optional template branches rendered
       vars:
         tinyauth_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml') }}"
@@ -726,9 +736,11 @@
           - "caddy_labels[caddy_site['*.pi4.example.com'] ~ '.respond'] == '404'"
           - "caddy_labels[caddy_site['*.second.example.com'] ~ '.respond'] == '404'"
           - "caddy_labels[caddy_site['unlock.pi4.example.com'] ~ '.import'] == 'tinyauth_forwarder'"
-          - "caddy_labels[caddy_site['copyparty.pi4.example.com'] ~ '.import'] == 'tinyauth_forwarder'"
-          - "caddy_labels[caddy_site['copyparty.pi4.example.com'] ~ '.reverse_proxy.header_up'] == 'idp$$key 1'"
-          - "'copyparty.second.example.com' not in (caddy_site.keys() | join(' '))"
+          # With single sign-on, Copyparty is on the first domain only, behind Tinyauth, with the key header.
+          - "'caddy.import: tinyauth_forwarder' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/compose.yml')"
+          - "'caddy.reverse_proxy.header_up: ${IDP_HEADER:?}' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/compose.yml')"
+          - "\"IDP_HEADER='idp$key 1'\" in lookup('ansible.builtin.file', out_dir ~ '/copyparty/.env')"
+          - "'CADDY_HOST=copyparty.pi4.example.com\n' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/.env')"
           - "'idp-h-usr: remote-user' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'idp-h-key: idp$key' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'auth-ord: idp,pw' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
@@ -755,9 +767,10 @@
             '[/team]\n  /vol/team\n  accs:\n    A: yourusername\n    A: owner\n    A: friend2\n    r: friend1\n\n'
             in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
           # No dir: inside copyparty_shared_dir. A dir: that directory.
-          - "(copyparty_shared_dir ~ '/files:/vol/files:rw') in lookup('ansible.builtin.file', out_dir ~ '/copyparty/docker-compose.yml')"
-          - "(copyparty_shared_dir ~ '/collab:/vol/collab:rw') in lookup('ansible.builtin.file', out_dir ~ '/copyparty/docker-compose.yml')"
-          - "'/mnt/primary/appdata/myapp/photos:/vol/services/myapp/photos:rw' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/docker-compose.yml')"
+          - "('FOLDER_FILES_DIR=' ~ copyparty_shared_dir ~ '/files\n') in lookup('ansible.builtin.file', out_dir ~ '/copyparty/.env')"
+          - "('FOLDER_COLLAB_DIR=' ~ copyparty_shared_dir ~ '/collab\n') in lookup('ansible.builtin.file', out_dir ~ '/copyparty/.env')"
+          - "'FOLDER_SERVICES_MYAPP_PHOTOS_DIR=/mnt/primary/appdata/myapp/photos\n' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/.env')"
+          - "'${FOLDER_SERVICES_MYAPP_PHOTOS_DIR:?}:/vol/services/myapp/photos:rw' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/compose.yml')"
           # An app is a login like any other: myapp has no delete in the photos and has it in the trash.
           - >-
             '[/services/myapp/photos]\n  /vol/services/myapp/photos\n  accs:\n    A: yourusername\n    A: owner\n    rwm: myapp\n'
@@ -772,8 +785,6 @@
           - "'    rwmd: myapp\n' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'  myapp: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'/apps' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
-          - "'- /mnt/fast/shared:/fast:ro' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/docker-compose.yml')"
-          - "'\"3922:3922\"' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/docker-compose.yml')"
           - "'unlock.second.example.com' not in (caddy_site.keys() | join(' '))"
           - "(caddy_site['immich.pi4.example.com immich.second.example.com'] ~ '.import') not in caddy_labels"
           - "caddy_labels[caddy_site['(tinyauth_forwarder)'] ~ '.forward_auth.uri'] == '/api/auth/caddy'"
@@ -872,39 +883,26 @@
       ansible.builtin.set_fact:
         copyparty_sso_enabled: false
 
-    - name: Work out which services Caddy names without it
-      ansible.builtin.import_tasks: "{{ playbook_dir }}/../roles/caddy/tasks/web_sites.yml"
-
-    - name: Render Copyparty's config and Caddy's compose without it
+    - name: Render Copyparty's stack without it
       ansible.builtin.template:
-        src: "{{ repo }}/roles/{{ item }}"
-        dest: "{{ out_dir }}/sso-off/{{ item | basename | regex_replace('\\.j2$', '') }}"
+        src: "{{ repo }}/stacks/copyparty/{{ item }}.j2"
+        dest: "{{ out_dir }}/sso-off/copyparty-{{ item }}"
         mode: "0644"
-      loop:
-        - copyparty/templates/copyparty.conf.j2
-        - caddy/templates/docker-compose.yml.j2
+      loop: [copyparty.conf, compose.yml, .env]
 
-    - name: Read the two renders
-      ansible.builtin.slurp:
-        src: "{{ out_dir }}/sso-off/{{ item }}"
-      loop: [copyparty.conf, docker-compose.yml]
-      register: sso_off
-
-    - name: Without it, Copyparty has no IdP lines and its Caddy name is not behind the login
+    - name: Without it, Copyparty has no IdP lines and is on every private domain, not behind the login
       vars:
-        conf: "{{ sso_off.results[0].content | b64decode }}"
-        labels: "{{ (sso_off.results[1].content | b64decode | from_yaml).services.caddy.labels }}"
-        sites: "{{ labels | dict2items | selectattr('key', 'match', '^caddy_[0-9]+$') | list }}"
-        site: "{{ dict(sites | map(attribute='value') | zip(sites | map(attribute='key'))) }}"
-        copyparty_hosts: "copyparty.pi4.example.com copyparty.second.example.com"
+        conf: "{{ lookup('ansible.builtin.file', out_dir ~ '/sso-off/copyparty-copyparty.conf') }}"
+        compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/sso-off/copyparty-compose.yml') }}"
+        env: "{{ lookup('ansible.builtin.file', out_dir ~ '/sso-off/copyparty-.env') }}"
       ansible.builtin.assert:
         that:
           - "'idp-h-usr' not in conf"
           - "'idp-h-key' not in conf"
           - "'auth-ord' not in conf"
-          - "copyparty_hosts in site"
-          - "(site[copyparty_hosts] ~ '.import') not in labels"
-          - "(site[copyparty_hosts] ~ '.reverse_proxy.header_up') not in labels"
+          - "'caddy: ${CADDY_HOSTS:?}' in compose"
+          - "'CADDY_HOSTS=copyparty.pi4.example.com, copyparty.second.example.com' in env"
+          - "'caddy.import' not in compose and 'header_up' not in compose and 'IDP_HEADER' not in env"
         quiet: true
 
     # set_fact outranks task vars, so the setting is emptied for one render and put back.
@@ -915,12 +913,12 @@
 
     - name: Write them
       ansible.builtin.template:
-        src: "{{ repo }}/roles/copyparty/{{ item.src }}"
+        src: "{{ repo }}/stacks/copyparty/{{ item.src }}"
         dest: "{{ out_dir }}/sso-off/{{ item.dest }}"
         mode: "0644"
       loop:
-        - {src: templates/copyparty.conf.j2, dest: copyparty-no-folders.conf}
-        - {src: templates/docker-compose.yml.j2, dest: copyparty-no-folders-compose.yml}
+        - {src: copyparty.conf.j2, dest: copyparty-no-folders.conf}
+        - {src: compose.yml.j2, dest: copyparty-no-folders-compose.yml}
 
     - name: With no folder, there is no folder volume and no mount
       ansible.builtin.assert:

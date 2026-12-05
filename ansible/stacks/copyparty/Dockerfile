@@ -1,6 +1,5 @@
-# iv = ffmpeg + vips + libraw (RAW thumbnails, including NEF). The tag is copyparty_base_image in group_vars/all/versions.yml.
-ARG BASE_IMAGE
-FROM ${BASE_IMAGE}
+# iv = ffmpeg + vips + libraw (RAW thumbnails, including NEF). Releases: https://github.com/9001/copyparty/releases
+FROM copyparty/iv:1.20.26
 
 # ffmpeg: video and audio thumbnails. vips: image processing (HEIF, AVIF, JXL). libraw: RAW decoding.
 # build-base, python3-dev: for Python packages without prebuilt wheels.

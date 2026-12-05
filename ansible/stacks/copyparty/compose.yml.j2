@@ -1,0 +1,44 @@
+# Copyparty: your files in the browser, over WebDAV and in apps. Rendered by Ansible (a template only because it mounts
+# one host folder per entry of copyparty_folders); the paths and secrets are in .env. Its own config, copyparty.conf, is
+# rendered into CONFIG_DIR by before.yml. It stays on the shared network: the tunnel reaches it as copyparty:3923, and
+# with single sign-on it trusts Remote-User only next to the secret header Caddy adds (copyparty.conf).
+services:
+  copyparty:
+    build: .
+    container_name: copyparty
+    restart: unless-stopped
+    volumes:
+      - ${CONFIG_DIR:?}:/cfg:rw
+      - ${HIST_DIR:?}:/hist:rw
+{% if usb_automount_enabled | bool %}
+      # USB drives plugged into the host; rslave shows one plugged in after the container started.
+      - /run/media/system:/host/usb:rslave
+{% endif %}
+{% for name in copyparty_volumes %}
+      - ${ {{- copyparty_folder_vars[name] -}} :?}:/vol/{{ name }}:rw
+{% endfor %}
+    environment:
+      TZ: ${TZ:-UTC}
+    ports:
+      - "${PORT:-3923}:3923"
+    labels:
+{% if copyparty_sso_enabled | bool %}
+      # Behind Tinyauth, on the first private domain only (its cookie covers one domain).
+      caddy: ${CADDY_HOST:?}
+      caddy.import: tinyauth_forwarder
+      caddy.reverse_proxy: copyparty:3923
+      caddy.reverse_proxy.header_up: ${IDP_HEADER:?}
+{% else %}
+      caddy: ${CADDY_HOSTS:?}
+      caddy.reverse_proxy: copyparty:3923
+{% endif %}
+      homepage.group: ${HOST:?}
+      homepage.name: Copyparty
+      homepage.icon: copyparty
+      homepage.href: https://${CADDY_HOST:?}
+      homepage.description: Files
+
+networks:
+  default:
+    name: ${DOCKER_NETWORK:-services}
+    external: true

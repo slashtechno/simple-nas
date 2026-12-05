@@ -197,12 +197,6 @@
       tags: [immich]
       when: immich_enabled | bool
 
-    - name: Deploy copyparty
-      ansible.builtin.import_role:
-        name: copyparty
-      tags: [copyparty]
-      when: copyparty_enabled | bool
-
     - name: Deploy gitea
       ansible.builtin.import_role:
         name: gitea

@@ -21,7 +21,6 @@
       loop:
         - "{{ repo }}/roles/backup/defaults/main.yml"
         - "{{ repo }}/roles/common/defaults/main.yml"
-        - "{{ repo }}/roles/copyparty/defaults/main.yml"
         - "{{ repo }}/roles/tinyauth/defaults/main.yml"
         - "{{ repo }}/group_vars/all/derived.yml"
         - "{{ repo }}/group_vars/all/vars.yml.example"

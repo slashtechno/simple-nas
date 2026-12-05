@@ -7,7 +7,7 @@
     merged: "{{ good | combine(case.vars | default({})) }}"
   block:
     - name: Run the Copyparty checks
-      ansible.builtin.include_tasks: ../roles/copyparty/tasks/checks.yml
+      ansible.builtin.include_tasks: ../stacks/copyparty/checks.yml
       vars:
         copyparty_sso_enabled: "{{ merged.copyparty_sso_enabled }}"
         tinyauth_enabled: "{{ merged.tinyauth_enabled }}"

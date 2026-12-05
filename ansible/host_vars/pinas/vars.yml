@@ -4,7 +4,6 @@
 
 # --- Services ---
 immich_enabled: true
-copyparty_enabled: true
 # The folders Copyparty serves, and who may use each (the logins are in vault_copyparty_accounts): the admins' files at /, /collab for the
 # friends, and pics' two folders (docs/services.md#copyparty-folders-and-logins).
 copyparty_folders:
@@ -96,8 +95,9 @@ cloudflared_ingress:
 # The stacks this host runs (ansible/stacks/, docs/extending.md).
 # backups: the read-only backup viewer, https://backups.pinas.example.com
 # homebridge: HomeKit, http://pinas:8581
+# copyparty: files, https://copyparty.pinas.example.com
 # dozzle: container logs, https://dozzle.pinas.example.com
 # scrutiny: drive health, https://scrutiny.pinas.example.com
 # homepage: the start page, with a tile for every labelled container on every host, https://pinas.example.com
 # crafty: Minecraft servers; needs RAM headroom (stacks/crafty/compose.yml), https://crafty.pinas.example.com
-stacks: [backups, homebridge, dozzle, scrutiny, crafty, homepage]   # homepage last: it reads the others' labels
+stacks: [backups, homebridge, dozzle, scrutiny, crafty, copyparty, homepage]   # homepage last: it reads the others' labels

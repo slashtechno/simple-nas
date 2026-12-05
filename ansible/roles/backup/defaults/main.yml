@@ -18,7 +18,7 @@ restic_local_extra_rules: []
 # paths to upload more, e.g. a drive's data on a host with no local backup; Immich's photos are not included
 # (they are large): add "{{ immich_photos_dir }}" to restic_cloud_extra_rules.
 restic_cloud_rules: >-
-  {{ ([copyparty_config_dir] if copyparty_enabled | bool else [])
+  {{ ([copyparty_config_dir] if 'copyparty' in stacks else [])
      + [services_dir] + restic_cloud_extra_rules }}
 # Rules added after the default cloud rules. Same line format.
 restic_cloud_extra_rules: []

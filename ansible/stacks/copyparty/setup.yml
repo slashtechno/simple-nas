@@ -1,0 +1,7 @@
+---
+# Copyparty reads its config at start only.
+- name: Restart Copyparty for its new config
+  community.docker.docker_compose_v2:
+    project_src: "{{ stack_dest }}"
+    state: restarted
+  when: copyparty_conf is changed or copyparty_extra is changed

@@ -152,6 +152,13 @@ copyparty_volumes: >-
   {%- set _ = out.update({name: {'dir': folder.dir | default(copyparty_shared_dir ~ '/' ~ name, true), 'access': folder.access | default({}), 'root': folder.root | default(false)}}) -%}
   {%- endfor -%}
   {{ out }}
+# The .env name of each folder's host path (stacks/copyparty): photos is FOLDER_PHOTOS_DIR, myapp/photos FOLDER_MYAPP_PHOTOS_DIR.
+copyparty_folder_vars: >-
+  {%- set out = {} -%}
+  {%- for name in copyparty_folders -%}
+  {%- set _ = out.update({name: 'FOLDER_' ~ (name | upper | regex_replace('[^A-Z0-9]+', '_')) ~ '_DIR'}) -%}
+  {%- endfor -%}
+  {{ out }}
 # Parents of nested folder names (myapp for myapp/photos) that are not folders themselves: {parent: [logins]}. Each becomes a read-only volume so the parent address opens and lists its children. The logins are those named in the children's access.
 copyparty_parents: >-
   {%- set out = {} -%}

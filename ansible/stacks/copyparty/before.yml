@@ -1,0 +1,36 @@
+---
+- name: Check the Copyparty settings
+  ansible.builtin.import_tasks: checks.yml
+
+# Docker would make a missing folder owned by root.
+- name: Create Copyparty's folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  loop: "{{ [copyparty_config_dir, copyparty_hist_dir] + copyparty_volumes.values() | map(attribute='dir') | list }}"
+
+# Holds the account passwords. The container runs as root, so the owner-only mode is enough.
+- name: Render the Copyparty config
+  ansible.builtin.template:
+    src: "{{ stack_src }}/copyparty.conf.j2"
+    dest: "{{ copyparty_config_dir }}/copyparty.conf"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  diff: false   # the passwords would show in --diff
+  register: copyparty_conf
+
+# For what the settings here do not cover, e.g. an SFTP or FTP listener (docs/services.md#copyparty-folders-and-logins):
+# Copyparty merges the [global], [accounts] and volume sections of both files. Keep passwords in the vault.
+- name: Render the extra Copyparty config
+  ansible.builtin.copy:
+    content: "{{ copyparty_extra_conf | default('') }}\n"
+    dest: "{{ copyparty_config_dir }}/extra.conf"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  diff: false
+  register: copyparty_extra

@@ -21,7 +21,6 @@ connectivity_watchdog_enabled: true
 # A cable from the idle eth0 straight to a laptop; the host is managed over Wi-Fi (docs/networking.md#direct-ethernet-link).
 direct_link_enabled: true
 
-copyparty_enabled: true
 # The admins' files stay in the encrypted /mnt/apps/files (docs/services.md#copyparty-folders-and-logins).
 copyparty_folders:
   files: {dir: "{{ primary_drive }}/files", root: true}
@@ -55,6 +54,7 @@ drives:
 # The stacks this host runs (ansible/stacks/, docs/extending.md).
 # backups: the read-only backup viewer, https://backups.pi4.example.com
 # ntfy: the homelab's one ntfy server; every host's failure alerts go here
+# copyparty: files, https://copyparty.pi4.example.com
 # dozzle: container logs in the browser, behind the login, https://dozzle.pi4.example.com
 # dockge: compose stacks in the browser, behind the login (its own is switched off), https://dockge.pi4.example.com
-stacks: [backups, ntfy, dozzle, dockge]
+stacks: [backups, ntfy, dozzle, dockge, copyparty]
