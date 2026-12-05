@@ -25,9 +25,6 @@ core_services:
      container: gitea, container_port: 3000, login: tinyauth, icon: gitea, description: Git, tile_url: gitea_root_url,
      oidc_secret: vault_gitea_oidc_secret,
      oidc: ["https://{{ gitea_root_url | default('') | urlsplit('hostname') }}/user/oauth2/tinyauth/callback"]}
-  # Dockge's stacks are yours: teardown removes Dockge's own database, never dockge_stacks_dir.
-  - {name: Dockge, key: dockge, compose: dockge, data: [dockge_data_dir], keep: [dockge_stacks_dir],
-     container: dockge, container_port: 5001, icon: dockge, description: Compose stacks}
   # Tinyauth's oidc/ holds its OIDC signing keys, root-owned, and Tinyauth makes new keys when the folder is missing, which a non-root restore
   # could not write back into a root-owned folder.
   - {name: Tinyauth, key: tinyauth, compose: tinyauth, data: [tinyauth_data_dir], no_backup_in: {tinyauth_data_dir: oidc},

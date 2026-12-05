@@ -1,0 +1,30 @@
+# Dockge: make and run compose stacks of your own from the browser. It has the Docker socket, so it controls every
+# container on this host. Tinyauth is its login (setup.yml switches Dockge's own off), so it is on the network only
+# Caddy shares and publishes no port: do not publish one in a compose.override.yml.
+# Stacks you make in it are plain compose.yaml files in STACKS_DIR; they are yours, not Ansible's.
+services:
+  dockge:
+    image: louislam/dockge:1.5.0
+    container_name: dockge
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${DATA_DIR:?}:/app/data
+      # Dockge needs the same stacks path inside and outside its container.
+      - ${STACKS_DIR:?}:${STACKS_DIR:?}
+    environment:
+      DOCKGE_STACKS_DIR: ${STACKS_DIR:?}
+    labels:
+      caddy: ${CADDY_HOST:?}
+      caddy.import: tinyauth_forwarder
+      caddy.reverse_proxy: dockge:5001
+      homepage.group: ${HOST:?}
+      homepage.name: Dockge
+      homepage.icon: dockge
+      homepage.href: https://${CADDY_HOST}
+      homepage.description: Compose stacks
+
+networks:
+  default:
+    name: ${LOGIN_NETWORK:?}
+    external: true

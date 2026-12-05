@@ -209,12 +209,6 @@
       tags: [gitea]
       when: gitea_enabled | bool
 
-    - name: Deploy dockge
-      ansible.builtin.import_role:
-        name: dockge
-      tags: [dockge]
-      when: dockge_enabled | bool
-
     - name: Deploy cloudflared
       ansible.builtin.import_role:
         name: cloudflared

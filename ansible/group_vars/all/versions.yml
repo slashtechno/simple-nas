@@ -33,8 +33,6 @@ python_image: python:3.14.9-slim
 cloudflared_image: cloudflare/cloudflared:2026.10.3
 
 
-# Dockge (ad-hoc app manager): https://github.com/louislam/dockge/releases. Only `nightly` moves.
-dockge_image: louislam/dockge:1.5.0
 # Caddy reverse proxy, built on the host from three parts (roles/caddy/files/Dockerfile):
 # Caddy itself (https://github.com/caddyserver/caddy/releases), caddy-docker-proxy (routes by container label:
 # https://github.com/lucaslorentz/caddy-docker-proxy/releases) and the Cloudflare DNS plugin (https://github.com/caddy-dns/cloudflare/tags).

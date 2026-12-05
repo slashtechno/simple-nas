@@ -43,8 +43,6 @@ cloudflared_enabled: false
 # services.yml (docs/services.md#tinyauth-login). Here, not in the tinyauth role, because Caddy and Homepage read it.
 tinyauth_enabled: false
 
-# Dockge, a web UI for your own compose stacks.
-dockge_enabled: false
 
 # Caddy reverse proxy that routes by container label.
 caddy_enabled: false

@@ -43,7 +43,6 @@
 
     - name: Turn on two services
       ansible.builtin.set_fact:
-        dockge_enabled: true
         ntfy_enabled: true
 
 # The roles pair a hostname with its Cloudflare zone through cloudflare_zone_ids_of_name (derived.yml). This host
@@ -187,11 +186,10 @@
         gitea_sso_enabled: true
         immich_sso_enabled: true
         fixture_sso_enabled: true
-        service_users: {fixture: [owner, second], dockge: [owner]}
+        service_users: {fixture: [owner, second], unlock_page: [owner]}
         vault_fixture_oidc_secret: "fixture$secret"
         vault_gitea_oidc_secret: "gitea$secret"
         vault_immich_oidc_secret: "immich$secret"
-        dockge_port: ""
         cloudflare_api_token: render-test-token
         caddy_dns_api_token: render-dns-token   # Caddy's token is its own setting, not the account token
         encrypted_folders: [/mnt/primary/immich/]   # the trailing slash is tolerated
@@ -428,7 +426,7 @@
     # parts as subfolders. Only the owner's own folders are named plainly. Read as raw text, so a path is not resolved.
     - name: Every data directory is under fast_appdata_dir or primary_appdata_dir in its service's folder, or is an owner folder
       vars:
-        owner_folders: [dockge_stacks_dir, copyparty_shared_dir]
+        owner_folders: [dockge_stacks_dir, copyparty_shared_dir]   # dockge_stacks_dir: your own stacks
         # The service key is the first word of the setting name; a service key with an underscore needs a rule here first.
         service_folder: "{{ item.key.split('_')[0] }}"
         under_parent: "{{ item.value is match('^\\{\\{ (fast|primary)_appdata_dir \\}\\}/' ~ service_folder ~ '(/[a-z0-9-]+)?$') }}"
@@ -465,7 +463,6 @@
         deleted: "{{ query('ansible.builtin.vars', *names) }}"
       ansible.builtin.assert:
         that:
-          - item.key != 'dockge' or deleted == [dockge_data_dir]
           - item.key != 'copyparty' or copyparty_hist_dir in deleted
           # collab names no dir, so it lives in copyparty_shared_dir, which is then a data directory
           - item.key != 'copyparty' or copyparty_shared_dir in deleted
@@ -479,7 +476,7 @@
     # The two lists teardown.yml prints before it asks for confirmation: the same expressions as its delete_paths and keep_paths.
     - name: Teardown names what it deletes and what stays
       vars:
-        selected_services: "{{ services | selectattr('key', 'in', ['dockge', 'copyparty']) | list }}"
+        selected_services: "{{ services | selectattr('key', 'in', ['copyparty']) | list }}"
         delete_names: >-
           {{ (selected_services | map(attribute='data', default=[]) | flatten + selected_services | map(attribute='no_backup', default=[]) | flatten)
              | select | list }}
@@ -487,10 +484,8 @@
         keep_paths: "{{ query('ansible.builtin.vars', *(selected_services | map(attribute='keep', default=[]) | flatten | select | list)) }}"
       ansible.builtin.assert:
         that:
-          - dockge_data_dir in delete_paths
           - copyparty_hist_dir in delete_paths
-          - dockge_stacks_dir not in delete_paths
-          - keep_paths == [dockge_stacks_dir]
+          - keep_paths == []
         quiet: true
 
     # teardown.yml refuses remove_data when a data folder is, or holds, an encrypted folder (docs/encryption.md#turning-it-off).
@@ -730,7 +725,7 @@
           - "'http://render-full' in caddy_site"
           - "caddy_labels[caddy_site['*.pi4.example.com'] ~ '.respond'] == '404'"
           - "caddy_labels[caddy_site['*.second.example.com'] ~ '.respond'] == '404'"
-          - "caddy_labels[caddy_site['dockge.pi4.example.com'] ~ '.import'] == 'tinyauth_forwarder'"
+          - "caddy_labels[caddy_site['unlock.pi4.example.com'] ~ '.import'] == 'tinyauth_forwarder'"
           - "caddy_labels[caddy_site['copyparty.pi4.example.com'] ~ '.import'] == 'tinyauth_forwarder'"
           - "caddy_labels[caddy_site['copyparty.pi4.example.com'] ~ '.reverse_proxy.header_up'] == 'idp$$key 1'"
           - "'copyparty.second.example.com' not in (caddy_site.keys() | join(' '))"
@@ -779,7 +774,7 @@
           - "'/apps' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'- /mnt/fast/shared:/fast:ro' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/docker-compose.yml')"
           - "'\"3922:3922\"' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/docker-compose.yml')"
-          - "'dockge.second.example.com' not in (caddy_site.keys() | join(' '))"
+          - "'unlock.second.example.com' not in (caddy_site.keys() | join(' '))"
           - "(caddy_site['immich.pi4.example.com immich.second.example.com'] ~ '.import') not in caddy_labels"
           - "caddy_labels[caddy_site['(tinyauth_forwarder)'] ~ '.forward_auth.uri'] == '/api/auth/caddy'"
           - "'TINYAUTH_AUTH_USERS: ' ~ \"'owner:$$2b$$\" in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
@@ -787,7 +782,7 @@
           - "'USERATTRIBUTES_SECOND' not in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           # A GitHub login is limited by the emails of the listed users, globally and per limited app.
           - "'TINYAUTH_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
-          - "'TINYAUTH_APPS_DOCKGE_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
+          - "'TINYAUTH_APPS_UNLOCK-PAGE_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
           - "':JBSWY3DPEHPK3PXP\\'' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           - "'pass$word' not in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           - "'TINYAUTH_APPURL: \"https://auth.pi4.example.com\"' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
@@ -810,7 +805,7 @@
             ('TINYAUTH_OIDC_CLIENTS_FIXTURE_TRUSTEDREDIRECTURIS: "https://fixture.pi4.example.com/callback,'
             ~ 'https://fixture.second.example.com/callback,http://nas:8100/callback"') in tinyauth_compose
           # service_users: the app id has dashes, the host is matched exactly, an unlisted service has no rule
-          - "'TINYAUTH_APPS_DOCKGE_CONFIG_DOMAIN: \"dockge.pi4.example.com\"' in tinyauth_compose"
+          - "'TINYAUTH_APPS_UNLOCK-PAGE_CONFIG_DOMAIN: \"unlock.pi4.example.com\"' in tinyauth_compose"
           - "'TINYAUTH_APPS_CRAFTY' not in tinyauth_compose"
           # Caddy answers the login page's name inside the Docker network, so the app containers can read its settings.
           - >-
@@ -818,9 +813,6 @@
             == ['auth.pi4.example.com', 'auth.second.example.com']
           - "'GITEA__oauth2_client__OPENID_CONNECT_SCOPES: \"openid email profile\"' in lookup('ansible.builtin.file', out_dir ~ '/gitea/docker-compose.yml')"
           - "'GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION: \"false\"' in lookup('ansible.builtin.file', out_dir ~ '/gitea/docker-compose.yml')"
-          # Dockge's port is empty here, which makes Tinyauth its only login; the role writes that switch into
-          # Dockge's database at run time (roles/dockge/tasks/own_login.yml), where no template test reaches.
-          - "'ports:' not in lookup('ansible.builtin.file', out_dir ~ '/dockge/docker-compose.yml')"
           - "'2283' not in lookup('ansible.builtin.file', out_dir ~ '/immich/docker-compose.yml')"
           - "'git.pi4.example.com git.second.example.com' in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
           - "'CLOUDFLARE_API_TOKEN: \"render-dns-token\"' in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
@@ -845,9 +837,10 @@
           - >-
             ('ALLOWED_HOSTS=homepage.pi4.example.com,homepage.second.example.com,' ~ ansible_host | default(inventory_hostname))
             in lookup('ansible.builtin.file', out_dir ~ '/homepage-.env')
+          # The peer is down in the fixture, so it has no tiles.
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml | map('dict2items') | map('first') | map(attribute='key') | list)
-            == ['render-full', 'render-peer', 'Links']
+            == ['render-full', 'Links']
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[0]['render-full']
             | length == (web_services | map(attribute='key') | select('in', enabled_service_keys) | list | length) + 1
@@ -861,18 +854,11 @@
             | selectattr('key', 'in', ['Immich', 'Gitea']) | map(attribute='value') | map(attribute='href') | list
             == ['https://immich.pi4.example.com', 'https://git.pi4.example.com']
           - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[1]['render-peer'] | map('dict2items') | map('first')
-            | map(attribute='value') | map(attribute='href') | list == ['http://peer.example.com:5001']
-          # With two hosts, the host is in each tile's description (the Homepage search shows no group).
+            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[1].Links[0].Example.description == 'a: b'
           - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[1]['render-peer'] | map('dict2items') | map('first')
-            | map(attribute='value') | map(attribute='description') | select('search', ' · render-peer$') | list | length == 1
+            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[1].Links[0].Example.icon == 'mdi-star'
           - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[2].Links[0].Example.description == 'a: b'
-          - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[2].Links[0].Example.icon == 'mdi-star'
-          - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[2].Links[0].Example.siteMonitor == 'https://example.com'
+            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[1].Links[0].Example.siteMonitor == 'https://example.com'
         quiet: true
 
     # Copyparty's own login is the default: no IdP lines in its config and nothing in front of its Caddy name.
