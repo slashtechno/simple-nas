@@ -8,11 +8,9 @@
 copyparty_folders:
   files: {root: true}
   collab: {access: "{{ vault_copyparty_collab_access }}"}   # who may use /collab is in the vault, with the user names
-  services/pics/photos: {dir: "{{ pics_photos_dir }}", access: {pics: rwm}}
-  services/pics/trash: {dir: "{{ pics_trash_dir }}", access: {pics: rwmd}}
+  services/pics/photos: {dir: "{{ primary_appdata_dir }}/pics/photos", access: {pics: rwm}}
+  services/pics/trash: {dir: "{{ primary_appdata_dir }}/pics/trash", access: {pics: rwmd}}
 cloudflared_enabled: true
-pics_enabled: true
-pdfquote_enabled: true   # quotes from the books you read
 # No second copy of any video: Immich is a mirror and photo dump here, and the copies were 38 GB of HDR phone video.
 immich_transcode_policy: disabled
 # A backlog of smart search or face detection can otherwise take all the RAM (docs/memory.md#memory-limits).
@@ -75,9 +73,9 @@ restic_cloud_repository: "rclone:gdrive:/pi-nas-backups"
 # has a private surface, it publishes two ports and the tunnel points at the guest one.
 cloudflared_ingress:
   # pics' guest surface: share pages and the portfolio, with no owner routes in it. The owner app
-  # stays on the Pi's LAN/tailnet port (pics_port); this file never forwards it.
+  # stays on the Pi's LAN/tailnet port (8100); this file never forwards it.
   - hostname: pics.angad.me
-    service: "http://pics:{{ pics_public_port }}"
+    service: "http://pics:8001"
   - hostname: immich.example.com
     service: "http://immich_server:2283"
   - hostname: git.example.com
@@ -99,5 +97,8 @@ cloudflared_ingress:
 # dozzle: container logs, https://dozzle.pinas.example.com
 # scrutiny: drive health, https://scrutiny.pinas.example.com
 # homepage: the start page, with a tile for every labelled container on every host, https://pinas.example.com
+# pics: photo culling and sharing, its own stack (config/stacks/pics), https://pics.pinas.example.com
+# pdfquote: quotes from the books you read, its own stack (config/stacks/pdfquote), behind the login
 # crafty: Minecraft servers; needs RAM headroom (stacks/crafty/compose.yml), https://crafty.pinas.example.com
-stacks: [tinyauth, gitea, immich, backups, homebridge, dozzle, scrutiny, crafty, copyparty, garage, homepage]   # homepage last: it reads the others' labels
+# tinyauth first: gitea, immich and pics sign in through it. homepage last: it reads the others' labels.
+stacks: [tinyauth, gitea, immich, backups, homebridge, dozzle, scrutiny, crafty, copyparty, pics, pdfquote, garage, homepage]

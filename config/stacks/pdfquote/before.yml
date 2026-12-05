@@ -1,0 +1,21 @@
+---
+- name: Create pdfquote's data folder (the container runs as uid 10001)
+  ansible.builtin.file:
+    path: "{{ fast_appdata_dir }}/pdfquote"
+    state: directory
+    owner: "10001"
+    group: "10001"
+    mode: "0755"
+
+# The version of pdfquote: change the commit to update. The token is the vault's, sent as an HTTP header in git's
+# environment, so it is never written to .git/config or a command line. A changed commit makes the deploy rebuild.
+- name: Check out pdfquote's source
+  ansible.builtin.git:
+    repo: https://github.com/slashtechno/pdfquote
+    dest: "{{ stack_dest }}/src"
+    version: b5b606c54d71c703f181e948f20b52072dd7df44
+  environment:
+    GIT_CONFIG_COUNT: "1"
+    GIT_CONFIG_KEY_0: http.https://github.com/.extraHeader
+    GIT_CONFIG_VALUE_0: "Authorization: Basic {{ ('x-access-token:' ~ vault_pics_repo_token) | b64encode }}"
+  no_log: true   # a failure would print the environment; run the clone by hand to see git's error

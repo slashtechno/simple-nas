@@ -1,0 +1,31 @@
+# pics: photo culling and sharing (github.com/slashtechno/lab, local/pics). Built on the host from the commit before.yml
+# checks out into src/. The owner pages are on port 8100 (LAN and tailnet) and the Caddy name; the guest pages (share
+# pages and the portfolio) on 8001 inside the network only, where the tunnel reaches them (cloudflared_ingress).
+# Photos live in Copyparty's services/pics folders, which pics reaches with the login named pics.
+services:
+  pics:
+    build: ./src/local/pics
+    image: pics-hub
+    container_name: pics
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    env_file: .env   # the HUB_* and COPYPARTY_* settings, and the few lines Compose itself reads
+    volumes:
+      - ${DATA_DIR:?}:/data
+    ports:
+      - "8100:8000"
+    networks: [shared]
+    labels:
+      caddy: ${CADDY_HOSTS:?}
+      caddy.reverse_proxy: pics:8000
+      homepage.group: ${HOST:?}
+      homepage.name: pics
+      homepage.icon: mdi-image-multiple
+      homepage.href: https://${CADDY_HOST:?}
+      homepage.description: Photo culling and sharing
+
+networks:
+  shared:
+    name: ${DOCKER_NETWORK:-services}
+    external: true

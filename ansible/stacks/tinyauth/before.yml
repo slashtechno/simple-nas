@@ -32,7 +32,7 @@
       - not_limited | length == 0
       - not_lists | length == 0
     fail_msg: >-
-      service_users must name Tinyauth users from vault_tinyauth_users and services from services.yml, and only
+      service_users must name Tinyauth users from vault_tinyauth_users and services from services.yml or `stacks`, and only
       services Tinyauth can limit ({{ limitable_service_keys | join(', ') }}); a service with accounts of
       its own is decided by them. Unknown users: {{ unknown_users }}. Unknown services: {{ unknown_services }}.
       Not limited by Tinyauth on this host: {{ not_limited }}. Each value must be a non-empty list (an empty one would
@@ -40,16 +40,24 @@
     quiet: true
   vars:
     unknown_users: "{{ service_users.values() | flatten | unique | difference(vault_tinyauth_users | map(attribute='name') | list) }}"
-    unknown_services: "{{ service_users.keys() | list | difference(services | map(attribute='key') | list) }}"
+    unknown_services: "{{ service_users.keys() | list | difference(services | map(attribute='key') | list + stacks) }}"
     not_lists: >-
       {%- set bad = [] -%}
       {%- for name, users in service_users.items() if users is string or users is not sequence or users | length == 0 -%}
       {%- set _ = bad.append(name) -%}
       {%- endfor -%}
       {{ bad }}
+    # A stack limits its users only when its own settings read service_users (pics' .env.j2); any other would let every
+    # Tinyauth user in while service_users seems to say otherwise.
     not_limited: >-
-      {{ service_users.keys() | list | select('in', enabled_service_keys)
-         | difference(limitable_service_keys) | list }}
+      {%- set out = service_users.keys() | list | select('in', enabled_service_keys) | difference(limitable_service_keys) | list -%}
+      {%- for key in service_users.keys() if key in stacks -%}
+      {%-   set env = [stacks_shipped_dir, stacks_owner_dir] | map('regex_replace', '$', '/' ~ key ~ '/.env.j2') | select('file') | first | default('') -%}
+      {%-   if not env or ('service_users.' ~ key) not in lookup('ansible.builtin.file', env) -%}
+      {%-     set _ = out.append(key) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ out }}
 
 # An OAuth login accepts every account at the provider unless a whitelist names the allowed emails (an empty one allows
 # all), and Tinyauth then lets it into every name behind the login. The whitelists are made from the users' emails.
