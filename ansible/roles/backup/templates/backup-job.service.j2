@@ -1,0 +1,12 @@
+# Ansible-managed (roles/backup). Run now: sudo systemctl start {{ job.name }}   Log: journalctl -u {{ job.name }}
+[Unit]
+Description={{ job.description }}
+OnFailure=backup-alert@%n.service
+
+[Service]
+Type=oneshot
+User={{ ansible_user }}
+# flock: the lock unlock.sh --lock holds on the scripts folder, so a backup never runs while encrypted folders are being locked.
+ExecStart=/usr/bin/flock {{ scripts_dir | quote }} {{ job.command }}
+# A hung restic (a stalled drive or network) must end as a failed run: while it hangs it holds the repository lock.
+TimeoutStartSec={{ restic_command_timeout }}

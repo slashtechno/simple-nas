@@ -1,0 +1,34 @@
+# The backup viewer: each job's last run, the snapshots, what changed, a file search, browsing and downloads (app.py).
+# It has no login of its own: Caddy serves it only behind Tinyauth. Every mount is read-only and every restic call uses
+# --no-lock, so it can neither change nor lock a backup.
+services:
+  backups:
+    build:
+      context: .
+      args:
+        RESTIC_IMAGE: restic/restic:0.19.1
+        PYTHON_IMAGE: python:3.14.9-slim
+    container_name: backups
+    restart: unless-stopped
+    volumes:
+      - ${REPO:?}:/repo:ro
+      - ${LOGS_DIR:?}:/logs:ro
+      - ${PASSWORD_FILE:?}:/password:ro
+      - cache:/cache   # restic's index cache, so a page does not re-read the whole index from the backup drive
+    environment:
+      TZ: ${TZ:-UTC}
+      RESTIC_REPOSITORY: /repo
+      RESTIC_PASSWORD_FILE: /password
+      RESTIC_CACHE_DIR: /cache
+    labels:
+      caddy: ${CADDY_HOST:?}
+      caddy.import: tinyauth_forwarder
+      caddy.reverse_proxy: backups:8080
+
+volumes:
+  cache:
+
+networks:
+  default:
+    name: ${DOCKER_NETWORK:-services}
+    external: true

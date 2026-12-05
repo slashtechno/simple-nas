@@ -1,0 +1,9 @@
+# Ansible-managed (roles/backup). Next run: systemctl list-timers {{ job.name }}
+[Unit]
+Description={{ job.description }} ({{ job.when }})
+
+[Timer]
+OnCalendar={{ job.when }}
+
+[Install]
+WantedBy=timers.target

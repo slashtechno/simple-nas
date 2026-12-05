@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+# Ansible-managed (roles/backup). Alerts when a backup has not run for longer than its limit, which a failed run's own alert
+# cannot catch: a stopped timer, a host that was off, a job that hangs. Reads resticprofile's status file.
+import datetime
+import json
+import subprocess
+
+LIMITS_HOURS = {{ backup_stale_limits | to_json }}
+STATUS_FILE = {{ backup_status_file | to_json }}
+
+try:
+    with open(STATUS_FILE) as f:
+        profiles = json.load(f).get("profiles", {})
+except (OSError, ValueError):
+    profiles = {}
+now = datetime.datetime.now(datetime.timezone.utc)
+late = []
+for profile, hours in LIMITS_HOURS.items():
+    last = profiles.get(profile, {}).get("backup", {}).get("time")
+    if not last or now - datetime.datetime.fromisoformat(last.replace("Z", "+00:00")) > datetime.timedelta(hours=hours):
+        late.append(f"{profile} (last run: {last or 'never'})")
+if late:
+    message = "No backup within its limit: " + ", ".join(late)
+    print(message)
+    subprocess.run(["/bin/bash", {{ (scripts_dir ~ '/alert.sh') | to_json }}, "system", "backup", "backup stale", message], check=False)

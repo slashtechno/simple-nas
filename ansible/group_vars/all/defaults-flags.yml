@@ -70,9 +70,6 @@ backup_local_enabled: false
 # Weekly backup to restic_cloud_repository (what it copies: docs/backups.md).
 backup_cloud_enabled: false
 
-# Read-only web dashboard of backup status and snapshots; needs backup_local_enabled.
-backup_status_enabled: false
-
 # A web page, behind the Tinyauth login, that shows, unlocks and locks the encrypted folders (docs/encryption.md#unlock-page).
 # Needs tinyauth_enabled and caddy_enabled.
 unlock_page_enabled: false

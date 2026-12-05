@@ -50,25 +50,21 @@
        + [restic_cache_dir, backup_logs_dir, service_dumps_dir]
        + ([restic_repo_path] if backup_local_enabled | bool else []) }}
 
-- name: Render backup scripts that reference deployment-specific paths
+- name: Install the dump script
   ansible.builtin.template:
-    src: "{{ item }}.j2"
-    dest: "{{ scripts_dir }}/{{ item }}"
+    src: backup-services.sh.j2
+    dest: "{{ scripts_dir }}/backup-services.sh"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
-  loop:
-    - backup-services.sh
 
-- name: Deploy backup scripts with no deployment-specific paths
+- name: Install the restore script
   ansible.builtin.copy:
-    src: "{{ item }}"
-    dest: "{{ scripts_dir }}/{{ item }}"
+    src: restore-services.sh
+    dest: "{{ scripts_dir }}/restore-services.sh"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
-  loop:
-    - restore-services.sh
 
 # This file is the only key to the existing snapshots, and restic cannot change a repository's password by changing this
 # one. A different vault value replaces the file, so backup: true keeps the old one beside it (docs/backups.md).
@@ -82,8 +78,12 @@
     backup: true
   no_log: true   # the password would show in --diff
 
-- name: Set up or remove the local backup
-  ansible.builtin.import_tasks: local.yml
+- name: Set up the offsite repository's rclone remote
+  ansible.builtin.import_tasks: rclone.yml
+  when: backup_cloud_enabled | bool
 
-- name: Set up or remove the offsite backup
-  ansible.builtin.import_tasks: cloud.yml
+- name: Install resticprofile and its jobs
+  ansible.builtin.import_tasks: resticprofile.yml
+
+- name: Remove the cron jobs, scripts and dashboard the backup ran before resticprofile
+  ansible.builtin.import_tasks: migrate.yml

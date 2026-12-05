@@ -1,0 +1,16 @@
+---
+# Deploys each stack in `stacks` (docs/extending.md). A stack is a folder: compose.yml and any files it builds from, plus
+#   .env.j2      its settings, rendered to .env (mode 0600: it may hold secrets), which Compose reads for ${...}
+#   setup.yml    tasks run after the stack starts, for an app configured through its API
+#   dump.sh      a database dump the backup runs first (docs/backups.md)
+# include_tasks, not import_tasks (AGENTS.md exception): import cannot loop. The loop carries `always` so --tags reaches it,
+# and `apply` tags the stack's tasks: --tags ntfy deploys one stack, --tags stacks all of them.
+- name: Deploy the stacks
+  ansible.builtin.include_tasks:
+    file: stack.yml
+    apply:
+      tags: ["{{ stack }}", stacks]
+  loop: "{{ stacks }}"
+  loop_control:
+    loop_var: stack   # not `item`: the stack's own loops would collide with it
+  tags: [always]

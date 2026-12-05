@@ -29,8 +29,6 @@ dozzle_port: ""
 # Scrutiny's web UI. "" publishes no host port.
 scrutiny_port: ""
 
-# The read-only backup dashboard: no login of its own. Behind Tinyauth by default; a host without Tinyauth must set a port and accepts that anyone on the network can read backup status and file paths.
-backup_status_port: ""
 
 # The Homepage start page: no login of its own. Behind Tinyauth by default; a host without Tinyauth must set a port and accepts that anyone on the network can open it.
 homepage_port: ""
@@ -60,8 +58,6 @@ dockge_subdomain: dockge
 # ntfy's name; its own base URL (ntfy_base_url) is the address phones use.
 ntfy_subdomain: ntfy
 
-# The backup dashboard's name.
-backup_status_subdomain: backups
 
 # The unlock page's name.
 unlock_page_subdomain: unlock

@@ -187,7 +187,7 @@
         gitea_sso_enabled: true
         immich_sso_enabled: true
         fixture_sso_enabled: true
-        service_users: {fixture: [owner, second], dozzle: [owner], backup_status: [owner]}
+        service_users: {fixture: [owner, second], dozzle: [owner]}
         vault_fixture_oidc_secret: "fixture$secret"
         vault_gitea_oidc_secret: "gitea$secret"
         vault_immich_oidc_secret: "immich$secret"
@@ -288,6 +288,7 @@
           - git_clone
           - network
           - pi
+          - stacks
           - storage
           - tailscale
           - zram
@@ -557,21 +558,6 @@
       loop_control:
         loop_var: real_file
 
-    # teardown.yml removes the names in these lists. The roles install the scripts and lists from them directly; the cron
-    # jobs and the two shared scripts are written out in the tasks, so each name must appear there.
-    - name: Every backup cron job and shared script in derived.yml is named in the backup role's tasks
-      vars:
-        backup_role_tasks: >-
-          {{ lookup('ansible.builtin.file', repo ~ '/roles/backup/tasks/main.yml')
-             ~ lookup('ansible.builtin.file', repo ~ '/roles/backup/tasks/local.yml')
-             ~ lookup('ansible.builtin.file', repo ~ '/roles/backup/tasks/cloud.yml') }}
-      ansible.builtin.assert:
-        that: >-
-          (backup_shared_scripts + backup_local_cron_jobs + backup_cloud_cron_jobs)
-          | reject('in', backup_role_tasks) | list | length == 0
-        fail_msg: A name in the backup_* lists of group_vars/all/derived.yml is not in roles/backup/tasks; teardown would remove the wrong thing.
-        quiet: true
-
     - name: Work out which services Caddy names
       ansible.builtin.import_tasks: "{{ playbook_dir }}/../roles/caddy/tasks/web_sites.yml"
 
@@ -590,6 +576,10 @@
       loop: "{{ template_files }}"
       loop_control:
         label: "{{ item | dirname | dirname | basename }}/{{ item | basename }}"
+      vars:
+        # The backup role renders its job units once per job, and these come from its vars/main.yml.
+        job: {name: backup-local, description: Daily backup, when: "*-*-* 02:00", command: /usr/local/bin/resticprofile local.backup}
+        backup_stale_limits: {local: 30, cloud-1: 192}
 
     # Compose rejects a service whose `environment:`, `volumes:`, `labels:` or `ports:` key has no value, which is what a
     # template leaves behind when its last entry is removed.
@@ -683,13 +673,12 @@
           - "'chattr +i \"$mount\"' in unlock_sh"
           - "'gocryptfs -allow_other \"$cipher\" \"$mount\"' in unlock_sh"
           - "'-nonempty' not in unlock_sh | regex_replace('Never -nonempty', '')"
-          - "'mountpoint -q /mnt/primary/immich/.' in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-restic-local.sh')"
-          # A lock must not unmount folders under a backup: both backup scripts and unlock.sh --lock use one lock on the scripts folder.
-          - "'flock 9' in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-restic-local.sh')"
-          # Every backup script runs the copy of restic that can read any file, never the packaged binary.
-          - "'/usr/local/bin/restic-backup \"$@\"' in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-restic-local.sh')"
-          - "'/usr/bin/restic' not in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-restic-local.sh')"
-          - "'flock 9' in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-restic-cloud.sh')"
+          - "'mountpoint -q /mnt/primary/immich/.' in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-before.sh')"
+          # A lock must not unmount folders under a backup: every backup job and unlock.sh --lock use one lock on the scripts folder.
+          - "('ExecStart=/usr/bin/flock ' ~ scripts_dir ~ ' ') in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-job.service')"
+          # Every backup runs the copy of restic that can read any file, never the packaged binary.
+          - "'restic-binary: /usr/local/bin/restic-backup' in lookup('ansible.builtin.file', out_dir ~ '/backup/profiles.yaml')"
+          - "'/usr/bin/restic' not in lookup('ansible.builtin.file', out_dir ~ '/backup/profiles.yaml')"
           - "'flock -n 9' in unlock_sh"
           - >-
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
@@ -765,7 +754,6 @@
           # A GitHub login is limited by the emails of the listed users, globally and per limited app.
           - "'TINYAUTH_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
           - "'TINYAUTH_APPS_DOZZLE_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
-          - "'TINYAUTH_APPS_BACKUP-STATUS_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
           - "':JBSWY3DPEHPK3PXP\\'' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           - "'pass$word' not in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           - "'TINYAUTH_APPURL: \"https://auth.pi4.example.com\"' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
@@ -788,7 +776,6 @@
             ('TINYAUTH_OIDC_CLIENTS_FIXTURE_TRUSTEDREDIRECTURIS: "https://fixture.pi4.example.com/callback,'
             ~ 'https://fixture.second.example.com/callback,http://nas:8100/callback"') in tinyauth_compose
           # service_users: the app id has dashes, the host is matched exactly, an unlisted service has no rule
-          - "'TINYAUTH_APPS_BACKUP-STATUS_USERS_ALLOW: \"owner\"' in tinyauth_compose"
           - "'TINYAUTH_APPS_DOZZLE_CONFIG_DOMAIN: \"dozzle.pi4.example.com\"' in tinyauth_compose"
           - "'TINYAUTH_APPS_CRAFTY' not in tinyauth_compose"
           # Caddy answers the login page's name inside the Docker network, so the app containers can read its settings.

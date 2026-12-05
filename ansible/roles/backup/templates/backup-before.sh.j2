@@ -1,0 +1,26 @@
+#!/bin/bash
+{% import 'mount-guards.j2' as guards with context %}
+# Ansible-managed. resticprofile runs this before a backup (profiles.yaml, run-before); a non-zero exit stops the backup.
+# Usage: backup-before.sh local|cloud
+set -euo pipefail
+
+{% if backup_local_enabled | bool %}
+# The dumps are written to the backup drive, and the local repository lives on it.
+{{ guards.require_mounted(backup_drive, 'refusing to back up onto root') }}
+
+{% endif %}
+{{ guards.require_data_drives() }}
+
+{% if backup_local_enabled | bool %}
+if [ "${1:-}" = local ]; then
+  # restic forget --prune needs free room to rewrite packs, so a full drive cannot clean itself up: stop early.
+  used_pct=$(df --output=pcent {{ restic_repo_path | quote }} | tail -1 | tr -dc '0-9')
+  if [ -z "$used_pct" ] || [ "$used_pct" -ge 95 ]; then
+    echo "ERROR: the drive holding {{ restic_repo_path }} is ${used_pct:-?}% full; free space or keep fewer snapshots (restic_local_keep)." >&2
+    exit 1
+  fi
+fi
+
+{% endif %}
+# The database dumps, which the backup then copies.
+bash {{ (scripts_dir ~ '/backup-services.sh') | quote }}

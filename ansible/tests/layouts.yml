@@ -111,20 +111,23 @@
             dest: "{{ out_dir }}/layouts/{{ inventory_hostname }}/{{ item.path | basename | regex_replace('\\.j2$', '') }}"
             mode: "0644"
           vars:
-            local_only: '/(backup-restic-local\.sh|restic-check\.sh|restic-excludes-local\.txt)\.j2$'
+            local_only: '/restic-excludes-local\.txt\.j2$'
+            # The backup role renders its job units once per job, and these come from its vars/main.yml.
+            job: {name: backup-cloud, description: Weekly offsite backup, when: "Sun 04:00", command: /usr/local/bin/resticprofile --name cloud backup}
+            backup_stale_limits: {cloud-1: 192}
           loop: >-
             {{ backup_templates.files if backup_local_enabled | bool
                else backup_templates.files | rejectattr('path', 'search', local_only) | list }}
           loop_control:
             label: "{{ item.path | basename }}"
 
-        - name: Read the offsite script and path list
+        - name: Read the before-backup check, the profiles and the offsite exclude list
           ansible.builtin.slurp:
             src: "{{ out_dir }}/layouts/{{ inventory_hostname }}/{{ item }}"
-          loop: [backup-restic-cloud.sh, backup-paths.txt, restic-excludes-cloud.txt]
+          loop: [backup-before.sh, profiles.yaml, restic-excludes-cloud.txt]
           register: cloud_files
 
-        # The offsite script refuses to run unless every data drive is mounted, and the backup drive when it is local.
+        # A backup refuses to run unless every data drive is mounted, and the backup drive when it is local.
         - name: The offsite backup follows the layout
           vars:
             offsite_script: "{{ cloud_files.results[0].content | b64decode }}"
@@ -146,7 +149,8 @@
               - >-
                 offsite_script | regex_findall('if ! mountpoint -q \\S+/\\.; then') | length
                 == data_drive_mounts | length + (1 if backup_local_enabled | bool else 0) + encrypted_folders | length
-              - "not offsite_paths is search('(?m)^- ')"
+              - "not offsite_paths is search('source: \\[\"- ')"
+              - "(offsite_paths | from_yaml).groups.cloud | length > 0 if backup_cloud_enabled | bool else true"
               - left_out | select('in', offsite_excludes) | list | length == left_out | length
 
         - name: Read the local exclude list
@@ -340,35 +344,16 @@
               - "'/.config/rclone' in (local_excludes_file.content | b64decode)"
           when: backup_local_enabled | bool
 
-        # The dashboard reads one status file per job; each script writes it at the start and on exit.
-        - name: The scripts write the status files the dashboard reads
+        # resticprofile records each job's last run in the status file the viewer and the stale-backup check read.
+        - name: The profiles write the status file
           vars:
-            out: "{{ out_dir }}/layouts/{{ inventory_hostname }}"
-            app: "{{ lookup('ansible.builtin.file', repo ~ '/roles/backup_status/files/app.py') }}"
-            cloud_script: "{{ lookup('ansible.builtin.file', out ~ '/backup-restic-cloud.sh') }}"
+            profiles: "{{ lookup('ansible.builtin.file', out_dir ~ '/layouts/' ~ inventory_hostname ~ '/profiles.yaml') }}"
           ansible.builtin.assert:
             that:
-              - "(backup_logs_dir ~ '/restic-cloud.status.json') in cloud_script"
-              - "'restic-cloud.status.json' in app"
-              - "'trap ' in cloud_script and 'write_status failed null null' in cloud_script"
+              - "('status-file: ' ~ backup_status_file) in profiles"
               # rclone reads its remote from rclone_config_dir, which a host can move into an encrypted folder.
-              - "('RCLONE_CONFIG=\"${RCLONE_CONFIG:-' ~ rclone_config_dir ~ '/rclone.conf}\"') in cloud_script"
-              - "'=== Complete' not in app"
+              - "('RCLONE_CONFIG: ' ~ rclone_config_dir ~ '/rclone.conf') in profiles"
             quiet: true
-
-        - name: The local and check scripts write their status files too
-          vars:
-            out: "{{ out_dir }}/layouts/{{ inventory_hostname }}"
-            app: "{{ lookup('ansible.builtin.file', repo ~ '/roles/backup_status/files/app.py') }}"
-          ansible.builtin.assert:
-            that:
-              - "(backup_logs_dir ~ '/restic-local.status.json') in lookup('ansible.builtin.file', out ~ '/backup-restic-local.sh')"
-              - "(backup_logs_dir ~ '/restic-check.status.json') in lookup('ansible.builtin.file', out ~ '/restic-check.sh')"
-              - "'restic-local.status.json' in app and 'restic-check.status.json' in app"
-              # The dashboard reads the logs directory through this read-only mount.
-              - "(backup_logs_dir ~ ':/data/logs:ro') in lookup('ansible.builtin.file', out_dir ~ '/backup_status/docker-compose.yml')"
-            quiet: true
-          when: backup_local_enabled | bool
 
         - name: Send nothing unless a destination is named
           ansible.builtin.assert:

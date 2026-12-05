@@ -26,7 +26,6 @@ immich_machine_learning_memory_limit: 1g
 crafty_memory_limit: 2g   # all servers together; applies after the container is recreated post-reboot (docs/memory.md#memory-limits)
 backup_local_enabled: true   # daily backup to the `backup` drive
 usb_automount_enabled: true   # plug in a card or drive and it shows up under /drives in Copyparty
-backup_status_enabled: true   # read-only web dashboard for backup status/snapshots
 homepage_enabled: true   # start page with a tile for every service on every host
 caddy_enabled: true   # names with real certificates for the services here
 tinyauth_enabled: true   # a login in front of every web service here that has no login of its own: https://auth.pinas.example.com
@@ -99,3 +98,5 @@ cloudflared_ingress:
     # Caddy CORS proxy sits on 3900; it handles OPTIONS preflights and injects
     # Access-Control-Allow-Origin before forwarding to Garage internally.
     service: "http://garage-cors-proxy:3900"
+# The stacks this host runs (ansible/stacks/, docs/extending.md).
+stacks: [backups]   # the read-only backup viewer: https://backups.pinas.example.com

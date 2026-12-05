@@ -24,7 +24,7 @@ _lint:
     uvx {{ ansible_lint }}
     uvx {{ ansible_lint }} plugins
     find roles plugins plugin-template -path '*/files/*.sh' -not -path '*/.fetched/*' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
-    uvx {{ ruff }} check --isolated --select F,B roles/backup_status/files roles/dockge/files roles/unlock_page/files tools/edit.py
+    uvx {{ ruff }} check --isolated --select F,B stacks/backups roles/dockge/files roles/unlock_page/files tools/edit.py
 
 # Both playbooks parse
 _syntax:
@@ -35,7 +35,6 @@ _test:
     #!/usr/bin/env bash
     set -euo pipefail
     out="$(mktemp -d)"
-    python3 -I tests/test_backup_status.py
     ansible-playbook -i tests/inventory.yml tests/render.yml -e "out_dir=$out"
     python3 -I tests/test_unlock_page.py "$out/unlock_page/unlock-page-request.sh"
     python3 -I tests/test_containers_hook.py "$out/encryption/00-containers.sh"

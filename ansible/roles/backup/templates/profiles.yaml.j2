@@ -1,0 +1,89 @@
+# Ansible-managed: edit the restic_* settings and re-deploy. resticprofile's reference: https://creativeprojects.github.io/resticprofile/
+# Run a job by hand as {{ ansible_user }}:  resticprofile -c {{ scripts_dir }}/profiles.yaml local.backup   (or local.snapshots, cloud.backup ...)
+version: "1"
+
+global:
+  # With backup_read_all_files, a copy of restic that can read root-only files (roles/backup/tasks/main.yml).
+  restic-binary: {{ restic_binary }}
+
+# Settings every profile below inherits.
+base:
+  password-file: {{ restic_password_file }}
+  cache-dir: {{ restic_cache_dir }}
+  # Each job's last result: what `just backups` and the stale-backup check read.
+  status-file: {{ backup_status_file }}
+  # A restic killed mid-run (reboot, power loss) leaves its lock behind; resticprofile removes one that is stale.
+  force-inactive-lock: true
+  env:
+    RCLONE_CONFIG: {{ rclone_config_dir }}/rclone.conf
+{% if backup_local_enabled | bool %}
+
+# The daily backup to the backup drive.
+local:
+  inherit: base
+  repository: "local:{{ restic_repo_path }}"
+  backup:
+    # The mount checks, the free-space check, then the database dumps; a failure stops the backup. In this section, not
+    # the profile, so the weekly check does not run it.
+    run-before:
+      - "{{ scripts_dir }}/backup-before.sh local"
+    # Keep this list stable: restic groups snapshots by host and paths, so a change starts a new group (docs/backups.md).
+    source:
+{% for path in (restic_local_rules | reject('match', '^- ') | list + [service_dumps_dir]) | unique %}
+      - {{ path | to_json }}
+{% endfor %}
+    exclude-file: {{ scripts_dir }}/restic-excludes-local.txt
+    tag: [daily]
+    extended-status: true
+  # Runs only after a backup that read every file: a run that exits 3 (some files unreadable) alerts and keeps every snapshot.
+  retention:
+    after-backup: true
+{% for unit, count in restic_local_keep.items() %}
+    keep-{{ unit }}: {{ count }}
+{% endfor %}
+    prune: true
+  # The weekly check: the repository's structure and a 5% sample of the stored data.
+  check:
+    read-data-subset: 5%
+{% endif %}
+{% if backup_cloud_enabled | bool %}
+
+# The weekly offsite backup. Each path is its own profile, so its own snapshot group, as restic_cloud_rules lists them.
+cloud-base:
+  inherit: base
+  repository: {{ restic_cloud_repository | to_json }}
+  # Google Drive counts requests per minute: 64 MiB packs need a quarter as many as restic's 16 MiB.
+  pack-size: 64
+{% if restic_cloud_repository.startswith('rclone:') %}
+  option: {{ ('rclone.args=' ~ restic_cloud_rclone_args) | to_json }}
+{% endif %}
+{% set cloud_paths = [service_dumps_dir] + restic_cloud_rules | reject('match', '^- ') | list %}
+{% for path in cloud_paths %}
+
+cloud-{{ loop.index }}:
+  inherit: cloud-base
+  backup:
+{% if loop.first %}
+    run-before:
+      - "{{ scripts_dir }}/backup-before.sh cloud"
+{% endif %}
+    source: [{{ path | to_json }}]
+    exclude-file: {{ scripts_dir }}/restic-excludes-cloud.txt
+    tag: [weekly]
+    extended-status: true
+  retention:
+    after-backup: true
+{% for unit, count in restic_cloud_keep.items() %}
+    keep-{{ unit }}: {{ count }}
+{% endfor %}
+    # Pruning reads the whole index from the remote, so only the last path prunes, once for all.
+    prune: {{ loop.last | lower }}
+{% endfor %}
+
+groups:
+  # Stops at the first path that fails, so nothing is pruned after a failure.
+  cloud:
+{% for path in cloud_paths %}
+    - cloud-{{ loop.index }}
+{% endfor %}
+{% endif %}
