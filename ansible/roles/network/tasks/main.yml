@@ -1,9 +1,9 @@
 ---
-- name: Create the shared Docker network and the one only Caddy shares with apps behind Tinyauth
+- name: Create the shared Docker network and the two only Caddy shares with apps behind Tinyauth
   community.docker.docker_network:
     name: "{{ item }}"
     state: present
-  loop: ["{{ docker_network }}", "{{ login_network }}"]
+  loop: ["{{ docker_network }}", "{{ login_network }}", "{{ admin_network }}"]
 
 # cloud-init (Raspberry Pi Imager, Ubuntu) sets up networking at first boot. From then on Ansible and
 # NetworkManager own it, so cloud-init is told to leave the network config alone. This is cloud-init's

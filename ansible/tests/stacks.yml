@@ -2,10 +2,13 @@
 # Imported by render.yml for the fully configured example host: renders each shipped stack's .env.j2 and asks Compose
 # itself to check the result (`docker compose config`), which catches a missing ${VAR:?}, bad YAML or a wrong key.
 # Needs the docker CLI with Compose; no daemon.
-# The checks above use a token with a `$` to test escaping; ntfy's stack refuses any token but "tk_" and 29 letters or digits.
-- name: Use a well-formed ntfy token
+# The checks above use a token with a `$` to test escaping (ntfy's stack refuses any token but "tk_" and 29 letters or
+# digits), and switch Tinyauth off, which the stacks behind it refuse.
+- name: Use a well-formed ntfy token, with Tinyauth and Caddy on
   ansible.builtin.set_fact:
     vault_ntfy_token: tk_abcdefghijklmnopqrstuvwxyz012
+    tinyauth_enabled: true
+    caddy_enabled: true
 
 - name: Find the stacks
   ansible.builtin.find:

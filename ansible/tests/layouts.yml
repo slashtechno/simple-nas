@@ -231,6 +231,8 @@
               vars:
                 stacks: [scrutiny]
                 caddy_private_domains: [example.com]
+                caddy_enabled: true
+                tinyauth_enabled: true
                 scrutiny_config_dir: /not-backed-up/scrutiny
                 scrutiny_influx_dir: /not-backed-up/influxdb   # in its backup-exclude.j2
             - name: The coverage check must have failed

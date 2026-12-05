@@ -45,6 +45,10 @@ docker_network: services
 # Such an app trusts the signed-in user Caddy names, or has no login at all, so no other container may reach it.
 login_network: tinyauth-apps
 
+# Name of the network only Caddy shares with Dockge: Dockge controls every container, so not even the other apps behind
+# Tinyauth may reach it.
+admin_network: tinyauth-admin
+
 # Docker image pull policy. Allowed: missing, always. Default: missing.
 # "always" pulls newer images on every run, see ansible/README.md#update-service-images.
 docker_pull_policy: missing
