@@ -10,7 +10,7 @@
 
 - name: Check the {{ stack }} stack exists
   ansible.builtin.assert:
-    that: (stack_src ~ '/compose.yml') is file
+    that: (stack_src ~ '/compose.yml') is file or (stack_src ~ '/compose.yml.j2') is file
     fail_msg: >-
       `stacks` names {{ stack }}, but neither ansible/stacks/{{ stack }}/compose.yml nor {{ stack_src }}/compose.yml exists.
     quiet: true
@@ -23,6 +23,10 @@
     group: "{{ ansible_user }}"
     mode: "0755"
   register: stack_folder
+
+- name: Prepare {{ stack }}
+  ansible.builtin.include_tasks: "{{ stack_src }}/before.yml"
+  when: (stack_src ~ '/before.yml') is file
 
 # One-time migration (plans/refactor.md): a service deployed by its old role has a docker-compose.yml here, which Compose
 # would read beside compose.yml. Delete this task once every service is a stack.
@@ -41,7 +45,7 @@
     group: "{{ ansible_user }}"
     mode: "{{ '0755' if file.path.endswith('.sh') else '0644' }}"
   loop: "{{ lookup('community.general.filetree', stack_src, wantlist=true) | selectattr('state', 'equalto', 'file')
-            | rejectattr('path', 'in', ['setup.yml', 'dump.sh', 'README.md']) | rejectattr('path', 'match', '.*\\.j2$') | list }}"
+            | rejectattr('path', 'in', ['before.yml', 'setup.yml', 'dump.sh', 'README.md']) | rejectattr('path', 'match', '.*\\.j2$') | list }}"
   loop_control:
     loop_var: file
     label: "{{ file.path }}"
@@ -71,6 +75,16 @@
   diff: false   # it may hold secrets
   when: (stack_src ~ '/.env.j2') is file
 
+# For a stack whose mounts follow a setting (Copyparty's folders). Secrets stay in .env; this file only names them.
+- name: Render the {{ stack }} compose.yml
+  ansible.builtin.template:
+    src: "{{ stack_src }}/compose.yml.j2"
+    dest: "{{ stack_dest }}/compose.yml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  when: (stack_src ~ '/compose.yml.j2') is file
+
 - name: Install or remove the {{ stack }} database dump
   ansible.builtin.copy:
     src: "{{ stack_src }}/dump.sh"
@@ -87,7 +101,7 @@
     state: present
     pull: "{{ docker_pull_policy }}"
     recreate: "{{ docker_recreate }}"
-    build: "{{ 'always' if 'build:' in lookup('ansible.builtin.file', stack_src ~ '/compose.yml') else 'never' }}"
+    build: "{{ 'always' if 'build:' in lookup('ansible.builtin.file', stack_dest ~ '/compose.yml') else 'never' }}"
   # A preview of a new stack has no folder on the host to start from.
   when: not (ansible_check_mode and stack_folder is changed)
 

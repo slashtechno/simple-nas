@@ -1,10 +1,27 @@
 ---
 # One stack, for tests/stacks.yml.
-- name: Copy {{ stack_dir | basename }}'s compose.yml
-  ansible.builtin.copy:
-    src: "{{ stack_dir }}/compose.yml"
-    dest: "{{ out_dir }}/stacks/{{ stack_dir | basename }}/"
+- name: Make {{ stack_dir | basename }}'s folder
+  ansible.builtin.file:
+    path: "{{ out_dir }}/stacks/{{ stack_dir | basename }}"
+    state: directory
+    mode: "0755"
+
+- name: Copy or render {{ stack_dir | basename }}'s compose.yml
+  ansible.builtin.template:
+    src: "{{ stack_dir }}/{{ 'compose.yml' if (stack_dir ~ '/compose.yml') is file else 'compose.yml.j2' }}"
+    dest: "{{ out_dir }}/stacks/{{ stack_dir | basename }}/compose.yml"
     mode: "0644"
+
+# compose.yml is readable and shows in a preview's diff; secrets belong in .env.
+- name: "{{ stack_dir | basename }}'s compose.yml holds no vault value"
+  vars:
+    compose_text: "{{ lookup('ansible.builtin.file', out_dir ~ '/stacks/' ~ stack_dir | basename ~ '/compose.yml') }}"
+    secrets: >-
+      {{ query('ansible.builtin.varnames', '^vault_') | map('extract', vars) | select('string') | select('match', '.{8}') | list }}
+  ansible.builtin.assert:
+    that: secrets | select('in', compose_text) | list | length == 0
+    fail_msg: "{{ stack_dir | basename }}'s compose.yml holds a vault value; pass it through .env.j2 instead."
+    quiet: true
 
 - name: Render {{ stack_dir | basename }}'s settings
   ansible.builtin.template:
