@@ -23,8 +23,6 @@ garage_webui_image: khairul169/garage-webui:1.1.0
 gitea_image: gitea/gitea:1.27.3
 gitea_runner_image: docker.io/gitea/act_runner:0.6.1
 
-# Homebridge, the HomeKit bridge: https://github.com/homebridge/homebridge/releases
-homebridge_image: homebridge/homebridge:2026-08-28
 
 # restic, for the backup-status dashboard (built on the host)
 restic_image: restic/restic:0.19.1
@@ -46,14 +44,8 @@ caddy_version: 2.11.7
 caddy_docker_proxy_version: 2.13.1
 caddy_cloudflare_dns_version: 0.2.4
 
-# ntfy (failure alerts): https://github.com/binwiederhier/ntfy/releases
-ntfy_image: binwiederhier/ntfy:v2.33.1
-
 # Tinyauth (login in front of the web services): https://github.com/tinyauthapp/tinyauth/releases
 tinyauth_image: ghcr.io/tinyauthapp/tinyauth:v5.2.0
-
-# Dozzle (container logs): https://github.com/amir20/dozzle/releases
-dozzle_image: amir20/dozzle:v11.4.0
 
 # Scrutiny (disk SMART dashboard), the Starosdev fork of AnalogJ/scrutiny: https://github.com/Starosdev/scrutiny/releases
 # Image tags have no "v". A release tags its image a few minutes after the GitHub release.

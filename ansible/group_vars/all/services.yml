@@ -25,19 +25,13 @@ core_services:
      container: gitea, container_port: 3000, login: tinyauth, icon: gitea, description: Git, tile_url: gitea_root_url,
      oidc_secret: vault_gitea_oidc_secret,
      oidc: ["https://{{ gitea_root_url | default('') | urlsplit('hostname') }}/user/oauth2/tinyauth/callback"]}
-  - {name: Homebridge, key: homebridge, compose: homebridge, data: [homebridge_data_dir],
-     port: 8581, icon: homebridge, description: HomeKit}
   # Dockge's stacks are yours: teardown removes Dockge's own database, never dockge_stacks_dir.
   - {name: Dockge, key: dockge, compose: dockge, data: [dockge_data_dir], keep: [dockge_stacks_dir],
      container: dockge, container_port: 5001, icon: dockge, description: Compose stacks}
-  - {name: ntfy, key: ntfy, compose: ntfy, data: [ntfy_data_dir],
-     container: ntfy, container_port: 80, login: own, icon: ntfy, description: Alerts}
   # Tinyauth's oidc/ holds its OIDC signing keys, root-owned, and Tinyauth makes new keys when the folder is missing, which a non-root restore
   # could not write back into a root-owned folder.
   - {name: Tinyauth, key: tinyauth, compose: tinyauth, data: [tinyauth_data_dir], no_backup_in: {tinyauth_data_dir: oidc},
      container: tinyauth, container_port: 3000, login: own, icon: mdi-shield-account, description: Login}
-  - {name: Dozzle, key: dozzle, compose: dozzle, data: [dozzle_data_dir],
-     container: dozzle, container_port: 8080, icon: dozzle, description: Logs}
   - {name: Scrutiny, key: scrutiny, compose: scrutiny,
      data: [scrutiny_config_dir], no_backup: [scrutiny_influx_dir],
      container: scrutiny, container_port: 8080, alert_to: true, icon: scrutiny, description: Disk health}

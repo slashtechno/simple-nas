@@ -1,0 +1,29 @@
+# Dozzle: a read-only log viewer for every container on the host. It has no login of its own: in forward-proxy mode it
+# trusts the user Tinyauth names in a header, so Caddy serves it only behind Tinyauth and it publishes no port.
+services:
+  dozzle:
+    image: amir20/dozzle:v11.4.0
+    container_name: dozzle
+    restart: unless-stopped
+    volumes:
+      # `:ro` does not restrict the Docker API: the socket allows all of it.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${DATA_DIR:?}:/data   # per-user settings
+    environment:
+      TZ: ${TZ:-UTC}
+      DOZZLE_AUTH_PROVIDER: forward-proxy   # the user comes from the Remote-User header Tinyauth sets
+      DOZZLE_NO_ANALYTICS: "true"
+    labels:
+      caddy: ${CADDY_HOST:?}
+      caddy.import: tinyauth_forwarder
+      caddy.reverse_proxy: dozzle:8080
+      homepage.group: ${HOST:?}
+      homepage.name: Dozzle
+      homepage.icon: dozzle
+      homepage.href: https://${CADDY_HOST}
+      homepage.description: Logs
+
+networks:
+  default:
+    name: ${DOCKER_NETWORK:-services}
+    external: true

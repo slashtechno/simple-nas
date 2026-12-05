@@ -1,0 +1,19 @@
+---
+# One stack, for tests/stacks.yml.
+- name: Copy {{ stack_dir | basename }}'s compose.yml
+  ansible.builtin.copy:
+    src: "{{ stack_dir }}/compose.yml"
+    dest: "{{ out_dir }}/stacks/{{ stack_dir | basename }}/"
+    mode: "0644"
+
+- name: Render {{ stack_dir | basename }}'s settings
+  ansible.builtin.template:
+    src: "{{ stack_dir }}/.env.j2"
+    dest: "{{ out_dir }}/stacks/{{ stack_dir | basename }}/.env"
+    mode: "0600"
+  when: (stack_dir ~ '/.env.j2') is file
+
+- name: Compose accepts {{ stack_dir | basename }}
+  ansible.builtin.command:
+    cmd: docker compose --project-directory {{ (out_dir ~ '/stacks/' ~ stack_dir | basename) | quote }} config --quiet
+  changed_when: false

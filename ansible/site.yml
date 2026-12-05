@@ -209,12 +209,6 @@
       tags: [gitea]
       when: gitea_enabled | bool
 
-    - name: Deploy homebridge
-      ansible.builtin.import_role:
-        name: homebridge
-      tags: [homebridge]
-      when: homebridge_enabled | bool
-
     - name: Deploy dockge
       ansible.builtin.import_role:
         name: dockge
@@ -260,23 +254,11 @@
       tags: [backup]
       when: backup_local_enabled | bool or backup_cloud_enabled | bool
 
-    - name: Deploy dozzle
-      ansible.builtin.import_role:
-        name: dozzle
-      tags: [dozzle]
-      when: dozzle_enabled | bool
-
     - name: Deploy scrutiny
       ansible.builtin.import_role:
         name: scrutiny
       tags: [scrutiny]
       when: scrutiny_enabled | bool
-
-    - name: Deploy ntfy
-      ansible.builtin.import_role:
-        name: ntfy
-      tags: [ntfy]
-      when: ntfy_enabled | bool
 
     - name: Deploy the unlock page
       ansible.builtin.import_role:

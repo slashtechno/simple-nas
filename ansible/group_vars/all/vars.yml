@@ -25,7 +25,7 @@ pics_public_url: "https://pics.angad.me"
 gitea_root_url: "https://git.example.com/"
 # Alerts from every host go to the ntfy on pi4 (docs/services.md#ntfy-failure-alerts).
 ntfy_destinations:
-  home: {url: "http://pi4.ferret-ordinal.ts.net:{{ ntfy_port }}/alerts", token: "{{ vault_ntfy_token }}"}
+  home: {url: "http://pi4.ferret-ordinal.ts.net:8090/alerts", token: "{{ vault_ntfy_token }}"}
 system_alert_to: home
 scrutiny_alert_to: home
 pics_alert_to: home

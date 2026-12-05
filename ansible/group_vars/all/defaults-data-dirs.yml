@@ -28,9 +28,6 @@ dockge_data_dir: "{{ fast_appdata_dir }}/dockge"
 # Tinyauth's sessions.
 tinyauth_data_dir: "{{ fast_appdata_dir }}/tinyauth"
 
-# Dozzle's per-user settings; little is lost without them.
-dozzle_data_dir: "{{ fast_appdata_dir }}/dozzle"
-
 # Scrutiny's collector and web UI configuration.
 scrutiny_config_dir: "{{ fast_appdata_dir }}/scrutiny/config"
 
@@ -58,11 +55,6 @@ gitea_data_dir: "{{ fast_appdata_dir }}/gitea/data"
 # The Gitea runner's registration (.runner); in appdata so it is backed up.
 gitea_runner_data_dir: "{{ fast_appdata_dir }}/gitea/runner"
 
-# ntfy's message history and user database; little is lost without it.
-ntfy_data_dir: "{{ fast_appdata_dir }}/ntfy"
-
-# Homebridge's configuration and pairings.
-homebridge_data_dir: "{{ fast_appdata_dir }}/homebridge"
 
 # Garage's metadata (which objects and buckets exist). A live database: left out of the backup, the dump carries it.
 garage_meta_dir: "{{ fast_appdata_dir }}/garage/meta"

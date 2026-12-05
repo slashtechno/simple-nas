@@ -187,7 +187,7 @@
         gitea_sso_enabled: true
         immich_sso_enabled: true
         fixture_sso_enabled: true
-        service_users: {fixture: [owner, second], dozzle: [owner]}
+        service_users: {fixture: [owner, second], scrutiny: [owner]}
         vault_fixture_oidc_secret: "fixture$secret"
         vault_gitea_oidc_secret: "gitea$secret"
         vault_immich_oidc_secret: "immich$secret"
@@ -753,7 +753,7 @@
           - "'USERATTRIBUTES_SECOND' not in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           # A GitHub login is limited by the emails of the listed users, globally and per limited app.
           - "'TINYAUTH_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
-          - "'TINYAUTH_APPS_DOZZLE_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
+          - "'TINYAUTH_APPS_SCRUTINY_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
           - "':JBSWY3DPEHPK3PXP\\'' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           - "'pass$word' not in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           - "'TINYAUTH_APPURL: \"https://auth.pi4.example.com\"' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
@@ -776,7 +776,7 @@
             ('TINYAUTH_OIDC_CLIENTS_FIXTURE_TRUSTEDREDIRECTURIS: "https://fixture.pi4.example.com/callback,'
             ~ 'https://fixture.second.example.com/callback,http://nas:8100/callback"') in tinyauth_compose
           # service_users: the app id has dashes, the host is matched exactly, an unlisted service has no rule
-          - "'TINYAUTH_APPS_DOZZLE_CONFIG_DOMAIN: \"dozzle.pi4.example.com\"' in tinyauth_compose"
+          - "'TINYAUTH_APPS_SCRUTINY_CONFIG_DOMAIN: \"scrutiny.pi4.example.com\"' in tinyauth_compose"
           - "'TINYAUTH_APPS_CRAFTY' not in tinyauth_compose"
           # Caddy answers the login page's name inside the Docker network, so the app containers can read its settings.
           - >-
@@ -784,9 +784,6 @@
             == ['auth.pi4.example.com', 'auth.second.example.com']
           - "'GITEA__oauth2_client__OPENID_CONNECT_SCOPES: \"openid email profile\"' in lookup('ansible.builtin.file', out_dir ~ '/gitea/docker-compose.yml')"
           - "'GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION: \"false\"' in lookup('ansible.builtin.file', out_dir ~ '/gitea/docker-compose.yml')"
-          - "'DOZZLE_AUTH_PROVIDER: forward-proxy' in lookup('ansible.builtin.file', out_dir ~ '/dozzle/docker-compose.yml')"
-          - "'/var/run/docker.sock:/var/run/docker.sock:ro' in lookup('ansible.builtin.file', out_dir ~ '/dozzle/docker-compose.yml')"
-          - "'ports:' not in lookup('ansible.builtin.file', out_dir ~ '/dozzle/docker-compose.yml')"
           # Dockge's port is empty here, which makes Tinyauth its only login; the role writes that switch into
           # Dockge's database at run time (roles/dockge/tasks/own_login.yml), where no template test reaches.
           - "'ports:' not in lookup('ansible.builtin.file', out_dir ~ '/dockge/docker-compose.yml')"
@@ -802,8 +799,6 @@
           - "'CLOUDFLARE_API_TOKEN: \"render-dns-token\"' in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
           - "'render-test-token' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
           - "'caddy.acme_dns: cloudflare' in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
-          - "'NTFY_BEHIND_PROXY' in lookup('ansible.builtin.file', out_dir ~ '/ntfy/docker-compose.yml')"
-          - "'NTFY_UPSTREAM_BASE_URL' in lookup('ansible.builtin.file', out_dir ~ '/ntfy/docker-compose.yml')"
           - "'gitea-runner:' in lookup('ansible.builtin.file', out_dir ~ '/gitea/docker-compose.yml')"
           - "'runner$$token' in lookup('ansible.builtin.file', out_dir ~ '/gitea/docker-compose.yml')"
           - "garage_meta_dir in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')"
@@ -835,11 +830,11 @@
             == ['https://immich.pi4.example.com', 'https://git.pi4.example.com']
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage/services.yaml') | from_yaml)[1]['render-peer'] | map('dict2items') | map('first')
-            | map(attribute='value') | map(attribute='href') | list == ['http://peer.example.com:5001', 'http://peer.example.com:8090']
+            | map(attribute='value') | map(attribute='href') | list == ['http://peer.example.com:5001']
           # With two hosts, the host is in each tile's description (the Homepage search shows no group).
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage/services.yaml') | from_yaml)[1]['render-peer'] | map('dict2items') | map('first')
-            | map(attribute='value') | map(attribute='description') | select('search', ' · render-peer$') | list | length == 2
+            | map(attribute='value') | map(attribute='description') | select('search', ' · render-peer$') | list | length == 1
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage/services.yaml') | from_yaml)[2].Links[0].Example.description == 'a: b'
           - >-
@@ -923,27 +918,6 @@
     - name: Put the folders back
       ansible.builtin.set_fact:
         copyparty_folders: "{{ copyparty_folders_kept }}"
-
-    # ntfy_ios_push is on by default (checked above); false keeps the upstream line out of the server's compose file.
-    - name: Turn iOS push off
-      ansible.builtin.set_fact:
-        ntfy_ios_push: false
-
-    - name: Render the ntfy server's compose file with iOS push off
-      ansible.builtin.template:
-        src: "{{ repo }}/roles/ntfy/templates/docker-compose.yml.j2"
-        dest: "{{ out_dir }}/sso-off/ntfy-no-ios-push.yml"
-        mode: "0644"
-
-    - name: The upstream line is gone
-      ansible.builtin.assert:
-        that:
-          - "'NTFY_UPSTREAM_BASE_URL' not in lookup('ansible.builtin.file', out_dir ~ '/sso-off/ntfy-no-ios-push.yml')"
-        quiet: true
-
-    - name: Put iOS push back on
-      ansible.builtin.set_fact:
-        ntfy_ios_push: true
 
     # A hosted ntfy with no login: https, no token. set_fact outranks task vars; the values are put back afterwards.
     - name: Use a hosted ntfy topic with no token
@@ -1225,3 +1199,7 @@
               - "'tinyauth_enabled' in ansible_failed_result | to_json"
               - "'caddy_private_domains' in ansible_failed_result | to_json"
             quiet: true
+
+    # The stacks render against the same example host as the role templates above.
+    - name: Render and check every stack
+      ansible.builtin.import_tasks: stacks.yml

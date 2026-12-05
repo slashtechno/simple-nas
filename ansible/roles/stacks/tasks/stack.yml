@@ -24,6 +24,13 @@
     mode: "0755"
   register: stack_folder
 
+# One-time migration (plans/refactor.md): a service deployed by its old role has a docker-compose.yml here, which Compose
+# would read beside compose.yml. Delete this task once every service is a stack.
+- name: Remove the docker-compose.yml an old role wrote for {{ stack }}
+  ansible.builtin.file:
+    path: "{{ stack_dest }}/docker-compose.yml"
+    state: absent
+
 # Every file but the ones this role reads itself; folders are kept (a Dockerfile's context, an app's config folder).
 - name: Copy the {{ stack }} files
   ansible.builtin.copy:

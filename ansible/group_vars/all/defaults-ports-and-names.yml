@@ -17,14 +17,8 @@ gitea_port: 3000
 # Dockge asks for an account on first visit. The published port skips Tinyauth, so Dockge keeps its own login while one is set; "" makes Tinyauth its only one.
 dockge_port: 5001
 
-# ntfy's web UI and API. Nothing is readable or writable without the login: ntfy_* auth defaults to deny-all.
-ntfy_port: 8090
-
 # Tinyauth's login page. Its address is https, so it needs a Caddy name; "" publishes no host port.
 tinyauth_port: ""
-
-# Dozzle's web UI. CAUTION: a published port skips the login, and Dozzle trusts the user Tinyauth names in a header (docs/services.md#tinyauth-login).
-dozzle_port: ""
 
 # Scrutiny's web UI. "" publishes no host port.
 scrutiny_port: ""
@@ -55,18 +49,12 @@ gitea_root_url: >-
 # Dockge's name.
 dockge_subdomain: dockge
 
-# ntfy's name; its own base URL (ntfy_base_url) is the address phones use.
-ntfy_subdomain: ntfy
-
 
 # The unlock page's name.
 unlock_page_subdomain: unlock
 
 # Tinyauth's login page.
 tinyauth_subdomain: auth
-
-# Dozzle's name.
-dozzle_subdomain: dozzle
 
 # Scrutiny's name.
 scrutiny_subdomain: scrutiny

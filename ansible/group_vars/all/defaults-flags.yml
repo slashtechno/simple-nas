@@ -33,14 +33,8 @@ gitea_enabled: false
 # Gitea's login also accepts a Tinyauth login (docs/auth-reference.md#sign-in-with-tinyauth-oidc).
 gitea_sso_enabled: false
 
-# Homebridge, a HomeKit bridge.
-homebridge_enabled: false
-
 # Garage S3 object store with its web UI and CORS proxy; needs post-deploy init (docs/services.md#garage-s3).
 garage_enabled: false
-
-# ntfy push-notification server (docs/services.md#ntfy-failure-alerts).
-ntfy_enabled: false
 
 # Cloudflare Tunnel that publishes the hostnames in cloudflared_ingress.
 cloudflared_enabled: false
@@ -48,9 +42,6 @@ cloudflared_enabled: false
 # Tinyauth, a login page that Caddy puts in front of every service with a Caddy name, except those with a login in
 # services.yml (docs/services.md#tinyauth-login). Here, not in the tinyauth role, because Caddy and Homepage read it.
 tinyauth_enabled: false
-
-# Dozzle, a read-only web view of the logs of every container on the host (docs/services.md#dozzle-container-logs).
-dozzle_enabled: false
 
 # Scrutiny, a web dashboard of each drive's SMART health (docs/services.md#scrutiny-drive-health).
 scrutiny_enabled: false
