@@ -87,34 +87,19 @@ The alert "Disk errors on <host>" says what it found. It repeats every morning u
 and no filesystem recorded damage. Check [SMART](./drives.md#drive-damage-and-wear) (counter 199 means the cable or
 bridge) and the power. Nothing needs repairing; the alert stops a day after the errors do.
 
-**A btrfs drive "has recorded errors":** some files went bad. The drive stays usable.
+**"Repaired N damaged files":** nothing to do. The files are back from the backup. A drive that keeps damaging
+files is failing: read its [SMART](./drives.md#drive-damage-and-wear) and plan to replace it.
 
-1. List the damaged files (paths are relative to the drive's mount point):
+**"Damaged files have no good copy in the local backup":** `just disks <host>` lists them all. Each one is lost unless
+you have it elsewhere (the cloud repository, an offline copy, the device it came from). Put a good copy in its place,
+or delete it if you do not need it; the alert stops once no damaged file is left and the counters are cleared:
 
-   ```bash
-   sudo journalctl -k -g 'checksum error' --since -40d   # -k: kernel log; -g: only matching lines
-   ```
+```bash
+sudo btrfs device stats -z <mount>    # -z: print and reset the counters
+```
 
-   Nothing listed: run `sudo btrfs scrub start -B <mount>` (`-B`: wait, then print a summary) and look again.
-
-2. Restore each file from the backup. restic keeps the good copy of a file that went bad without being changed:
-
-   ```bash
-   sudo rm '<mount>/<path>'    # the damaged file
-   sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore latest --include '<mount>/<path>' --target / --verify
-   # --include: just this file (repeat it for several); --target /: back to its own place; --verify: re-read what was written
-   ```
-
-   If the restore reports an error for the file, use an older snapshot ID from `rp local.snapshots` in place of `latest`.
-
-3. Reset the error counters, so the alert stops, and check the drive is clean:
-
-   ```bash
-   sudo btrfs device stats -z <mount>    # -z: print and reset the counters
-   sudo btrfs scrub start -B <mount>     # must end with no errors
-   ```
-
-A drive that keeps finding new damaged files is failing: read its [SMART](./drives.md#drive-damage-and-wear) and plan to replace it.
+**"Recorded errors and the kernel log names no damaged file":** run `sudo btrfs scrub start -B <mount>` (`-B`: wait,
+then print a summary). The next morning's check repairs what it finds.
 
 **An ext4 drive "has recorded filesystem errors":** the drive is read-only (its apps fail to write).
 
@@ -132,10 +117,10 @@ A drive that keeps finding new damaged files is failing: read its [SMART](./driv
 <details>
 <summary>Why</summary>
 
-The daily check (`disk-check.sh`, 07:30) reads three things. ext4 stores a count of the errors it found on the drive
+The daily check (`disk-check.sh`, 07:30) reads three things and repairs from the local backup. ext4 stores a count of the errors it found on the drive
 until `e2fsck` clears it. btrfs keeps per-drive error counters until `btrfs device stats -z`. The kernel log shows disk
-errors from the last day. A btrfs scrub logs each damaged file's path; an app's read of one logs only an inode number, so
-step 1 may need the scrub.
+errors from the last day. A btrfs scrub logs each damaged file's path; an app's read of one logs an inode number, which the
+check turns into a path.
 
 </details>
 

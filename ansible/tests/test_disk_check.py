@@ -1,66 +1,114 @@
 #!/usr/bin/env python3
-"""disk-check.sh sends one alert when a filesystem recorded errors or the kernel logged disk errors, and none otherwise.
+"""disk-check.sh: alerts on filesystem and disk errors, repairs damaged btrfs files from the backup, and is quiet otherwise.
 
-Runs the script with a fake /sys/fs/ext4, kernel log and alert.sh, which records its arguments. Standard library only.
+Runs the script with a fake /sys/fs/ext4, kernel log, alert.sh (records its arguments), findmnt, btrfs (error counters
+in a file) and resticprofile (restores from a folder). A damaged file is one that cannot be read. Standard library only.
 """
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-script = Path(sys.argv[1])
-work = Path(tempfile.mkdtemp(dir="/tmp"))
-sent = work / "sent"
-alert = work / "alert.sh"
-alert.write_text(f'#!/bin/bash\nprintf "%s|%s|%s|%s\\n" "$1" "$2" "$3" "$4" >> {sent}\n')
-alert.chmod(0o755)
+script = Path(sys.argv[1]).resolve()
+work = Path(tempfile.mkdtemp(dir="/tmp")).resolve()
+bin_dir, mnt, backup, sent, counters = work / "bin", work / "mnt", work / "backup", work / "sent", work / "counters"
+bin_dir.mkdir()
 log = work / "kernel.log"
-# A fake `btrfs device stats --check`: /mnt/bad has 2 checksum errors (exit 64), any other mount none.
-fake_btrfs = work / "btrfs"
-fake_btrfs.write_text('#!/bin/bash\nif [ "$4" = /mnt/bad ]; then printf "[/dev/sda1].corruption_errs 2\\n[/dev/sda1].read_io_errs 0\\n"; exit 64; fi\n'
-                      'printf "[/dev/sdb1].corruption_errs 0\\n"\n')
-fake_btrfs.chmod(0o755)
+profiles = work / "profiles.yaml"
 
 
-def run(counts, kernel_log, btrfs_mounts=""):
-    sys_dir = work / "sys"
-    subprocess.run(["rm", "-rf", str(sys_dir), str(sent)], check=True)
-    for device, count in counts.items():
-        (sys_dir / device).mkdir(parents=True)
-        (sys_dir / device / "errors_count").write_text(f"{count}\n")
+def tool(name, body):
+    (bin_dir / name).write_text("#!/bin/bash\n" + body)
+    (bin_dir / name).chmod(0o755)
+
+
+tool("alert.sh", f'printf "%s|%s|%s|%s\\n" "$1" "$2" "$3" "$4" >> {sent}\n')
+tool("findmnt", f'echo {mnt}\n')   # every device and file is on the one btrfs drive
+tool("btrfs", f'''case "$1 $2" in
+  "device stats") if [ "$3" = -z ]; then echo 0 > {counters}; exit 0; fi
+                  n=$(cat {counters}); echo "[/dev/sda1].corruption_errs $n"; echo "[/dev/sda1].read_io_errs 0"
+                  [ "$n" = 0 ] || exit 64 ;;
+  "inspect-internal inode-resolve") [ "$3" = 257 ] && echo {mnt}/photos/b.jpg ;;
+esac
+''')
+# resticprofile -c P local.restore latest --no-cache --include F --target T --verify
+tool("resticprofile", f'[ -f "{backup}$7" ] || exit 0; mkdir -p "$(dirname "$9$7")"; cp "{backup}$7" "$9$7"\n')
+
+
+def damaged(path, backed_up):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("rotten")
+    path.chmod(0o000)
+    if backed_up:
+        copy = Path(str(backup) + str(path))
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_text("good")
+
+
+def run(kernel_log, ext4=None, btrfs_errors=0, has_backup=True, status=False):
+    for p in (sent, work / "sys"):
+        shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+    for device, count in (ext4 or {}).items():
+        (work / "sys" / device).mkdir(parents=True)
+        (work / "sys" / device / "errors_count").write_text(f"{count}\n")
+    counters.write_text(f"{btrfs_errors}\n")
     log.write_text(kernel_log)
-    env = {"PATH": f"{work}:/usr/bin:/bin", "DISK_CHECK_SYS": str(sys_dir), "DISK_CHECK_LOG": f"cat {log}",
-           "DISK_CHECK_BTRFS_MOUNTS": btrfs_mounts}
-    result = subprocess.run(["bash", str(script), str(alert)], env=env, capture_output=True, text=True)
-    return result.returncode, sent.read_text().splitlines() if sent.exists() else []
+    profiles.write_text("") if has_backup else profiles.unlink(missing_ok=True)
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "DISK_CHECK_SYS": str(work / "sys"), "DISK_CHECK_LOG": f"cat {log}",
+           "DISK_CHECK_BTRFS_MOUNTS": str(mnt)}
+    args = ["bash", str(script)] + (["--status"] if status else []) + [str(bin_dir / "alert.sh"), str(profiles)]
+    result = subprocess.run(args, env=env, capture_output=True, text=True)
+    alerts = sent.read_text().splitlines() if sent.exists() else []
+    return result.returncode, alerts, result.stdout
 
 
-code, alerts = run({"sda1": 0, "mmcblk0p2": 0}, "usb 2-1: new SuperSpeed USB device\n")
+code, alerts, _ = run("usb 2-1: new SuperSpeed USB device\n", ext4={"sda1": 0})
 assert code == 0 and alerts == [], (code, alerts)
 
-code, alerts = run({"sda1": 3, "sdb1": 0}, "")
-assert code == 1 and len(alerts) == 1, (code, alerts)
-sender, tag, title, message = alerts[0].split("|")
-assert (sender, tag) == ("system", "drives") and "sda1 has recorded 3 filesystem errors" in message, alerts
+code, alerts, _ = run("", ext4={"sda1": 3})
+assert code == 1 and len(alerts) == 1 and "sda1 has recorded 3 filesystem errors" in alerts[0], alerts
+assert alerts[0].split("|")[:2] == ["system", "drives"], alerts
 
-code, alerts = run({"sda1": 0}, "x\nblk_update_request: I/O error, dev sda, sector 42\nBuffer I/O error on dev sda1\n")
-assert code == 1 and len(alerts) == 1 and "2 disk errors" in alerts[0] and "sector 42" in alerts[0], alerts
+code, alerts, _ = run("blk_update_request: I/O error, dev sda, sector 42\nBuffer I/O error on dev sda1\n")
+assert code == 1 and "2 disk errors" in alerts[0] and "sector 42" in alerts[0], alerts
 
-code, alerts = run({}, "", "/mnt/good")
-assert code == 0 and alerts == [], (code, alerts)
+code, alerts, _ = run("BTRFS warning (device sda1): space cache v1 is being deprecated\n")   # harmless
+assert code == 0 and alerts == [], alerts
 
-code, alerts = run({}, "", "/mnt/good\n/mnt/bad")
-assert code == 1 and "btrfs on /mnt/bad" in alerts[0] and "corruption_errs 2" in alerts[0] and "read_io" not in alerts[0], alerts
+# A scrub found a.jpg and new.pdf, a read found inode 257 (b.jpg). a.jpg and b.jpg are in the backup; new.pdf is not.
+damaged(mnt / "photos" / "a.jpg", backed_up=True)
+damaged(mnt / "photos" / "b.jpg", backed_up=True)
+damaged(mnt / "new.pdf", backed_up=False)
+scrub_log = (f"BTRFS warning (device sda1): checksum error at logical 1 on dev /dev/sda1, physical 2, root 5, inode 300, "
+             f"offset 0, length 4096, links 1 (path: photos/a.jpg)\n"
+             f"BTRFS warning (device sda1): checksum error at logical 9 on dev /dev/sda1, physical 9, root 5, inode 301, "
+             f"offset 0, length 4096, links 1 (path: new.pdf)\n"
+             f"BTRFS warning (device sda1): csum failed root 5 ino 257 off 0 csum 0x1 expected csum 0x2 mirror 1\n")
 
-# A btrfs scrub or read that finds a bad block names the file.
-code, alerts = run({}, "BTRFS warning (device sda1): checksum error at logical 1 on dev /dev/sda1 (path: photos/a.jpg)\n")
-assert code == 1 and "photos/a.jpg" in alerts[0], alerts
+code, alerts, out = run(scrub_log, btrfs_errors=3, status=True)   # --status: report, change nothing
+assert code == 0 and alerts == [] and "corruption_errs 3" in out and "photos/a.jpg" in out and "new.pdf" in out, out
+assert (mnt / "photos" / "a.jpg").stat().st_mode & 0o777 == 0, "status mode repaired a file"
 
-code, alerts = run({}, "BTRFS warning (device sda1): space cache v1 is being deprecated\n")   # harmless: no alert
-assert code == 0 and alerts == [], (code, alerts)
+code, alerts, _ = run(scrub_log, btrfs_errors=3, has_backup=False)   # no backup on this host: nothing to repair from
+assert code == 1 and "3 damaged files have no good copy" in alerts[0], alerts
 
-code, alerts = run({}, "")   # no ext4 filesystem mounted
-assert code == 0 and alerts == [], (code, alerts)
+code, alerts, _ = run(scrub_log, btrfs_errors=3)
+assert code == 1 and len(alerts) == 1, alerts
+assert "Repaired 2 damaged files" in alerts[0] and "1 damaged files have no good copy" in alerts[0], alerts
+assert (mnt / "photos" / "a.jpg").read_text() == "good" and (mnt / "photos" / "b.jpg").read_text() == "good"
+assert not (mnt / ".disk-check-restore").exists()
+assert counters.read_text().strip() == "3", "counters cleared while new.pdf is still damaged"
 
-subprocess.run(["rm", "-rf", str(work)], check=True)
+(mnt / "new.pdf").chmod(0o644)
+(mnt / "new.pdf").unlink()   # the owner restored or deleted it by hand
+code, alerts, _ = run(scrub_log, btrfs_errors=3)
+assert code == 1 and "no damaged file" in alerts[0] and "scrub" in alerts[0], alerts
+
+damaged(mnt / "photos" / "a.jpg", backed_up=True)
+code, alerts, _ = run(scrub_log, btrfs_errors=1)   # every damaged file repaired: the counters are cleared
+assert "Repaired 1 damaged files" in alerts[0] and "no damaged file" not in alerts[0], alerts
+assert counters.read_text().strip() == "0"
+
+shutil.rmtree(work)
 print("disk-check.sh: all cases passed")

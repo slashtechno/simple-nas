@@ -1,11 +1,18 @@
 #!/bin/bash
-# Sends one alert when a filesystem has recorded errors (ext4 or btrfs), or the kernel logged disk errors in the last day: the signs
-# of a failing drive, cable or USB bridge (docs/drives.md#corruption). Run daily by cron, as root.
-# Usage: disk-check.sh <path of alert.sh>
+# The daily drive check (docs/drives.md#corruption), run by cron as root. It alerts when a filesystem has recorded errors
+# (ext4's error count, btrfs's error counters) or the kernel logged disk errors since yesterday. A file on a btrfs drive
+# that no longer matches its checksums is replaced with its copy from the newest local backup first, when this host has
+# one, so the alert says what was repaired and lists only what still needs you.
+# Usage: disk-check.sh [--status] <alert.sh> <resticprofile profiles.yaml>
+#   --status: print each drive's state and the damaged files; alert and repair nothing (`just disks <host>`).
 # For tests: DISK_CHECK_SYS replaces /sys/fs/ext4, DISK_CHECK_LOG a command that prints the kernel log,
 # DISK_CHECK_BTRFS_MOUNTS the btrfs mount points (one per line).
 set -uo pipefail
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
+status=false
+if [ "${1:-}" = --status ]; then status=true; shift; fi
 alert="$1"
+profiles="$2"
 sys="${DISK_CHECK_SYS:-/sys/fs/ext4}"
 problems=""
 
@@ -14,30 +21,96 @@ problems=""
 for file in "$sys"/*/errors_count; do
   [ -r "$file" ] || continue
   count=$(cat "$file")
+  $status && echo "ext4  $(basename "$(dirname "$file")"): $count recorded errors"
   if [ "$count" -gt 0 ]; then
     problems+="$(basename "$(dirname "$file")") has recorded $count filesystem errors. "
   fi
 done
 
+# 25 hours, so each daily run overlaps the last one.
 if [ -n "${DISK_CHECK_LOG:-}" ]; then
   log=$($DISK_CHECK_LOG)
 else
-  log=$(journalctl _TRANSPORT=kernel --since -24h -q -o cat)
+  log=$(journalctl _TRANSPORT=kernel --since -25h -q -o cat)
 fi
-errors=$(printf '%s\n' "$log" | grep -E 'I/O error|EXT4-fs error|BTRFS error|checksum error|csum failed|critical (medium|target) error' || true)
+errors=$(printf '%s\n' "$log" | grep -E 'I/O error|EXT4-fs error|critical (medium|target) error' || true)
 if [ -n "$errors" ]; then
   problems+="$(printf '%s\n' "$errors" | grep -c '') disk errors in the kernel log since yesterday, first: $(printf '%s\n' "$errors" | head -n 1). "
 fi
 
-# btrfs keeps a count of each drive's read, write and checksum errors until `btrfs device stats -z` clears it, so a
-# monthly scrub's finding is still seen after the kernel log has moved on.
+# The files on a btrfs drive that a scrub or a read found damaged, and that still fail to read (a repaired one reads).
+# A scrub logs the path from the drive's top folder; a read logs only the inode number, which btrfs turns into a path.
+damaged_files() {
+  printf '%s\n' "$log" | grep -E 'BTRFS .*(checksum error at .*\(path: |csum failed root )' | while read -r line; do
+    device=$(sed -n 's/.*(device \([^)]*\)).*/\1/p' <<< "$line")
+    mount=$(findmnt -rn -S "/dev/$device" -o TARGET | head -n 1)
+    [ -n "$mount" ] || continue
+    if [[ $line == *"(path: "* ]]; then
+      echo "$mount/$(sed -n 's/.*(path: \(.*\))$/\1/p' <<< "$line")"
+    else
+      btrfs inspect-internal inode-resolve "$(sed -n 's/.* ino \([0-9]*\) .*/\1/p' <<< "$line")" "$mount" 2> /dev/null
+    fi
+  done | sort -u | while read -r file; do
+    if [ -f "$file" ] && ! cat -- "$file" > /dev/null 2>&1; then echo "$file"; fi
+  done
+}
+
+# Restores one file from the newest snapshot of the local backup into a folder on the same drive, checks it (--verify),
+# then moves it over the damaged file. --no-cache: root must not write into the backup user's restic cache.
+restore_file() {
+  local file="$1" mount tmp result
+  mount=$(findmnt -rn -T "$file" -o TARGET)
+  tmp="$mount/.disk-check-restore"
+  rm -rf "$tmp"
+  resticprofile -c "$profiles" local.restore latest --no-cache --include "$file" --target "$tmp" --verify > /dev/null 2>&1 \
+    && [ -f "$tmp$file" ] && mv -f -- "$tmp$file" "$file"
+  result=$?
+  rm -rf "$tmp"
+  return $result
+}
+
+repaired=() unrepaired=()
+while read -r file; do
+  [ -n "$file" ] || continue
+  if ! $status && [ -r "$profiles" ] && restore_file "$file"; then
+    repaired+=("$file")
+  else
+    unrepaired+=("$file")
+  fi
+done <<< "$(damaged_files)"
+
+# btrfs keeps a count of each drive's read, write and checksum errors until `btrfs device stats -z` clears it. Once every
+# damaged file on a drive is repaired its count is cleared, so a count stands for damage that still needs someone.
 while read -r mount; do
   [ -n "$mount" ] || continue
-  if ! stats=$(btrfs device stats --check "$mount" 2>&1); then
-    problems+="btrfs on $mount has recorded errors: $(printf '%s\n' "$stats" | grep -v ' 0$' | tr '\n' ' ')"
+  if stats=$(btrfs device stats --check "$mount" 2>&1); then
+    $status && echo "btrfs $mount: no recorded errors"
+    continue
+  fi
+  counts=$(printf '%s\n' "$stats" | grep -v ' 0$' | tr '\n' ' ')
+  $status && echo "btrfs $mount: $counts"
+  left=$(printf '%s\n' ${unrepaired[@]+"${unrepaired[@]}"} | grep -c "^$mount/")
+  fixed=$(printf '%s\n' ${repaired[@]+"${repaired[@]}"} | grep -c "^$mount/")
+  if [ "$left" -eq 0 ] && [ "$fixed" -gt 0 ]; then
+    btrfs device stats -z "$mount" > /dev/null
+  elif [ "$left" -eq 0 ]; then
+    problems+="btrfs on $mount has recorded errors (${counts}) and the kernel log names no damaged file: run 'sudo btrfs scrub start -B $mount' to find them. "
   fi
 done <<< "${DISK_CHECK_BTRFS_MOUNTS-$(findmnt -rn -t btrfs -o TARGET)}"
 
+if [ ${#unrepaired[@]} -gt 0 ]; then
+  if $status; then
+    echo "Damaged files:"
+    printf '  %s\n' "${unrepaired[@]}"
+  else
+    problems+="${#unrepaired[@]} damaged files have no good copy in the local backup and need restoring by hand: $(printf '%s ' "${unrepaired[@]:0:5}"). "
+  fi
+fi
+if [ ${#repaired[@]} -gt 0 ]; then
+  problems+="Repaired ${#repaired[@]} damaged files from the backup: $(printf '%s ' "${repaired[@]:0:5}"). A drive that keeps damaging files is failing: check its SMART. "
+fi
+
+$status && exit 0
 if [ -z "$problems" ]; then
   echo "No filesystem or disk errors."
   exit 0

@@ -294,9 +294,9 @@ What protects the data from a drive that goes bad, and what does not:
 
 | Layer | Catches | Misses |
 |---|---|---|
-| Daily disk check, 07:30 (every host) | filesystem errors the kernel recorded (root drive too), disk read errors, and btrfs checksum errors. It alerts every day until fixed | damage in a file nothing has read |
+| Daily disk check, 07:30 (every host) | filesystem errors the kernel recorded (root drive too) and disk read errors. It repairs damaged btrfs files from the local backup, and alerts every day until what it cannot fix is fixed | damage in a file nothing has read |
 | ext4 drives in `drives` mount with `errors=remount-ro` | damage spreading through further writes | the damage already done |
-| [btrfs](#btrfs) with a monthly scrub | a file whose content changed on the drive, within a month | the damaged file itself: restore it from the backup |
+| [btrfs](#btrfs) with a monthly scrub | a file whose content changed on the drive, within a month | a file not in the backup, which it cannot repair |
 | [SMART](#drive-damage-and-wear) and the Scrutiny stack | a hard drive or SSD wearing out | USB flash sticks and SD cards, which have no SMART |
 | Backups ([backups.md](./backups.md)) | a lost or damaged file, restored from a snapshot | files not in the backup. The local repository is one drive, and the cloud holds no photos by default |
 
@@ -317,15 +317,13 @@ block of every file:
 
 - Opening a damaged file fails with an I/O error instead of returning bad data.
 - A monthly scrub reads every file, so damage in a file nobody opens is found too, and logged with the file's name.
-  The daily disk check then alerts.
 - A power cut leaves the old or the new version of a block, never half of each.
 
-**It finds a bad file; it does not fix it.** One drive holds one copy of each file, and the fix is restoring that file
-from the backup ([steps](./troubleshooting.md#a-filesystem-reported-errors)). There is no deadline. The backup keeps
-the good copy of a file that has not changed for as long as you keep backing up: restic does not re-read an unchanged
-file, and pruning old snapshots does not remove content the newest one still uses. btrfs also stops bad data from
-entering the backup, because it refuses to hand restic a damaged block. Repair with no human step needs a second
-drive holding the same files (a mirror), which this setup does not do.
+**A damaged file is repaired from the backup.** One drive holds one copy of each file, so btrfs can only find the
+damage. The daily disk check then puts the file's copy from the newest local backup in its place, checks it, and
+alerts with what it repaired. restic still has the good copy: it does not re-read a file that has not changed, and
+btrfs refuses to hand it a damaged block. A file the backup does not hold (new since the last backup, or outside
+the backup) cannot be repaired; the alert lists it. `just disks <host>` shows each drive's state and those files.
 
 **What the deploy sets up:** Debian's `btrfsmaintenance` scrubs every btrfs drive in `drives` on the 1st of each month
 (`systemctl list-timers btrfs-scrub`).
@@ -354,7 +352,8 @@ drive holding the same files (a mirror), which this setup does not do.
 Debian's defaults scrub monthly and leave the balance, trim and defrag jobs off. The scrub reads only used space: a few
 hours per TB on a USB hard drive, so on a large drive it can overlap the 02:00 backup. Each bad block it finds is logged
 as `BTRFS warning ... checksum error ... (path: <file>)` and counted in `sudo btrfs device stats <mount>`. The job
-always ends as succeeded, so the daily check reads the log and the counters instead. Run one now:
+always ends as succeeded, so the daily check reads the log and the counters instead, and clears the counters once it
+has repaired every damaged file on the drive. Run one now:
 `sudo btrfs scrub start -B <mount>` (`-B`: wait, then print a summary).
 
 </details>
