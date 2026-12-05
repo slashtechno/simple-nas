@@ -20,7 +20,7 @@
         siteMonitor: {{ labels['homepage.href'] | default('') | to_json }}
 {% endfor %}
 {% endfor %}
-{% if homepage_links | default([]) | length > 0 %}
+{% if homepage_links | length > 0 %}
 - Links:
 {% for link in homepage_links %}
     - {{ link.name | to_json }}:

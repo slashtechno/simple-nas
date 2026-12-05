@@ -161,6 +161,10 @@ garage_blocks_dir: "{{ primary_appdata_dir }}/garage/data"
 # The S3 API's port on the host.
 garage_s3_port: 3900
 
+# Origins Garage's CORS proxy allows: ["*"] for any, or full origins (https://app.example.com) for browser requests
+# with credentials.
+garage_cors_allowed_origins: ["*"]
+
 # --- gitea ---
 # Gitea's repositories and database.
 gitea_data_dir: "{{ fast_appdata_dir }}/gitea/data"
@@ -203,6 +207,9 @@ homebridge_data_dir: "{{ fast_appdata_dir }}/homebridge"
 # Another address you open Homepage at (one of your caddy_sites, say), besides its Caddy names. Default: the address
 # Ansible reaches the host at.
 homepage_host: "{{ ansible_host | default(inventory_hostname) }}"
+
+# Tiles of your own, in a "Links" group after the containers' tiles (shape in ansible/stacks/homepage/README.md).
+homepage_links: []
 
 # --- immich ---
 # Immich's photos.
