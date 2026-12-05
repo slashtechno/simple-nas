@@ -19,12 +19,13 @@ copy stays in its older snapshot. config/.sync.json records what each host had a
 import hashlib
 import io
 import json
+import shlex
 import subprocess
 import sys
 import tarfile
 import time
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ANSIBLE = Path(__file__).resolve().parent.parent
 CONFIG = ANSIBLE.parent / "config"
@@ -72,7 +73,15 @@ def latest(target):
     """(snapshot name, {path: sha256}) of the host's newest snapshot, or (None, {})."""
     text = ssh(target, f"d={REMOTE}; s=$(ls -1 $d 2>/dev/null | tail -n 1); [ -z \"$s\" ] || {{ echo $s; cat $d/$s/MANIFEST; }}")
     lines = text.decode().splitlines()
-    return (lines[0], dict(reversed(line.split("  ", 1)) for line in lines[1:])) if lines else (None, {})
+    if not lines:
+        return None, {}
+    files = dict(reversed(line.split("  ", 1)) for line in lines[1:])
+    # The host names the files a pull writes: refuse any that would land outside config/ (a host is not trusted with the laptop).
+    for rel in files:
+        parts = PurePosixPath(rel).parts
+        if not rel or rel.startswith("/") or ".." in parts or rel.startswith(".sync") or not rel.isprintable():
+            fail(f"{target}'s snapshot {lines[0]} names a file outside config/: {rel!r}. Inspect it before pulling.")
+    return lines[0], files
 
 
 def conflicts(base, mine, theirs):
@@ -115,7 +124,7 @@ def pull(target, host, state, force):
                 (backup / rel).parent.mkdir(parents=True, exist_ok=True)
                 (backup / rel).write_bytes((CONFIG / rel).read_bytes())
             (CONFIG / rel).parent.mkdir(parents=True, exist_ok=True)
-            (CONFIG / rel).write_bytes(ssh(target, f"cat {REMOTE}/{snapshot}/{rel}"))
+            (CONFIG / rel).write_bytes(ssh(target, "cat " + shlex.quote(f"{REMOTE}/{snapshot}/{rel}")))
             print(f"{host}: took {rel}" + (" (yours is in config/.sync-backup/)" if rel in clash and rel in mine else ""))
     state[host] = theirs
 

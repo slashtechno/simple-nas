@@ -96,5 +96,13 @@ real_ssh = tool.ssh
 tool.ssh = lambda target, command, data=None: (_ for _ in ()).throw(ConnectionError("down")) if target == "gone" else real_ssh(target, command, data)
 assert run("one", "push") is None
 
+# A host that names a file outside config/ is refused before anything is written.
+bad = ROOT / "hosts/a" / tool.REMOTE / "99999999T999999.999999Z"
+bad.mkdir()
+(bad / "MANIFEST").write_text("0" * 64 + "  ../../evil\n")
+tool.hosts = lambda: {"a": "a"}
+message = run("one", "pull")
+assert message and "outside config/" in message and not (ROOT / "evil").exists(), message
+
 shutil.rmtree(ROOT)
 print("secrets.py: all cases passed")
