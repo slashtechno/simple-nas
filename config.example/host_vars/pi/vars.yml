@@ -1,0 +1,48 @@
+# One host's settings: its folder is named after the host in inventory.yml. Keep only the options this host needs.
+# Secrets for one host (a wifi password) go in vault.yml beside this file.
+
+# The stacks this host runs, in order (ansible/stacks/ holds the shipped ones; your own go in config/stacks/).
+# Caddy first, homepage last. Taking one out does not stop it: `just remove <host> <stack>` does.
+stacks: [caddy, tinyauth, ntfy, dozzle, homepage]
+
+# Direct Ethernet link, a cable from the Pi to a laptop (its address and port settings are in roles/base/defaults/main.yml).
+# direct_link_enabled: true
+
+# Host parts (zram, backups, the watchdog): turn one on for this host with `<name>_enabled: true`; each flag is in its
+# role's defaults/main.yml.
+
+# --- Memory (docs/memory.md) ---
+# A Raspberry Pi gets its memory cgroup by default (pi_enabled: auto); false skips it. For a host short of RAM:
+# zram_enabled: true
+# immich_job_concurrency: {thumbnailGeneration: 1, smartSearch: 1}
+
+# --- Drives ---
+# Drives are listed per host. Each entry is mounted through fstab and says which roles it fills with
+# `roles:` (a list: one drive can fill several roles, or none). A host with no drives leaves the
+# list out; its default is [] (roles/storage/defaults/main.yml).
+# The roles (fast, primary, backup), what an unclaimed one does, UUIDs and the one-, two- and three-drive examples:
+# docs/storage.md.
+# drives:
+#   - { uuid: "...", mount: /mnt/data, roles: [fast, primary] }
+
+# --- Encryption ---
+# Folders stored encrypted with gocryptfs; unlock by hand after each boot (docs/encryption.md).
+# encrypted_folders:
+#   - /mnt/data/photos
+
+# --- Offsite backup ---
+# backup_cloud_enabled turns on the weekly offsite copy for this host. It uploads only the base directory and
+# Copyparty's config; add data paths to restic_cloud_extra_rules (docs/backups.md). Every host needs its own
+# path: hosts sharing a repository would prune each other's snapshots. Backends and setup: docs/backups.md.
+# backup_cloud_enabled: true
+# restic_cloud_repository: "rclone:gdrive:/<host>-backups"
+
+# --- Copyparty extras ---
+# copyparty_folders, copyparty_extra_conf and copyparty_extra_ports: docs/services.md#copyparty-folders-and-logins
+
+# --- Cloudflare Tunnel ---
+# Public hostnames this host's tunnel serves (the cloudflared stack; docs/services.md#cloudflare-add-a-public-hostname).
+# Exactly two keys per entry, no `path:`.
+# cloudflared_ingress:
+#   - hostname: newservice.example.com
+#     service: "http://newservice:8080"

@@ -15,7 +15,7 @@
           - stack is defined and stack is match('^[a-z0-9][a-z0-9_-]*$')
           - stack not in stacks
         fail_msg: >-
-          Name one stack (just remove <host> <stack>), and take it out of `stacks` in host_vars/{{ inventory_hostname }}/vars.yml
+          Name one stack (just remove <host> <stack>), and take it out of `stacks` in config/host_vars/{{ inventory_hostname }}/vars.yml
           first: the next deploy would start it again.
         quiet: true
 

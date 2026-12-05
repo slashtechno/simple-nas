@@ -1,0 +1,21 @@
+---
+# Where the unlock page and the host talk (roles/encryption, stacks/unlock-page): a socket only root can use.
+unlock_page_socket_dir: /run/unlock-page
+
+# The names of the containers that the last lock stopped, which the next unlock starts again (00-containers.sh). Kept on the root
+# drive: a reboot while locked must not forget them.
+encryption_stopped_file: "{{ scripts_dir }}/.stopped-for-lock"
+
+# Each encrypted folder with the hidden folder next to it that holds its encrypted files.
+# Example: encrypted_folders [/mnt/primary/photos/] gives [{mount: /mnt/primary/photos, cipher: /mnt/primary/.photos.gocryptfs}].
+encrypted_pairs: >-
+  {%- set pairs = [] -%}
+  {%- for folder in encrypted_folders -%}
+  {%- set path = folder | regex_replace('/+$', '') -%}
+  {%- set _ = pairs.append({'mount': path, 'cipher': (path | dirname) ~ '/.' ~ (path | basename) ~ '.gocryptfs'}) -%}
+  {%- endfor -%}
+  {{ pairs }}
+
+# The cron job the encryption role creates, which alerts after boot while a folder is locked (docs/encryption.md#alert-while-locked).
+# remove.yml, which teardown.yml also runs, removes it.
+encryption_alert_cron_job: unlock-alert-boot

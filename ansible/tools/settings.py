@@ -29,17 +29,17 @@ except ImportError:   # plain python3 without rich: the same lines, uncoloured
 ANSIBLE = Path(__file__).resolve().parent.parent
 # A longer literal value is cut off; a long template is labelled computed (read the file for either).
 MAX_VALUE = 70
-# vars.yml and vault.yml are the owner's; derived.yml holds computed values, not settings.
-# vault.yml is never read: only the names of vault entries appear, as in a default of "{{ vault_x }}".
-NOT_DEFAULTS = {"vars.yml", "vault.yml", "derived.yml"}
-DEFAULT_FILES = sorted(str(p.relative_to(ANSIBLE)) for p in (ANSIBLE / "group_vars/all").glob("*.yml") if p.name not in NOT_DEFAULTS)
-DEFAULT_FILES += sorted(str(p.relative_to(ANSIBLE)) for p in ANSIBLE.glob("roles/*/defaults/main.yml"))
-OWNER_FILES = ["group_vars/all/vars.yml"] + sorted(str(p.relative_to(ANSIBLE)) for p in ANSIBLE.glob("host_vars/*/vars.yml"))
+# Paths are relative to the repository. A role's vars/main.yml holds computed values, not settings. A vault.yml is never read:
+# only the names of vault entries appear, as in a default of "{{ vault_x }}".
+REPO = ANSIBLE.parent
+DEFAULT_FILES = sorted(str(p.relative_to(REPO)) for p in ANSIBLE.glob("roles/*/defaults/main.yml"))
+OWNER_FILES = [f for f in ["config/group_vars/all/vars.yml"] if (REPO / f).exists()]
+OWNER_FILES += sorted(str(p.relative_to(REPO)) for p in REPO.glob("config/host_vars/*/vars.yml"))
 
 
 def top_level(path):
     """Yield (name, value on one line, comment lines above it) for each top-level key in a YAML file."""
-    comment, lines = [], (ANSIBLE / path).read_text().splitlines()
+    comment, lines = [], (REPO / path).read_text().splitlines()
     for number, line in enumerate(lines):
         if line.startswith("#"):
             comment.append(line.lstrip("# ").strip())
@@ -61,8 +61,8 @@ def top_level(path):
 def owner_overrides():
     found = {}
     for path in OWNER_FILES:
-        if (ANSIBLE / path).exists():
-            where = "all hosts" if path.startswith("group_vars") else path.split("/")[1]
+        if (REPO / path).exists():
+            where = "all hosts" if path.startswith("config/group_vars") else path.split("/")[2]
             for name, value, _ in top_level(path):
                 found.setdefault(name, []).append((where, value))
     return found

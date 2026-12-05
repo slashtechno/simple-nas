@@ -63,3 +63,44 @@ backup_service_dirs: >-
   {{ backup_stack_dirs + encrypted_pairs | map(attribute='mount') | list + encrypted_pairs | map(attribute='cipher') | list }}
 # The resticprofile release installed from GitHub (https://github.com/creativeprojects/resticprofile/releases).
 resticprofile_version: "0.35.0"
+
+# Daily backup to the drive with the `backup` role, plus a weekly integrity check.
+backup_local_enabled: false
+
+# Weekly backup to restic_cloud_repository (what it copies: docs/backups.md).
+backup_cloud_enabled: false
+
+# Local repository; used only when a backup drive is claimed.
+restic_repo_path: "{{ backup_drive }}/restic-repo"
+
+# Cloud repository, set per host (docs/backups.md#cloud-repository-restic_cloud_repository). The URL scheme picks the backend:
+# "rclone:gdrive:/path" for Google Drive, "sftp:user@host:/path" for SFTP.
+restic_cloud_repository: ""
+
+# File holding the restic repository password, written from vault_restic_password.
+restic_password_file: "/home/{{ ansible_user }}/.restic-password"
+
+# Where backup logs and service dumps live: on the backup drive with a local backup, else on the root drive.
+backup_work_dir: "{{ drive_mounts.backup if backup_local_enabled | bool else '/var/lib/backup-work' }}"
+
+# Where the backup logs are written.
+backup_logs_dir: "{{ backup_work_dir }}/logs"
+
+# true: the backup runs its own copy of restic that can read any file (the Linux capability cap_dac_read_search), so root-only files
+# such as a container's secrets are backed up. Anyone who can run the backup as the ansible user can then read any file on the host
+# without sudo. false: the packaged restic runs, root-only files make a run exit 3, and each one needs an exclude (docs/backups.md#root-only-files).
+backup_read_all_files: true
+
+# Snapshots the local repository keeps, per period: restic forget's --keep-<period> options (daily, weekly, monthly, yearly, last).
+restic_local_keep: {daily: 7, weekly: 4, monthly: 1}
+
+# Snapshots the offsite repository keeps, per period, as restic_local_keep.
+restic_cloud_keep: {weekly: 12, monthly: 6}
+
+# resticprofile's record of each backup job's last run: the viewer and the stale-backup check read it.
+backup_status_file: "{{ backup_logs_dir }}/status.json"
+
+# rclone's default Google Drive client is shared by all rclone users, so a burst of small uploads can
+# fail with 403 RATE_LIMIT_EXCEEDED. This throttle avoids that; no custom OAuth client (docs/backups.md).
+# Leave it alone unless you see that error.
+restic_cloud_rclone_args: "serve restic --stdio --tpslimit=4"

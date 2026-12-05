@@ -1,0 +1,11 @@
+---
+# Absolute paths of folders to store encrypted with gocryptfs, each a folder a service already uses. Listing one switches encryption on (docs/encryption.md).
+encrypted_folders: []
+
+# unlock.sh runs every `<name>.sh` here as root, in name order, after mounting the encrypted folders. The deploy writes only
+# 00-containers.sh (restarts the containers that use an unlocked folder); the scripts you add start any other software and are never
+# touched (docs/encryption.md).
+encryption_hooks_dir: "{{ scripts_dir }}/after-unlock.d"
+
+# The locked-folder alert after a reboot (unlock.sh).
+unlock_alert_to: ""

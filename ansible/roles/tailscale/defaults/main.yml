@@ -1,0 +1,3 @@
+---
+# Tailscale is installed by default; set false on a host that reaches the network another way.
+tailscale_enabled: true

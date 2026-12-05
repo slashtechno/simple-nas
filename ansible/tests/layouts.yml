@@ -10,20 +10,20 @@
     repo: "{{ playbook_dir }}/.."
     ansible_user: pi
   tasks:
-    - name: Load the shared defaults
-      ansible.builtin.include_vars:
-        dir: "{{ repo }}/group_vars/all"
-        files_matching: "{{ shared_defaults_regex }}"
+    - name: Find every role's defaults and worked-out values
+      ansible.builtin.find:
+        paths: "{{ playbook_dir | dirname }}/roles"
+        patterns: [main.yml]
+        recurse: true
+      register: role_main_files
 
-    - name: Load the all/ examples and the Backup, Common and Copyparty defaults
+    - name: Load every role's defaults and worked-out values, then the all/ examples
       ansible.builtin.include_vars:
         file: "{{ item }}"
-      loop:
-        - "{{ repo }}/roles/backup/defaults/main.yml"
-        - "{{ repo }}/roles/common/defaults/main.yml"
-        - "{{ repo }}/group_vars/all/derived.yml"
-        - "{{ repo }}/group_vars/all/vars.yml.example"
-        - "{{ repo }}/group_vars/all/vault.yml.example"
+      loop: >-
+        {{ role_main_files.files | map(attribute='path') | select('search', '/defaults/main.yml$') | sort | list
+           + role_main_files.files | map(attribute='path') | select('search', '/vars/main.yml$') | sort | list
+           + [repo ~ '/../config.example/group_vars/all/vars.yml', repo ~ '/../config.example/group_vars/all/vault.yml'] }}
 
     # After include_vars, which would reset drives to the example's empty list and the stacks folder to tests/stacks.
     - name: Give the host its fixture drives and the shipped stacks
@@ -352,7 +352,7 @@
         # set_fact, not task vars: include_vars set the alert settings and outranks them. Keep this last.
         - name: Render alert.sh with no destination
           ansible.builtin.template:
-            src: "{{ repo }}/roles/common/templates/alert.sh.j2"
+            src: "{{ repo }}/roles/base/templates/alert.sh.j2"
             dest: "{{ out_dir }}/layouts/{{ inventory_hostname }}/alert.sh"
             mode: "0644"
 
@@ -364,7 +364,7 @@
 
         - name: Render alert.sh with an ntfy topic set
           ansible.builtin.template:
-            src: "{{ repo }}/roles/common/templates/alert.sh.j2"
+            src: "{{ repo }}/roles/base/templates/alert.sh.j2"
             dest: "{{ out_dir }}/layouts/{{ inventory_hostname }}/alert-with-ntfy.sh"
             mode: "0644"
 
@@ -391,7 +391,7 @@
 
         - name: Render alert.sh with no token
           ansible.builtin.template:
-            src: "{{ repo }}/roles/common/templates/alert.sh.j2"
+            src: "{{ repo }}/roles/base/templates/alert.sh.j2"
             dest: "{{ out_dir }}/layouts/{{ inventory_hostname }}/alert-no-token.sh"
             mode: "0644"
 

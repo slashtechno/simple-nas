@@ -5,7 +5,7 @@
     that:
       - vault_restic_password is defined
     fail_msg: >-
-      vault_restic_password is missing from group_vars/all/vault.yml (see group_vars/all/vault.yml.example).
+      vault_restic_password is missing from config/group_vars/all/vault.yml (see config.example/group_vars/all/vault.yml).
     quiet: true
 
 - name: Check the local backup has a drive
@@ -13,7 +13,7 @@
     that: "'backup' in drive_mounts"
     fail_msg: >-
       backup_local_enabled is true but {{ inventory_hostname }} has no drive with the `backup` role.
-      Claim one in `drives` (host_vars/{{ inventory_hostname }}/vars.yml) or set backup_local_enabled: false.
+      Claim one in `drives` (config/host_vars/{{ inventory_hostname }}/vars.yml) or set backup_local_enabled: false.
     quiet: true
   when: backup_local_enabled | bool
 
@@ -22,7 +22,7 @@
     that: restic_cloud_repository | length > 0
     fail_msg: >-
       backup_cloud_enabled is true but restic_cloud_repository is empty. Set it in
-      host_vars/{{ inventory_hostname }}/vars.yml, e.g. "rclone:gdrive:/{{ inventory_hostname }}-backups".
+      config/host_vars/{{ inventory_hostname }}/vars.yml, e.g. "rclone:gdrive:/{{ inventory_hostname }}-backups".
     quiet: true
   when: backup_cloud_enabled | bool
 
@@ -69,7 +69,7 @@
     quiet: true
   when: backup_local_enabled | bool
 
-# The cron jobs in local.yml and cloud.yml send a failed run through alert.sh, which the common role installs. A deploy
+# The cron jobs in local.yml and cloud.yml send a failed run through alert.sh, which the base role installs. A deploy
 # of the backup role alone (the documented habit after a teardown) would otherwise leave jobs whose alerts go nowhere.
 - name: Look for the alert script the cron jobs call
   ansible.builtin.stat:

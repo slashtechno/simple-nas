@@ -2,9 +2,8 @@
 # Renders every role template against the example vars and checks the result.
 # Runs on your machine only (no Pi, no vault): `just _test` runs this, then
 # shellchecks the rendered scripts. It catches:
-#   - a template using a variable that isn't defined in the shared defaults files, vars.yml.example,
-#     vault.yml.example or the role's defaults/
-#   - a key in a vars.yml (group_vars/all, host_vars/<host>) that no example or role defaults
+#   - a template using a variable that isn't defined in a role's defaults/ or vars/, or in config.example
+#   - a key in a vars.yml of config/ (group_vars/all, host_vars/<host>) that no example or role defaults
 #     file declares
 #   - template syntax errors
 # The Homepage lists every host in `servers`, so the second host needs its settings before the first renders.
@@ -13,20 +12,25 @@
   become: false
   gather_facts: false
   tasks:
-    - name: Load the shared defaults
-      ansible.builtin.include_vars:
-        dir: "{{ playbook_dir }}/../group_vars/all"
-        files_matching: "{{ shared_defaults_regex }}"
+    - name: Find every role's defaults and worked-out values
+      ansible.builtin.find:
+        paths: "{{ playbook_dir | dirname }}/roles"
+        patterns: [main.yml]
+        recurse: true
+      register: role_main_files
 
-    - name: Load the values worked out from them
+    - name: Load every role's defaults, then the values worked out from them
       ansible.builtin.include_vars:
-        file: "{{ playbook_dir }}/../group_vars/all/derived.yml"
+        file: "{{ item }}"
+      loop: >-
+        {{ role_main_files.files | map(attribute='path') | select('search', '/defaults/main.yml$') | sort | list
+           + role_main_files.files | map(attribute='path') | select('search', '/vars/main.yml$') | sort | list }}
 
     - name: Turn on two services
       ansible.builtin.set_fact:
         ntfy_enabled: true
 
-# The roles pair a hostname with its Cloudflare zone through cloudflare_zone_ids_of_name (derived.yml). This host
+# The roles pair a hostname with its Cloudflare zone through cloudflare_zone_ids_of_name (roles/stacks/vars/main.yml). This host
 # renders nothing else, so it can have its own zones.
 - name: Check zone matching
   hosts: render-peer
@@ -71,7 +75,6 @@
       ansible.builtin.set_fact:
         defaults_files: "{{ found.files | map(attribute='path') | select('search', '/(defaults|vars)/main.yml$') | sort }}"
         template_files: "{{ found.files | map(attribute='path') | select('search', '/templates/[^/]*\\.j2$') | sort }}"
-        shared_defaults_files: "{{ query('ansible.builtin.fileglob', repo ~ '/group_vars/all/*.yml') | select('search', shared_defaults_regex) | sort }}"
 
     # A glob that silently matches nothing would make this whole test pass while testing nothing.
     - name: Make sure the search found something
@@ -79,18 +82,16 @@
         that:
           - defaults_files | length > 0
           - template_files | length > 0
-          - shared_defaults_files | length > 0
 
     - name: Load the example vars and the vault example (role defaults load first, because they have the lowest precedence)
       ansible.builtin.include_vars:
         file: "{{ item }}"
       loop: >-
-        {{ defaults_files + shared_defaults_files
-           + [repo + '/group_vars/all/derived.yml',
-              repo + '/group_vars/all/vars.yml.example',
-              repo + '/host_vars/vars.yml.example',
-              repo + '/host_vars/vault.yml.example',
-              repo + '/group_vars/all/vault.yml.example'] }}
+        {{ defaults_files
+           + [repo + '/../config.example/group_vars/all/vars.yml',
+              repo + '/../config.example/host_vars/pi/vars.yml',
+              repo + '/../config.example/host_vars/pi/vault.yml',
+              repo + '/../config.example/group_vars/all/vault.yml'] }}
 
     # Both backups on, so every backup template renders. Branches behind other settings (Copyparty's folders, extra ports
     # and volumes, USB volumes; the Gitea runner; the optional Copyparty lines) are
@@ -168,13 +169,13 @@
       register: site_yml
 
     # An undeclared flag would make the role silently skip (or fail) instead of being off by default.
-    # A flag worked out from `stacks` (tinyauth_enabled) is in derived.yml instead.
-    - name: Every flag site.yml tests is declared in group_vars/all/defaults-flags.yml or derived.yml
+    # A flag worked out from `stacks` (tinyauth_enabled) is in a role's vars/main.yml instead.
+    - name: Every flag site.yml tests is declared in a role's defaults or vars
+      vars:
+        declared: "{{ query('ansible.builtin.file', *defaults_files) | map('from_yaml') | map('default', {}, true) | map('list') | flatten }}"
       ansible.builtin.assert:
-        that: >-
-          (item ~ '_enabled') in lookup('ansible.builtin.file', repo + '/group_vars/all/defaults-flags.yml') | from_yaml
-          or (item ~ '_enabled') in lookup('ansible.builtin.file', repo + '/group_vars/all/derived.yml') | from_yaml
-        fail_msg: "site.yml tests {{ item }}_enabled, which neither group_vars/all/defaults-flags.yml nor derived.yml declares."
+        that: (item ~ '_enabled') in declared
+        fail_msg: "site.yml tests {{ item }}_enabled, which no role's defaults/main.yml or vars/main.yml declares."
       loop: "{{ site_yml.content | b64decode | regex_findall('(\\w+)_enabled') | unique }}"
 
     # After include_vars, which would reset drives to the example's empty list and the stacks folder to tests/stacks.
@@ -223,8 +224,15 @@
       ansible.builtin.set_fact:
         docker_data_root: "{{ docker_data_root_before }}"
 
-    # The stacks and defaults-data-dirs.yml must name the same settings: a default no stack reads is dead, and a name a stack
+    # The stacks and the data folder settings in roles/stacks/defaults must name the same settings: a default no stack reads is dead, and a name a stack
     # reads without a default fails its render.
+    - name: Read the data folder settings of the stacks (raw, so a path is not resolved)
+      ansible.builtin.set_fact:
+        stack_data_dirs: >-
+          {{ lookup('ansible.builtin.file', repo ~ '/roles/stacks/defaults/main.yml') | from_yaml | dict2items
+             | selectattr('key', 'match', '.*_dir$') | rejectattr('key', 'in', ['stacks_owner_dir', 'stacks_shipped_dir'])
+             | items2dict }}
+
     - name: Find each stack's settings and backup exclusions
       ansible.builtin.find:
         paths: "{{ repo }}/stacks"
@@ -242,10 +250,8 @@
 
     - name: Every data directory setting is read by a stack, and every one a stack reads has a default
       vars:
-        defined: >-
-          {{ (lookup('ansible.builtin.file', repo ~ '/group_vars/all/defaults-data-dirs.yml') | from_yaml).keys()
-             | difference(['fast_appdata_dir', 'primary_appdata_dir']) | list }}
-        # The names in the stack files; the backup's own folders are in defaults-backups.yml, and the unlock page's socket
+        defined: "{{ stack_data_dirs.keys() | list }}"
+        # The names in the stack files; the backup's own folders are in roles/backup, and the unlock page's socket
         # folder and the stacks' own folders (Tinyauth reads each stack's OIDC client there) are not data.
         named: >-
           {{ (stack_texts | default('') | regex_replace('(?m)^\s*#.*$', ''))
@@ -253,15 +259,15 @@
              | reject('match', '^(backup|stacks)_') | reject('eq', 'unlock_page_socket_dir') | list }}
       ansible.builtin.assert:
         that:
-          # derived.yml may read a default too (copyparty_shared_dir, through copyparty_volumes).
-          - defined | difference(named) | reject('in', lookup('ansible.builtin.file', repo ~ '/group_vars/all/derived.yml')) | list == []
+          # roles/stacks/vars may read a default too (copyparty_shared_dir, through copyparty_volumes).
+          - defined | difference(named) | reject('in', lookup('ansible.builtin.file', repo ~ '/roles/stacks/vars/main.yml')) | list == []
           - named | difference(defined) == []
         fail_msg: >-
-          defaults-data-dirs.yml and the stacks differ: only in defaults {{ defined | difference(named) }},
+          roles/stacks/defaults and the stacks differ: only in defaults {{ defined | difference(named) }},
           only in the stacks {{ named | difference(defined) }}
         quiet: true
 
-    # The layout rule (defaults-data-dirs.yml): a service's folder is {{ fast_appdata_dir }}/<key> or {{ primary_appdata_dir }}/<key>, with
+    # The layout rule: a stack's folder is {{ fast_appdata_dir }}/<key> or {{ primary_appdata_dir }}/<key>, with
     # parts as subfolders. Only the owner's own folders are named plainly. Read as raw text, so a path is not resolved.
     - name: Every data directory is under fast_appdata_dir or primary_appdata_dir in its service's folder, or is an owner folder
       vars:
@@ -275,26 +281,20 @@
           {{ item.key }}: {{ item.value }} breaks the layout rule. Use {{ '{{ fast_appdata_dir }}' }}/{{ service_folder }}[/part]
           or {{ '{{ primary_appdata_dir }}' }}/{{ service_folder }}[/part]; a new owner folder is added to owner_folders here.
         quiet: true
-      loop: >-
-        {{ (lookup('ansible.builtin.file', repo ~ '/group_vars/all/defaults-data-dirs.yml') | from_yaml) | dict2items
-           | rejectattr('key', 'in', ['fast_appdata_dir', 'primary_appdata_dir']) | list }}
+      loop: "{{ stack_data_dirs | dict2items }}"
       loop_control:
         label: "{{ item.key }}"
 
-    - name: No role's defaults define a data directory setting
-      vars:
-        defined: "{{ (lookup('ansible.builtin.file', repo ~ '/group_vars/all/defaults-data-dirs.yml') | from_yaml).keys() | list }}"
-        role_keys: "{{ (lookup('ansible.builtin.file', item) | from_yaml | default({}, true)).keys() | list }}"
-      ansible.builtin.assert:
-        that: role_keys | intersect(defined) == []
-        fail_msg: "{{ item }} defines {{ role_keys | intersect(defined) }}: data directory settings belong in group_vars/all/defaults-data-dirs.yml"
-        quiet: true
-      loop: "{{ query('ansible.builtin.fileglob', repo ~ '/roles/*/defaults/main.yml') }}"
-      loop_control:
-        label: "{{ item | dirname | dirname | basename }}"
-
     # Tinyauth's client id is the stack's name (stacks/tinyauth/.env.j2); each app is told the same id in its setup.yml, and
     # a changed id orphans the accounts linked to it.
+    - name: Find the stacks that declare a Tinyauth client
+      ansible.builtin.find:
+        paths: "{{ repo }}/stacks"
+        patterns: [oidc-client.yml.j2]
+        recurse: true
+      register: oidc_client_files
+
+    # A search that finds nothing would pass while testing nothing.
     - name: Each app uses its stack's name as its Tinyauth client id
       vars:
         stack: "{{ item | dirname | basename }}"
@@ -307,14 +307,14 @@
           - id_line[stack] in lookup('ansible.builtin.file', repo ~ '/stacks/' ~ stack ~ '/setup.yml')
         fail_msg: "{{ stack }} declares a Tinyauth client; add its id line to this test and check setup.yml gives the app the same id."
         quiet: true
-      loop: "{{ query('ansible.builtin.fileglob', repo ~ '/stacks/*/oidc-client.yml.j2') }}"
+      loop: "{{ oidc_client_files.files | map(attribute='path') | sort | list or ['nothing found/oidc-client.yml.j2'] }}"
       loop_control:
         label: "{{ stack }}"
 
     # A copy of the repo with no vars.yml of its own has none to check.
     - name: Find every vars.yml (shared and per host)
       ansible.builtin.find:
-        paths: ["{{ repo }}/group_vars", "{{ repo }}/host_vars"]
+        paths: ["{{ repo }}/../config/group_vars", "{{ repo }}/../config/host_vars"]
         patterns: ["vars.yml"]
         recurse: true
       register: host_vars_found
@@ -592,7 +592,7 @@
           - >-
             drives | map(attribute='uuid') | map('upper') | reject('in', lookup('ansible.builtin.file', out_dir ~ '/storage/98-usb-automount.rules')) | list
             | length == 0
-          - "(direct_link_ip ~ '/' ~ direct_link_prefix | string) in lookup('ansible.builtin.file', out_dir ~ '/network/direct-link-netplan.yaml')"
+          - "(direct_link_ip ~ '/' ~ direct_link_prefix | string) in lookup('ansible.builtin.file', out_dir ~ '/base/direct-link-netplan.yaml')"
           - >-
             ('ALLOWED_HOSTS=homepage.pi4.example.com,homepage.second.example.com,' ~ ansible_host | default(inventory_hostname))
             in lookup('ansible.builtin.file', out_dir ~ '/homepage-.env')
@@ -756,7 +756,7 @@
         mode: "0644"
       loop:
         - {src: stacks/scrutiny/.env.j2, dest: scrutiny.env}
-        - {src: roles/common/templates/alert.sh.j2, dest: alert.sh}
+        - {src: roles/base/templates/alert.sh.j2, dest: alert.sh}
 
     - name: Each sender uses its own URL and token
       ansible.builtin.assert:
@@ -797,7 +797,7 @@
 
     - name: Render alert.sh with no destinations
       ansible.builtin.template:
-        src: "{{ repo }}/roles/common/templates/alert.sh.j2"
+        src: "{{ repo }}/roles/base/templates/alert.sh.j2"
         dest: "{{ out_dir }}/sso-off/own-alert-off.sh"
         mode: "0644"
 

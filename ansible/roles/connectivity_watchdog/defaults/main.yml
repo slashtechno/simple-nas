@@ -9,3 +9,7 @@ connectivity_cooldown_minutes: 30
 # Reconnects to try in one outage before giving up until a check succeeds again. A real internet outage looks the
 # same as the fault on the host, so the watchdog bounds what it does instead of telling them apart.
 connectivity_max_reconnects: 6
+
+# Check every 2 minutes that the host can open TCP connections to the internet, and reconnect its network connection
+# when it cannot (docs/networking.md#connectivity-watchdog). Needs NetworkManager to reconnect.
+connectivity_watchdog_enabled: false

@@ -2,9 +2,9 @@
 # Full deployment playbook.
 # Run with: just deploy, or ansible-playbook site.yml.
 #
-# One play over every server. The base roles (common, network) run everywhere, and so do storage and Tailscale unless their switches
+# One play over every server. The base role runs everywhere, and so do storage and Tailscale unless their switches
 # (storage_enabled, tailscale_enabled; default true) are off; the other host roles run where `<name>_enabled` is true, which
-# host_vars/<host>/vars.yml sets (default: false, in group_vars/all/defaults-flags.yml). Last, each stack in the host's `stacks`.
+# config/host_vars/<host>/vars.yml sets (default: false, in the role's defaults/main.yml). Last, each stack in the host's `stacks`.
 # To deploy one host only:     --limit pi4
 # To deploy one stack only:    --tags immich
 # To stop running a stack:     take it out of `stacks`, then `just remove <host> <stack>`.
@@ -46,10 +46,10 @@
       tags: [storage]
       when: storage_enabled | bool
 
-    - name: Install the base packages and Docker
+    - name: Install the base packages, Docker and its networks
       ansible.builtin.import_role:
-        name: common
-      tags: [common]
+        name: base
+      tags: [base]
 
     - name: Tune a Raspberry Pi
       ansible.builtin.import_role:
@@ -73,11 +73,6 @@
       ansible.builtin.import_role:
         name: encryption
       tags: [encryption]
-
-    - name: Set up the Docker network and the direct link
-      ansible.builtin.import_role:
-        name: network
-      tags: [network]
 
     - name: Deploy or remove the connectivity watchdog
       ansible.builtin.import_role:

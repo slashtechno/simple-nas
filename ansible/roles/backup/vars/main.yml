@@ -21,3 +21,9 @@ backup_stale_limits: >-
 cloud_profile_names: >-
   {{ range(1, 2 + restic_cloud_rules | reject('match', '^- ') | list | length) | map('regex_replace', '^', 'cloud-') | list
      if backup_cloud_enabled | bool else [] }}
+
+# The restic the backup scripts run: with backup_read_all_files, a copy with the capability to read any file (roles/backup/tasks/main.yml),
+# which the backup role's remove.yml removes.
+restic_binary: "{{ restic_copy_path if backup_read_all_files | bool else '/usr/bin/restic' }}"
+
+restic_copy_path: /usr/local/bin/restic-backup

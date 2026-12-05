@@ -1,0 +1,248 @@
+---
+# Every setting of the shipped stacks (ansible/stacks), one section per stack. A stack's .env.j2 says which of them it
+# reads. Your own stacks can read any of these too.
+
+# --- Every stack ---
+# The stacks this host runs, by folder name: a shipped one in ansible/stacks/, or one of your own in stacks_owner_dir.
+# Example: [caddy, tinyauth, ntfy, dozzle]. A name you take out stays running until `just remove <host> <name>`.
+# They deploy in this order: list homepage last, since it reads the tiles from the others' labels.
+stacks: []
+
+# Where your own stacks, and your compose.override.yml for a shipped stack, live (docs/extending.md).
+stacks_owner_dir: "{{ playbook_dir }}/../config/stacks"
+
+# The shipped stacks, ansible/stacks. Not a setting: the tests, which run from ansible/tests, set it to the same folder.
+stacks_shipped_dir: "{{ playbook_dir }}/stacks"
+
+# Docker image pull policy. Allowed: missing, always. Default: missing.
+# "always" pulls newer images on every run, see ansible/README.md#update-service-images.
+docker_pull_policy: missing
+
+# Whether a deploy recreates containers whose compose definition did not change. Allowed: auto, always. Default: auto.
+# "always" is for a change outside the compose file, such as the memory cgroup (docs/memory.md#memory-limits).
+docker_recreate: auto
+
+# This host's private domains; each must contain a domain from cloudflare_zones. Every stack's Caddy name is under the
+# first. What the deploy creates for them (DNS-only records, certificates): docs/caddy-reference.md#web-addresses-and-https.
+caddy_private_domains: []
+
+# Who may use a stack: {stack: [Tinyauth user names]}. A stack not listed is open to every user in vault_tinyauth_users.
+# Only a stack whose .env.j2 reads service_users.<stack> accepts a list (the tinyauth stack checks).
+# Example: {dozzle: [alice], myapp: [alice, bob]}
+service_users: {}
+
+# --- Cloudflare: the caddy and cloudflared stacks ---
+# API token, from the vault. It needs Zone:DNS:Edit on every zone below; the tunnel also needs Account:Cloudflare Tunnel:Edit.
+cloudflare_api_token: "{{ vault_cloudflared_api_token }}"
+
+# The token Caddy gets on the host for its DNS challenge (a certificate for each private domain), from the vault. It is read only
+# on a host with caddy_private_domains. Caddy needs only Zone:DNS:Edit on the zone of caddy_private_domains, so a token with that
+# alone keeps a thief of the host from editing other zones or tunnels. The same token as above also works.
+caddy_dns_api_token: "{{ vault_caddy_dns_api_token }}"
+
+# Account ID, from the vault.
+cloudflare_account_id: "{{ vault_cloudflared_account_id }}"
+
+# Domain -> zone ID. Zone IDs aren't secret. Set them in config/group_vars/all/vars.yml (shape in config.example).
+cloudflare_zones: {}
+
+# Cloudflare's API. Not a setting to change.
+cloudflare_api_url: https://api.cloudflare.com/client/v4
+
+# Public hostnames this host's tunnel serves, as {hostname, service} entries; a host that runs the tunnel lists its own
+# (docs/services.md#cloudflare-add-a-public-hostname).
+cloudflared_ingress: []
+
+# One tunnel per host, found by name on each deploy. A host that already has a tunnel under another name
+# sets cloudflared_tunnel_name in config/host_vars/<host>/vars.yml so that tunnel is kept.
+cloudflared_tunnel_name: "{{ inventory_hostname }}-tunnel"
+
+# File on the host holding the Cloudflare tunnel token, mounted into the tunnel's container. The backup leaves it out
+# (the container's user owns it, mode 400).
+cloudflared_token_file: "{{ services_dir }}/cloudflared/token"
+
+# --- caddy ---
+# Caddy's certificates and state. Losing it means certificates are issued again.
+caddy_data_dir: "{{ fast_appdata_dir }}/caddy"
+
+# Extra sites Caddy serves, as address: {Caddy directive: arguments} (examples: docs/caddy-reference.md#names-for-apps-caddy_private_domains).
+# A directive with no arguments takes "". A name under a caddy_private_domains entry gets a Let's Encrypt certificate.
+# An app you run yourself takes a name with labels instead (docs/caddy-reference.md).
+caddy_sites: {}
+
+# --- tinyauth ---
+# Tinyauth's login page.
+tinyauth_subdomain: auth
+
+# Tinyauth's sessions.
+tinyauth_data_dir: "{{ fast_appdata_dir }}/tinyauth"
+
+# Extra Tinyauth settings, as environment variables: {NAME: value}. Any TINYAUTH_* variable from
+# https://tinyauth.app/docs/reference/configuration/ works, which is how OAuth logins, email whitelists and the session
+# lifetime are set (docs/auth-reference.md). Keep a secret in a vault.yml and refer to it by its name in double braces.
+tinyauth_environment: {}
+
+# Seconds a login lasts. It slides: every visit pushes it out again, so this is how long you can stay away. Tinyauth's own
+# default is one day. Two weeks here. (tinyauth_environment can still set TINYAUTH_AUTH_SESSIONEXPIRY and wins.)
+tinyauth_session_expiry: 1209600
+
+# --- backups (the backup viewer) ---
+# The Tinyauth users the backup viewer (stack `backups`) lets in; it can download any backed-up file.
+# Default: the first user in vault_tinyauth_users.
+backup_viewer_users: "{{ vault_tinyauth_users[:1] | map(attribute='name') | list }}"
+
+# --- copyparty ---
+# Your files in Copyparty: each folder of copyparty_folders that names no dir is inside this directory (primary drive).
+copyparty_shared_dir: "{{ primary_drive }}/shared"
+
+# The folders Copyparty serves, for people and apps alike: {name: {dir, access, root}}. Each is served at /<name>, and / lists the folders a login may open.
+# One folder may have root: true: it is served at / instead. A folder inside it named like another folder, shares or drives is hidden.
+# dir is the folder on the host (created; default: <copyparty_shared_dir>/<name>, so services/myapp/photos is
+# <copyparty_shared_dir>/services/myapp/photos). access is {login: permissions}, where a login is a user
+# of vault_copyparty_accounts (or * for everyone, @acct for every login) and permissions are letters: A everything, or r read, w
+# write, m move, d delete (g, G, h and a: see Copyparty's docs).
+# Every admin has full access to every folder. A name is letters, digits, - and _, with / between levels (services/myapp/photos; the
+# parent opens read-only and lists its children). The first level is not drives or shares. The default is one folder for
+# the admins' files; a host's own value replaces it whole. {} serves no folder. Example:
+#   copyparty_folders:
+#     files: {}
+#     collab: {access: {friend1: rwmd}}
+#     services/myapp/photos: {dir: "{{ myapp_photos_dir }}", access: {myapp: rwm}}
+copyparty_folders:
+  files: {}
+
+# Copyparty's configuration.
+copyparty_config_dir: "{{ fast_appdata_dir }}/copyparty/config"
+
+# Copyparty's thumbnails, databases and transcode cache; left out of the backup because they are made again.
+copyparty_hist_dir: "{{ fast_appdata_dir }}/copyparty/hist"
+
+# Copyparty's web address behind the Tinyauth login; apps and the published port keep their own passwords (docs/services.md#copyparty-folders-and-logins).
+copyparty_sso_enabled: false
+
+# --- crafty ---
+# Crafty's servers, worlds and configuration.
+crafty_data_dir: "{{ primary_appdata_dir }}/crafty"
+
+# --- dockge ---
+# The compose stacks you create in Dockge: one directory each, holding a compose.yaml and its data.
+dockge_stacks_dir: "{{ fast_drive }}/stacks"
+
+# Dockge's own database (users, settings).
+dockge_data_dir: "{{ fast_appdata_dir }}/dockge"
+
+# --- dozzle ---
+# Dozzle's per-user settings; little is lost without them.
+dozzle_data_dir: "{{ fast_appdata_dir }}/dozzle"
+
+# --- garage ---
+# Garage's metadata (which objects and buckets exist). A live database: left out of the backup, the dump carries it.
+garage_meta_dir: "{{ fast_appdata_dir }}/garage/meta"
+
+# Garage's object blocks, plain files.
+garage_blocks_dir: "{{ primary_appdata_dir }}/garage/data"
+
+# --- gitea ---
+# Gitea's repositories and database.
+gitea_data_dir: "{{ fast_appdata_dir }}/gitea/data"
+
+# The Gitea runner's registration (.runner); in appdata so it is backed up.
+gitea_runner_data_dir: "{{ fast_appdata_dir }}/gitea/runner"
+
+# The host port of Gitea's web UI.
+gitea_port: 3000
+
+# Gitea's name. Gitea builds its links from one address, gitea_root_url, which defaults to this name under the first
+# private domain; the other private domains also reach it.
+gitea_subdomain: git
+
+# The one address Gitea puts in links, clone URLs and its Tinyauth sign-in. Default: gitea_subdomain under the first
+# caddy_private_domains entry. Set it when Gitea's address is something else, for example a public name through a tunnel.
+gitea_root_url: >-
+  {{ ('https://' ~ gitea_subdomain ~ '.' ~ caddy_private_domains[0] ~ '/')
+     if gitea_subdomain != '' and caddy_private_domains | length > 0
+     else undef(hint='Set gitea_root_url (Gitea\'s address, e.g. https://git.example.com/) in config/group_vars/all/vars.yml, or set caddy_private_domains') }}
+
+# Host name Gitea serves its web pages for. Default: the host name in gitea_root_url.
+gitea_domain: "{{ gitea_root_url | urlsplit('hostname') }}"
+
+# Host name shown in SSH clone URLs. Set it when SSH clones use a different name than the web page
+# (a Cloudflare tunnel carries only HTTP, so SSH needs a name that points at the host itself).
+gitea_ssh_domain: "{{ gitea_domain }}"
+
+# SSH port for git clones, published on the host.
+gitea_ssh_port: "2222"
+
+# Gitea's login also accepts a Tinyauth login (docs/auth-reference.md#sign-in-with-tinyauth-oidc).
+gitea_sso_enabled: false
+
+# --- homebridge ---
+# Homebridge's configuration and pairings.
+homebridge_data_dir: "{{ fast_appdata_dir }}/homebridge"
+
+# --- immich ---
+# Immich's photos.
+immich_photos_dir: "{{ primary_appdata_dir }}/immich/photos"
+
+# Immich's Postgres data directory.
+immich_postgres_dir: "{{ fast_appdata_dir }}/immich/postgres"
+
+# The host port of Immich's web UI and API, on every interface: http://<host-tailscale-name>:<port>. "" publishes none,
+# leaving only its Caddy name. The mobile app connects here. Keep it set when immich_sso_enabled or immich_job_concurrency
+# is used: the deploy calls the API on it.
+immich_port: 2283
+
+# Immich's name under each caddy_private_domains entry (docs/caddy-reference.md#names-for-apps-caddy_private_domains). "" gives it none.
+immich_subdomain: immich
+
+# Addresses besides the Caddy names that Immich is opened at, scheme included, e.g. a Cloudflare Tunnel hostname:
+# ["https://photos.example.com"], without a trailing slash. Immich sends the address it was opened on to Tinyauth, which must trust it.
+immich_extra_origins: []
+
+# Immich's login also accepts a Tinyauth login (docs/auth-reference.md#sign-in-with-tinyauth-oidc).
+immich_sso_enabled: false
+
+# Job concurrency to set in Immich on every deploy: queue name (as in Immich's settings: thumbnailGeneration, metadataExtraction,
+# smartSearch, faceDetection, videoConversion, ...) to the number of jobs that run at once. Only the queues named here are
+# set; every other queue stays as saved in Immich. Empty leaves job settings alone. Needs vault_immich_api_key
+# (docs/memory.md#immich). Example: {thumbnailGeneration: 1, smartSearch: 1}
+immich_job_concurrency: {}
+
+# Immich's transcode policy, set on every deploy (Immich's own default is required). Empty leaves it as saved.
+#   disabled  no second copy of any video; HDR phone video plays as it is (washed out outside Safari)
+#   required  a copy only for videos that will not play as they are: an unaccepted video or audio codec, or HDR
+#   optimal   required, plus a copy of anything above the target resolution
+#   bitrate   required, plus a copy of anything above the max bitrate
+#   all       a copy of every video
+# The next Transcode Videos job (Administration → Jobs) deletes the copies the new policy no longer needs.
+# Needs vault_immich_api_key (docs/memory.md#immich).
+immich_transcode_policy: ""
+
+# Video codecs Immich plays as they are, without making a transcoded copy (the "required" policy transcodes the rest;
+# "disabled" ignores this list).
+# Any codec the browsers and phones you use can play: h264 plays everywhere; hevc (iPhone and many Android videos) and av1
+# are smaller but need a recent browser or phone; vp9 plays in every current browser. Allowed: h264, hevc, vp9, av1.
+# Empty leaves the list as saved in Immich. Needs vault_immich_api_key (docs/memory.md#immich).
+immich_accepted_video_codecs: []
+
+# Memory limit for Immich's machine-learning container (smart search, face detection), such as 1g. Empty sets no limit.
+# On a Raspberry Pi it is enforced once the memory cgroup is on (docs/memory.md#memory-limits). Too low a limit kills the
+# container during a job, which Docker then restarts.
+immich_machine_learning_memory_limit: ""
+
+# --- ntfy ---
+# ntfy's message history and user database; little is lost without it.
+ntfy_data_dir: "{{ fast_appdata_dir }}/ntfy"
+
+# The topic the ntfy server this repo runs accepts alerts on (its access token is limited to it). A destination for this server ends its url with it.
+ntfy_topic: alerts
+
+# --- scrutiny ---
+# Scrutiny's collector and web UI configuration.
+scrutiny_config_dir: "{{ fast_appdata_dir }}/scrutiny/config"
+
+# Scrutiny's SMART history; left out of the backup because the collector writes it again.
+scrutiny_influx_dir: "{{ fast_appdata_dir }}/scrutiny/influxdb"
+
+# Scrutiny's drive alerts.
+scrutiny_alert_to: ""

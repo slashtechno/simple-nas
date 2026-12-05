@@ -1,0 +1,29 @@
+# Secrets every host uses. `just setup <host>` encrypts this file and fills in random secrets; `just edit vault --all` edits it.
+# Secrets for one host go in host_vars/<host>/vault.yml. Same password for all.
+# A key defined in both files takes the host's value, so move a key here, do not copy it.
+
+# Cloudflare API token with Zone:DNS:Edit on every zone in cloudflare_zones and Account:Cloudflare Tunnel:Edit.
+vault_cloudflared_api_token: "your_cloudflare_api_token"
+# The token that Caddy (caddy_private_domains) puts in its compose file on the host: Zone:DNS:Edit on the zone of
+# caddy_private_domains and nothing else, so a thief of the host cannot edit other zones or tunnels. The same value as the
+# line above also works. Needed only on a host with caddy_private_domains.
+vault_caddy_dns_api_token: "your_dns_only_token"
+# ID of the Cloudflare account that owns the tunnel.
+vault_cloudflared_account_id: "your_cloudflare_account_id"
+# Login token for the ntfy server (roles/ntfy), used by the server and by every host that sends alerts.
+# Referenced as "{{ vault_ntfy_token }}" by a destination in ntfy_destinations (docs/services.md#ntfy-failure-alerts). A topic with no login needs no token.
+# A destination on a public server keeps its secret topic address here too, as vault_<name> (docs/services.md#ntfy-failure-alerts).
+# "tk_" and 29 letters or digits: `docker run --rm binwiederhier/ntfy token generate`.
+vault_ntfy_token: "tk_changeMe0123456789abcdefghijk"
+# Encrypts every restic repository the hosts write.
+vault_restic_password: "change-me-generate-with-openssl-rand-base64-32"
+# Google Drive login for the cloud backup: the JSON that `rclone authorize "drive" --drive-scope drive.file`
+# prints on a computer with a browser (docs/backups.md). Optional: leave empty if rclone.conf is set up by hand.
+vault_rclone_gdrive_token: ""
+# Tinyauth logins: a list of name and password, plus an optional totp (a base32 two-factor secret, docs/auth-reference.md)
+# and an optional email (the address apps see; the name then uses lower-case letters, digits and - only).
+# The deploy hashes the passwords; none is stored hashed. Shared by every host with Tinyauth; per-host logins:
+# docs/auth-reference.md.
+vault_tinyauth_users:
+  - name: you
+    password: "change-me-generate-with-openssl-rand-base64-24"

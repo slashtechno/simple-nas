@@ -1,0 +1,45 @@
+# Secrets of one host's services: keep the keys its stacks use. `just setup <host>` encrypts it with the same password as
+# group_vars/all/vault.yml; `just edit vault --host <host>` edits it.
+
+# The ntfy login: the one account that may read and write every topic (user name and password you type into the ntfy app). The deploy hashes the password.
+vault_ntfy_user: "alerts"
+vault_ntfy_password: "change-me-generate-with-openssl-rand-base64-24"
+# Immich's Postgres password.
+vault_immich_db_password: "change-me-generate-with-openssl-rand-base64-32"
+# Everyone who signs in to Copyparty, in the browser or over WebDAV: user, pass and admin. admin: true gives full access to every folder;
+# leave it out for a person or an app. Which folders a login can open is in copyparty_folders (vars.yml,
+# docs/services.md#copyparty-folders-and-logins). Leave out pass for a login through Tinyauth only (copyparty_sso_enabled): then user is the
+# Tinyauth user name. At least one login needs admin: true.
+vault_copyparty_accounts:
+  - user: "yourusername"
+    pass: "change-me-generate-with-openssl-rand-base64-32"
+    admin: true
+  - user: "friend1"
+    pass: "change-me-generate-with-openssl-rand-base64-32"
+  - user: "friend2"
+    pass: "change-me-generate-with-openssl-rand-base64-32"
+# Who may use the folder /collab and with which permissions, {login: letters}, when a host's vars.yml reads it there
+# (copyparty_folders: collab: {access: "{{ vault_copyparty_collab_access }}"}) to keep user names out of the tracked file.
+vault_copyparty_collab_access: {friend1: rwmd, friend2: rwmd}
+# Only used if copyparty_sso_enabled is true (vars.yml): the name of the header Caddy adds to the Copyparty web
+# address, which Copyparty expects (its idp-h-key setting). Hex only, because this becomes an HTTP header name and
+# base64's +, / and = are not allowed there: `openssl rand -hex 24`.
+vault_copyparty_idp_key: "change-me-generate-with-openssl-rand-hex-24"
+# Optional; leave empty to skip the Gitea runner.
+vault_gitea_runner_token: ""
+# Only used if gitea_sso_enabled is true (vars.yml): the client secret Tinyauth checks for Gitea's OpenID Connect login.
+# Any long random string; `openssl rand -hex 24`.
+vault_gitea_oidc_secret: "change-me-generate-with-openssl-rand-hex-24"
+# Only used if immich_sso_enabled is true (vars.yml): the client secret Tinyauth checks for Immich's OpenID Connect
+# login. Any long random string; `openssl rand -hex 24`.
+vault_immich_oidc_secret: "change-me-generate-with-openssl-rand-hex-24"
+# Only used if immich_sso_enabled is true or immich_job_concurrency is set (vars.yml): an API key of an Immich admin with
+# exactly the permissions systemConfig.read and systemConfig.update, which the deploy uses to set Immich's sign-in, job
+# concurrency and transcode policy (docs/auth-reference.md#sign-in-with-tinyauth-oidc). Create it in Immich after its first start.
+vault_immich_api_key: "change-me-create-in-immich"
+# Shared secret for Garage's node-to-node RPC.
+vault_garage_rpc_secret: "change-me-generate-with-openssl-rand-hex-32"
+# Token for Garage's admin API.
+vault_garage_admin_token: "change-me-generate-with-openssl-rand-hex-32"
+
+# Cloudflare and backup secrets every host shares are in ../../group_vars/all/vault.yml.

@@ -10,8 +10,8 @@
       - vault_tinyauth_users | length > 0
     fail_msg: >-
       Tinyauth needs an https name: set caddy_enabled, a caddy_private_domains entry and a tinyauth_subdomain on this
-      host, and vault_tinyauth_users in group_vars/all/vault.yml (or this host's vault.yml, for users of its own;
-      group_vars/all/vault.yml.example says how to make it).
+      host, and vault_tinyauth_users in config/group_vars/all/vault.yml (or this host's vault.yml, for users of its own;
+      config.example/group_vars/all/vault.yml says how to make it).
     quiet: true
 
 # Tinyauth reads the setting name in lower case, so a user name with a capital or an underscore would get no email.

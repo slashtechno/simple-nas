@@ -1,0 +1,29 @@
+---
+# Docker's own restart handler comes from geerlingguy.docker.
+- name: Restart journald
+  ansible.builtin.systemd_service:
+    name: systemd-journald
+    state: restarted
+
+- name: Restart containerd
+  ansible.builtin.systemd_service:
+    name: containerd
+    state: restarted
+- name: Restart direct-link dnsmasq
+  ansible.builtin.systemd:
+    name: dnsmasq
+    state: restarted
+    enabled: true
+  when: not ansible_check_mode   # dnsmasq install is only simulated under --check
+
+- name: Apply netplan
+  ansible.builtin.command: netplan apply
+  changed_when: true
+  when: not ansible_check_mode
+
+# NetworkManager reads conf.d at start and on reload; the setting applies to a Wi-Fi connection when it next connects.
+- name: Reload NetworkManager
+  ansible.builtin.systemd:
+    name: NetworkManager
+    state: reloaded
+  when: not ansible_check_mode

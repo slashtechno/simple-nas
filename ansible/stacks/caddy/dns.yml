@@ -10,7 +10,7 @@
   ansible.builtin.set_fact:
     caddy_names: []
 
-# zone_ids: the cloudflare_zones domains the name belongs to (cloudflare_zone_ids_of_name, derived.yml).
+# zone_ids: the cloudflare_zones domains the name belongs to (cloudflare_zone_ids_of_name, roles/stacks/vars/main.yml).
 - name: Pair each name with its zone (the domains and their wildcards)
   ansible.builtin.set_fact:
     caddy_names: "{{ caddy_names + [{'name': item, 'zone_ids': zone_ids}] }}"
@@ -22,7 +22,7 @@
 - name: Check that each private domain matches exactly one domain in cloudflare_zones
   ansible.builtin.assert:
     that: item.zone_ids | length == 1
-    fail_msg: "{{ item.name }} must equal, or be a subdomain of, exactly one domain in cloudflare_zones (group_vars/all/vars.yml)."
+    fail_msg: "{{ item.name }} must equal, or be a subdomain of, exactly one domain in cloudflare_zones (config/group_vars/all/vars.yml)."
     quiet: true
   loop: "{{ caddy_names }}"
   loop_control:

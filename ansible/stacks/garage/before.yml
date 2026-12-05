@@ -6,7 +6,7 @@
       - vault_garage_admin_token is defined
     fail_msg: >-
       garage needs vault_garage_rpc_secret and vault_garage_admin_token in the vault that applies to {{ inventory_hostname }}
-      (host_vars/{{ inventory_hostname }}/vault.yml or group_vars/all/vault.yml; see vault.yml.example).
+      (config/host_vars/{{ inventory_hostname }}/vault.yml or config/group_vars/all/vault.yml; see config.example).
     quiet: true
 
 # An empty metadata folder next to data blocks means the metadata was not moved along with them: Garage would start a

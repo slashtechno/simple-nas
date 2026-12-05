@@ -1,7 +1,0 @@
-{# pics' client at Tinyauth, read by stacks/tinyauth/.env.j2 when pics is in `stacks`; empty when its sign-in is off. The
-   redirect URIs are the callback under every private domain (the browser sends the address it opened pics on). #}
-{% if pics_sso_enabled | default(false) | bool %}
-name: pics
-secret: {{ vault_pics_oidc_secret | to_json }}
-redirect_uris: {{ caddy_private_domains | map('regex_replace', '^(.*)$', 'https://pics.\\1/api/auth/oidc/callback') | list | to_json }}
-{% endif %}

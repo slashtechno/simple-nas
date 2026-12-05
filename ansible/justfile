@@ -44,11 +44,7 @@ _test:
     find "$out" -name '*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
     echo "Rendered templates are in $out"
 
-# Load a copy of group_vars with Ansible itself and check which file wins: defaults, vars.yml, host_vars
-_precedence:
-    tests/precedence.sh
-
-# Fail if a vault name or a setting with no default is missing from its example file
+# Fail if a setting has a default in two roles, or a vault name or a setting with no default is missing from config.example
 _vars:
     python3 tools/check_vars.py
 
@@ -61,7 +57,7 @@ platforms:
     python3 tools/check_platforms.py
 
 # Everything CI runs. Run this before committing.
-check: _lint _syntax _vars _links _precedence _test
+check: _lint _syntax _vars _links _test
 
 # Deploy everything, or one stack or role: `just deploy immich`. Extra flags go after: `just deploy '' --limit pinas -K`
 deploy tags='' *flags: (_tags tags)
@@ -96,7 +92,7 @@ teardown host *flags:
 os-upgrade limit='servers' *flags:
     ansible {{ limit }} --vault-password-file .vault-pass --become -m ansible.builtin.apt -a "update_cache=yes upgrade=safe" {{ flags }}
 
-# First-run setup for a host: .vault-pass, host_vars/<host>/vars.yml, random vault secrets. Safe to rerun.
+# First-run setup for a host: .vault-pass, config/host_vars/<host>/vars.yml, random vault secrets. Safe to rerun.
 setup host:
     python3 tools/setup.py {{ host }}
 

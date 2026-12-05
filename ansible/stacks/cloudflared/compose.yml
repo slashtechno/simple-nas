@@ -1,6 +1,6 @@
 # cloudflared: this host's Cloudflare Tunnel (https://github.com/cloudflare/cloudflared/releases; 2025.4.0+ for
 # --token-file). Its public hostnames
-# are cloudflared_ingress in host_vars, set at Cloudflare by before.yml; the container needs only the tunnel token.
+# are cloudflared_ingress in the host's vars.yml, set at Cloudflare by before.yml; the container needs only the tunnel token.
 services:
   cloudflared:
     image: cloudflare/cloudflared:2026.10.3

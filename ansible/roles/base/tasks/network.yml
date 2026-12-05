@@ -1,0 +1,158 @@
+---
+- name: Create the shared Docker network and the two only Caddy shares with apps behind Tinyauth
+  community.docker.docker_network:
+    name: "{{ item }}"
+    state: present
+  loop: ["{{ docker_network }}", "{{ login_network }}", "{{ admin_network }}"]
+
+# cloud-init (Raspberry Pi Imager, Ubuntu) sets up networking at first boot. From then on Ansible and
+# NetworkManager own it, so cloud-init is told to leave the network config alone. This is cloud-init's
+# documented switch; it changes nothing at the time, it only stops a later cloud-init run from rewriting it.
+- name: Check for cloud-init
+  ansible.builtin.stat:
+    path: /etc/cloud/cloud.cfg.d
+  register: network_cloud_init_dir
+
+- name: Stop cloud-init managing the network
+  ansible.builtin.copy:
+    content: |
+      # Ansible-managed (roles/base). Networking is configured by Ansible, not cloud-init.
+      network: {config: disabled}
+    dest: "{{ cloud_init_network_dropin }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: network_cloud_init_dir.stat.exists
+
+# Wi-Fi power saving (see docs/networking.md#wi-fi-power-saving). NetworkManager turns the radio's power saving
+# on by default; wifi.powersave = 2 is its documented value for "off", set as a default for every Wi-Fi profile
+# so the profiles themselves stay as they are. NetworkManager reads conf.d files in name order and a later one wins;
+# the name sorts after Ubuntu's default-wifi-powersave-on.conf, so this setting wins there too.
+- name: Keep Wi-Fi out of power saving
+  when: wifi_powersave_off_enabled | bool
+  block:
+    - name: Check for NetworkManager's config directory
+      ansible.builtin.stat:
+        path: /etc/NetworkManager/conf.d
+      register: network_nm_conf_dir
+
+    - name: Refuse where NetworkManager is not installed
+      ansible.builtin.assert:
+        that: network_nm_conf_dir.stat.exists
+        fail_msg: >-
+          {{ inventory_hostname }} has no /etc/NetworkManager/conf.d, so it does not run NetworkManager and
+          this setting does nothing. Set wifi_powersave_off_enabled to false for this host.
+
+    - name: Turn off Wi-Fi power saving
+      ansible.builtin.copy:
+        content: |
+          # Ansible-managed (roles/base). Wi-Fi power saving off.
+          [connection]
+          wifi.powersave = 2
+        dest: "{{ wifi_powersave_dropin }}"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload NetworkManager
+
+# Flipping wifi_powersave_off_enabled back to false and redeploying puts NetworkManager's default back.
+- name: Put Wi-Fi power saving back to NetworkManager's default
+  when: not (wifi_powersave_off_enabled | bool)
+  ansible.builtin.file:
+    path: "{{ wifi_powersave_dropin }}"
+    state: absent
+  notify: Reload NetworkManager
+
+# Direct Ethernet link to a laptop (see docs/networking.md#direct-ethernet-link).
+# The port must be idle, not the connection Ansible uses: setting it up on that one would drop it.
+- name: Set up direct Ethernet link
+  when: direct_link_enabled | bool
+  block:
+    # Raspberry Pi OS and Ubuntu Desktop run NetworkManager (the link is an nmcli profile). Ubuntu Server runs
+    # systemd-networkd, configured through netplan (the link is a netplan file). dnsmasq is the same for both.
+    # Not service_facts: it sets a play-wide fact named `services`, and only this one unit is needed.
+    - name: Check whether NetworkManager is running
+      ansible.builtin.systemd:
+        name: NetworkManager.service
+      register: network_nm_state
+      failed_when: false
+
+    - name: Note whether NetworkManager is the one running
+      ansible.builtin.set_fact:
+        network_uses_nm: "{{ network_nm_state.status.ActiveState | default('') == 'active' }}"
+
+    - name: Check for netplan
+      ansible.builtin.stat:
+        path: /usr/sbin/netplan
+      register: network_netplan
+
+    - name: Refuse the direct link where there is neither NetworkManager nor netplan
+      ansible.builtin.assert:
+        that: network_uses_nm or network_netplan.stat.exists
+        fail_msg: >-
+          {{ inventory_hostname }} runs neither NetworkManager nor netplan, so the direct link cannot be set up
+          here. Set direct_link_enabled to false for this host (docs/networking.md#direct-ethernet-link).
+
+    - name: Refuse to touch the interface this host is managed over
+      ansible.builtin.assert:
+        that: ansible_facts['default_ipv4']['interface'] | default('') != direct_link_iface
+        fail_msg: >-
+          {{ direct_link_iface }} carries this host's default route, which is probably the connection
+          Ansible uses. Setting up the direct link on it would cut that connection.
+          Manage the host over another interface (wifi), or use another port for the link.
+
+    - name: Configure static direct-link IP with NetworkManager (no gateway, so it cannot route internet traffic)
+      when: network_uses_nm
+      block:
+        - name: Add the direct-link profile
+          community.general.nmcli:
+            type: ethernet
+            conn_name: direct-link
+            ifname: "{{ direct_link_iface }}"
+            ip4: "{{ direct_link_ip }}/{{ direct_link_prefix }}"
+            method4: manual
+            autoconnect: true
+            # NetworkManager auto-activates the highest-priority profile for a port (the default is 0), so this one
+            # wins over the installer's DHCP profile, whatever that is called.
+            autoconnect_priority: 100
+            state: present
+
+    # netplan merges files in name order and a later file overrides the same keys, so this file turns off the
+    # port's DHCP from the installer's or cloud-init's file without editing it. "optional" keeps boot from
+    # waiting for a cable.
+    - name: Configure static direct-link IP with netplan (no gateway, so it cannot route internet traffic)
+      when: not network_uses_nm
+      ansible.builtin.template:
+        src: direct-link-netplan.yaml.j2
+        dest: /etc/netplan/60-direct-link.yaml
+        owner: root
+        group: root
+        mode: "0600"
+      notify: Apply netplan
+
+    # Auto-assigns the laptop's IP so it doesn't need manual TCP/IP config.
+    # DHCP only (port=0 disables dnsmasq's DNS proxy) and scoped to the link port only
+    # (bind-dynamic + interface={{ direct_link_iface }}), so it can't affect wifi or hand out a gateway/DNS —
+    # NetworkManager's built-in "shared" mode is not used: it also enables
+    # NAT/forwarding, which would open exactly the internet path this link is
+    # designed not to have.
+    - name: Install dnsmasq
+      ansible.builtin.apt:
+        name: dnsmasq
+        state: present
+        cache_valid_time: 3600
+
+    - name: Configure dnsmasq to auto-assign the laptop's IP
+      ansible.builtin.template:
+        src: direct-link-dnsmasq.conf.j2
+        dest: /etc/dnsmasq.d/direct-link.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart direct-link dnsmasq
+
+# Symmetric revert: flipping direct_link_enabled back to false and redeploying
+# undoes the block above, without needing the full destructive teardown.yml.
+- name: Tear down direct Ethernet link
+  ansible.builtin.import_tasks: remove_direct_link.yml
+  when: not (direct_link_enabled | bool)

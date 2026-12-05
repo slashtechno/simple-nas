@@ -1,0 +1,40 @@
+---
+# Files this role writes outside our directories; teardown.yml removes them.
+journald_dropin: /etc/systemd/journald.conf.d/50-journal-storage.conf
+
+cloud_init_network_dropin: /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg
+
+wifi_powersave_dropin: /etc/NetworkManager/conf.d/wifi-powersave-off.conf
+
+# geerlingguy.docker writes this one variable to /etc/docker/daemon.json. A dict set in a host's
+# host_vars replaces the same dict from group_vars instead of merging, so the options owners edit
+# stay separate settings in vars.yml and are combined here.
+docker_daemon_options: >-
+  {{ {'log-driver': 'json-file', 'log-opts': docker_log_opts}
+     | combine({'data-root': docker_data_root} if docker_data_root | length > 0 else {}) }}
+
+# The alert senders that alert.sh sends for: backup jobs and the connectivity watchdog (system) and unlock.sh (unlock). The services
+# and stacks with a <name>_alert_to setting send themselves, from their own containers.
+script_alert_senders: [system, unlock]
+
+# The address and login of each alert sender (every setting named <sender>_alert_to), from that name and ntfy_destinations ("" gives
+# url "" and token ""). A name that
+# is not in ntfy_destinations, or a destination with no url, stops the deploy. The roles read alert_targets.<sender>.url and .token.
+# Never print it: it holds tokens.
+alert_targets: >-
+  {%- set senders = {} -%}
+  {%- for setting in query('ansible.builtin.varnames', '^[a-z0-9_]+_alert_to$') -%}
+  {%- set _ = senders.update({setting[:-9]: lookup('ansible.builtin.vars', setting)}) -%}
+  {%- endfor -%}
+  {%- set out = {} -%}
+  {%- for sender, name in senders.items() -%}
+  {%- if name | length > 0 -%}
+  {%- set dest = ntfy_destinations[name]
+        | default(undef(hint=sender ~ '_alert_to names a destination that ntfy_destinations does not have')) -%}
+  {%- set url = dest['url'] if 'url' in dest else undef(hint=sender ~ '_alert_to names a destination with no url') -%}
+  {%- set _ = out.update({sender: {'url': url, 'token': dest.get('token', '')}}) -%}
+  {%- else -%}
+  {%- set _ = out.update({sender: {'url': '', 'token': ''}}) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ out }}

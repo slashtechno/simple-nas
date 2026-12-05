@@ -40,7 +40,7 @@
         that: stacks | length == 0
         fail_msg: >-
           {{ inventory_hostname }} still lists stacks: {{ stacks | join(', ') }}. Take each out of `stacks` in
-          host_vars/{{ inventory_hostname }}/vars.yml and run `just remove {{ inventory_hostname }} <stack>` first.
+          config/host_vars/{{ inventory_hostname }}/vars.yml and run `just remove {{ inventory_hostname }} <stack>` first.
         quiet: true
       tags: [always]
 
@@ -57,7 +57,7 @@
                 - "{{ scripts_dir }}/alert.sh"
                 - "{{ alert_token_dir }}"
 
-        # What the common and network roles wrote outside our directories. cloud-init gets the network back and journald
+        # What the base role wrote outside our directories. cloud-init gets the network back and journald
         # returns to the OS default; both take effect at the next boot. SSH keys, the sudoers file, packages and the
         # timezone stay: removing them could lock Ansible out or cannot be undone.
         - name: Remove the journald drop-in
@@ -86,7 +86,7 @@
 
         - name: Remove the terminal tools
           tags: [terminal]
-          ansible.builtin.import_tasks: roles/common/tasks/terminal_remove.yml
+          ansible.builtin.import_tasks: roles/base/tasks/terminal_remove.yml
 
         # Boot-critical, so the task rewrites the one line and keeps the old file beside it. Applies at the next boot.
         - name: Take the Raspberry Pi memory cgroup arguments out of the kernel command line
@@ -94,7 +94,7 @@
           ansible.builtin.import_tasks: roles/pi/tasks/remove.yml
 
         - name: Remove the network drop-ins
-          tags: [network]
+          tags: [base]
           ansible.builtin.file:
             path: "{{ item }}"
             state: absent
@@ -154,13 +154,13 @@
               changed_when: true
 
         - name: Remove direct Ethernet link config
-          tags: [network]
-          ansible.builtin.import_tasks: roles/network/tasks/remove_direct_link.yml
+          tags: [base]
+          ansible.builtin.import_tasks: roles/base/tasks/remove_direct_link.yml
 
         # ── Shared infrastructure, last: the scripts directory above must be gone first ──
 
         - name: Remove shared Docker network
-          tags: [network]
+          tags: [base]
           community.docker.docker_network:
             name: "{{ docker_network }}"
             state: absent   # a network that is already gone is not an error

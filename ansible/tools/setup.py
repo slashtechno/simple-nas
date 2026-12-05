@@ -2,7 +2,8 @@
 """First-run setup for one host: `just setup <host>`. Standard library only.
 
   - creates .vault-pass (a random password) if it is missing,
-  - creates host_vars/<host>/vars.yml from the example if it is missing,
+  - creates config/ from config.example/ if it is missing (inventory.yml and group_vars/all/vars.yml), and
+    config/host_vars/<host>/vars.yml if that is missing,
   - fills the secrets that are random strings (letters and digits, or hex where the example says hex) (database passwords, tokens, the restic password) in the two vault
     files, creating them if needed and adding only the names that are missing, never changing one that exists.
 
@@ -21,8 +22,12 @@ from pathlib import Path
 
 ANSIBLE = Path(__file__).resolve().parent.parent
 VAULT_PASS = ANSIBLE / ".vault-pass"
-GROUP_VAULT = (ANSIBLE / "group_vars/all/vault.yml", ANSIBLE / "group_vars/all/vault.yml.example")
-HOST_VAULT_EXAMPLE = ANSIBLE / "host_vars/vault.yml.example"
+REPO = ANSIBLE.parent
+CONFIG = REPO / "config"
+EXAMPLE = REPO / "config.example"
+GROUP_VAULT = (CONFIG / "group_vars/all/vault.yml", EXAMPLE / "group_vars/all/vault.yml")
+# The example host is named pi in config.example/inventory.yml.
+HOST_EXAMPLE = EXAMPLE / "host_vars/pi"
 # A one-line secret in an example file. It is random when the example value is a placeholder.
 LINE = re.compile(r'^(vault_[a-z0-9_]+): "(.*)"$')
 PLACEHOLDER = re.compile(r"change-?me", re.I)
@@ -79,32 +84,38 @@ def fill(vault_file, example):
 
 def main():
     if len(sys.argv) != 2:
-        sys.exit("usage: just setup <host>   (the host's name in inventory/hosts.yml)")
+        sys.exit("usage: just setup <host>   (the host's name in config/inventory.yml)")
     host = sys.argv[1]
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", host):
         sys.exit(f"{host!r} is not a host name")
 
     if not VAULT_PASS.exists():
-        existing = sorted(ANSIBLE.glob("group_vars/*/vault.yml")) + sorted(ANSIBLE.glob("host_vars/*/vault.yml"))
+        existing = sorted(CONFIG.glob("group_vars/*/vault.yml")) + sorted(CONFIG.glob("host_vars/*/vault.yml"))
         if existing:
-            sys.exit(f"{existing[0].relative_to(ANSIBLE)} exists but .vault-pass does not: put the existing vault "
+            sys.exit(f"{existing[0].relative_to(REPO)} exists but .vault-pass does not: put the existing vault "
                      "password in .vault-pass (a new one could not open it).")
         with open(os.open(VAULT_PASS, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
             f.write(secrets.token_urlsafe(32) + "\n")
         print(f"Created {VAULT_PASS.relative_to(ANSIBLE)}. Copy it into your password manager now: every vault file")
         print("needs it, and the restic backups cannot be read without the vault.")
 
-    host_dir = ANSIBLE / "host_vars" / host
+    for name in ("inventory.yml", "group_vars/all/vars.yml"):
+        if not (CONFIG / name).exists():
+            (CONFIG / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(EXAMPLE / name, CONFIG / name)
+            print(f"Created config/{name} from config.example: put your values in it.")
+
+    host_dir = CONFIG / "host_vars" / host
     host_dir.mkdir(parents=True, exist_ok=True)
     host_vars = host_dir / "vars.yml"
     if not host_vars.exists():
-        shutil.copy(ANSIBLE / "host_vars/vars.yml.example", host_vars)
-        print(f"Created {host_vars.relative_to(ANSIBLE)}: set the drives and switch on the services you want.")
+        shutil.copy(HOST_EXAMPLE / "vars.yml", host_vars)
+        print(f"Created {host_vars.relative_to(REPO)}: set the drives and the stacks you want.")
 
     manual_all = []
-    for vault_file, example in (GROUP_VAULT, (host_dir / "vault.yml", HOST_VAULT_EXAMPLE)):
+    for vault_file, example in (GROUP_VAULT, (host_dir / "vault.yml", HOST_EXAMPLE / "vault.yml")):
         added, manual, had_file = fill(vault_file, example)
-        shown = vault_file.relative_to(ANSIBLE)
+        shown = vault_file.relative_to(REPO)
         if added:
             print(f"{shown}: {'added' if had_file else 'created with'} {', '.join(added)}")
         else:
@@ -112,8 +123,8 @@ def main():
         manual_all += [(shown, name) for name in manual]
 
     if manual_all:
-        print("\nSecrets only you can supply (see the comments in the vault.yml.example files). Add the ones your")
-        print("services use with `ansible-vault edit --vault-password-file .vault-pass <file>`:")
+        print("\nSecrets only you can supply (see the comments in config.example's vault.yml files). Add the ones your")
+        print("stacks use with `just edit vault`:")
         for shown, name in manual_all:
             print(f"  {shown}: {name}")
 
