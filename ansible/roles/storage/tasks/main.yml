@@ -48,11 +48,14 @@
 - name: Add drives to fstab
   vars:
     drive_options: "{{ item.options | default('defaults') }}"
+    # After the kernel finds damage on an ext4 filesystem it keeps writing by default, which can spread the damage;
+    # errors=remount-ro makes it read-only instead (docs/drives.md#corruption). Added unless the options set errors=.
+    drive_errors: "{{ ',errors=remount-ro' if item.fstype | default('ext4') in ['ext2', 'ext3', 'ext4'] and 'errors=' not in drive_options else '' }}"
   ansible.posix.mount:
     path: "{{ item.mount }}"
     src: "UUID={{ item.uuid }}"
     fstype: "{{ item.fstype | default('ext4') }}"
-    opts: "{{ drive_options ~ ('' if 'nofail' in drive_options else ',nofail') }},x-systemd.automount,x-systemd.device-timeout=30s"
+    opts: "{{ drive_options ~ ('' if 'nofail' in drive_options else ',nofail') ~ drive_errors }},x-systemd.automount,x-systemd.device-timeout=30s"
     state: mounted
   loop: "{{ mounted_drives }}"
   notify: Reload systemd daemon
@@ -86,27 +89,6 @@
     label: "{{ item.item.mount }}"
   when: drive_reserved | int != (drive_blocks | int * item.item.reserved_percent / 100) | int
   changed_when: true   # it runs only when the value differs
-
-# After the kernel finds damage on a filesystem, ext4's default is to carry on writing to it, which can spread the damage.
-# remount-ro makes it read-only instead: apps then fail to write, and the daily disk check alerts
-# (docs/drives.md#corruption). It is stored on the drive, so it applies without a remount. The root drive is left as it is.
-- name: Read how the ext4 drives handle errors
-  ansible.builtin.command: tune2fs -l /dev/disk/by-uuid/{{ item.uuid }}
-  loop: "{{ mounted_drives | selectattr('fstype', 'undefined') | list + mounted_drives | selectattr('fstype', 'defined')
-            | selectattr('fstype', 'in', ['ext2', 'ext3', 'ext4']) | list }}"
-  loop_control:
-    label: "{{ item.mount }}"
-  register: drive_errors_behavior
-  changed_when: false
-  check_mode: false
-
-- name: Make an ext4 drive read-only when the kernel finds damage on it
-  ansible.builtin.command: tune2fs -e remount-ro /dev/disk/by-uuid/{{ item.item.uuid }}
-  loop: "{{ drive_errors_behavior.results }}"
-  loop_control:
-    label: "{{ item.item.mount }}"
-  when: item.stdout is not search('Errors behavior:\\s+Remount read-only')
-  changed_when: true   # it runs only when the behaviour differs
 
 # btrfs checks each block against its checksum when it is read; the scrub reads every block, so a file nobody opens is
 # checked too (docs/drives.md#btrfs). Debian's btrfsmaintenance runs it monthly on the mounts listed in its config, and

@@ -24,7 +24,7 @@ if [ -n "${DISK_CHECK_LOG:-}" ]; then
 else
   log=$(journalctl _TRANSPORT=kernel --since -24h -q -o cat)
 fi
-errors=$(printf '%s\n' "$log" | grep -E 'I/O error|EXT4-fs error|BTRFS (error|warning)|checksum error|critical (medium|target) error' || true)
+errors=$(printf '%s\n' "$log" | grep -E 'I/O error|EXT4-fs error|BTRFS error|checksum error|csum failed|critical (medium|target) error' || true)
 if [ -n "$errors" ]; then
   problems+="$(printf '%s\n' "$errors" | grep -c '') disk errors in the kernel log since yesterday, first: $(printf '%s\n' "$errors" | head -n 1). "
 fi

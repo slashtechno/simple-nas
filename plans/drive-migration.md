@@ -48,9 +48,9 @@ Done: pinas's `backup` drive is the IronWolf at `/mnt/backup`, and the daily bac
 
 After step 2 the T7 holds only `fast` data (Immich's database, configs, `stacks`, the restic cache): small enough to park on the P10 while the T7 is reformatted. It is an SSD, so the databases on btrfs cost little ([drives.md](../docs/drives.md#btrfs)).
 
-- [ ] Stop every stack (`docker compose down` in each `/opt/services/<stack>`) and run `rp local.backup`, so a snapshot holds the T7 as it is.
+- [ ] Run a backup with the stacks up (`sudo systemctl start backup-local`; the dumps need the databases running), then stop every stack (`docker compose down` in each `/opt/services/<stack>`).
 - [ ] Copy: `sudo rsync -aHAX /mnt/t7/ /mnt/main/t7-move/` (`-aHAX`: owners, times, hard links, ACLs and attributes). Check with `sudo rsync -aHAXn --delete --itemize-changes /mnt/t7/ /mnt/main/t7-move/` (`-n`: change nothing): it must list nothing.
-- [ ] Reformat: `sudo umount /mnt/t7`, then `sudo mkfs.btrfs -f -L t7 /dev/sdX1` (check the device with `lsblk -o NAME,SIZE,MODEL,SERIAL` first). Put the new UUID from `sudo blkid` and `fstype: btrfs` in the T7's `drives` entry; `just deploy storage --limit pinas`.
+- [ ] Reformat: `sudo systemctl stop mnt-t7.automount mnt-t7.mount` (a plain umount is undone by the automount), then `sudo mkfs.btrfs -f -L t7 /dev/sdX1` (check the device with `lsblk -o NAME,SIZE,MODEL,SERIAL` first). Put the new UUID from `sudo blkid` and `fstype: btrfs` in the T7's `drives` entry; `just deploy storage --limit pinas`.
 - [ ] Copy back: `sudo rsync -aHAX /mnt/main/t7-move/ /mnt/t7/`, check as above, `just deploy`, check Immich and a few stacks.
 - [ ] After the next backup, `sudo rm -rf /mnt/main/t7-move`. That backup reads every T7 file again (a new filesystem), so it runs longer once.
 

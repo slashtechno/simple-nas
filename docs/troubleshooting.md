@@ -67,7 +67,7 @@ A deploy that breaks the only connection it runs over leaves the host reachable 
 
 **A btrfs drive** that logs `parent transid verify failed` or will not mount lost writes it had confirmed, usually in a
 power cut. Do not run `btrfs check --repair`. Mount it read-only with `sudo mount -o ro,rescue=all /dev/disk/by-uuid/<uuid> /mnt/rescue`,
-copy off anything newer than the last backup, then reformat and restore ([move an ext4 drive to btrfs](./drives.md#move-an-ext4-drive-to-btrfs)
+copy off anything newer than the last backup (this skips the checksums, so those copies are unverified), then reformat and restore ([move an ext4 drive to btrfs](./drives.md#move-an-ext4-drive-to-btrfs)
 has the restore steps).
 
 For worse damage, restore from a backup ([backups.md](./backups.md)). An exFAT drive has no journal: `fsck.exfat -n /dev/sdX1` (or `diskutil verifyVolume` on a Mac) only reads, `-y` repairs.
@@ -81,38 +81,61 @@ The repair discards a journal that fails its checksum, losing the writes since t
 
 ## A filesystem reported errors
 
-The alert "Disk errors on <host>" names a filesystem with recorded errors, or the kernel's disk errors since yesterday. A
-data drive that hit damage is also read-only: its apps fail to write. On the host:
+The alert "Disk errors on <host>" says what it found. It repeats every morning until fixed. On the host:
 
-On an ext4 drive:
+**Only "disk errors in the kernel log", no filesystem named:** the drive, its cable or USB bridge, or power misbehaved,
+and no filesystem recorded damage. Check [SMART](./drives.md#drive-damage-and-wear) (counter 199 means the cable or
+bridge) and the power. Nothing needs repairing; the alert stops a day after the errors do.
+
+**A btrfs drive "has recorded errors":** some files went bad. The drive stays usable.
+
+1. List the damaged files (paths are relative to the drive's mount point):
+
+   ```bash
+   sudo journalctl -k -g 'checksum error' --since -40d   # -k: kernel log; -g: only matching lines
+   ```
+
+   Nothing listed: run `sudo btrfs scrub start -B <mount>` (`-B`: wait, then print a summary) and look again.
+
+2. Restore each file from the backup. restic keeps the good copy of a file that went bad without being changed:
+
+   ```bash
+   sudo rm '<mount>/<path>'    # the damaged file
+   sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore latest --include '<mount>/<path>' --target / --verify
+   # --include: just this file (repeat it for several); --target /: back to its own place; --verify: re-read what was written
+   ```
+
+   If the restore reports an error for the file, use an older snapshot ID from `rp local.snapshots` in place of `latest`.
+
+3. Reset the error counters, so the alert stops, and check the drive is clean:
+
+   ```bash
+   sudo btrfs device stats -z <mount>    # -z: print and reset the counters
+   sudo btrfs scrub start -B <mount>     # must end with no errors
+   ```
+
+A drive that keeps finding new damaged files is failing: read its [SMART](./drives.md#drive-damage-and-wear) and plan to replace it.
+
+**An ext4 drive "has recorded filesystem errors":** the drive is read-only (its apps fail to write).
 
 1. Find the drive and read its health: `dmesg | grep -iE "I/O error|EXT4-fs"` names the device (`sda`), and
    [SMART](./drives.md#drive-damage-and-wear) says whether the drive itself is failing.
-2. Stop the stacks that use it, unmount it, then check and repair as in [A drive will not mount](#a-drive-will-not-mount)
-   (step 2). The repair clears the error count, which stops the daily alert.
+2. Stop the stacks that use it, unmount it, then check and repair as in [a drive will not mount](#a-drive-will-not-mount)
+   (step 2). The repair clears the error count, which stops the alert.
 3. Run a backup and look at what changed: a file the repair emptied or moved to `lost+found` shows as modified or removed
    ([inspect a snapshot](./backups.md#inspecting-a-snapshot)). Restore those from an older snapshot.
 
-**A btrfs drive** stays writable. The alert names each damaged file (`path: <file>`, from the drive's top folder).
-Restore each one from the newest snapshot ([restore: files](./backups.md#restore-files)): restic keeps the good copy of a
-file that rotted unread. Then clear the error counters so the daily alert stops, and run a scrub to confirm:
-
-```bash
-sudo btrfs device stats -z <mount>    # -z: print and reset the counters
-sudo btrfs scrub start -B <mount>     # -B: wait for it; it ends with a summary
-```
-
-If restic's copy is damaged too (`rp local.restore` fails or the file differs), take it from an older snapshot.
-
-For the root drive, reboot: the boot-time check repairs a root filesystem marked with errors when the last field of its
-`/etc/fstab` line is 1, as it is on Raspberry Pi OS (`grep ' / ' /etc/fstab`).
+**The root drive:** reboot. The boot-time check repairs a root filesystem marked with errors when the last field of its
+`/etc/fstab` line is 1 and the kernel command line has `fsck.repair=yes`, as on Raspberry Pi OS
+(`grep ' / ' /etc/fstab; cat /proc/cmdline`). Without `fsck.repair=yes` the boot stops at a prompt on the screen.
 
 <details>
 <summary>Why</summary>
 
-The kernel counts each error it finds on an ext4 filesystem and stores the count on the drive until `e2fsck` clears it;
-the daily check (`disk-check.sh`, 07:30) reads those counts and the kernel log. Kernel I/O errors with no filesystem
-errors point at the drive, its cable or USB bridge, or power: check SMART's counter 199 and [power](./drives.md#drive-damage-and-wear).
+The daily check (`disk-check.sh`, 07:30) reads three things. ext4 stores a count of the errors it found on the drive
+until `e2fsck` clears it. btrfs keeps per-drive error counters until `btrfs device stats -z`. The kernel log shows disk
+errors from the last day. A btrfs scrub logs each damaged file's path; an app's read of one logs only an inode number, so
+step 1 may need the scrub.
 
 </details>
 

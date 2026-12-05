@@ -56,6 +56,9 @@ assert code == 1 and "btrfs on /mnt/bad" in alerts[0] and "corruption_errs 2" in
 code, alerts = run({}, "BTRFS warning (device sda1): checksum error at logical 1 on dev /dev/sda1 (path: photos/a.jpg)\n")
 assert code == 1 and "photos/a.jpg" in alerts[0], alerts
 
+code, alerts = run({}, "BTRFS warning (device sda1): space cache v1 is being deprecated\n")   # harmless: no alert
+assert code == 0 and alerts == [], (code, alerts)
+
 code, alerts = run({}, "")   # no ext4 filesystem mounted
 assert code == 0 and alerts == [], (code, alerts)
 
