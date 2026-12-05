@@ -103,11 +103,11 @@ sudo btrfs device stats -z <mount>    # -z: print and reset the counters
 **"Recorded errors and the kernel log names no damaged file":** run `sudo btrfs scrub start -B <mount>` (`-B`: wait,
 then print a summary). The next morning's check repairs what it finds.
 
-**An ext4 drive "has recorded filesystem errors":** the drive is read-only (its apps fail to write).
+**"<partition> has recorded N filesystem errors" (ext4):** the drive is read-only (its apps fail to write).
 
 1. Find the drive and read its health: `dmesg | grep -iE "I/O error|EXT4-fs"` names the device (`sda`), and
    [SMART](./drives.md#drive-damage-and-wear) says whether the drive itself is failing.
-2. Stop the stacks that use it, unmount it, then check and repair as in [a drive will not mount](#a-drive-will-not-mount)
+2. Stop the stacks that use it, [unmount it](./drives.md#detach-a-drive), then check and repair as in [a drive will not mount](#a-drive-will-not-mount)
    (step 2). The repair clears the error count, which stops the alert.
 3. Run a backup and look at what changed: a file the repair emptied or moved to `lost+found` shows as modified or removed
    ([inspect a snapshot](./backups.md#inspecting-a-snapshot)). Restore those from an older snapshot.
@@ -203,7 +203,7 @@ Load average far above the core count, SSH that stalls, or kills in `journalctl 
 | `docker info 2>&1 \| grep -i "memory limit"` | `No memory limit support` means limits are not enforced |
 | `docker inspect <container> --format '{{.HostConfig.Memory}}'` | `0` means that container has no limit |
 
-Then take a stack out of `stacks`, cap one (`crafty_memory_limit`, `immich_machine_learning_memory_limit`), or set `zram_enabled: true` for compressed swap ([operate.md](./operate.md)).
+Then take a stack out of `stacks`, cap one (`crafty_memory_limit`, `immich_machine_learning_memory_limit`), or set `zram_enabled: true` for compressed swap ([swap](./setup.md#swap)).
 
 <details>
 <summary>Why limits can be ignored</summary>

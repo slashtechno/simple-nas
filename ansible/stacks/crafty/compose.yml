@@ -1,6 +1,6 @@
 # Crafty Controller: Minecraft servers. One container runs every server, so they share its memory cap, data folder and
 # published ports. The panel (HTTPS, self-signed) has its own login: the first admin password is in
-# <DATA_DIR>/config/default-creds.txt (change it in the panel, then delete the file). Behind Tinyauth it is the second
+# <CRAFTY_DATA_DIR>/config/default-creds.txt (change it in the panel, then delete the file). Behind Tinyauth it is the second
 # login. Players join over the LAN, Tailscale or a router port-forward of a game port; never forward the panel port.
 # Each server needs a port in MC_PORTS. For Bedrock servers, publish "19132:19132/udp" in a compose.override.yml.
 services:

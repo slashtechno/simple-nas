@@ -15,6 +15,7 @@ Running set-up hosts; commands run from `ansible/`. Your own stacks: [extending.
 | `just edit [vars\|vault] [--host H \| --all]` | Opens a vars or vault file in your editor, syncing `config/` around it |
 | `just secrets <command>` | [Secrets and syncing config](#secrets-and-syncing-config) |
 | `just backups <host>` | Each backup job's last run and the next runs ([backups.md](./backups.md)) |
+| `just disks <host>` | Each drive's recorded errors and the damaged files not yet repaired ([drives.md](./drives.md#corruption)) |
 | `just unlock`, `lock`, `encryption-status <host>` | Encrypted folders ([encryption.md](./encryption.md)) |
 | `just remove <host> <stack>` | [Stop a stack](#stop-a-stack) |
 | `just os-upgrade [host]` | [Update the OS](#update-the-os-and-other-software) |
@@ -94,9 +95,9 @@ secrets in plain text on your laptop: `head -1 <file>` must start with `$ANSIBLE
 
 ## Alerts
 
-A failed backup job, a backup that has not run for too long, the [connectivity watchdog](./setup.md#connectivity-watchdog)
-coming back and a folder still locked after boot send an alert to ntfy, and to the system log (`journalctl -t backup`,
-`-t connectivity`, `-t unlock`). Nothing reports a host that is down.
+A failed backup job, a backup that has not run for too long, the daily [disk check](./drives.md#corruption), the
+[connectivity watchdog](./setup.md#connectivity-watchdog) coming back and a folder still locked after boot send an alert
+to ntfy, and to the system log (`journalctl -t backup`, `-t drives`, `-t connectivity`, `-t unlock`). Nothing reports a host that is down.
 
 **Run the ntfy server** on one host:
 
@@ -114,7 +115,7 @@ own value replaces it whole). Each sender has one `<sender>_alert_to` naming one
 ntfy_destinations:
   home: {url: "https://ntfy.pinas.example.com/alerts", token: "{{ vault_ntfy_token }}"}   # this repo's ntfy
   public: {url: "{{ vault_ntfy_public_url }}"}                                            # ntfy.sh: no token
-system_alert_to: home     # backup jobs and the connectivity watchdog
+system_alert_to: home     # backup jobs, the disk check and the connectivity watchdog
 unlock_alert_to: home     # a folder locked after boot
 scrutiny_alert_to: home   # drive health
 ```

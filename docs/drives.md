@@ -363,21 +363,29 @@ has repaired every damaged file on the drive. Run one now:
 Reformatting erases the drive, so its files sit somewhere else meanwhile:
 
 - **On another drive with room** (any drive): stop the stacks that use the drive, copy its files there with
-  `sudo rsync -aHAX <mount>/ <other>/<folder>/` ([flags](./operate.md#rare-commands)), reformat, set the new `uuid` and
-  `fstype: btrfs`, `just deploy storage --limit <host>`, copy back, `just deploy`. When the files are moving to a new
+  `sudo rsync -aHAX <mount>/ <other>/<folder>/` ([flags](./operate.md#rare-commands)), unmount it ([detach a drive](#detach-a-drive),
+  steps 2 and 3), reformat ([preparing a drive](#preparing-a-drive), step 4), set the new `uuid` and `fstype: btrfs`,
+  `just deploy storage --limit <host>`, copy back, `just deploy '' --limit <host>`. When the files are moving to a new
   drive anyway, follow [adding, replacing or retiring a drive](#adding-replacing-or-retiring-a-drive) and format the
   new one btrfs.
 - **In the backup**, for a drive that holds only `primary`. A drive with `fast` holds databases that the backup has
   only as dumps: use the other way. Files the backup leaves out ([what is backed up](./backups.md#what-is-backed-up-where))
   are lost.
 
-The backup way, on the host:
+With an [encrypted folder](./encryption.md) on the drive, run `just lock <host>` first, so a copy carries only the
+encrypted files. The backup holds the unlocked files: on the backup way, [set up each folder again](./encryption.md#set-up-a-folder)
+after `just deploy storage` and unlock it before the restore.
+
+The backup way, on the host (`rp` is the alias from [running restic by hand](./backups.md#running-restic-by-hand)):
 
 ```bash
 rp local.check --read-data-subset 100%        # read the whole repository; stop on any error
 sudo systemctl start backup-local             # a backup now, with the stacks running (the dumps need them)
+rp local.snapshots --latest 1                 # note this snapshot's ID
+sudo systemctl stop backup-local.timer        # no backup of a half-restored drive; the next deploy starts it again
 # then stop the stacks that use the drive: docker compose down in each /opt/services/<stack>
 sudo systemctl stop mnt-<name>.automount mnt-<name>.mount   # unmount; <name> as in systemctl list-units 'mnt-*'
+sudo apt install btrfs-progs                  # once, for mkfs.btrfs
 sudo mkfs.btrfs -f -L <label> /dev/sdX1       # -f: overwrite the ext4 filesystem
 sudo blkid /dev/sdX1                          # the new UUID, for the drives entry
 ```
@@ -385,7 +393,7 @@ sudo blkid /dev/sdX1                          # the new UUID, for the drives ent
 Set the new `uuid` and `fstype: btrfs` in `drives`, run `just deploy storage --limit <host>`, then restore and start the stacks:
 
 ```bash
-sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore latest --include <mount> --target /   # sudo: files of every owner
+sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore <ID> --include <mount> --target /   # the ID noted above; sudo: files of every owner
 just deploy '' --limit <host>                  # from your computer
 ```
 

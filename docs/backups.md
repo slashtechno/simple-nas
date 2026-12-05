@@ -1,6 +1,6 @@
 # Backups
 
-Backups use [restic](https://restic.readthedocs.io/), run by [resticprofile](https://creativeprojects.github.io/resticprofile/) from systemd timers. The settings are in `ansible/roles/backup/defaults/main.yml`, the jobs in `vars/main.yml`, the restic options in `templates/profiles.yaml.j2`. Terms: [operate.md](./operate.md).
+Backups use [restic](https://restic.readthedocs.io/), run by [resticprofile](https://creativeprojects.github.io/resticprofile/) from systemd timers. The settings are in `ansible/roles/backup/defaults/main.yml`, the jobs in `vars/main.yml`, the restic options in `templates/profiles.yaml.j2`.
 
 **Something went wrong?**
 
@@ -160,7 +160,7 @@ rp local.diff <old-id> <new-id>               # what changed between two snapsho
 
 ## Restore: files
 
-`--target` needs real free space: `/tmp` can be a RAM disk and the root drive small, so use a path on a data drive. With encrypted folders, run `just unlock <host>` first: a locked folder refuses writes.
+`rp` is the alias from [running restic by hand](#running-restic-by-hand); for root-owned folders such as Immich's photos, [use sudo](#root-only-files). `--target` needs real free space: `/tmp` can be a RAM disk and the root drive small, so use a path on a data drive. With encrypted folders, run `just unlock <host>` first: a locked folder refuses writes.
 
 ```bash
 # Into a scratch folder, to look first (originals untouched)
@@ -170,7 +170,7 @@ rp local.restore latest --include /mnt/primary/shared/files --target /mnt/primar
 rp local.restore latest --include /mnt/primary/shared/files --target /
 ```
 
-`latest` is the newest snapshot of any group: with several groups, take the ID from `rp local.snapshots`. To copy files to another machine instead, download them from the [backup viewer](#backup-viewer).
+A file deleted before the last backup is not in `latest`: `rp local.find '<name>'` lists the snapshots that hold it; use one of their IDs. `latest` is the newest snapshot of any group: with several groups, take the ID from `rp local.snapshots`. To copy files to another machine instead, download them from the [backup viewer](#backup-viewer).
 
 ## Restore: Immich database
 

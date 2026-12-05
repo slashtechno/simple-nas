@@ -10,6 +10,7 @@ services:
       - ${EXAMPLE_DATA_DIR:?}:/data
     environment:
       TZ: ${TZ:-UTC}
+      # APP_PASSWORD: ${EXAMPLE_PASSWORD:?}   # a secret from .env, under the name the app expects (docs/extending.md)
     labels:
       # Its web name, through Caddy, behind the Tinyauth login (docs/web-and-login.md#protect-an-app-of-your-own).
       caddy: ${CADDY_HOST:?}

@@ -8,10 +8,11 @@ ones this repo ships are in `ansible/stacks/<name>/`. A host runs the stacks its
 1. Copy the template and rename it:
 
    ```bash
+   mkdir -p config/stacks                                    # from the repo root
    cp -R config.example/stacks/example config/stacks/myapp   # -R: the whole folder
    ```
 
-2. In `config/stacks/myapp/`, replace `example` with `myapp` in every file, and put your app's image (with a pinned
+2. In `config/stacks/myapp/`, replace `example` with `myapp` in every file (and `EXAMPLE` with `MYAPP`, `Example` with its name), and put your app's image (with a pinned
    version) and its options in `compose.yml`. Each part of the template is explained in the sections below.
 3. Add `myapp` to the host's `stacks` in `config/host_vars/<host>/vars.yml`, after `caddy` and `tinyauth`.
 4. Preview it, then deploy it (in `ansible/`):
@@ -50,7 +51,14 @@ setting it carries, in capitals (`MYAPP_PORT={{ myapp_port }}`), so one search f
   pass it on in `.env.j2`:
 
   ```
-  PASSWORD='{{ vault_myapp_password }}'
+  MYAPP_PASSWORD='{{ vault_myapp_password }}'
+  ```
+
+  Then hand it to the container in `compose.yml`, under `environment:`, with the name the app expects on the left:
+
+  ```yaml
+  environment:
+    APP_PASSWORD: ${MYAPP_PASSWORD:?}   # :? stops the deploy when .env has no value
   ```
 
   Keep secrets out of `compose.yml`: it is shown in a preview's diff, `.env` is not.
