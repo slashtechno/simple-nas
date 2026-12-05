@@ -17,7 +17,7 @@ Paths below use `/mnt/backup` for the backup drive and `/mnt/fast`, `/mnt/primar
 
 ## Switching backups on
 
-Set either or both in `config/host_vars/<host>/vars.yml`, then `just deploy <host>`:
+Set either or both in `config/host_vars/<host>/vars.yml`, then `just deploy '' --limit <host>`:
 
 ```yaml
 backup_local_enabled: true    # daily to the drive with the `backup` role, plus a weekly check
@@ -64,7 +64,7 @@ The 02:00 timer does not start a second copy while it runs. Afterwards `just bac
 - A failed job alerts; its log is in `journalctl -u <job>`.
 - Kept snapshots: `restic_local_keep` (default 7 daily, 4 weekly, 1 monthly) and `restic_cloud_keep` (12 weekly, 6 monthly). Forget and prune run only after a backup that succeeded.
 - `backup-before.sh` stops a backup when a drive is not mounted or an encrypted folder is locked, so restic never saves an empty folder, and the local one when the backup drive is 95% full (prune needs room).
-- Logs and dumps go to `/mnt/backup/logs` and `/mnt/backup/service-dumps` (`backup_logs_dir`, `service_dumps_dir`).
+- Each job's last result goes to `/mnt/backup/logs/status.json` and the dumps to `/mnt/backup/service-dumps` (`backup_logs_dir`, `service_dumps_dir`); the logs are in the journal.
 
 <details>
 <summary>Changing times, the timeout, locks</summary>
@@ -217,7 +217,7 @@ You need the vault password and a copy of `config/` from a laptop.
 
 1. Reinstall the OS on the root drive.
 2. Prepare the new drives and put their `uuid` values in `drives` ([drives.md](./drives.md)).
-3. `just deploy <host>`. The stacks start empty. Run `just unlock <host>` if you use encrypted folders.
+3. `just deploy '' --limit <host>`. The stacks start empty. Run `just unlock <host>` if you use encrypted folders.
 4. Stop the weekly job, so its next run does not make the empty host the newest snapshot: `sudo systemctl stop backup-cloud.timer` (the next deploy starts it again). Each path is its own group, so restore each group's newest snapshot:
 
    ```bash
@@ -226,7 +226,7 @@ You need the vault password and a copy of `config/` from a laptop.
    ```
 
 5. Restore the databases from the restored dumps: [Immich](#restore-immich-database), [Gitea](#restore-gitea). [Garage](#restore-garage)'s metadata is useful only with its data blocks, which by default are not in the cloud.
-6. `just deploy <host>` again, so the rendered files match `config/`.
+6. `just deploy '' --limit <host>` again, so the rendered files match `config/`.
 
 With the default rules the cloud holds no photos or Copyparty files. Those come back only from an [offline copy](#offline-copy-on-a-second-drive) (`restic -r <copy> restore`).
 
@@ -254,7 +254,7 @@ rp local.snapshots --tag daily       # the snapshots themselves; the cloud ones 
 ```bash
 rclone authorize "drive" --drive-scope drive.file   # on your laptop: sign in, it prints a JSON token
 just edit vault                                      # add it as vault_rclone_gdrive_token: '<the JSON>'
-just deploy pinas                                    # writes ~/.config/rclone/rclone.conf on the host
+just deploy '' --limit pinas                         # writes ~/.config/rclone/rclone.conf on the host
 ```
 
 The deploy writes `rclone.conf` only when it is missing, because rclone saves refreshed tokens into it. To replace a broken login, delete `~/.config/rclone/rclone.conf` on the host and deploy again.

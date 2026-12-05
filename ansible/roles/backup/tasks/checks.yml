@@ -70,7 +70,7 @@
   when: backup_local_enabled | bool
 
 # A failed backup job alerts through alert.sh, which the base role installs; without it the alerts would go nowhere.
-- name: Look for the alert script the cron jobs call
+- name: Look for the alert script the backup jobs call
   ansible.builtin.stat:
     path: "{{ scripts_dir }}/alert.sh"
   register: backup_alert_script
@@ -81,6 +81,6 @@
     that: backup_alert_script.stat.exists
     fail_msg: >-
       {{ scripts_dir }}/alert.sh is missing, so a failed backup would only reach the log file. Install it with
-      `just deploy common --limit {{ inventory_hostname }}`.
+      `just deploy base --limit {{ inventory_hostname }}`.
     quiet: true
   when: backup_local_enabled | bool or backup_cloud_enabled | bool

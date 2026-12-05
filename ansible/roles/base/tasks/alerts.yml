@@ -1,5 +1,5 @@
 ---
-# alert.sh is run by the backup cron jobs, the connectivity watchdog and unlock.sh (which runs as root), so it lives here: they work with
+# alert.sh is run by the backup jobs, the connectivity watchdog and unlock.sh (which runs as root), so it lives here: they work with
 # the other parts off. It is root's file because root runs it, though scripts_dir belongs to the Ansible user (docs/encryption.md#what-it-protects).
 - name: Render the alert script
   ansible.builtin.template:

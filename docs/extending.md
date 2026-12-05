@@ -74,6 +74,7 @@ the Tinyauth login. Caddy reads them from the running container; nothing else ne
 
 Every folder the app writes to is a line of `.env` ending in `_DIR`, mounted in `compose.yml`. The backup checks that
 each such folder is under a backed-up path, and a deploy stops when one is not ([backups.md](backups.md#choosing-what-is-backed-up)).
+Never mount `./something` for data: it sits in `/opt/services/<stack>`, which is not backed up and is deleted by `just remove`.
 
 - **A database** cannot be backed up by copying its files while it runs. Add a `dump.sh` that writes a dump into the folder
   it gets as `$1`; the backup runs it first. `ansible/stacks/gitea/dump.sh` is a short example.

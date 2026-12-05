@@ -56,14 +56,20 @@ damaged_files() {
 }
 
 # Restores one file from the newest snapshot of the local backup into a folder on the same drive, checks it (--verify),
-# then moves it over the damaged file. --no-cache: root must not write into the backup user's restic cache.
+# then moves it over the damaged file, but only when the backup's copy has the same size and modification time: the file
+# rotted without being changed since. A file changed since the backup (a live database, an edited document) is left for
+# a person, so nothing silently goes back to an older version. --no-cache: root must not write into the backup user's
+# restic cache.
+size() { ls -ln -- "$1" | awk '{print $5}'; }   # from the file's metadata: a damaged file may not open
+
 restore_file() {
   local file="$1" mount tmp result
   mount=$(findmnt -rn -T "$file" -o TARGET)
   tmp="$mount/.disk-check-restore"
   rm -rf "$tmp"
   resticprofile -c "$profiles" local.restore latest --no-cache --include "$file" --target "$tmp" --verify > /dev/null 2>&1 \
-    && [ -f "$tmp$file" ] && mv -f -- "$tmp$file" "$file"
+    && [ -f "$tmp$file" ] && [ "$(size "$tmp$file")" = "$(size "$file")" ] \
+    && ! [ "$tmp$file" -nt "$file" ] && ! [ "$tmp$file" -ot "$file" ] && mv -f -- "$tmp$file" "$file"
   result=$?
   rm -rf "$tmp"
   return $result
@@ -103,7 +109,7 @@ if [ ${#unrepaired[@]} -gt 0 ]; then
     echo "Damaged files:"
     printf '  %s\n' "${unrepaired[@]}"
   else
-    problems+="${#unrepaired[@]} damaged files have no good copy in the local backup and need restoring by hand: $(printf '%s ' "${unrepaired[@]:0:5}"). "
+    problems+="${#unrepaired[@]} damaged files are not in the local backup, or changed since it, and need you: $(printf '%s ' "${unrepaired[@]:0:5}"). "
   fi
 fi
 if [ ${#repaired[@]} -gt 0 ]; then

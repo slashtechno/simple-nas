@@ -287,7 +287,7 @@ docker volume rm <name>
 
 **Got a "Disk errors on <host>" alert?** Follow [a filesystem reported errors](./troubleshooting.md#a-filesystem-reported-errors).
 Alerts go nowhere until `system_alert_to` names a destination ([alerts](./operate.md#alerts)). To test the check, run
-`sudo /opt/services/scripts/disk-check.sh /opt/services/scripts/alert.sh`: it prints `No filesystem or disk errors.`
+`just disks <host>`, or the full check: `sudo /opt/services/scripts/disk-check.sh /opt/services/scripts/alert.sh /opt/services/scripts/profiles.yaml`. It prints `No filesystem or disk errors.`
 when all is well.
 
 What protects the data from a drive that goes bad, and what does not:

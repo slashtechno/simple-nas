@@ -39,7 +39,7 @@
       tags: [always]
 
   tasks:
-    # Drives first: docker_data_root (common) may sit on one.
+    # Drives first: docker_data_root (base) may sit on one.
     - name: Mount the drives
       ansible.builtin.import_role:
         name: storage

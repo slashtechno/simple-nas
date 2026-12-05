@@ -46,15 +46,17 @@ Done: pinas's `backup` drive is the IronWolf at `/mnt/backup`, and the daily bac
 
 ## 2b. T7 to btrfs
 
-No spare drive is needed. After step 2 the T7 holds only `fast` data, about 2 GB (Dec 5: Immich's database 0.4 GB, Homebridge 0.5 GB, configs, `stacks`, the restic cache). It is parked on the IronWolf's free space (4.6 TB) while the T7 is reformatted; `/mnt/backup` is not a backup source, so it is not backed up twice. It is an SSD, so the databases on btrfs cost little ([drives.md](../docs/drives.md#btrfs)). If the P10 is not used, the same steps park all of the T7 (362 GB), and take a couple of hours instead of minutes.
+Independent of the P10: it can run before or after step 2. The T7's files are parked on the IronWolf's free space (4.6 TB; the T7 holds 362 GB on Dec 5, about 2 GB after step 2) while it is reformatted. `/mnt/backup` is not a backup source, so the parked copy is not backed up twice. It is an SSD, so its databases on btrfs cost little ([drives.md](../docs/drives.md#btrfs)). Shrinking the ext4 partition to make room for a btrfs one does not work (the drive is 80% full), and `btrfs-convert` is not used ([drives.md](../docs/drives.md#move-an-ext4-drive-to-btrfs)).
 
+- [ ] First copy, with everything running (about an hour for 362 GB): `sudo rsync -aHAX /mnt/t7/ /mnt/backup/t7-move/` (`-aHAX`: owners, times, hard links, ACLs and attributes).
 - [ ] Run a backup with the stacks up (`sudo systemctl start backup-local`; the dumps need the databases running), then stop every stack (`docker compose down` in each `/opt/services/<stack>`).
-- [ ] Park: `sudo rsync -aHAX /mnt/t7/ /mnt/backup/t7-move/` (`-aHAX`: owners, times, hard links, ACLs and attributes). Check with `sudo rsync -aHAXn --delete --itemize-changes /mnt/t7/ /mnt/backup/t7-move/` (`-n`: change nothing): it must list nothing.
-- [ ] Reformat: `sudo systemctl stop mnt-t7.automount mnt-t7.mount` (a plain umount is undone by the automount), then `sudo apt install btrfs-progs` and `sudo mkfs.btrfs -f -L t7 /dev/sdX1` (check the device with `lsblk -o NAME,SIZE,MODEL,SERIAL` first). Put the new UUID from `sudo blkid` and `fstype: btrfs` in the T7's `drives` entry; `just deploy storage --limit pinas`.
-- [ ] Copy back: `sudo rsync -aHAX /mnt/backup/t7-move/ /mnt/t7/`, check as above, `just deploy '' --limit pinas`, check Immich and a few stacks.
+- [ ] Second copy, of what changed meanwhile (minutes): the same rsync with `--delete` added (removes from the copy what was deleted on the T7). Check with `sudo rsync -aHAXn --delete --itemize-changes /mnt/t7/ /mnt/backup/t7-move/` (`-n`: change nothing): it must list nothing.
+- [ ] Reformat: `sudo systemctl stop mnt-t7.automount mnt-t7.mount` (a plain umount is undone by the automount), then `sudo apt install btrfs-progs` and `sudo mkfs.btrfs -f -L t7 /dev/sdX1` (check the device with `lsblk -o NAME,SIZE,MODEL,SERIAL` first: the T7 is the 465.8G `PSSD T7`). Put the new UUID from `sudo blkid` and `fstype: btrfs` in the T7's `drives` entry; `just deploy storage --limit pinas`.
+- [ ] Copy back: `sudo rsync -aHAX /mnt/backup/t7-move/ /mnt/t7/`, check as above with the two folders swapped, `just deploy '' --limit pinas`, check Immich (a few photos open full size), Copyparty and Gitea.
+- [ ] `just disks pinas` shows `btrfs /mnt/t7: no recorded errors`; `sudo btrfs scrub start -B /mnt/t7` ends with no errors.
 - [ ] After the next backup, `sudo rm -rf /mnt/backup/t7-move`. That backup reads every T7 file again (a new filesystem), so it runs longer once.
 
-The IronWolf stays ext4. Reformatting it would put the restic repository (337 GB) on the P10 for the window, next to the photos it backs up, and it holds 518 GB of Takeout and `tmp` that no backup covers. restic checksums every pack itself, and `restic check` is its scrub.
+The IronWolf stays ext4. Reformatting it would need its 337 GB restic repository parked on another drive, leaving the only backup next to the data it protects for the window; restic checksums every pack itself, and `restic check` is its scrub.
 
 ## 3. Backup follow-up after the split
 

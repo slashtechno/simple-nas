@@ -4,6 +4,7 @@
 Runs the script with a fake /sys/fs/ext4, kernel log, alert.sh (records its arguments), findmnt, btrfs (error counters
 in a file) and resticprofile (restores from a folder). A damaged file is one that cannot be read. Standard library only.
 """
+import os
 import shutil
 import subprocess
 import sys
@@ -33,17 +34,21 @@ tool("btrfs", f'''case "$1 $2" in
 esac
 ''')
 # resticprofile -c P local.restore latest --no-cache --include F --target T --verify
-tool("resticprofile", f'[ -f "{backup}$7" ] || exit 0; mkdir -p "$(dirname "$9$7")"; cp "{backup}$7" "$9$7"\n')
+tool("resticprofile", f'[ -f "{backup}$7" ] || exit 0; mkdir -p "$(dirname "$9$7")"; cp -p "{backup}$7" "$9$7"\n')
 
 
-def damaged(path, backed_up):
+def damaged(path, backed_up, changed_since=False):
+    """A file that cannot be read. Its backup copy (restic keeps the modification time) has the same size and time,
+    unless the file was changed after the backup."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("rotten")
-    path.chmod(0o000)
+    path.write_text("rotten-edited" if changed_since else "rotten")
     if backed_up:
         copy = Path(str(backup) + str(path))
         copy.parent.mkdir(parents=True, exist_ok=True)
-        copy.write_text("good")
+        copy.write_text("good!!")
+        os.utime(path, (1_700_000_000 + (3600 if changed_since else 0),) * 2)
+        os.utime(copy, (1_700_000_000,) * 2)
+    path.chmod(0o000)
 
 
 def run(kernel_log, ext4=None, btrfs_errors=0, has_backup=True, status=False):
@@ -91,12 +96,12 @@ assert code == 0 and alerts == [] and "corruption_errs 3" in out and "photos/a.j
 assert (mnt / "photos" / "a.jpg").stat().st_mode & 0o777 == 0, "status mode repaired a file"
 
 code, alerts, _ = run(scrub_log, btrfs_errors=3, has_backup=False)   # no backup on this host: nothing to repair from
-assert code == 1 and "3 damaged files have no good copy" in alerts[0], alerts
+assert code == 1 and "3 damaged files are not in the local backup" in alerts[0], alerts
 
 code, alerts, _ = run(scrub_log, btrfs_errors=3)
 assert code == 1 and len(alerts) == 1, alerts
-assert "Repaired 2 damaged files" in alerts[0] and "1 damaged files have no good copy" in alerts[0], alerts
-assert (mnt / "photos" / "a.jpg").read_text() == "good" and (mnt / "photos" / "b.jpg").read_text() == "good"
+assert "Repaired 2 damaged files" in alerts[0] and "1 damaged files are not in the local backup" in alerts[0], alerts
+assert (mnt / "photos" / "a.jpg").read_text() == "good!!" and (mnt / "photos" / "b.jpg").read_text() == "good!!"
 assert not (mnt / ".disk-check-restore").exists()
 assert counters.read_text().strip() == "3", "counters cleared while new.pdf is still damaged"
 
@@ -109,6 +114,13 @@ damaged(mnt / "photos" / "a.jpg", backed_up=True)
 code, alerts, _ = run(scrub_log, btrfs_errors=1)   # every damaged file repaired: the counters are cleared
 assert "Repaired 1 damaged files" in alerts[0] and "no damaged file" not in alerts[0], alerts
 assert counters.read_text().strip() == "0"
+
+# A file changed after the last backup (a live database, an edited document) is never swapped for the older copy.
+damaged(mnt / "photos" / "a.jpg", backed_up=True, changed_since=True)
+code, alerts, _ = run(scrub_log, btrfs_errors=1)
+assert "Repaired" not in alerts[0] and "1 damaged files are not in the local backup, or changed since it" in alerts[0], alerts
+(mnt / "photos" / "a.jpg").chmod(0o644)
+assert (mnt / "photos" / "a.jpg").read_text() == "rotten-edited"
 
 shutil.rmtree(work)
 print("disk-check.sh: all cases passed")

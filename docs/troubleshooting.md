@@ -87,12 +87,14 @@ The alert "Disk errors on <host>" says what it found. It repeats every morning u
 and no filesystem recorded damage. Check [SMART](./drives.md#drive-damage-and-wear) (counter 199 means the cable or
 bridge) and the power. Nothing needs repairing; the alert stops a day after the errors do.
 
-**"Repaired N damaged files":** nothing to do. The files are back from the backup. A drive that keeps damaging
+**"Repaired N damaged files":** nothing to do. Each one is back from the backup, and it had not changed since that
+backup, so nothing was lost. A drive that keeps damaging
 files is failing: read its [SMART](./drives.md#drive-damage-and-wear) and plan to replace it.
 
-**"Damaged files have no good copy in the local backup":** `just disks <host>` lists them all. Each one is lost unless
-you have it elsewhere (the cloud repository, an offline copy, the device it came from). Put a good copy in its place,
-or delete it if you do not need it; the alert stops once no damaged file is left and the counters are cleared:
+**"Damaged files are not in the local backup, or changed since it":** `just disks <host>` lists them all. A file
+changed since the last backup (an app's database, a document edited today) is not swapped for the older copy: stop the
+app that uses it, then restore it by hand ([restore: files](./backups.md#restore-files)), or take it from elsewhere (the
+cloud repository, an offline copy, the device it came from). Delete it if you do not need it; the alert stops once no damaged file is left and the counters are cleared:
 
 ```bash
 sudo btrfs device stats -z <mount>    # -z: print and reset the counters
