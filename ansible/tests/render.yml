@@ -160,7 +160,7 @@
           services/myapp/photos: {dir: /mnt/primary/appdata/myapp/photos, access: {myapp: rwm}}
           services/myapp/trash: {dir: /mnt/primary/appdata/myapp/trash, access: {myapp: rwmd}}
         copyparty_extra_conf: "[global]\n  sftp: 3922"
-        stacks: [tinyauth, gitea, immich, copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude lists; the page needs its socket
+        stacks: [caddy, tinyauth, gitea, immich, copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude lists; the page needs its socket
         usb_automount_enabled: true
 
     - name: Turn on the optional settings that change a template
@@ -476,7 +476,7 @@
     # The two lists teardown.yml prints before it asks for confirmation: the same expressions as its delete_paths and keep_paths.
     - name: Teardown names what it deletes and what stays
       vars:
-        selected_services: "{{ services | selectattr('key', 'in', ['caddy']) | list }}"
+        selected_services: "{{ services | selectattr('key', 'in', ['fixture']) | list }}"
         delete_names: >-
           {{ (selected_services | map(attribute='data', default=[]) | flatten + selected_services | map(attribute='no_backup', default=[]) | flatten)
              | select | list }}
@@ -484,7 +484,7 @@
         keep_paths: "{{ query('ansible.builtin.vars', *(selected_services | map(attribute='keep', default=[]) | flatten | select | list)) }}"
       ansible.builtin.assert:
         that:
-          - caddy_data_dir in delete_paths
+          - fixture_data_dir in delete_paths
           - keep_paths == []
         quiet: true
 
@@ -572,9 +572,6 @@
       loop_control:
         loop_var: real_file
 
-    - name: Work out which services Caddy names
-      ansible.builtin.import_tasks: "{{ playbook_dir }}/../roles/caddy/tasks/web_sites.yml"
-
     - name: Create one output directory per role
       ansible.builtin.file:
         path: "{{ out_dir }}/{{ item }}"
@@ -622,10 +619,23 @@
           - "'wlan0' not in watchdog and 'eth0' not in watchdog"
         quiet: true
 
+    - name: Make a folder for the Caddy stack's files
+      ansible.builtin.file:
+        path: "{{ out_dir }}/caddy"
+        state: directory
+        mode: "0755"
+
+    - name: Render the Caddy stack's compose and settings
+      ansible.builtin.template:
+        src: "{{ repo }}/stacks/caddy/{{ item }}"
+        dest: "{{ out_dir }}/caddy/{{ item | regex_replace('[.]j2$', '') }}"
+        mode: "0644"
+      loop: [compose.yml.j2, .env.j2]
+
     # Caddy numbers its sites by their position in the list, so the checks find a site by its address, not its number.
     - name: Read Caddy's labels, and the label number of each site address
       ansible.builtin.set_fact:
-        caddy_labels: "{{ (lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml') | from_yaml).services.caddy.labels }}"
+        caddy_labels: "{{ (lookup('ansible.builtin.file', out_dir ~ '/caddy/compose.yml') | from_yaml).services.caddy.labels }}"
     - name: Look up each site address
       vars:
         sites: "{{ caddy_labels | dict2items | selectattr('key', 'match', '^caddy_[0-9]+$') | list }}"
@@ -658,8 +668,6 @@
           - "'example' in enabled_service_keys"
           - "'example' not in oidc_service_keys and 'example' not in dump_service_keys"
           - "'example' in protected_service_keys"
-          - "caddy_labels[caddy_site['example.pi4.example.com'] ~ '.import'] == 'tinyauth_forwarder'"
-          - "caddy_labels[caddy_site['example.pi4.example.com'] ~ '.reverse_proxy'] == 'http://example:80'"
           - "'Example' in lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml')"
           - "('image: ' ~ example_image) in lookup('ansible.builtin.file', out_dir ~ '/plugin-template/docker-compose.yml')"
         quiet: true
@@ -748,7 +756,6 @@
             in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')
           - "caddy_labels[caddy_site['homepage.pi4.example.com'] ~ '.reverse_proxy'] == 'homepage:3000'"
           - "'CADDY_HOSTS=immich.pi4.example.com immich.second.example.com' in lookup('ansible.builtin.file', out_dir ~ '/immich.env')"
-          - "(caddy_site['fixture.pi4.example.com fixture.second.example.com'] ~ '.reverse_proxy.transport.tls_insecure_skip_verify') in caddy_labels"
           - "caddy_labels[caddy_site['gh.pi4.example.com'] ~ '.redir'] == 'https://github.com{uri}'"
           - "'http://render-full' in caddy_site"
           - "caddy_labels[caddy_site['*.pi4.example.com'] ~ '.respond'] == '404'"
@@ -837,14 +844,16 @@
           - "'TINYAUTH_APPS_CRAFTY' not in tinyauth_compose"
           # Caddy answers the login page's name inside the Docker network, so the app containers can read its settings.
           - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml') | from_yaml).services.caddy.networks.services.aliases
+            (lookup('ansible.builtin.file', out_dir ~ '/caddy/compose.yml') | from_yaml).services.caddy.networks.shared.aliases
             == ['auth.pi4.example.com', 'auth.second.example.com']
           # immich_port "" publishes no port.
           - "':2283\"' not in lookup('ansible.builtin.file', out_dir ~ '/immich-compose.yml')"
           - "'CADDY_HOSTS=git.pi4.example.com git.second.example.com' in lookup('ansible.builtin.file', out_dir ~ '/gitea.env')"
-          - "'CLOUDFLARE_API_TOKEN: \"render-dns-token\"' in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
-          - "'render-test-token' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
-          - "'caddy.acme_dns: cloudflare' in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
+          # Caddy's DNS token is in its .env only, and it is its own token, not the account one.
+          - "\"DNS_TOKEN='render-dns-token'\" in lookup('ansible.builtin.file', out_dir ~ '/caddy/.env')"
+          - "'render-dns-token' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/compose.yml')"
+          - "'render-test-token' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/.env')"
+          - "'caddy.acme_dns: cloudflare' in lookup('ansible.builtin.file', out_dir ~ '/caddy/compose.yml')"
           # The runner starts only with a token.
           - "'COMPOSE_PROFILES=runner' in lookup('ansible.builtin.file', out_dir ~ '/gitea.env')"
           - "\"RUNNER_TOKEN='runner$token'\" in lookup('ansible.builtin.file', out_dir ~ '/gitea.env')"
@@ -1166,12 +1175,11 @@
         immich_sso_enabled: false
         fixture_sso_enabled: false
 
-    - name: Render the role template that carries them
+    - name: Render Caddy's compose without them
       ansible.builtin.template:
-        src: "{{ repo }}/roles/{{ item }}/templates/docker-compose.yml.j2"
-        dest: "{{ out_dir }}/oidc-off/{{ item }}/docker-compose.yml"
+        src: "{{ repo }}/stacks/caddy/compose.yml.j2"
+        dest: "{{ out_dir }}/oidc-off/caddy/compose.yml"
         mode: "0644"
-      loop: [caddy]
 
     - name: Render the Tinyauth stack's settings without them
       ansible.builtin.template:
@@ -1182,7 +1190,7 @@
     - name: Without them, nothing asks Tinyauth for a login or Immich for its config file
       vars:
         tinyauth_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/tinyauth.env') }}"
-        caddy_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/caddy/docker-compose.yml') }}"
+        caddy_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/caddy/compose.yml') }}"
       ansible.builtin.assert:
         that:
           - "'TINYAUTH_OIDC_CLIENTS' not in tinyauth_compose"
@@ -1197,18 +1205,15 @@
       ansible.builtin.set_fact:
         tinyauth_enabled: false
 
-    - name: Work out which services Caddy names without Tinyauth
-      ansible.builtin.import_tasks: "{{ playbook_dir }}/../roles/caddy/tasks/web_sites.yml"
-
     - name: Render Caddy's compose without Tinyauth
       ansible.builtin.template:
-        src: "{{ repo }}/roles/caddy/templates/docker-compose.yml.j2"
-        dest: "{{ out_dir }}/oidc-off/caddy/docker-compose.yml"
+        src: "{{ repo }}/stacks/caddy/compose.yml.j2"
+        dest: "{{ out_dir }}/oidc-off/caddy/compose.yml"
         mode: "0644"
 
     - name: Without Tinyauth, Caddy has no name inside the network
       vars:
-        caddy_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/caddy/docker-compose.yml') }}"
+        caddy_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/caddy/compose.yml') }}"
       ansible.builtin.assert:
         that:
           - "'aliases:' not in caddy_compose"
@@ -1225,15 +1230,15 @@
     - name: That site without Tinyauth fails the Caddy check
       block:
         - name: Run the Caddy check
-          ansible.builtin.import_tasks: "{{ playbook_dir }}/../roles/caddy/tasks/check_sites.yml"
+          ansible.builtin.import_tasks: "{{ playbook_dir }}/../stacks/caddy/checks.yml"
         - name: The check must have failed
           ansible.builtin.fail:
-            msg: the Caddy check accepted a tinyauth_forwarder import while tinyauth_enabled is false
+            msg: the Caddy check accepted a tinyauth_forwarder import without the tinyauth stack
       rescue:
         - name: The message names both settings the snippet needs
           ansible.builtin.assert:
             that:
-              - "'tinyauth_enabled' in ansible_failed_result | to_json"
+              - "'tinyauth stack' in ansible_failed_result | to_json"
               - "'caddy_private_domains' in ansible_failed_result | to_json"
             quiet: true
 

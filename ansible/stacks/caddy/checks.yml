@@ -8,7 +8,7 @@
       - tinyauth_enabled | bool
       - caddy_private_domains | length > 0
     fail_msg: >-
-      {{ item.key }} imports tinyauth_forwarder, which Caddy only gets when tinyauth_enabled is true and
+      {{ item.key }} imports tinyauth_forwarder, which Caddy only gets when the tinyauth stack runs here and
       caddy_private_domains has an entry. Turn both on for this host, or drop the import from that site
       (docs/caddy-reference.md#names-of-your-own).
     quiet: true

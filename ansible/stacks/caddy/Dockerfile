@@ -1,6 +1,6 @@
 # Caddy with two plugins the stock images lack: caddy-docker-proxy (routes by container label) and the
 # Cloudflare DNS plugin (Let's Encrypt certificates for names that are not reachable from the internet).
-# The versions are in group_vars/all/versions.yml.
+# The versions are the build args in compose.yml.j2.
 ARG CADDY_VERSION
 FROM caddy:${CADDY_VERSION}-builder AS builder
 ARG CADDY_VERSION

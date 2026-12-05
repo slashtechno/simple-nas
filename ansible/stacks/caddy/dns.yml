@@ -1,6 +1,6 @@
 ---
 # For each caddy_private_domains entry: DNS-only A records <domain> and *.<domain> pointing at this host's Tailscale address.
-# Every record carries the comment caddy_dns_comment, which is how a later deploy knows it is its own.
+# Every record carries the comment caddy_dns_comment, which is how a later deploy knows it is its own (set in before.yml).
 # A name that already has a record without that comment stops the deploy; nothing foreign is overwritten.
 # Records with the comment whose domain is not in the list are deleted.
 #

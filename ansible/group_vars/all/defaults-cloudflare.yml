@@ -1,5 +1,5 @@
 ---
-# Cloudflare account and tunnel (roles/cloudflared and roles/caddy; teardown does not read them).
+# Cloudflare account and tunnel (roles/cloudflared and stacks/caddy; teardown does not read them).
 # Same rules as defaults.yml: tracked defaults for every host; override in vars.yml, never edit here.
 
 # API token, from the vault. It needs Zone:DNS:Edit on every zone below; the tunnel also needs Account:Cloudflare Tunnel:Edit.

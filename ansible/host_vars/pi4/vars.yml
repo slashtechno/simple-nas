@@ -4,7 +4,6 @@
 
 # An ad-hoc app host: Dockge for compose stacks, Caddy for names. Stacks live on the fast drive. It backs up to its
 # own backup drive only: pinas owns the offsite repository, and two hosts must never back up into one.
-caddy_enabled: true
 # Names under pi4.example.com reach this host over the tailnet only, with Let's Encrypt certificates (docs/caddy-reference.md#web-addresses-and-https).
 caddy_private_domains: [pi4.example.com]
 # The root of the server: https://pi4.example.com opens Dockge, behind the Tinyauth login.
@@ -55,4 +54,4 @@ drives:
 # dozzle: container logs in the browser, behind the login, https://dozzle.pi4.example.com
 # dockge: compose stacks in the browser, behind the login (its own is switched off), https://dockge.pi4.example.com
 # unlock-page: unlocks and locks the encrypted folders, https://unlock.pi4.example.com (docs/encryption.md#unlock-page)
-stacks: [tinyauth, backups, ntfy, dozzle, dockge, copyparty, unlock-page]
+stacks: [caddy, tinyauth, backups, ntfy, dozzle, dockge, copyparty, unlock-page]

@@ -18,7 +18,6 @@ immich_machine_learning_memory_limit: 1g
 crafty_memory_limit: 2g   # all servers together; applies after the container is recreated post-reboot (docs/memory.md#memory-limits)
 backup_local_enabled: true   # daily backup to the `backup` drive
 usb_automount_enabled: true   # plug in a card or drive and it shows up under /drives in Copyparty
-caddy_enabled: true   # names with real certificates for the services here
 # One Tinyauth login opens these (docs/auth-reference.md#sign-in-with-tinyauth-oidc, docs/services.md#copyparty-folders-and-logins).
 immich_sso_enabled: true
 immich_extra_origins: ["https://immich.example.com"]   # the tunnel hostname
@@ -100,5 +99,6 @@ cloudflared_ingress:
 # pics: photo culling and sharing, its own stack (config/stacks/pics), https://pics.pinas.example.com
 # pdfquote: quotes from the books you read, its own stack (config/stacks/pdfquote), behind the login
 # crafty: Minecraft servers; needs RAM headroom (stacks/crafty/compose.yml), https://crafty.pinas.example.com
-# tinyauth first: gitea, immich and pics sign in through it. homepage last: it reads the others' labels.
-stacks: [tinyauth, gitea, immich, backups, homebridge, dozzle, scrutiny, crafty, copyparty, pics, pdfquote, garage, homepage]
+# caddy first: the others reach Tinyauth by its login-page alias. tinyauth next: gitea, immich and pics sign in
+# through it. homepage last: it reads the others' labels.
+stacks: [caddy, tinyauth, gitea, immich, backups, homebridge, dozzle, scrutiny, crafty, copyparty, pics, pdfquote, garage, homepage]

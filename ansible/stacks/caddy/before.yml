@@ -1,0 +1,21 @@
+---
+- name: Create Caddy's data folder
+  ansible.builtin.file:
+    path: "{{ caddy_data_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+
+- name: Check the sites that import Tinyauth's snippet
+  ansible.builtin.import_tasks: checks.yml
+
+# With no zones and no private domains there is nothing to manage. Private domains with no zones fail the first check.
+# With zones, this also deletes the records of a domain that was taken out of caddy_private_domains. Before Caddy starts,
+# so a DNS failure stops the deploy first.
+- name: Make Cloudflare DNS match caddy_private_domains
+  ansible.builtin.import_tasks: dns.yml
+  when: cloudflare_zones | length > 0 or caddy_private_domains | length > 0
+  vars:
+    # Marks the DNS records this host's Caddy owns. Changing it orphans the records: the next deploy refuses to touch them.
+    caddy_dns_comment: "managed by simple-nas, caddy {{ inventory_hostname }}"

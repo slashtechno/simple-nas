@@ -11,13 +11,6 @@ python_image: python:3.14.9-slim
 # Cloudflare Tunnel: https://github.com/cloudflare/cloudflared/releases (needs 2025.4.0+ for --token-file)
 cloudflared_image: cloudflare/cloudflared:2026.10.3
 
-# Caddy reverse proxy, built on the host from three parts (roles/caddy/files/Dockerfile):
-# Caddy itself (https://github.com/caddyserver/caddy/releases), caddy-docker-proxy (routes by container label:
-# https://github.com/lucaslorentz/caddy-docker-proxy/releases) and the Cloudflare DNS plugin (https://github.com/caddy-dns/cloudflare/tags).
-caddy_version: 2.11.7
-caddy_docker_proxy_version: 2.13.1
-caddy_cloudflare_dns_version: 0.2.4
-
 # Zellij terminal multiplexer: https://github.com/zellij-org/zellij/releases
 # Static (musl) builds. The sha256 is of the .tar.gz, as GitHub shows it on the release page.
 zellij_version: v0.45.1

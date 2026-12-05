@@ -177,13 +177,6 @@
     - name: Apply the base roles' handlers
       ansible.builtin.meta: flush_handlers
 
-    # Before the services: Caddy's first build compiles Caddy and takes 20+ minutes on a small host.
-    - name: Deploy caddy
-      ansible.builtin.import_role:
-        name: caddy
-      tags: [caddy]
-      when: caddy_enabled | bool
-
     - name: Deploy cloudflared
       ansible.builtin.import_role:
         name: cloudflared

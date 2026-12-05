@@ -27,8 +27,6 @@ gitea_sso_enabled: false
 # Cloudflare Tunnel that publishes the hostnames in cloudflared_ingress.
 cloudflared_enabled: false
 
-# Caddy reverse proxy that routes by container label.
-caddy_enabled: false
 
 # Daily backup to the drive with the `backup` role, plus a weekly integrity check.
 backup_local_enabled: false

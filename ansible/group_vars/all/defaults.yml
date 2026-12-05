@@ -160,3 +160,8 @@ tinyauth_environment: {}
 # Seconds a login lasts. It slides: every visit pushes it out again, so this is how long you can stay away. Tinyauth's own
 # default is one day. Two weeks here. (tinyauth_environment can still set TINYAUTH_AUTH_SESSIONEXPIRY and wins.)
 tinyauth_session_expiry: 1209600
+
+# Extra sites Caddy serves, as address: {Caddy directive: arguments} (examples: docs/caddy-reference.md#names-for-apps-caddy_private_domains).
+# A directive with no arguments takes "". A name under a caddy_private_domains entry gets a Let's Encrypt certificate.
+# An app you run yourself takes a name with labels instead (docs/caddy-reference.md).
+caddy_sites: {}
