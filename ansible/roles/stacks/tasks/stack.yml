@@ -101,9 +101,11 @@
     state: present
     pull: "{{ docker_pull_policy }}"
     recreate: "{{ docker_recreate }}"
-    build: "{{ 'always' if 'build:' in lookup('ansible.builtin.file', stack_dest ~ '/compose.yml') else 'never' }}"
+    build: "{{ 'always' if 'build:' in lookup('ansible.builtin.file', compose_src) else 'never' }}"
   # A preview of a new stack has no folder on the host to start from.
   when: not (ansible_check_mode and stack_folder is changed)
+  vars:
+    compose_src: "{{ stack_src ~ ('/compose.yml' if (stack_src ~ '/compose.yml') is file else '/compose.yml.j2') }}"
 
 - name: Configure {{ stack }}
   ansible.builtin.include_tasks: "{{ stack_src }}/setup.yml"

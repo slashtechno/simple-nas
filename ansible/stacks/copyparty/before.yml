@@ -2,14 +2,14 @@
 - name: Check the Copyparty settings
   ansible.builtin.import_tasks: checks.yml
 
-# Docker would make a missing folder owned by root.
+# Docker would make a missing folder owned by root. No mode: an existing folder keeps its own (an encrypted folder's
+# mountpoint belongs to the encryption role, and is immutable while locked).
 - name: Create Copyparty's folders
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
-    mode: "0755"
   loop: "{{ [copyparty_config_dir, copyparty_hist_dir] + copyparty_volumes.values() | map(attribute='dir') | list }}"
 
 # Holds the account passwords. The container runs as root, so the owner-only mode is enough.
