@@ -1,13 +1,15 @@
 ---
 # Writes Homepage's tiles and settings. Each tile is a container with a homepage.name label on a host in the inventory
 # (a stack's compose.yml sets them; so can a stack you make in Dockge), so a new one shows after the next deploy here.
-# Only the labels are read: `docker inspect` would also print each container's environment, which holds secrets.
+# Only the homepage.* labels leave the host: a container's environment, and its other labels (a Caddy label may carry a
+# key), can hold secrets.
 - name: Read the homepage labels on every host
   ansible.builtin.shell:
     cmd: >-
       set -o pipefail;
       docker ps --filter label=homepage.name --quiet
       | xargs --no-run-if-empty docker inspect --format {% raw %}'{{ json .Config.Labels }}'{% endraw %}
+      | python3 -c 'import json, sys; [print(json.dumps({k: v for k, v in json.loads(line).items() if k.startswith("homepage.")})) for line in sys.stdin]'
     executable: /bin/bash
   delegate_to: "{{ item }}"
   loop: "{{ groups['servers'] }}"
