@@ -59,7 +59,7 @@ data_drive_mounts: >-
   {%- endif -%}
   {%- endfor -%}
   {{ mounts }}
-# Where the unlock page and the host talk (roles/unlock_page): a socket only root can use.
+# Where the unlock page and the host talk (roles/encryption, stacks/unlock-page): a socket only root can use.
 unlock_page_socket_dir: /run/unlock-page
 # The names of the containers that the last lock stopped, which the next unlock starts again (00-containers.sh). Kept on the root
 # drive: a reboot while locked must not forget them.

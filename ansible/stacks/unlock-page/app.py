@@ -9,7 +9,7 @@ host, and it is in no log, URL or reply.
   python3 app.py           serve the page
   python3 app.py check     print the host's status; exit 1 if the socket cannot be reached
 
-The socket path is the environment variable UNLOCK_SOCKET; the default is where the role's compose file mounts it.
+The socket path is the environment variable UNLOCK_SOCKET; the default is where the stack's compose.yml mounts it.
 """
 
 import html

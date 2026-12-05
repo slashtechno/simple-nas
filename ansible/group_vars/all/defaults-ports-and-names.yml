@@ -38,8 +38,6 @@ gitea_root_url: >-
 
 
 
-# The unlock page's name.
-unlock_page_subdomain: unlock
 
 # Tinyauth's login page.
 tinyauth_subdomain: auth

@@ -230,12 +230,6 @@
       tags: [backup]
       when: backup_local_enabled | bool or backup_cloud_enabled | bool
 
-    - name: Deploy the unlock page
-      ansible.builtin.import_role:
-        name: unlock_page
-      tags: [unlock_page]
-      when: unlock_page_enabled | bool
-
     # Last: a stack may rely on any part above (Caddy's snippets, the backup's password file).
     - name: Deploy the stacks
       ansible.builtin.import_role:

@@ -25,7 +25,7 @@
       ansible.builtin.include_tasks: ../roles/encryption/tasks/check.yml
       vars:
         encrypted_folders: [/mnt/data/appdata]
-        unlock_page_enabled: false
+        stacks: []
         caddy_data_dir: /mnt/data/appdata/caddy
         tinyauth_data_dir: /mnt/data/appdata/tinyauth
 
@@ -34,7 +34,7 @@
       vars:
         encrypted_folders: "{{ case.folders }}"
         docker_data_root: "{{ case.docker_data_root | default('') }}"
-        unlock_page_enabled: "{{ case.page | default(false) }}"
+        stacks: "{{ ['unlock-page'] if case.page | default(false) else [] }}"
         caddy_data_dir: /mnt/data/appdata/caddy
         tinyauth_data_dir: /mnt/data/appdata/tinyauth
         expect: "{{ case.expect }}"

@@ -34,8 +34,6 @@ encrypted_folders: [/mnt/apps/appdata, /mnt/apps/stacks, /mnt/apps/files]
 ntfy_data_dir: /mnt/apps/plain/ntfy
 caddy_data_dir: /mnt/apps/plain/caddy
 tinyauth_data_dir: /mnt/apps/plain/tinyauth
-# A web page that unlocks and locks the folders: https://unlock.pi4.example.com (docs/encryption.md#unlock-page).
-unlock_page_enabled: true
 
 # --- Drives ---
 drives:
@@ -57,4 +55,5 @@ drives:
 # copyparty: files, https://copyparty.pi4.example.com
 # dozzle: container logs in the browser, behind the login, https://dozzle.pi4.example.com
 # dockge: compose stacks in the browser, behind the login (its own is switched off), https://dockge.pi4.example.com
-stacks: [backups, ntfy, dozzle, dockge, copyparty]
+# unlock-page: unlocks and locks the encrypted folders, https://unlock.pi4.example.com (docs/encryption.md#unlock-page)
+stacks: [backups, ntfy, dozzle, dockge, copyparty, unlock-page]

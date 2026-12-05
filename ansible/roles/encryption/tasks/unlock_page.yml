@@ -1,0 +1,28 @@
+---
+# The host side of the unlock page (stacks/unlock-page): a socket only root can use, and the script systemd runs for each
+# request. The page's container mounts the socket's folder; the script compares one word with three fixed strings and runs
+# unlock.sh, so the page needs no SSH key and stores no passphrase (docs/encryption.md#unlock-page).
+- name: Install the unlock page's request script
+  ansible.builtin.template:
+    src: unlock-page-request.sh.j2
+    dest: "{{ scripts_dir }}/unlock-page-request.sh"
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Install the unlock page's socket and its service
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [unlock-page.socket, unlock-page@.service]
+
+- name: Listen on the unlock page's socket, now and at every boot
+  ansible.builtin.systemd:
+    name: unlock-page.socket
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode   # the unit files are only simulated under --check, so systemd cannot find them

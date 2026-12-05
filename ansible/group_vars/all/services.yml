@@ -23,9 +23,6 @@ core_services:
   # could not write back into a root-owned folder.
   - {name: Tinyauth, key: tinyauth, compose: tinyauth, data: [tinyauth_data_dir], no_backup_in: {tinyauth_data_dir: oidc},
      container: tinyauth, container_port: 3000, login: own, icon: mdi-shield-account, description: Login}
-  # No data directory: the page keeps nothing, not even the passphrase (roles/unlock_page).
-  - {name: Unlock, key: unlock_page, compose: unlock-page,
-     container: unlock-page, container_port: 8080, icon: mdi-lock-open-variant, description: Unlock encrypted folders}
   - {name: Caddy, key: caddy, compose: caddy, data: [caddy_data_dir], no_backup_in: {caddy_data_dir: caddy}}
   # The tunnel itself lives at Cloudflare and is found by name on the next deploy.
   - {name: Cloudflare Tunnel, key: cloudflared, compose: cloudflared}

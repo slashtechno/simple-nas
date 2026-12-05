@@ -49,12 +49,12 @@ Do not keep the ntfy of this host in a locked folder: it cannot alert you then (
 
 ## Unlock page
 
-The unlock page is a web page on the host. It shows the listed folders, unlocks them and locks them. The `unlock_page` role installs it when `unlock_page_enabled: true` is in the host's `vars.yml`. Tinyauth protects it at `https://<unlock_page_subdomain>.<domain>`. The page has no login of its own, so it needs `tinyauth_enabled`, `caddy_enabled` and a private domain; the deploy stops without them. `just unlock` and `just lock` work without it.
+The unlock page is a web page on the host. It shows the listed folders, unlocks them and locks them. It is the `unlock-page` stack: add it to the host's `stacks`. Tinyauth protects it at `https://unlock.<domain>`. The page has no login of its own, so it needs `tinyauth_enabled`, `caddy_enabled` and a private domain; the deploy stops without them. `just unlock` and `just lock` work without it.
 
 Set it up once:
 
 1. List the folders to encrypt ([which folders](#which-folders-to-list)). Keep `caddy_data_dir` and `tinyauth_data_dir` outside every listed folder. The deploy stops when a listed folder holds one of them, or holds the page's own folder.
-2. Run `just deploy encryption,unlock_page --limit <host>`. Each host runs its own page.
+2. Add `unlock-page` to `stacks` and run `just deploy encryption,unlock-page --limit <host>`. The encryption role installs the socket, the stack the page. Each host runs its own page.
 3. Run `docker exec unlock-page python3 app.py check`. It prints the host's status. It exits with 1 when the page cannot reach the host.
 
 **Unlock** asks for the passphrase, unlocks the folders and starts the containers that wait for them. Nothing stores the passphrase: type it for each unlock, or let your password manager fill it in. **Lock** asks you first. It then stops those containers and unmounts the folders, as `unlock.sh --lock` does.
@@ -73,7 +73,7 @@ The page is a container. It has no key. It connects to a socket (`/run/unlock-pa
 
 A person who gets past Tinyauth, or a container on the same Docker network, can press Lock. The worst result is stopped services. That person cannot unlock without the passphrase, and cannot log in or read files through the page. A host that is switched off holds no passphrase ([What it protects](#what-it-protects)).
 
-To remove the page, run `just teardown <host> --tags unlock_page` (the socket and the script) and `just teardown <host> -e only=unlock_page` (the container).
+To remove the page, take `unlock-page` out of `stacks` and run `just deploy encryption --limit <host>`, which removes the socket and the script, then stop the container on the host with `docker compose --project-directory /opt/services/unlock-page down`.
 
 If the page cannot reach the host:
 

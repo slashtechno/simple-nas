@@ -50,7 +50,7 @@ The `common` role runs on every host. It:
 | [Homepage](#homepage) | Start page with a tile per enabled service on every host | `roles/homepage` | `tinyauth_enabled` and `caddy_enabled`, or `homepage_port` |
 | [Plugins](./writing-a-plugin.md) | Services kept outside the core roles, such as a game server or your own app | `ansible/plugins/<key>` | The plugin's own README |
 | [Dockge, Caddy](#ad-hoc-app-platform) | Dockge: web UI for your own compose stacks. Caddy: reverse proxy that names apps from container labels | `roles/dockge`, `roles/caddy` | `fast` drive role |
-| [Unlock page](./encryption.md#unlock-page) | Show, unlock and lock the encrypted folders from a browser | `roles/unlock_page` | `tinyauth_enabled`, a Caddy name, `encrypted_folders` |
+| [Unlock page](./encryption.md#unlock-page) | Show, unlock and lock the encrypted folders from a browser | `stacks/unlock-page`, its socket in `roles/encryption` | `tinyauth_enabled`, a Caddy name, `encrypted_folders` |
 | Backups ([backups.md](./backups.md)) | Daily local and weekly cloud backups, a weekly check, a read-only status dashboard | `roles/backup`, `roles/backup_status` | [backups.md](./backups.md) |
 | Connectivity watchdog ([networking](./networking.md#connectivity-watchdog)) | Reconnects the network when TCP stops working | `roles/connectivity_watchdog` | NetworkManager |
 | Raspberry Pi tuning ([memory](./memory.md#memory-limits)) | Memory cgroup, so container memory limits work | `roles/pi` | a Raspberry Pi |

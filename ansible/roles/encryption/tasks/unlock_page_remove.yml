@@ -1,6 +1,6 @@
 ---
-# Removes what the unlock_page role puts outside its compose directory. Used by teardown.yml. The compose directory is removed
-# with the service (services.yml).
+# Removes the unlock page's socket and request script (unlock_page.yml): run by the role when the page is not in `stacks` or
+# no folder is encrypted, and by teardown.yml.
 - name: Stop listening on the unlock page's socket
   ansible.builtin.systemd:
     name: unlock-page.socket

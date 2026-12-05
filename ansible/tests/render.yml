@@ -160,7 +160,7 @@
           services/myapp/photos: {dir: /mnt/primary/appdata/myapp/photos, access: {myapp: rwm}}
           services/myapp/trash: {dir: /mnt/primary/appdata/myapp/trash, access: {myapp: rwmd}}
         copyparty_extra_conf: "[global]\n  sftp: 3922"
-        stacks: [copyparty, garage]   # their backup-exclude.j2 reach the exclude lists
+        stacks: [copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude lists; the page needs its socket
         usb_automount_enabled: true
 
     - name: Turn on the optional settings that change a template
@@ -184,7 +184,7 @@
         gitea_sso_enabled: true
         immich_sso_enabled: true
         fixture_sso_enabled: true
-        service_users: {fixture: [owner, second], unlock_page: [owner]}
+        service_users: {fixture: [owner, second]}
         vault_fixture_oidc_secret: "fixture$secret"
         vault_gitea_oidc_secret: "gitea$secret"
         vault_immich_oidc_secret: "immich$secret"
@@ -341,7 +341,7 @@
         # Garage's web UI and the unlock page have no port setting: Tinyauth is their only way in.
         needed: >-
           {{ [item.key ~ '_enabled']
-             + ([item.key ~ '_port'] if item.icon is defined and item.port is not defined and item.key not in ['garage', 'unlock_page'] else [])
+             + ([item.key ~ '_port'] if item.icon is defined and item.port is not defined and item.key not in ['garage'] else [])
              + ([item.key ~ '_subdomain'] if item.icon is defined and item.port is not defined else []) }}
       ansible.builtin.assert:
         that: needed | difference(shared_defaults.keys()) | length == 0
@@ -406,12 +406,13 @@
         defined: >-
           {{ (lookup('ansible.builtin.file', repo ~ '/group_vars/all/defaults-data-dirs.yml') | from_yaml).keys()
              | difference(['fast_appdata_dir', 'primary_appdata_dir']) | list }}
-        # The names in services.yml and the stack files; the backup's own folders are in defaults-backups.yml.
+        # The names in services.yml and the stack files; the backup's own folders are in defaults-backups.yml, and the unlock
+        # page's socket folder is not data.
         named: >-
           {{ (lookup('ansible.builtin.file', repo ~ '/group_vars/all/services.yml') | regex_replace('(?m)^\s*#.*$', '')
              ~ (stack_texts | default('')) | regex_replace('(?m)^\s*#.*$', ''))
              | regex_findall('[a-z0-9_]+_(?:dir|location)\b') | unique
-             | reject('match', '^backup_') | list }}
+             | reject('match', '^backup_') | reject('eq', 'unlock_page_socket_dir') | list }}
       ansible.builtin.assert:
         that:
           # derived.yml may read a default too (copyparty_shared_dir, through copyparty_volumes).
@@ -699,13 +700,13 @@
           # and only after the loop that restarts the running ones.
           # The unlock page stores no key and no passphrase: it mounts the socket's folder read-only, and the request script on the host
           # compares one word with three fixed strings, running nothing it received.
-          - "(unlock_page_socket_dir ~ ':/run/unlock:ro') in lookup('ansible.builtin.file', out_dir ~ '/unlock_page/docker-compose.yml')"
-          - "('ListenStream=' ~ unlock_page_socket_dir ~ '/unlock.sock') in lookup('ansible.builtin.file', out_dir ~ '/unlock_page/unlock-page.socket')"
-          - "'SocketMode=0600' in lookup('ansible.builtin.file', out_dir ~ '/unlock_page/unlock-page.socket')"
+          - "'${SOCKET:?}:/run/unlock:ro' in lookup('ansible.builtin.file', repo ~ '/stacks/unlock-page/compose.yml')"
+          - "('ListenStream=' ~ unlock_page_socket_dir ~ '/unlock.sock') in lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock-page.socket')"
+          - "'SocketMode=0600' in lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock-page.socket')"
           - "('[ -s ' ~ encryption_stopped_file ~ ' ]') in unlock_sh"
           - "hook_sh.index('Restarting $name') < hook_sh.index('Starting $name')"
           # The page has no login of its own: Tinyauth in front of its name is the login.
-          - "caddy_labels[caddy_site['unlock.pi4.example.com'] ~ '.import'] == 'tinyauth_forwarder'"
+          - "'caddy.import: tinyauth_forwarder' in lookup('ansible.builtin.file', repo ~ '/stacks/unlock-page/compose.yml')"
           # The hook skips the empty line docker inspect ends with; without this it matches every container.
           - "'[ -n \"$source\" ] || continue' in hook_sh"
           - "('chown ' ~ ansible_user ~ ' \"$cipher/gocryptfs.conf\"') in unlock_sh"
@@ -735,7 +736,6 @@
           - "'http://render-full' in caddy_site"
           - "caddy_labels[caddy_site['*.pi4.example.com'] ~ '.respond'] == '404'"
           - "caddy_labels[caddy_site['*.second.example.com'] ~ '.respond'] == '404'"
-          - "caddy_labels[caddy_site['unlock.pi4.example.com'] ~ '.import'] == 'tinyauth_forwarder'"
           # With single sign-on, Copyparty is on the first domain only, behind Tinyauth, with the key header.
           - "'caddy.import: tinyauth_forwarder' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/compose.yml')"
           - "'caddy.reverse_proxy.header_up: ${IDP_HEADER:?}' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/compose.yml')"
@@ -791,9 +791,8 @@
           - "'TINYAUTH_AUTH_USERS: ' ~ \"'owner:$$2b$$\" in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           - "'TINYAUTH_AUTH_USERATTRIBUTES_OWNER_EMAIL: \"owner@real.example\"' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           - "'USERATTRIBUTES_SECOND' not in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
-          # A GitHub login is limited by the emails of the listed users, globally and per limited app.
+          # A GitHub login is limited by the emails of the listed users.
           - "'TINYAUTH_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
-          - "'TINYAUTH_APPS_UNLOCK-PAGE_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
           - "':JBSWY3DPEHPK3PXP\\'' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           - "'pass$word' not in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
           - "'TINYAUTH_APPURL: \"https://auth.pi4.example.com\"' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
@@ -815,8 +814,7 @@
           - >-
             ('TINYAUTH_OIDC_CLIENTS_FIXTURE_TRUSTEDREDIRECTURIS: "https://fixture.pi4.example.com/callback,'
             ~ 'https://fixture.second.example.com/callback,http://nas:8100/callback"') in tinyauth_compose
-          # service_users: the app id has dashes, the host is matched exactly, an unlisted service has no rule
-          - "'TINYAUTH_APPS_UNLOCK-PAGE_CONFIG_DOMAIN: \"unlock.pi4.example.com\"' in tinyauth_compose"
+          # An unlisted service has no per-app rule.
           - "'TINYAUTH_APPS_CRAFTY' not in tinyauth_compose"
           # Caddy answers the login page's name inside the Docker network, so the app containers can read its settings.
           - >-
