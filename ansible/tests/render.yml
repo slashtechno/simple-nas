@@ -160,7 +160,7 @@
           services/myapp/photos: {dir: /mnt/primary/appdata/myapp/photos, access: {myapp: rwm}}
           services/myapp/trash: {dir: /mnt/primary/appdata/myapp/trash, access: {myapp: rwmd}}
         copyparty_extra_conf: "[global]\n  sftp: 3922"
-        stacks: [copyparty]   # its backup-exclude.j2 reaches the exclude lists
+        stacks: [copyparty, garage]   # their backup-exclude.j2 reach the exclude lists
         usb_automount_enabled: true
 
     - name: Turn on the optional settings that change a template
@@ -357,7 +357,7 @@
       ansible.builtin.assert:
         that: >-
           dump_service_keys | select('in', core_services | map(attribute='key')) | sort
-          == (['garage', 'gitea', 'immich'] | select('in', enabled_service_keys) | list | sort)
+          == (['gitea', 'immich'] | select('in', enabled_service_keys) | list | sort)
         fail_msg: dump_service_keys must be the enabled entries with dump_required in services.yml; update the list in tests/render.yml
         quiet: true
 

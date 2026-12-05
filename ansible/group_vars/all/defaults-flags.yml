@@ -31,8 +31,6 @@ gitea_enabled: false
 # Gitea's login also accepts a Tinyauth login (docs/auth-reference.md#sign-in-with-tinyauth-oidc).
 gitea_sso_enabled: false
 
-# Garage S3 object store with its web UI and CORS proxy; needs post-deploy init (docs/services.md#garage-s3).
-garage_enabled: false
 
 # Cloudflare Tunnel that publishes the hostnames in cloudflared_ingress.
 cloudflared_enabled: false

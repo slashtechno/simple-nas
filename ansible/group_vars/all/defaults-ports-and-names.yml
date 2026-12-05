@@ -45,8 +45,6 @@ unlock_page_subdomain: unlock
 tinyauth_subdomain: auth
 
 
-# Garage's web UI name (its S3 endpoint has none: it is on garage_s3_port and the tunnel).
-garage_subdomain: garage
 
 
 # This host's private domains; each must contain a domain from cloudflare_zones. Here, not in the caddy role, because the

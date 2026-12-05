@@ -1,0 +1,15 @@
+---
+# Garage and the CORS proxy read their files at start only; a single-file bind mount also keeps showing the old file.
+- name: Restart Garage for its new config
+  community.docker.docker_compose_v2:
+    project_src: "{{ stack_dest }}"
+    services: [garage, garage-webui]
+    state: restarted
+  when: garage_config.results[0] is changed
+
+- name: Restart the CORS proxy for its new Caddyfile
+  community.docker.docker_compose_v2:
+    project_src: "{{ stack_dest }}"
+    services: [garage-cors-proxy]
+    state: restarted
+  when: garage_config.results[1] is changed

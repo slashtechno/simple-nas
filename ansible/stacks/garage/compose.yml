@@ -1,0 +1,56 @@
+# Garage: S3 object storage, with a web UI and a CORS proxy in front of its S3 API. The cluster layout is set once on a
+# new host (docs/services.md#garage-s3). Garage and its config (garage.toml, the CORS Caddyfile) are rendered by
+# before.yml. Garage itself is only on this stack's own network; the CORS proxy is also on the shared one, where the
+# tunnel reaches it, and the web UI, which holds the admin token and has no login, only on the network Caddy shares.
+services:
+  garage:
+    image: dxflrs/garage:v2.4.1
+    container_name: garage
+    restart: unless-stopped
+    command: ["/garage", "server"]
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - ${META_DIR:?}:/var/lib/garage/meta
+      - ${BLOCKS_DIR:?}:/var/lib/garage/data
+    environment:
+      GARAGE_CONFIG_FILE: /etc/garage.toml
+
+  garage-cors-proxy:
+    image: caddy:2.11.7-alpine
+    container_name: garage-cors-proxy
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "${S3_PORT:-3900}:3900"
+    networks: [default, shared]
+
+  garage-webui:
+    image: khairul169/garage-webui:1.1.0
+    container_name: garage-webui
+    restart: unless-stopped
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+    environment:
+      API_BASE_URL: http://garage:3903
+      S3_ENDPOINT_URL: http://garage:3900
+      CONFIG_PATH: /etc/garage.toml
+      API_ADMIN_KEY: ${ADMIN_TOKEN:?}
+    networks: [default, login]
+    labels:
+      caddy: ${CADDY_HOST:?}
+      caddy.import: tinyauth_forwarder
+      caddy.reverse_proxy: garage-webui:3909
+      homepage.group: ${HOST:?}
+      homepage.name: Garage
+      homepage.icon: garage
+      homepage.href: https://${CADDY_HOST}
+      homepage.description: S3 storage
+
+networks:
+  shared:
+    name: ${DOCKER_NETWORK:-services}
+    external: true
+  login:
+    name: ${LOGIN_NETWORK:?}
+    external: true

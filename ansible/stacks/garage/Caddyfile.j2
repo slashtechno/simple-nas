@@ -1,7 +1,9 @@
-# Ansible-managed — do not edit directly, edit vars.yml/vault.yml and re-deploy.
+{# Origins the CORS proxy allows (garage_cors_allowed_origins): "*" for any, or full origins for requests with credentials. #}
+{% set origins = garage_cors_allowed_origins | default(['*']) %}
+# Ansible-managed (stacks/garage/before.yml).
 # SigV4 S3 clients that sign Accept-Encoding (e.g. rclone) get "Invalid signature" through the Cloudflare Tunnel in front of this -- Cloudflare rewrites that header in transit; client-side fix is excluding it from the signature (rclone: sign_accept_encoding = false), see git.deuxfleurs.fr/Deuxfleurs/garage/issues/895.
-:{{ garage_s3_port }} {
-{% if garage_cors_allowed_origins == ['*'] %}
+:3900 {
+{% if origins == ['*'] %}
     # Wildcard: set static header — no per-origin reflection needed.
     @options {
         method OPTIONS
@@ -16,7 +18,7 @@
     }
 
     handle {
-        reverse_proxy garage:{{ garage_s3_port }}
+        reverse_proxy garage:3900
         header Access-Control-Allow-Origin "*"
     }
 {% else %}
@@ -24,9 +26,9 @@
     # Required for credentialed requests (cookies/auth headers) since browsers
     # reject Access-Control-Allow-Origin: * when credentials: 'include' is set.
     # Uses CEL expression matcher so multiple origins are OR'd, not AND'd.
-    @cors_origin expression `{http.request.header.Origin} in [{{ garage_cors_allowed_origins | map('tojson') | join(', ') }}]`
+    @cors_origin expression `{http.request.header.Origin} in [{{ origins | map('tojson') | join(', ') }}]`
 
-    @options_allowed expression `{method} == "OPTIONS" && {http.request.header.Origin} in [{{ garage_cors_allowed_origins | map('tojson') | join(', ') }}]`
+    @options_allowed expression `{method} == "OPTIONS" && {http.request.header.Origin} in [{{ origins | map('tojson') | join(', ') }}]`
 
     @options_other {
         method OPTIONS
@@ -46,12 +48,12 @@
     }
 
     handle @cors_origin {
-        reverse_proxy garage:{{ garage_s3_port }}
+        reverse_proxy garage:3900
         header Access-Control-Allow-Origin "{http.request.header.Origin}"
     }
 
     handle {
-        reverse_proxy garage:{{ garage_s3_port }}
+        reverse_proxy garage:3900
     }
 {% endif %}
 }

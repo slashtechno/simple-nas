@@ -11,16 +11,9 @@ immich_machine_learning_image: "ghcr.io/immich-app/immich-machine-learning:{{ im
 immich_postgres_image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
 immich_valkey_image: docker.io/valkey/valkey:8@sha256:81db6d39e1bba3b3ff32bd3a1b19a6d69690f94a3954ec131277b9a26b95b3aa
 
-
-# Garage: https://garagehq.deuxfleurs.fr/_releases.html
-garage_image: dxflrs/garage:v2.4.1
-garage_caddy_image: "caddy:{{ caddy_version }}-alpine"
-garage_webui_image: khairul169/garage-webui:1.1.0
-
 # Gitea and its runner: https://github.com/go-gitea/gitea/releases
 gitea_image: gitea/gitea:1.27.3
 gitea_runner_image: docker.io/gitea/act_runner:0.6.1
-
 
 # restic, for the backup-status dashboard (built on the host)
 restic_image: restic/restic:0.19.1
@@ -29,7 +22,6 @@ python_image: python:3.14.9-slim
 
 # Cloudflare Tunnel: https://github.com/cloudflare/cloudflared/releases (needs 2025.4.0+ for --token-file)
 cloudflared_image: cloudflare/cloudflared:2026.10.3
-
 
 # Caddy reverse proxy, built on the host from three parts (roles/caddy/files/Dockerfile):
 # Caddy itself (https://github.com/caddyserver/caddy/releases), caddy-docker-proxy (routes by container label:
@@ -40,7 +32,6 @@ caddy_cloudflare_dns_version: 0.2.4
 
 # Tinyauth (login in front of the web services): https://github.com/tinyauthapp/tinyauth/releases
 tinyauth_image: ghcr.io/tinyauthapp/tinyauth:v5.2.0
-
 
 # Zellij terminal multiplexer: https://github.com/zellij-org/zellij/releases
 # Static (musl) builds. The sha256 is of the .tar.gz, as GitHub shows it on the release page.
