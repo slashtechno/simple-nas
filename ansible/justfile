@@ -125,7 +125,7 @@ backups host:
 # Each drive's recorded errors, the damaged files the daily check could not repair, and when the btrfs scrub runs next:
 # `just disks pinas` (docs/drives.md#corruption). It repairs nothing.
 disks host:
-    ssh "$(just _ssh_target {{ host }})" 'sudo /opt/services/scripts/disk-check.sh --status /opt/services/scripts/alert.sh /opt/services/scripts/profiles.yaml; systemctl list-timers "btrfs-scrub*" --no-pager'
+    ssh "$(just _ssh_target {{ host }})" 'sudo /opt/services/scripts/disk-check.sh --status /opt/services/scripts/alert.sh /opt/services/scripts/profiles.yaml; systemctl list-timers "btrfs-scrub*" --no-pager --no-legend'
 
 # Show which encrypted folders are locked and which containers wait for them: `just encryption-status pinas`
 encryption-status host:
