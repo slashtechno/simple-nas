@@ -84,6 +84,7 @@
   vars:
     allowed:
       backups: [cache]   # restic's index cache, rebuilt from the repository
+      immich: [model-cache]   # the machine-learning models, downloaded again when missing
     named: >-
       {{ (compose_config.stdout | from_json).services.values() | map(attribute='volumes', default=[]) | flatten
          | selectattr('type', 'equalto', 'volume') | map(attribute='source') | list }}

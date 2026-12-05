@@ -39,7 +39,7 @@ echo "ok: a second run changes nothing"
 value() { ansible localhost -m ansible.builtin.debug -a "msg={{ $1 | string }}" 2>/dev/null | sed -n 's/.*"msg": "\(.*\)".*/\1/p'; }
 keys="$(value "plugin_services | map(attribute='key') | join(',')")"
 case "$keys" in aaa,*,zzz | aaa,zzz) echo "ok: entries sorted by key ($keys)" ;; *) echo "FAIL: entries are '$keys'" >&2; exit 1 ;; esac
-[ "$(value "services | map(attribute='key') | select('in', ['aaa', 'zzz', 'immich']) | list | length")" = 3 ] || { echo "FAIL: services misses a plugin" >&2; exit 1; }
+[ "$(value "services | map(attribute='key') | select('in', ['aaa', 'zzz', 'caddy']) | list | length")" = 3 ] || { echo "FAIL: services misses a plugin" >&2; exit 1; }
 [ "$(value "aaa_enabled")" = False ] || { echo "FAIL: a plugin's flag is not read from plugins.yml" >&2; exit 1; }
 echo "ok: plugins.yml loads with the core's settings"
 

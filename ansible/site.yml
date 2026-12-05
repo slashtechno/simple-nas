@@ -184,12 +184,6 @@
       tags: [caddy]
       when: caddy_enabled | bool
 
-    - name: Deploy immich
-      ansible.builtin.import_role:
-        name: immich
-      tags: [immich]
-      when: immich_enabled | bool
-
     - name: Deploy cloudflared
       ansible.builtin.import_role:
         name: cloudflared

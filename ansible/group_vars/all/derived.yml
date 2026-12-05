@@ -112,6 +112,11 @@ enabled_service_keys: >-
   {%- endfor -%}
   {{ on }}
 
+# True when the deploy sets something through Immich's API (stacks/immich/setup.yml), which needs vault_immich_api_key and a port.
+immich_api_settings_set: >-
+  {{ immich_sso_enabled | bool or immich_job_concurrency | length > 0 or immich_transcode_policy != ""
+  or immich_accepted_video_codecs | length > 0 }}
+
 # Whether this host runs Tinyauth: the tinyauth stack is in its `stacks`. Caddy writes its login snippet then, and the stacks
 # without a login of their own refuse to start without it.
 tinyauth_enabled: "{{ 'tinyauth' in stacks }}"

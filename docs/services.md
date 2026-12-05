@@ -36,7 +36,7 @@ The `common` role runs on every host. It:
 
 | Service | What it is | Role | Needs |
 |---|---|---|---|
-| [Immich](#immich) | Photo library (Google Photos alternative) | `roles/immich` | `primary` and `fast` drive roles, `vault_immich_db_password` |
+| [Immich](#immich) | Photo library (Google Photos alternative) | `stacks/immich` | `primary` and `fast` drive roles, `vault_immich_db_password` |
 | [Copyparty](#copyparty-folders-and-logins) | File sharing | `roles/copyparty` | `primary` and `fast` drive roles, `vault_copyparty_accounts` with at least one `admin: true` login, `copyparty_folders` for folders besides the default `files` |
 | [Gitea](#gitea) | Git server | `stacks/gitea` | `fast` drive role, `caddy_private_domains` or `gitea_root_url`, `vault_gitea_runner_token` optional |
 | [Homebridge](#homebridge) | HomeKit bridge | `roles/homebridge` | `fast` drive role |
@@ -63,7 +63,7 @@ Photo library with a machine-learning container. Photos are in `immich_photos_di
 
 - Public access: a `cloudflared_ingress` entry pointing at `http://immich_server:2283`.
 - `immich_sso_enabled: true` lets a Tinyauth login open Immich. The deploy sets it through Immich's API, which needs an API key ([Sign in with Tinyauth](./auth-reference.md#sign-in-with-tinyauth-oidc)).
-- `roles/immich/files/dump.sh` dumps Postgres before each backup ([backups.md](./backups.md)).
+- `stacks/immich/dump.sh` dumps Postgres before each backup ([backups.md](./backups.md)).
 - To move `immich_photos_dir` ([move one service's data](./storage.md#move-one-services-data)), copy the whole directory including the hidden `.immich` file in each subfolder (`library`, `thumbs`, `upload`, ...). Immich checks them at start and refuses to run without them ([system integrity](https://docs.immich.app/administration/system-integrity)).
 - On a small host, lower the job concurrency and check the transcoding policy ([memory.md](./memory.md#immich)). Read the release notes before an update ([update images](../ansible/README.md#update-service-images)).
 

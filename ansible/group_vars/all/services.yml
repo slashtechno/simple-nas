@@ -5,14 +5,6 @@
 # other steps. Per-host tuning stays in plain settings (<key>_port, <key>_subdomain, the data directories in defaults-data-dirs.yml):
 # a list is replaced whole by a host, so keep values out of it.
 core_services:
-  # Immich's oidc: its web login and its "link OAuth" page in the user settings, under every private domain (the browser sends the address
-  # it was opened on), and the phone apps' fixed callback. Gitea sends one fixed address, so it lists one.
-  - {name: Immich, key: immich, compose: immich, dump_required: true,
-     data: [immich_photos_dir], no_backup: [immich_postgres_dir],
-     container: immich_server, container_port: 2283, login: tinyauth, icon: immich, description: Photos,
-     oidc_secret: vault_immich_oidc_secret,
-     oidc: "{{ (caddy_private_domains | map('regex_replace', '^', 'https://' ~ immich_subdomain ~ '.') | list + immich_extra_origins)
-               | product(['/auth/login', '/user-settings']) | map('join') | list + ['app.immich:///oauth-callback'] }}"}
   - {name: Caddy, key: caddy, compose: caddy, data: [caddy_data_dir], no_backup_in: {caddy_data_dir: caddy}}
   # The tunnel itself lives at Cloudflare and is found by name on the next deploy.
   - {name: Cloudflare Tunnel, key: cloudflared, compose: cloudflared}

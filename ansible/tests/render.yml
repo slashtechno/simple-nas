@@ -160,7 +160,7 @@
           services/myapp/photos: {dir: /mnt/primary/appdata/myapp/photos, access: {myapp: rwm}}
           services/myapp/trash: {dir: /mnt/primary/appdata/myapp/trash, access: {myapp: rwmd}}
         copyparty_extra_conf: "[global]\n  sftp: 3922"
-        stacks: [tinyauth, gitea, copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude lists; the page needs its socket
+        stacks: [tinyauth, gitea, immich, copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude lists; the page needs its socket
         usb_automount_enabled: true
 
     - name: Turn on the optional settings that change a template
@@ -360,7 +360,7 @@
       ansible.builtin.assert:
         that: >-
           dump_service_keys | select('in', core_services | map(attribute='key')) | sort
-          == (['immich'] | select('in', enabled_service_keys) | list | sort)
+          == ([] | select('in', enabled_service_keys) | list | sort)
         fail_msg: dump_service_keys must be the enabled entries with dump_required in services.yml; update the list in tests/render.yml
         quiet: true
 
@@ -467,7 +467,6 @@
         deleted: "{{ query('ansible.builtin.vars', *names) }}"
       ansible.builtin.assert:
         that:
-          - item.key != 'immich' or immich_postgres_dir in deleted
           - deleted | length == deleted | unique | length
         quiet: true
       loop: "{{ services }}"
@@ -477,7 +476,7 @@
     # The two lists teardown.yml prints before it asks for confirmation: the same expressions as its delete_paths and keep_paths.
     - name: Teardown names what it deletes and what stays
       vars:
-        selected_services: "{{ services | selectattr('key', 'in', ['immich']) | list }}"
+        selected_services: "{{ services | selectattr('key', 'in', ['caddy']) | list }}"
         delete_names: >-
           {{ (selected_services | map(attribute='data', default=[]) | flatten + selected_services | map(attribute='no_backup', default=[]) | flatten)
              | select | list }}
@@ -485,7 +484,7 @@
         keep_paths: "{{ query('ansible.builtin.vars', *(selected_services | map(attribute='keep', default=[]) | flatten | select | list)) }}"
       ansible.builtin.assert:
         that:
-          - immich_postgres_dir in delete_paths
+          - caddy_data_dir in delete_paths
           - keep_paths == []
         quiet: true
 
@@ -525,20 +524,23 @@
       loop_control:
         label: "{{ item.key }}"
 
-    # Tinyauth's client id is the service key (stacks/tinyauth/.env.j2); each app is told the same
-    # id in its own role, and a changed id orphans the accounts linked to it.
-    - name: Each app uses its service key as its Tinyauth client id
+    # Tinyauth's client id is the stack's name (stacks/tinyauth/.env.j2); each app is told the same id in its setup.yml, and
+    # a changed id orphans the accounts linked to it.
+    - name: Each app uses its stack's name as its Tinyauth client id
       vars:
-        app_id_lines:
-          immich: ["roles/immich/tasks/main.yml", "'clientId': 'immich'"]
+        stack: "{{ item | dirname | basename }}"
+        id_line:
+          gitea: "--key gitea"
+          immich: "'clientId': 'immich'"
       ansible.builtin.assert:
         that:
-          - app_id_lines.keys() | list | sort == core_services | selectattr('oidc', 'defined') | map(attribute='key') | list | sort
-          - app_id_lines[item.key][1] in lookup('ansible.builtin.file', repo + '/' + app_id_lines[item.key][0])
+          - stack in id_line
+          - id_line[stack] in lookup('ansible.builtin.file', repo ~ '/stacks/' ~ stack ~ '/setup.yml')
+        fail_msg: "{{ stack }} declares a Tinyauth client; add its id line to this test and check setup.yml gives the app the same id."
         quiet: true
-      loop: "{{ core_services | selectattr('oidc', 'defined') | list }}"
+      loop: "{{ query('ansible.builtin.fileglob', repo ~ '/stacks/*/oidc-client.yml.j2') }}"
       loop_control:
-        label: "{{ item.key }}"
+        label: "{{ stack }}"
 
     # A copy of the repo with no vars.yml of its own has none to check.
     - name: Find every vars.yml (shared and per host)
@@ -676,12 +678,18 @@
         mode: "0644"
       loop: [copyparty.conf, compose.yml, .env]
 
-    - name: Render the Tinyauth and Gitea stacks' settings
+    - name: Render the Tinyauth, Gitea and Immich stacks' settings
       ansible.builtin.template:
         src: "{{ repo }}/stacks/{{ item }}/.env.j2"
         dest: "{{ out_dir }}/{{ item }}.env"
         mode: "0644"
-      loop: [tinyauth, gitea]
+      loop: [tinyauth, gitea, immich]
+
+    - name: Render Immich's compose.yml
+      ansible.builtin.template:
+        src: "{{ repo }}/stacks/immich/compose.yml.j2"
+        dest: "{{ out_dir }}/immich-compose.yml"
+        mode: "0644"
 
     - name: The optional template branches rendered
       vars:
@@ -739,7 +747,7 @@
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
             in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')
           - "caddy_labels[caddy_site['homepage.pi4.example.com'] ~ '.reverse_proxy'] == 'homepage:3000'"
-          - "'immich.pi4.example.com immich.second.example.com' in caddy_site"
+          - "'CADDY_HOSTS=immich.pi4.example.com immich.second.example.com' in lookup('ansible.builtin.file', out_dir ~ '/immich.env')"
           - "(caddy_site['fixture.pi4.example.com fixture.second.example.com'] ~ '.reverse_proxy.transport.tls_insecure_skip_verify') in caddy_labels"
           - "caddy_labels[caddy_site['gh.pi4.example.com'] ~ '.redir'] == 'https://github.com{uri}'"
           - "'http://render-full' in caddy_site"
@@ -795,7 +803,8 @@
           - "'  myapp: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'/apps' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'unlock.second.example.com' not in (caddy_site.keys() | join(' '))"
-          - "(caddy_site['immich.pi4.example.com immich.second.example.com'] ~ '.import') not in caddy_labels"
+          # Immich has its own login: no Tinyauth in front of it.
+          - "'tinyauth_forwarder' not in lookup('ansible.builtin.file', repo ~ '/stacks/immich/compose.yml.j2')"
           - "caddy_labels[caddy_site['(tinyauth_forwarder)'] ~ '.forward_auth.uri'] == '/api/auth/caddy'"
           # Single-quoted .env values, which Compose reads as written: a $ stays one $.
           - "\"TINYAUTH_AUTH_USERS='owner:$2b$\" in tinyauth_compose"
@@ -830,7 +839,8 @@
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml') | from_yaml).services.caddy.networks.services.aliases
             == ['auth.pi4.example.com', 'auth.second.example.com']
-          - "'2283' not in lookup('ansible.builtin.file', out_dir ~ '/immich/docker-compose.yml')"
+          # immich_port "" publishes no port.
+          - "':2283\"' not in lookup('ansible.builtin.file', out_dir ~ '/immich-compose.yml')"
           - "'CADDY_HOSTS=git.pi4.example.com git.second.example.com' in lookup('ansible.builtin.file', out_dir ~ '/gitea.env')"
           - "'CLOUDFLARE_API_TOKEN: \"render-dns-token\"' in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
           - "'render-test-token' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/docker-compose.yml')"
@@ -867,10 +877,8 @@
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[0]['render-full'][0].Dozzle
             == {'href': 'https://dozzle.pi4.example.com', 'description': 'Logs · render-full', 'icon': 'dozzle',
                 'siteMonitor': 'https://dozzle.pi4.example.com'}
-          - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[0]['render-full'] | map('dict2items') | map('first')
-            | selectattr('key', 'eq', 'Immich') | map(attribute='value') | map(attribute='href') | list
-            == ['https://immich.pi4.example.com']
+          # Immich's tile links to its first Caddy name (homepage.href: ${URL}).
+          - "'URL=https://immich.pi4.example.com' in lookup('ansible.builtin.file', out_dir ~ '/immich.env')"
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[1].Links[0].Example.description == 'a: b'
           - >-
@@ -1150,7 +1158,7 @@
         path: "{{ out_dir }}/oidc-off/{{ item }}"
         state: directory
         mode: "0755"
-      loop: [caddy, immich]
+      loop: [caddy]
 
     - name: Turn the two OIDC logins off
       ansible.builtin.set_fact:
@@ -1158,12 +1166,12 @@
         immich_sso_enabled: false
         fixture_sso_enabled: false
 
-    - name: Render the two role templates that carry them
+    - name: Render the role template that carries them
       ansible.builtin.template:
         src: "{{ repo }}/roles/{{ item }}/templates/docker-compose.yml.j2"
         dest: "{{ out_dir }}/oidc-off/{{ item }}/docker-compose.yml"
         mode: "0644"
-      loop: [caddy, immich]
+      loop: [caddy]
 
     - name: Render the Tinyauth stack's settings without them
       ansible.builtin.template:
@@ -1179,6 +1187,7 @@
         that:
           - "'TINYAUTH_OIDC_CLIENTS' not in tinyauth_compose"
           - "not lookup('ansible.builtin.template', repo ~ '/stacks/gitea/oidc-client.yml.j2')"
+          - "not lookup('ansible.builtin.template', repo ~ '/stacks/immich/oidc-client.yml.j2')"
           # The login page keeps its name inside the network whatever apps sign in through it.
           - "'auth.pi4.example.com' in caddy_compose"
         quiet: true

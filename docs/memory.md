@@ -62,7 +62,7 @@ Immich keeps job settings in its database, so the backup dump saves them.
 <details>
 <summary>Transcode policy details</summary>
 
-- `required` copies a video with an unaccepted video or audio codec, or HDR (tone-mapped to SDR). `roles/immich/defaults/main.yml` describes `optimal`, `bitrate` and `all`.
+- `required` copies a video with an unaccepted video or audio codec, or HDR (tone-mapped to SDR). `group_vars/all/defaults.yml` (the Immich section) describes `optimal`, `bitrate` and `all`.
 - A policy change frees nothing by itself: run Transcode Videos on All (Administration → Jobs) once, and Immich removes the copies it does not need.
 - Under `required`, `immich_accepted_video_codecs` lists the codecs played as they are, so listing `hevc` and `av1` stops copies of phone video. HDR and uncompressed audio still get one.
 - `disabled` sends HDR as it is, which browsers other than Safari may show washed out.

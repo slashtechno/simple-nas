@@ -3,14 +3,6 @@
 # tag does: ansible/README.md#update-service-images
 # A plugin's image version lives in the plugin's defaults.yml, and `just platforms` does not check it.
 
-# Immich: the server and machine-learning images must use the same version. Release notes https://github.com/immich-app/immich/releases
-immich_version: v3.1.0
-immich_server_image: "ghcr.io/immich-app/immich-server:{{ immich_version }}"
-immich_machine_learning_image: "ghcr.io/immich-app/immich-machine-learning:{{ immich_version }}"
-# Postgres and Valkey are pinned by digest: change only when Immich's notes say so.
-immich_postgres_image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
-immich_valkey_image: docker.io/valkey/valkey:8@sha256:81db6d39e1bba3b3ff32bd3a1b19a6d69690f94a3954ec131277b9a26b95b3aa
-
 # restic, for the backup-status dashboard (built on the host)
 restic_image: restic/restic:0.19.1
 # The base image of the backup-status dashboard and the unlock page (both built on the host)

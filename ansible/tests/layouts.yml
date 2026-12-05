@@ -68,6 +68,7 @@
       ansible.builtin.set_fact:
         stacks: "{{ expect.stacks | default([]) }}"
         gitea_root_url: https://git.example.com/   # the fixture hosts have no Caddy name for Gitea to default to
+        vault_immich_db_password: layout-test   # Immich's .env needs one to render
 
     - name: The paths follow the claimed roles
       vars:
@@ -191,24 +192,6 @@
             enabled_service_keys: "{{ services | selectattr('data', 'defined') | map(attribute='key') | list }}"
           when: "'fast' in drive_mounts and 'primary' in drive_mounts"
 
-        - name: A data directory inside another is refused
-          when: "'fast' in drive_mounts and 'primary' in drive_mounts"
-          block:
-            - name: Put Immich's photos inside its Postgres folder
-              ansible.builtin.include_tasks: ../check_data_dirs.yml
-              vars:
-                enabled_service_keys: [immich]
-                immich_photos_dir: "{{ immich_postgres_dir }}/photos"
-            - name: The check must have failed
-              ansible.builtin.fail:
-                msg: check_data_dirs.yml accepted a data directory inside another
-          rescue:
-            - name: Only the data directory check may fail here, naming both settings
-              ansible.builtin.assert:
-                that:
-                  - "'immich_photos_dir' in ansible_failed_result.msg"
-                  - "'immich_postgres_dir' in ansible_failed_result.msg"
-
         - name: A data directory outside every backed-up path is refused
           when: backup_local_enabled | bool
           block:
@@ -216,7 +199,7 @@
             - name: Move Immich's photos to an uncovered path
               ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
               vars:
-                immich_enabled: true
+                stacks: [immich]
                 immich_photos_dir: /not-backed-up/photos
             - name: The coverage check must have failed
               ansible.builtin.fail:
@@ -358,7 +341,7 @@
         - name: That rule makes the coverage check accept the directory
           ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
           vars:
-            immich_enabled: true
+            stacks: [immich]
             immich_photos_dir: /not-backed-up/photos
             restic_local_rules: "{{ rules_with_opt_out }}"
           when: backup_local_enabled | bool

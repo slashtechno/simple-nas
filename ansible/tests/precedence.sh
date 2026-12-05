@@ -13,7 +13,7 @@ for f in "$source_dir"/group_vars/all/*.yml; do
   case "$f" in */vars.yml | */vault.yml | */plugins.yml) ;; *) cp "$f" "$work/group_vars/all/" ;; esac
 done
 # The owner's file overrides a default (timezone), sets a flag, and tries to override a version (which must not win).
-printf '%s\n' 'timezone: Owner/Zone' 'gitea_enabled: true' 'caddy_version: 0.0.0-owner' > "$work/group_vars/all/vars.yml"
+printf '%s\n' 'timezone: Owner/Zone' 'caddy_enabled: true' 'caddy_version: 0.0.0-owner' > "$work/group_vars/all/vars.yml"
 printf '%s\n' 'timezone: Host/Zone' > "$work/host_vars/h/vars.yml"
 cd "$work"   # ad-hoc ansible also loads group_vars from the current directory
 printf '%s\n' 'all: {hosts: {h: {ansible_connection: local}, g: {ansible_connection: local}}}' > "$work/hosts.yml"
@@ -29,5 +29,5 @@ expect() {
 expect g docker_network services         # a tracked default nobody overrode
 expect g timezone Owner/Zone             # vars.yml beats the tracked default
 expect h timezone Host/Zone              # host_vars beat vars.yml
-expect g gitea_enabled True              # vars.yml beats the flag's default (false)
+expect g caddy_enabled True              # vars.yml beats the flag's default (false)
 expect g caddy_version "$(sed -n 's/^caddy_version: *//p' "$source_dir"/group_vars/all/versions.yml | tr -d "\"'")"   # versions.yml loads after vars.yml
