@@ -5,10 +5,11 @@ services:
     image: ghcr.io/starosdev/scrutiny:1.79.1-omnibus
     container_name: scrutiny
     restart: unless-stopped
-    # SYS_RAWIO lets smartctl read a drive; NVMe, also in a USB enclosure, needs SYS_ADMIN too.
+    # SYS_RAWIO lets smartctl send SMART commands; NVMe, also in a USB enclosure, needs SYS_ADMIN too.
     cap_add: [SYS_RAWIO, SYS_ADMIN]
-    # Every SCSI/SATA (8) and NVMe (259) block device, so a drive plugged in later is read without a redeploy.
-    device_cgroup_rules: ["b 8:* rmw", "b 259:* rmw"]
+    # Read access to every SCSI/SATA/USB (8) and NVMe (259) drive, and no other device, so a drive plugged in later is
+    # read without a redeploy. smartctl opens drives read-only.
+    device_cgroup_rules: ["b 8:* rm", "b 259:* rm"]
     volumes:
       - /dev:/dev
       - /run/udev:/run/udev:ro
