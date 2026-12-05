@@ -117,6 +117,10 @@ unlock host:
 lock host:
     ssh -t "$(just _ssh_target {{ host }})" sudo /opt/services/scripts/unlock.sh --lock
 
+# Each backup job's last run and result, then when the backups run next: `just backups pinas` (docs/backups.md)
+backups host:
+    ssh "$(just _ssh_target {{ host }})" 'sudo /opt/services/scripts/backup-stale.py --status; systemctl list-timers "backup-*" --no-pager'
+
 # Show which encrypted folders are locked and which containers wait for them: `just encryption-status pinas`
 encryption-status host:
     ssh "$(just _ssh_target {{ host }})" sudo /opt/services/scripts/unlock.sh --status
