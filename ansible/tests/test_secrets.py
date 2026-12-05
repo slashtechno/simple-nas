@@ -1,0 +1,100 @@
+"""tools/secrets.py against two fake hosts (folders on this machine) and two laptops: push, pull, conflicts and --force.
+Run by `just _test`. Touches no real host."""
+import importlib.util
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(tempfile.mkdtemp())
+spec = importlib.util.spec_from_file_location("secrets_tool", Path(__file__).resolve().parent.parent / "tools/secrets.py")
+tool = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(tool)
+
+
+def fake_ssh(target, command, data=None):
+    home = ROOT / "hosts" / target
+    home.mkdir(parents=True, exist_ok=True)
+    result = subprocess.run(["bash", "-c", command], cwd=home, input=data, capture_output=True)
+    if result.returncode != 0:
+        raise ConnectionError(result.stderr.decode())
+    return result.stdout
+
+
+tool.ssh = fake_ssh
+tool.hosts = lambda: {"a": "a", "b": "b"}
+
+
+def run(laptop, *argv):
+    """Run one command as `laptop`, whose config/ is ROOT/<laptop>. Returns the exit message, or None on success."""
+    tool.CONFIG = ROOT / laptop
+    tool.STATE = tool.CONFIG / ".sync.json"
+    sys.argv = ["secrets.py", *argv]
+    try:
+        tool.main()
+    except SystemExit as stop:
+        return str(stop)
+    return None
+
+
+def write(laptop, rel, text):
+    (ROOT / laptop / rel).parent.mkdir(parents=True, exist_ok=True)
+    (ROOT / laptop / rel).write_text(text)
+
+
+def read(laptop, rel):
+    return (ROOT / laptop / rel).read_text()
+
+
+write("one", "inventory.yml", "v1")
+write("one", "group_vars/all/vault.yml", "shared v1")
+write("one", "host_vars/a/vault.yml", "a only")
+write("one", "host_vars/b/vault.yml", "b only")
+assert run("one", "push") is None
+# Each host has the shared files and its own vault, not the other host's.
+snap_a = next((ROOT / "hosts/a" / tool.REMOTE).iterdir())
+assert (snap_a / "host_vars/a/vault.yml").exists() and not (snap_a / "host_vars/b/vault.yml").exists()
+
+# A second laptop with nothing gets everything.
+assert run("two", "pull") is None
+assert read("two", "group_vars/all/vault.yml") == "shared v1" and read("two", "host_vars/b/vault.yml") == "b only"
+
+# Laptop two changes the vault and pushes; laptop one pulls it.
+write("two", "group_vars/all/vault.yml", "shared v2")
+assert run("two", "push") is None
+assert run("one", "pull") is None and read("one", "group_vars/all/vault.yml") == "shared v2"
+
+# Both change it: the second to sync is refused, in either direction.
+write("one", "group_vars/all/vault.yml", "shared v3 from one")
+write("two", "group_vars/all/vault.yml", "shared v3 from two")
+snapshots = len(list((ROOT / "hosts/a" / tool.REMOTE).iterdir()))
+assert run("one", "push") is None
+assert len(list((ROOT / "hosts/a" / tool.REMOTE).iterdir())) == snapshots + 1   # the older one stays
+message = run("two", "push")
+assert message and "group_vars/all/vault.yml" in message, message
+message = run("two", "pull")
+assert message and "changed both" in message, message
+assert read("two", "group_vars/all/vault.yml") == "shared v3 from two"
+
+# pull --force takes the host's copy and keeps the local one aside.
+assert run("two", "pull", "--force") is None
+assert read("two", "group_vars/all/vault.yml") == "shared v3 from one"
+kept = list((ROOT / "two/.sync-backup").rglob("vault.yml"))
+assert len(kept) == 1 and kept[0].read_text() == "shared v3 from two"
+
+# A change on one side only is not a conflict, and an unchanged push writes no new snapshot.
+before = len(list((ROOT / "hosts/a" / tool.REMOTE).iterdir()))
+assert run("one", "push") is None
+assert len(list((ROOT / "hosts/a" / tool.REMOTE).iterdir())) == before
+assert json.loads((ROOT / "one/.sync.json").read_text())["a"]["inventory.yml"]
+
+# An unreachable host is skipped, not fatal.
+tool.hosts = lambda: {"a": "a", "gone": "gone"}
+real_ssh = tool.ssh
+tool.ssh = lambda target, command, data=None: (_ for _ in ()).throw(ConnectionError("down")) if target == "gone" else real_ssh(target, command, data)
+assert run("one", "push") is None
+
+shutil.rmtree(ROOT)
+print("secrets.py: all cases passed")

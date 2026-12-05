@@ -6,7 +6,13 @@
 
 **Order of work:** 0, 2, 3, 4, 5, then 1 and 6 together, then 7 and 8. The config split waits until the stacks have taken the per-service defaults (ports, names, versions) out of `group_vars/all`, so only host-layer defaults move into roles.
 
-**`main` is for rollback only.** After the first deploy from `refactor`, a deploy from `main` undoes it: the old cron jobs return, or an old compose file lands in a converted stack's folder. A hotfix is made on `refactor` and cherry-picked to `main`. At merge, `cmp` the vault files in both checkouts.
+**`main` is for rollback only.** After the first deploy from `refactor`, a deploy from `main` undoes it: the old cron jobs return, or an old compose file lands in a converted stack's folder. A hotfix is made on `refactor` and cherry-picked to `main`.
+
+**At merge, in the main checkout (`../simple-nas`), before `git merge`:** the merge deletes the tracked owner files there, and `config/` is ignored, so it does not come along.
+1. `cmp` each vault file against the worktree's copy in `config/`; they must be equal.
+2. Copy the worktree's `config/` folder into the main checkout (`cp -Rp ../simple-nas-refactor/config .`).
+3. Delete the old copies there: `ansible/group_vars/all/vault.yml`, `ansible/host_vars/*/vault.yml`, `ansible/inventory/hosts.yml` and the plugin leftovers `ansible/plugins/` and `ansible/group_vars/all/plugins.yml`. A vault left in `ansible/group_vars` would outrank `config/` and silently win.
+4. Merge, then `just preview` both hosts: no changes.
 
 For this refactor the owner lets Claude run host commands, previews and deploys, on three conditions: never destroy real user data, clean up scratch copies, and never print secrets. The one step the owner keeps is the Beszel test, which comes last.
 
@@ -62,10 +68,10 @@ docs/   setup.md  operate.md  backups.md  drives.md  encryption.md  web-and-logi
 
 ### Decisions
 
-- **Config:** owner config is the gitignored `config/`. No `ansible/group_vars/` remains: playbook-side `group_vars/all` outranks inventory-side, so tool defaults there would beat the owner's values. Every default lives once, in a role's `defaults/main.yml` or in a stack's `.env.j2`.
+- **Config:** owner config is the gitignored `config/`. No `ansible/group_vars/` remains: playbook-side `group_vars/all` outranks inventory-side, so tool defaults there would beat the owner's values. Every default lives once, in a role's `defaults/main.yml`: a shipped stack's settings in `roles/stacks/defaults/main.yml`, one section per stack (many are read by task files and other roles too, so inline defaults in `.env.j2` would split a stack's options across two places). Values worked out from settings are in a role's `vars/main.yml`.
 - **Discoverability:**
   - Host roles declare type, required and description in `meta/argument_specs.yml`, with no `default:` (a spec's default is documentation only).
-  - A stack's options are its commented `.env.j2`.
+  - A shipped stack's options are its section of `roles/stacks/defaults/main.yml`; its `.env.j2` shows which it reads. An owner stack's are its own `.env.j2`.
   - `just settings` prints both.
   - Editor support comes free: the VS Code YAML extension validates compose files, and the Ansible extension covers the roles.
 - **Secrets:**
