@@ -3,7 +3,7 @@
 # Runs on your machine only (no Pi, no vault): `just _test` runs this, then
 # shellchecks the rendered scripts. It catches:
 #   - a template using a variable that isn't defined in the shared defaults files, vars.yml.example,
-#     vault.yml.example, versions.yml or the role's defaults/
+#     vault.yml.example or the role's defaults/
 #   - a key in a vars.yml (group_vars/all, host_vars/<host>) that no example or role defaults
 #     file declares
 #   - template syntax errors
@@ -81,14 +81,13 @@
           - template_files | length > 0
           - shared_defaults_files | length > 0
 
-    - name: Load the example vars, the vault example, the versions (role defaults load first, because they have the lowest precedence)
+    - name: Load the example vars and the vault example (role defaults load first, because they have the lowest precedence)
       ansible.builtin.include_vars:
         file: "{{ item }}"
       loop: >-
         {{ defaults_files + shared_defaults_files
            + [repo + '/group_vars/all/derived.yml',
               repo + '/group_vars/all/vars.yml.example',
-              repo + '/group_vars/all/versions.yml',
               repo + '/host_vars/vars.yml.example',
               repo + '/host_vars/vault.yml.example',
               repo + '/group_vars/all/vault.yml.example'] }}

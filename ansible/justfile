@@ -44,7 +44,7 @@ _test:
     find "$out" -name '*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
     echo "Rendered templates are in $out"
 
-# Load a copy of group_vars with Ansible itself and check which file wins: defaults, vars.yml, host_vars, versions.yml
+# Load a copy of group_vars with Ansible itself and check which file wins: defaults, vars.yml, host_vars
 _precedence:
     tests/precedence.sh
 
@@ -56,7 +56,7 @@ _vars:
 _links:
     python3 tools/check_links.py
 
-# Check that every pinned image has arm64 and x64 builds (needs docker and network; not part of `check`)
+# Check that every image the stacks pin has arm64 and x64 builds (needs docker and network; not part of `check`)
 platforms:
     python3 tools/check_platforms.py
 

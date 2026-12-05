@@ -3,8 +3,8 @@
 
   - every `vault_*` name used in roles/ or group_vars/ appears in a vault.yml.example,
   - no setting is written in two of the files that hold defaults (the later file would silently win),
-  - every file in group_vars/all/ is a known one (defaults.yml, defaults-<topic>.yml, vars, vault, derived, versions),
-  - every shared defaults file in group_vars/all/ sorts before vars.yml (the later file wins), and no version is set in vars.yml,
+  - every file in group_vars/all/ is a known one (defaults.yml, defaults-<topic>.yml, vars, vault, derived),
+  - every shared defaults file in group_vars/all/ sorts before vars.yml (the later file wins),
   - every setting with no default (`undef(hint=...)`) appears in group_vars/all/vars.yml.example.
 """
 import re
@@ -14,7 +14,7 @@ from pathlib import Path
 ANSIBLE = Path(__file__).resolve().parent.parent
 VAULT_EXAMPLES = [ANSIBLE / "group_vars/all/vault.yml.example", ANSIBLE / "host_vars/vault.yml.example"]
 VARS_EXAMPLE = ANSIBLE / "group_vars/all/vars.yml.example"
-NOT_DEFAULTS = {"vars.yml", "vault.yml", "versions.yml", "derived.yml"}
+NOT_DEFAULTS = {"vars.yml", "vault.yml", "derived.yml"}
 SHARED = sorted((ANSIBLE / "group_vars/all").glob("defaults*.yml"))
 DEFAULTS = SHARED + sorted(ANSIBLE.glob("roles/*/defaults/main.yml"))
 
@@ -47,15 +47,8 @@ GROUP_ALL = ANSIBLE / "group_vars/all"
 for path in SHARED:
     if path.name > "vars.yml":
         problems.append(f"{path.relative_to(ANSIBLE)} sorts after vars.yml, so its values would override yours; rename it to sort before vars.yml")
-# versions.yml sorts after vars.yml too, so a version set in vars.yml would be ignored.
-owner_keys = set(example_keys)
-if (GROUP_ALL / "vars.yml").exists():
-    owner_keys |= set(re.findall(r"^([a-z][a-z0-9_]*):", (GROUP_ALL / "vars.yml").read_text(), re.M))
-for name in sorted(owner_keys & set(re.findall(r"^([a-z][a-z0-9_]*):", (GROUP_ALL / "versions.yml").read_text(), re.M))):
-    problems.append(f"{name} is set in vars.yml but versions.yml loads after it and wins; change it in versions.yml")
-
 defined_in = {}
-for path in DEFAULTS + [GROUP_ALL / "derived.yml", GROUP_ALL / "versions.yml"]:
+for path in DEFAULTS + [GROUP_ALL / "derived.yml"]:
     for name in re.findall(r"^([a-z][a-z0-9_]*):", path.read_text(), re.M):
         defined_in.setdefault(name, []).append(path.relative_to(ANSIBLE))
 for name, paths in defined_in.items():

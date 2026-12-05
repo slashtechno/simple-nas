@@ -24,7 +24,6 @@
         - "{{ repo }}/group_vars/all/derived.yml"
         - "{{ repo }}/group_vars/all/vars.yml.example"
         - "{{ repo }}/group_vars/all/vault.yml.example"
-        - "{{ repo }}/group_vars/all/versions.yml"
 
     # After include_vars, which would reset drives to the example's empty list and the stacks folder to tests/stacks.
     - name: Give the host its fixture drives and the shipped stacks
