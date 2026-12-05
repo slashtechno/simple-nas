@@ -120,9 +120,25 @@ copyparty_hist_dir: "{{ fast_appdata_dir }}/copyparty/hist"
 # Copyparty's web address behind the Tinyauth login; apps and the published port keep their own passwords (docs/services.md#copyparty-folders-and-logins).
 copyparty_sso_enabled: false
 
+# The port Copyparty answers on directly, with its own passwords.
+copyparty_port: 3923
+
+# Extra copyparty.conf text, for what the settings here do not cover (an SFTP or FTP listener, say). Copyparty merges
+# its [global], [accounts] and volume sections with the generated file's. Keep passwords in the vault.
+copyparty_extra_conf: ""
+
 # --- crafty ---
 # Crafty's servers, worlds and configuration.
 crafty_data_dir: "{{ primary_appdata_dir }}/crafty"
+
+# The Crafty panel's port on the host.
+crafty_port: 28443
+
+# The Minecraft servers' ports on the host, as a Compose port range.
+crafty_mc_ports: "25565-25575"
+
+# The memory cap for all of Crafty's servers together, in Compose's syntax.
+crafty_memory_limit: 3g
 
 # --- dockge ---
 # The compose stacks you create in Dockge: one directory each, holding a compose.yaml and its data.
@@ -141,6 +157,9 @@ garage_meta_dir: "{{ fast_appdata_dir }}/garage/meta"
 
 # Garage's object blocks, plain files.
 garage_blocks_dir: "{{ primary_appdata_dir }}/garage/data"
+
+# The S3 API's port on the host.
+garage_s3_port: 3900
 
 # --- gitea ---
 # Gitea's repositories and database.
@@ -179,6 +198,11 @@ gitea_sso_enabled: false
 # --- homebridge ---
 # Homebridge's configuration and pairings.
 homebridge_data_dir: "{{ fast_appdata_dir }}/homebridge"
+
+# --- homepage ---
+# Another address you open Homepage at (one of your caddy_sites, say), besides its Caddy names. Default: the address
+# Ansible reaches the host at.
+homepage_host: "{{ ansible_host | default(inventory_hostname) }}"
 
 # --- immich ---
 # Immich's photos.
@@ -237,6 +261,17 @@ ntfy_data_dir: "{{ fast_appdata_dir }}/ntfy"
 # The topic the ntfy server this repo runs accepts alerts on (its access token is limited to it). A destination for this server ends its url with it.
 ntfy_topic: alerts
 
+# ntfy's port on the host. Alerts from every host use it: see ntfy_destinations.
+ntfy_port: 8090
+
+# The address phones subscribe at. iPhone push is relayed by this address plus the topic, so it must be the address the
+# phone uses (a Caddy name, say). Default: http://<host>:<ntfy_port>.
+ntfy_base_url: "http://{{ ansible_host | default(inventory_hostname) }}:{{ ntfy_port }}"
+
+# iPhones get push for a self-hosted server only through ntfy.sh: it sees a message ID and a hash of the topic, never
+# the message. false keeps everything on your server (no iPhone push).
+ntfy_ios_push: true
+
 # --- scrutiny ---
 # Scrutiny's collector and web UI configuration.
 scrutiny_config_dir: "{{ fast_appdata_dir }}/scrutiny/config"
@@ -246,3 +281,6 @@ scrutiny_influx_dir: "{{ fast_appdata_dir }}/scrutiny/influxdb"
 
 # Scrutiny's drive alerts.
 scrutiny_alert_to: ""
+
+# How often Scrutiny reads every drive, as a cron expression.
+scrutiny_collect_schedule: "0 */6 * * *"

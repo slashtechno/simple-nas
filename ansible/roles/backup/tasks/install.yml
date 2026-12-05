@@ -95,5 +95,3 @@
 - name: Install resticprofile and its jobs
   ansible.builtin.import_tasks: resticprofile.yml
 
-- name: Remove the cron jobs, scripts and dashboard the backup ran before resticprofile
-  ansible.builtin.import_tasks: migrate.yml

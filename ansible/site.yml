@@ -61,7 +61,7 @@
         name: zram
       tags: [zram]
 
-    - name: Install Tailscale
+    - name: Set up or remove Tailscale
       ansible.builtin.import_role:
         name: tailscale
       tags: [tailscale]

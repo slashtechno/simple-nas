@@ -27,7 +27,7 @@
 # Copyparty merges the [global], [accounts] and volume sections of both files. Keep passwords in the vault.
 - name: Render the extra Copyparty config
   ansible.builtin.copy:
-    content: "{{ copyparty_extra_conf | default('') }}\n"
+    content: "{{ copyparty_extra_conf }}\n"
     dest: "{{ copyparty_config_dir }}/extra.conf"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"

@@ -1,5 +1,9 @@
 ---
-# One stack of the example host, for tests/example.yml.
+# One stack of the example config, for tests/example.yml: a shipped one, or one in config.example/stacks/.
+- name: Find {{ stack }}
+  ansible.builtin.set_fact:
+    example_src: "{{ stacks_shipped_dir ~ '/' ~ stack if (stacks_shipped_dir ~ '/' ~ stack) is directory else stacks_owner_dir ~ '/' ~ stack }}"
+
 - name: Make {{ stack }}'s folder
   ansible.builtin.file:
     path: "{{ out_dir }}/example/{{ stack }}"
@@ -7,19 +11,17 @@
     mode: "0755"
 
 - name: Copy or render {{ stack }}'s compose.yml
-  vars:
-    src: "{{ stacks_shipped_dir }}/{{ stack }}"
   ansible.builtin.template:
-    src: "{{ src }}/{{ 'compose.yml' if (src ~ '/compose.yml') is file else 'compose.yml.j2' }}"
+    src: "{{ example_src }}/{{ 'compose.yml' if (example_src ~ '/compose.yml') is file else 'compose.yml.j2' }}"
     dest: "{{ out_dir }}/example/{{ stack }}/compose.yml"
     mode: "0644"
 
 - name: Render {{ stack }}'s settings
   ansible.builtin.template:
-    src: "{{ stacks_shipped_dir }}/{{ stack }}/.env.j2"
+    src: "{{ example_src }}/.env.j2"
     dest: "{{ out_dir }}/example/{{ stack }}/.env"
     mode: "0600"
-  when: (stacks_shipped_dir ~ '/' ~ stack ~ '/.env.j2') is file
+  when: (example_src ~ '/.env.j2') is file
 
 - name: Compose accepts {{ stack }}
   ansible.builtin.command:

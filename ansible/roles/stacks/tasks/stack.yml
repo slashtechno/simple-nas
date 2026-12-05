@@ -28,13 +28,6 @@
   ansible.builtin.include_tasks: "{{ stack_src }}/before.yml"
   when: (stack_src ~ '/before.yml') is file
 
-# One-time migration (plans/refactor.md): a service deployed by its old role has a docker-compose.yml here, which Compose
-# would read beside compose.yml. Delete this task once every service is a stack.
-- name: Remove the docker-compose.yml an old role wrote for {{ stack }}
-  ansible.builtin.file:
-    path: "{{ stack_dest }}/docker-compose.yml"
-    state: absent
-
 # Every file but the ones this role reads itself, the templates (*.j2: this role renders .env.j2, a stack's setup.yml
 # any other) and Python's cache (a local test run leaves one); folders are kept (a Dockerfile's context, an app's config
 # folder).

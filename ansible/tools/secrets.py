@@ -49,7 +49,7 @@ def hosts():
 
 
 def ssh(target, command, data=None):
-    result = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", target, command],
+    result = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=accept-new", target, command],
                             input=data, capture_output=True)
     if result.returncode != 0:
         raise ConnectionError(result.stderr.decode().strip() or f"exit {result.returncode}")

@@ -89,7 +89,7 @@ docs/   setup.md  operate.md  backups.md  drives.md  encryption.md  web-and-logi
   - Homepage tiles come from `homepage.*` labels.
   - App internals go in the app's own format: Immich's config file, Copyparty's conf, Tinyauth's env.
   - Garage keeps `--single-node` only while its layout is version 1; check pinas with `garage layout show`.
-- **Public hostnames:** one wildcard tunnel rule and DNS record point at Caddy. A stack is public exactly when its compose carries a Caddy label under the public domain. Private names stay on a separate domain, and admin UIs (Garage, Dozzle, Dockge) never get a public label.
+- **Public hostnames:** an explicit list per host, `cloudflared_ingress` ({hostname, service}), kept over the planned wildcard rule (decided Dec 5): a public name is then one line the owner writes, never a side effect of a label, so an admin UI cannot become public by a typo, and the live tunnel and DNS did not change. Private names stay on a separate domain behind Caddy.
 - **Backups:**
   - resticprofile and systemd timers, with the **same path sets** as today, so restic's snapshot groups do not change.
   - Alerts come from the failure hook to ntfy, plus a ~15-line timer that alerts when the status file is too old, which catches a backup that never ran.
