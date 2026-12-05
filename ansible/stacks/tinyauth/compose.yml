@@ -1,5 +1,5 @@
 # Tinyauth: the login in front of every web app that has none of its own, and the OpenID Connect provider for the apps
-# that sign in through it (docs/auth-reference.md). Its settings, the users' password hashes included, are in .env
+# that sign in through it (docs/web-and-login.md). Its settings, the users' password hashes included, are in .env
 # (mode 0600), which Compose also hands to the container whole. No Docker socket: per-app rules come from service_users.
 # Caddy asks it about every protected request (the tinyauth_forwarder snippet), so it stays on the shared network, where
 # Caddy also answers the login's name for the apps that fetch its OpenID settings.

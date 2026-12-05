@@ -69,7 +69,7 @@
     fail_msg: >-
       tinyauth_environment sets an OAuth login, so give each person who may use it an email in vault_tinyauth_users
       (at least one), and do not set TINYAUTH_OAUTH_WHITELIST or a provider
-      whitelist yourself (docs/auth-reference.md).
+      whitelist yourself (docs/web-and-login.md).
     quiet: true
   when: tinyauth_oauth_enabled | bool
 

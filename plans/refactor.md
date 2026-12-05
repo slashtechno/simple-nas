@@ -119,6 +119,13 @@ docs/   setup.md  operate.md  backups.md  drives.md  encryption.md  web-and-logi
 - **Owner files leave git:** `group_vars/all/vars.yml`, `host_vars/pi4/`, `host_vars/pinas/`, `inventory/`. Their history stays: the owner judged them not sensitive.
 - **Docs:** the twelve current files and `ansible/README.md`, replaced by the eight above. `docs/research/config-and-tooling.md` is deleted.
 
+**Kept from that list, with the reason (Dec 5):**
+- `tests/render.yml` with `check_keys.yml` and `copyparty_refuse.yml`: its assertions cover role and stack logic that no other test reaches; `tests/example.yml` adds the config.example render the plan asked for.
+- `tools/check_vars.py`, trimmed to three checks: one default per setting, every vault name and every `undef` setting shown in config.example.
+- `roles/cloudflare_zone_records`: the shared Cloudflare record read that the caddy and cloudflared stacks both call.
+- `backup/tasks/find_uncovered.yml` and `templates/mount-guards.j2`: the coverage check and the backup scripts' mount guards use them.
+- No `_template` stack in `ansible/stacks/`: the template is `config.example/stacks/example/`, an owner stack, so no glob over the shipped stacks picks it up.
+
 ## Phases
 
 Every phase ends with `just check`, then the owner's `just preview` on each host, then a deploy.

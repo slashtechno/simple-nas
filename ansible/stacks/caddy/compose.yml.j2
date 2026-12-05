@@ -1,5 +1,5 @@
 # Caddy: the https names of this host's apps. caddy-docker-proxy builds its config from the labels of containers on the
-# networks in CADDY_INGRESS_NETWORKS (label syntax: docs/caddy-reference.md); it has the Docker socket, like Dockge.
+# networks in CADDY_INGRESS_NETWORKS (label syntax: docs/web-and-login.md#web-addresses-and-https); it has the Docker socket, like Dockge.
 # A template for the labels that follow settings (the private domains, Tinyauth, caddy_sites); the token stays in .env.
 # Built on the host (Dockerfile): Caddy (https://github.com/caddyserver/caddy/releases), caddy-docker-proxy
 # (https://github.com/lucaslorentz/caddy-docker-proxy/releases) and the Cloudflare DNS plugin
@@ -38,7 +38,7 @@ services:
       caddy_{{ site.n }}.forward_auth.copy_headers: Remote-User Remote-Name Remote-Email Remote-Groups
 {% set site.n = site.n + 1 %}
 {% endif %}
-      # One wildcard site per private domain, so a name no app has gets a 404 (docs/caddy-reference.md#web-addresses-and-https).
+      # One wildcard site per private domain, so a name no app has gets a 404 (docs/web-and-login.md#web-addresses-and-https).
 {% for domain in caddy_private_domains %}
       caddy_{{ site.n }}: "*.{{ domain }}"
       caddy_{{ site.n }}.respond: "404"

@@ -1,5 +1,5 @@
 ---
-# Tinyauth is Dockge's only login: this switches Dockge's own off in its database (docs/services.md#tinyauth-login).
+# Tinyauth is Dockge's only login: this switches Dockge's own off in its database (docs/web-and-login.md#users-and-passwords).
 # Reading is safe while Dockge runs; writing is not, because the running process checkpoints its WAL over it.
 - name: Read Dockge's disableAuth setting
   ansible.builtin.script:

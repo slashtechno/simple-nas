@@ -15,20 +15,20 @@ stacks_owner_dir: "{{ playbook_dir }}/../config/stacks"
 stacks_shipped_dir: "{{ playbook_dir }}/stacks"
 
 # Docker image pull policy. Allowed: missing, always. Default: missing.
-# "always" pulls newer images on every run, see ansible/README.md#update-service-images.
+# "always" pulls newer images on every run, see docs/operate.md#update-images.
 docker_pull_policy: missing
 
 # Whether a deploy recreates containers whose compose definition did not change. Allowed: auto, always. Default: auto.
-# "always" is for a change outside the compose file, such as the memory cgroup (docs/memory.md#memory-limits).
+# "always" is for a change outside the compose file, such as the memory cgroup (docs/setup.md#memory-limits).
 docker_recreate: auto
 
 # This host's private domains; each must contain a domain from cloudflare_zones. Every stack's Caddy name is under the
-# first. What the deploy creates for them (DNS-only records, certificates): docs/caddy-reference.md#web-addresses-and-https.
+# first. What the deploy creates for them (DNS-only records, certificates): docs/web-and-login.md#web-addresses-and-https.
 caddy_private_domains: []
 
 # Who may use a stack: {stack: [Tinyauth user names]}. A stack not listed is open to every user in vault_tinyauth_users.
 # Only a stack whose .env.j2 reads service_users.<stack> accepts a list (the tinyauth stack checks).
-# Example: {dozzle: [alice], myapp: [alice, bob]}
+# Example: {myapp: [alice, bob]}
 service_users: {}
 
 # --- Cloudflare: the caddy and cloudflared stacks ---
@@ -50,7 +50,7 @@ cloudflare_zones: {}
 cloudflare_api_url: https://api.cloudflare.com/client/v4
 
 # Public hostnames this host's tunnel serves, as {hostname, service} entries; a host that runs the tunnel lists its own
-# (docs/services.md#cloudflare-add-a-public-hostname).
+# (docs/web-and-login.md#public-hostnames-cloudflare).
 cloudflared_ingress: []
 
 # One tunnel per host, found by name on each deploy. A host that already has a tunnel under another name
@@ -65,9 +65,9 @@ cloudflared_token_file: "{{ services_dir }}/cloudflared/token"
 # Caddy's certificates and state. Losing it means certificates are issued again.
 caddy_data_dir: "{{ fast_appdata_dir }}/caddy"
 
-# Extra sites Caddy serves, as address: {Caddy directive: arguments} (examples: docs/caddy-reference.md#names-for-apps-caddy_private_domains).
+# Extra sites Caddy serves, as address: {Caddy directive: arguments} (examples: docs/web-and-login.md#names-for-apps).
 # A directive with no arguments takes "". A name under a caddy_private_domains entry gets a Let's Encrypt certificate.
-# An app you run yourself takes a name with labels instead (docs/caddy-reference.md).
+# An app you run yourself takes a name with labels instead (docs/web-and-login.md#web-addresses-and-https).
 caddy_sites: {}
 
 # --- tinyauth ---
@@ -79,7 +79,7 @@ tinyauth_data_dir: "{{ fast_appdata_dir }}/tinyauth"
 
 # Extra Tinyauth settings, as environment variables: {NAME: value}. Any TINYAUTH_* variable from
 # https://tinyauth.app/docs/reference/configuration/ works, which is how OAuth logins, email whitelists and the session
-# lifetime are set (docs/auth-reference.md). Keep a secret in a vault.yml and refer to it by its name in double braces.
+# lifetime are set (docs/web-and-login.md). Keep a secret in a vault.yml and refer to it by its name in double braces.
 tinyauth_environment: {}
 
 # Seconds a login lasts. It slides: every visit pushes it out again, so this is how long you can stay away. Tinyauth's own
@@ -117,7 +117,8 @@ copyparty_config_dir: "{{ fast_appdata_dir }}/copyparty/config"
 # Copyparty's thumbnails, databases and transcode cache; left out of the backup because they are made again.
 copyparty_hist_dir: "{{ fast_appdata_dir }}/copyparty/hist"
 
-# Copyparty's web address behind the Tinyauth login; apps and the published port keep their own passwords (docs/services.md#copyparty-folders-and-logins).
+# Copyparty's web address behind the Tinyauth login; apps and the published port keep their own passwords
+# (ansible/stacks/copyparty/README.md#folders-and-logins).
 copyparty_sso_enabled: false
 
 # The port Copyparty answers on directly, with its own passwords.
@@ -196,7 +197,7 @@ gitea_ssh_domain: "{{ gitea_domain }}"
 # SSH port for git clones, published on the host.
 gitea_ssh_port: "2222"
 
-# Gitea's login also accepts a Tinyauth login (docs/auth-reference.md#sign-in-with-tinyauth-oidc).
+# Gitea's login also accepts a Tinyauth login (docs/web-and-login.md#sign-in-with-tinyauth-oidc).
 gitea_sso_enabled: false
 
 # --- homebridge ---
@@ -223,20 +224,20 @@ immich_postgres_dir: "{{ fast_appdata_dir }}/immich/postgres"
 # is used: the deploy calls the API on it.
 immich_port: 2283
 
-# Immich's name under each caddy_private_domains entry (docs/caddy-reference.md#names-for-apps-caddy_private_domains). "" gives it none.
+# Immich's name under each caddy_private_domains entry (docs/web-and-login.md#names-for-apps). "" gives it none.
 immich_subdomain: immich
 
 # Addresses besides the Caddy names that Immich is opened at, scheme included, e.g. a Cloudflare Tunnel hostname:
 # ["https://photos.example.com"], without a trailing slash. Immich sends the address it was opened on to Tinyauth, which must trust it.
 immich_extra_origins: []
 
-# Immich's login also accepts a Tinyauth login (docs/auth-reference.md#sign-in-with-tinyauth-oidc).
+# Immich's login also accepts a Tinyauth login (docs/web-and-login.md#sign-in-with-tinyauth-oidc).
 immich_sso_enabled: false
 
 # Job concurrency to set in Immich on every deploy: queue name (as in Immich's settings: thumbnailGeneration, metadataExtraction,
 # smartSearch, faceDetection, videoConversion, ...) to the number of jobs that run at once. Only the queues named here are
 # set; every other queue stays as saved in Immich. Empty leaves job settings alone. Needs vault_immich_api_key
-# (docs/memory.md#immich). Example: {thumbnailGeneration: 1, smartSearch: 1}
+# (ansible/stacks/immich/README.md#memory). Example: {thumbnailGeneration: 1, smartSearch: 1}
 immich_job_concurrency: {}
 
 # Immich's transcode policy, set on every deploy (Immich's own default is required). Empty leaves it as saved.
@@ -246,18 +247,18 @@ immich_job_concurrency: {}
 #   bitrate   required, plus a copy of anything above the max bitrate
 #   all       a copy of every video
 # The next Transcode Videos job (Administration → Jobs) deletes the copies the new policy no longer needs.
-# Needs vault_immich_api_key (docs/memory.md#immich).
+# Needs vault_immich_api_key (ansible/stacks/immich/README.md#memory).
 immich_transcode_policy: ""
 
 # Video codecs Immich plays as they are, without making a transcoded copy (the "required" policy transcodes the rest;
 # "disabled" ignores this list).
 # Any codec the browsers and phones you use can play: h264 plays everywhere; hevc (iPhone and many Android videos) and av1
 # are smaller but need a recent browser or phone; vp9 plays in every current browser. Allowed: h264, hevc, vp9, av1.
-# Empty leaves the list as saved in Immich. Needs vault_immich_api_key (docs/memory.md#immich).
+# Empty leaves the list as saved in Immich. Needs vault_immich_api_key (ansible/stacks/immich/README.md#memory).
 immich_accepted_video_codecs: []
 
 # Memory limit for Immich's machine-learning container (smart search, face detection), such as 1g. Empty sets no limit.
-# On a Raspberry Pi it is enforced once the memory cgroup is on (docs/memory.md#memory-limits). Too low a limit kills the
+# On a Raspberry Pi it is enforced once the memory cgroup is on (docs/setup.md#memory-limits). Too low a limit kills the
 # container during a job, which Docker then restarts.
 immich_machine_learning_memory_limit: ""
 

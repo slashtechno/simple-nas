@@ -11,5 +11,5 @@ connectivity_cooldown_minutes: 30
 connectivity_max_reconnects: 6
 
 # Check every 2 minutes that the host can open TCP connections to the internet, and reconnect its network connection
-# when it cannot (docs/networking.md#connectivity-watchdog). Needs NetworkManager to reconnect.
+# when it cannot (docs/setup.md#connectivity-watchdog). Needs NetworkManager to reconnect.
 connectivity_watchdog_enabled: false

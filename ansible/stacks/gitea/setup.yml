@@ -1,6 +1,6 @@
 ---
 # Gitea keeps its authentication sources in its database, so the Tinyauth login source cannot come from app.ini: the
-# admin CLI in the running container adds it (docs/auth-reference.md#sign-in-with-tinyauth-oidc).
+# admin CLI in the running container adds it (docs/web-and-login.md#sign-in-with-tinyauth-oidc).
 - name: Add the Tinyauth login source
   when: gitea_sso_enabled | bool
   block:

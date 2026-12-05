@@ -12,8 +12,8 @@ cloudflare_zones:
   example.com: your_zone_id
 # Gitea (the gitea stack): leave this out to use https://git.<first caddy_private_domains entry>/. Set it for any other
 # address, for example a public name through a tunnel. The host name and the SSH clone name come from it;
-# set gitea_domain or gitea_ssh_domain only to use a different name (docs/services.md).
+# set gitea_domain or gitea_ssh_domain only to use a different name (ansible/stacks/README.md).
 # gitea_root_url: "https://gitea.example.com/"
-# ntfy alerts: ntfy_destinations and one <sender>_alert_to name each, all off by default (docs/services.md#ntfy-failure-alerts).
-# Who may use a service (docs/auth-reference.md#who-may-use-what), e.g. {dozzle: [you]}.
-service_users: {dozzle: [you]}
+# ntfy alerts: ntfy_destinations and one <sender>_alert_to name each, all off by default (docs/operate.md#alerts).
+# Who may use a stack that reads service_users.<stack> in its .env.j2, e.g. {myapp: [you]} (docs/web-and-login.md#who-may-use-what).
+# service_users: {}

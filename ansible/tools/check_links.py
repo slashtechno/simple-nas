@@ -50,7 +50,9 @@ def main():
         for match in re.finditer(r"([\w./-]*?(\w[\w-]*\.md))#([\w-]+)", text):
             name, anchor = match.group(2), match.group(3)
             targets = [h for p, h in headings.items() if p.name == name]
-            if not targets and name != "file.md":   # file.md: the example in this docstring
+            if name == "file.md":   # the example in this docstring
+                continue
+            if not targets:
                 problems.append(f"{path.relative_to(REPO)}: {name} (in {name}#{anchor}) does not exist")
             elif not any(anchor in h for h in targets):
                 problems.append(f"{path.relative_to(REPO)}: {name}#{anchor} is not a heading")

@@ -1,5 +1,5 @@
 # Garage: S3 object storage, with a web UI and a CORS proxy in front of its S3 API. The cluster layout is set once on a
-# new host (docs/services.md#garage-s3). Garage and its config (garage.toml, the CORS Caddyfile) are rendered by
+# new host (ansible/stacks/garage/README.md). Garage and its config (garage.toml, the CORS Caddyfile) are rendered by
 # before.yml. Garage itself is only on this stack's own network; the CORS proxy is also on the shared one, where the
 # tunnel reaches it, and the web UI, which holds the admin token and has no login, only on the network Caddy shares.
 services:

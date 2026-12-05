@@ -15,7 +15,7 @@ fast_appdata_dir: "{{ fast_drive }}/appdata"
 primary_appdata_dir: "{{ primary_drive }}/appdata"
 
 # Mount USB drives and card readers when they are plugged in (not drives listed in `drives`).
-# Mounted at /run/media/system/<label>; Copyparty shows them under /drives (docs/storage.md).
+# Mounted at /run/media/system/<label>; Copyparty shows them under /drives (docs/drives.md).
 usb_automount_enabled: false
 
 # false: plugged-in drives are read-only. true: Copyparty can change and delete files on them.

@@ -4,7 +4,7 @@
 
 Waiting on the owner's steps. The drives are bought; pinas's `drives` lists the T7 (`fast, primary`) and the IronWolf (`backup`); the P10 is not in it yet. The steps run on pinas.
 
-Target, in the host's `drives` list (`ansible/host_vars/<host>/vars.yml`; roles are explained in [storage.md](../docs/storage.md)):
+Target, in the host's `drives` list (`ansible/host_vars/<host>/vars.yml`; roles are explained in [drives.md](../docs/drives.md)):
 
 | Role | Drive | Mount | Holds |
 |---|---|---|---|
@@ -22,7 +22,7 @@ Vet each new drive yourself, not on the seller's word: `sudo smartctl -d sat -a 
 - [ ] IronWolf (3.5") needs a powered USB-SATA dock (12V).
 - [ ] Power and ports: the T7 and the P10 share the Pi's USB current budget (1.6 A on a Pi 5 with a 5 A supply or `usb_max_current_enable=1`; 1.2 A on a Pi 4), and the IronWolf has its own 12 V supply. Put the T7 and the P10 on the two USB 3 ports and the IronWolf on USB 2. With all three plugged in, check `lsusb -t` (separate buses, the driver and speed of each), `dmesg | grep -iE 'usb|uas|reset|over-current|voltage'`, and `vcgencmd get_throttled` (`0x0`, also while the P10 spins up and during the 02:00 backup). If the P10 resets, try `usb-storage.quirks=<vid>:<pid>:u` in `cmdline.txt`; if the budget is exceeded, put it in a self-powered dock.
 - [ ] P10 (WD_BLACK P10, 2.5", bus-powered, USB 3.2 Gen 1): vet it before it holds photos. WD publishes no failure rate, and it may be SMR. It must not hold the only copy or the restic repository.
-  - Done: SMART and `smartctl -t long` work through its bridge; a full read-only `badblocks -b 4096` scan found 8 bad blocks in 4 small spots (13 pending sectors, 0 reallocated), which were overwritten ([storage.md](../docs/storage.md#drive-damage-and-wear)); a full-surface long test then passed.
+  - Done: SMART and `smartctl -t long` work through its bridge; a full read-only `badblocks -b 4096` scan found 8 bad blocks in 4 small spots (13 pending sectors, 0 reallocated), which were overwritten ([drives.md](../docs/drives.md#drive-damage-and-wear)); a full-surface long test then passed.
   - Open: pending still reads 13 until the drive recounts on its next scan. Run `smartctl -t offline`, then read pending again: a count that stays or rises means the repair failed. Also write 100 GB or more in one run and watch whether the speed collapses (SMR).
   - Until 2026-11-24, watch pending and reallocated in Scrutiny (a rise means new bad blocks), then run `smartctl -t long` again.
   - Keep it for `primary` only if, on that date, pending is 0 or unchanged, reallocated is small and stable, no new bad block has appeared and the second long test passes. Otherwise replace it; plan to buy a replacement either way.
@@ -30,7 +30,7 @@ Vet each new drive yourself, not on the seller's word: `sudo smartctl -d sat -a 
 ## 1. Backup drive swap (low risk, first)
 
 - [ ] Format the IronWolf as ext4 on the host and note its UUID.
-- [ ] Stop whatever holds the old backup drive open: `docker compose down` in `/opt/services/backup-status` (it mounts the repository and logs), then `sudo systemctl stop mnt-backup.automount mnt-backup.mount` (docs/storage.md "Detach a drive"), and plug in the new one. The drive's UUID changes, so a container that kept the old mount shows nothing until it is recreated; the deploy below recreates it.
+- [ ] Stop whatever holds the old backup drive open: `docker compose down` in `/opt/services/backup-status` (it mounts the repository and logs), then `sudo systemctl stop mnt-backup.automount mnt-backup.mount` (docs/drives.md "Detach a drive"), and plug in the new one. The drive's UUID changes, so a container that kept the old mount shows nothing until it is recreated; the deploy below recreates it.
 - [ ] Set the `uuid:` of the `backup` entry in `drives` to the new drive (mount stays `/mnt/backup`).
 - [ ] `just deploy storage,backup --limit <host>`. The storage role updates the fstab line for `/mnt/backup` and mounts the new drive; the backup role runs `restic init` on it.
 - [ ] After the 02:00 `backup-local` cron job (or `/opt/services/scripts/backup-restic-local.sh` by hand), check `restic snapshots` and `restic check` on the new repo.
@@ -46,7 +46,7 @@ Vet each new drive yourself, not on the seller's word: `sudo smartctl -d sat -a 
 - [ ] Run no full `just deploy` between changing `drives` and finishing the copy: the service roles would recreate Immich and Copyparty on the empty `/mnt/main`. Deploy `storage` only until the copy is done.
 - [ ] `just deploy`, then check Immich. Copyparty re-scans its index on the first start; that is expected.
 - [ ] After a good backup and a check that the copies match (`diff -rq` or file counts and sizes), delete the old folders from the T7 (the bulk parts, `files`, `shared`): left behind they are backed up twice and fill the SSD.
-- [ ] Docker's images and layers stay on the root drive unless `docker_data_root` is set ([storage.md](../docs/storage.md#dockers-own-storage)); the table above does not assume it. Setting it means Docker does not start when the T7 is missing.
+- [ ] Docker's images and layers stay on the root drive unless `docker_data_root` is set ([drives.md](../docs/drives.md#dockers-own-storage)); the table above does not assume it. Setting it means Docker does not start when the T7 is missing.
 
 ## 3. Backup follow-up after the split
 

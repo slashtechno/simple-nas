@@ -21,7 +21,7 @@
       - item.fstype | default('ext4') in ['ext2', 'ext3', 'ext4']
       - item.reserved_percent | float >= 0
       - item.reserved_percent | float <= 50
-    fail_msg: "reserved_percent on {{ item.mount }} needs a uuid, an ext2/3/4 fstype and a value from 0 to 50 (docs/storage.md#reserved-space)."
+    fail_msg: "reserved_percent on {{ item.mount }} needs a uuid, an ext2/3/4 fstype and a value from 0 to 50 (docs/drives.md#reserved-space)."
     quiet: true
   loop: "{{ drives | selectattr('reserved_percent', 'defined') | list }}"
   loop_control:
@@ -41,7 +41,7 @@
 # Each drive is mounted lazily by systemd (x-systemd.automount): a tripwire filesystem sits on the mount point
 # from boot and mounts the drive on first access. With the drive missing, an access fails with "No such device"
 # after 30 seconds instead of writing to a plain folder on the root drive, and the next access after the drive
-# returns mounts it again. See docs/storage.md.
+# returns mounts it again. See docs/drives.md.
 # `nofail` makes the drive's mount wanted, not required, by local-fs.target, so a drive that fails to mount cannot
 # drop a headless host into emergency mode, unreachable over SSH. It is added unless the drive's options have it.
 # systemd reads fstab at boot and on daemon-reload; the tripwire is armed at the next boot.

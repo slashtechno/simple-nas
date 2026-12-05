@@ -73,7 +73,7 @@ backup_cloud_enabled: false
 # Local repository; used only when a backup drive is claimed.
 restic_repo_path: "{{ backup_drive }}/restic-repo"
 
-# Cloud repository, set per host (docs/backups.md#cloud-repository-restic_cloud_repository). The URL scheme picks the backend:
+# Cloud repository, set per host (docs/backups.md#cloud-repository-restic). The URL scheme picks the backend:
 # "rclone:gdrive:/path" for Google Drive, "sftp:user@host:/path" for SFTP.
 restic_cloud_repository: ""
 
