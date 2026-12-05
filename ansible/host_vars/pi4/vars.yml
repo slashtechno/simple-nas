@@ -17,6 +17,9 @@ backup_local_enabled: true   # daily backup to the `backup` drive
 backup_status_enabled: true
 # The homelab's one ntfy server: every host's failure alerts go here (docs/services.md#ntfy-failure-alerts).
 ntfy_enabled: true
+# The address phones subscribe at. ntfy.sh relays iPhone push by this address plus the topic, so a phone subscribed at the
+# Caddy name gets no push while the server announces its tailnet address (roles/ntfy/defaults/main.yml).
+ntfy_base_url: "https://ntfy.pi4.example.com"
 # A login in front of the web services (Dockge, the backup dashboard); https://auth.pi4.example.com (docs/services.md#tinyauth-login).
 tinyauth_enabled: true
 # Container logs in the browser, behind the same login: https://dozzle.pi4.example.com.
