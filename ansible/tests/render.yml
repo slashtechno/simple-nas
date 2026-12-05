@@ -252,11 +252,12 @@
       vars:
         defined: "{{ stack_data_dirs.keys() | list }}"
         # The names in the stack files; the backup's own folders are in roles/backup, and the unlock page's socket
-        # folder and the stacks' own folders (Tinyauth reads each stack's OIDC client there) are not data.
+        # folder, the stacks' own folders (Tinyauth reads each stack's OIDC client there) and the scripts folder (the backup
+        # viewer shows the restore command run from it) are not data.
         named: >-
           {{ (stack_texts | default('') | regex_replace('(?m)^\s*#.*$', ''))
              | regex_findall('[a-z0-9_]+_(?:dir|location)\b') | unique
-             | reject('match', '^(backup|stacks)_') | reject('eq', 'unlock_page_socket_dir') | list }}
+             | reject('match', '^(backup|stacks)_') | reject('in', ['unlock_page_socket_dir', 'scripts_dir']) | list }}
       ansible.builtin.assert:
         that:
           # roles/stacks/vars may read a default too (copyparty_shared_dir, through copyparty_volumes).

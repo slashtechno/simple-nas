@@ -277,7 +277,7 @@ rp cloud-1.check --read-data-subset=5%    # the structure, plus a 5% sample of t
 
 ## Backup viewer
 
-Add `backups` to the host's `stacks` for a read-only page at `https://backups.<first caddy_private_domains entry>`: job results, local snapshots, diffs, file search, browsing and downloads.
+Add `backups` to the host's `stacks` for a read-only page at `https://backups.<first caddy_private_domains entry>`: job results, the backup drive's free space, local snapshots, diffs, file search, browsing and downloads. Each file and folder shows the command that restores it on the host, to copy and run over SSH; the page itself changes nothing.
 
 - It needs `backup_local_enabled`, and the `caddy` and `tinyauth` stacks: it has no login of its own.
 - Only the users in `backup_viewer_users` get in (default: the first user in `vault_tinyauth_users`). They can download any backed-up file.

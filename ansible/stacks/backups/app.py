@@ -1,5 +1,5 @@
 """A read-only view of the local restic repository: each job's last run, the snapshots, what changed between two,
-a file search, browsing and downloading. It runs only `restic snapshots|ls|diff|find|dump --no-lock`, and the
+a file search, browsing and downloading, the backup drive's free space, and the command that restores a file. It runs only `restic snapshots|ls|diff|find|dump --no-lock`, and the
 repository is mounted read-only, so it can neither change nor lock a backup. Tinyauth in front of it is the login.
 """
 
@@ -7,11 +7,15 @@ import html
 import json
 import os
 import re
+import shlex
+import shutil
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
 STATUS_FILE = "/logs/status.json"
+# The command that restores from this repository on the host, shown beside each file and folder (.env).
+RESTORE_COMMAND = os.environ.get("RESTORE_COMMAND", "")
 # The Tinyauth users who may use the page; Caddy's Tinyauth forwarder names the signed-in user in Remote-User.
 ALLOWED_USERS = {name.strip() for name in os.environ.get("ALLOWED_USERS", "").split(",") if name.strip()}
 SNAPSHOT_ID = re.compile(r"^[0-9a-f]{8,64}$")
@@ -62,7 +66,11 @@ def status_page(_):
             added = size(run["bytes_added"]) if "bytes_added" in run else ""
             rows.append(f"<tr><td>{esc(name)}</td><td>{esc(job)}</td><td>{esc(run.get('time', '')[:16].replace('T', ' '))}</td>"
                         f"<td>{state}</td><td>{esc(run['duration']) + ' s' if 'duration' in run else ''}</td><td>{added}</td></tr>")
-    body = ["<h2>Last run of each job</h2><p>Times are UTC. A job missing here has never run.</p>",
+    disk = shutil.disk_usage("/repo")
+    used = round(disk.used / disk.total * 100)
+    body = [f"<p>Backup drive: {size(disk.free)} free of {size(disk.total)} ({used}% used)"
+            f"{'. <mark>The daily backup stops at 95%.</mark>' if used >= 90 else ''}</p>",
+            "<h2>Last run of each job</h2><p>Times are UTC. A job missing here has never run.</p>",
             "<table><tr><th>Profile</th><th>Job</th><th>Last run</th><th>Result</th><th>Took</th><th>Added</th></tr>",
             *rows, "</table><h2>Snapshots in the local repository</h2><table>",
             "<tr><th>Taken</th><th>Paths</th><th>Files</th><th></th></tr>"]
@@ -87,10 +95,16 @@ def ls_page(query):
         link = (f'/ls?snap={snap}&path={quote(entry["path"])}' if entry["type"] == "dir"
                 else f'/dump?snap={snap}&path={quote(entry["path"])}')
         name = os.path.basename(entry["path"]) + ("/" if entry["type"] == "dir" else "")
+        restore = f"<details><summary>restore</summary><code>{esc(restore_command(snap, entry['path']))}</code></details>"
         rows.append(f"<tr><td><a href=\"{link}\">{esc(name)}</a></td><td>{size(entry.get('size', 0)) if entry['type'] == 'file' else ''}</td>"
-                    f"<td>{esc(entry.get('mtime', '')[:16].replace('T', ' '))}</td></tr>")
+                    f"<td>{esc(entry.get('mtime', '')[:16].replace('T', ' '))}</td><td>{restore}</td></tr>")
     up = f'<a href="/ls?snap={snap}&path={quote(os.path.dirname(path.rstrip("/")) or "/")}">up</a> · ' if path != "/" else ""
-    return f"<h2>{esc(path)}</h2><p>{up}snapshot {esc(snap)}. A file name downloads the file.</p><table>{''.join(rows)}</table>"
+    return (f"<h2>{esc(path)}</h2><p>{up}snapshot {esc(snap)}. A file name downloads the file. To put a file or folder back"
+            f" in its place, run its restore command on the host (it replaces what is there).</p><table>{''.join(rows)}</table>")
+
+
+def restore_command(snap, path):
+    return f"{RESTORE_COMMAND} {snap} --include {shlex.quote(path)} --target /"
 
 
 def diff_page(query):
