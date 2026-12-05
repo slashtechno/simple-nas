@@ -4,6 +4,9 @@
 networks:
   {{ docker_network }}:
     external: true
+  # Shared only with the apps whose login is Tinyauth (login_network).
+  {{ login_network }}:
+    external: true
 
 services:
   caddy:
@@ -20,7 +23,7 @@ services:
       - "443:443/tcp"
       - "443:443/udp"
     environment:
-      CADDY_INGRESS_NETWORKS: {{ docker_network }}
+      CADDY_INGRESS_NETWORKS: {{ docker_network }},{{ login_network }}
 {% if caddy_private_domains | length > 0 %}
       CLOUDFLARE_API_TOKEN: "{{ caddy_dns_api_token }}"
 {% endif %}
@@ -91,3 +94,4 @@ services:
           - "{{ tinyauth_subdomain }}.{{ domain }}"
 {% endfor %}
 {% endif %}
+      {{ login_network }}:

@@ -31,5 +31,5 @@ volumes:
 
 networks:
   default:
-    name: ${DOCKER_NETWORK:-services}
+    name: ${LOGIN_NETWORK:?}
     external: true

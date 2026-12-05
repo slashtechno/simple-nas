@@ -34,6 +34,10 @@ usb_automount_writable: false
 # Name of the shared Docker network the services join.
 docker_network: services
 
+# Name of the network that only Caddy shares with the apps whose login is Tinyauth (Dozzle, Scrutiny, the backup viewer).
+# Such an app trusts the signed-in user Caddy names, or has no login at all, so no other container may reach it.
+login_network: tinyauth-apps
+
 # Docker image pull policy. Allowed: missing, always. Default: missing.
 # "always" pulls newer images on every run, see ansible/README.md#update-service-images.
 docker_pull_policy: missing
