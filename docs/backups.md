@@ -277,7 +277,7 @@ Add `--read-data-subset=5%` to also read a sample of the stored data. For an SFT
 
 ## Cloud repository (`restic_cloud_repository`)
 
-The URL scheme picks the backend. The deploy runs `restic init` on it and fails if that fails (no rclone remote, bad credentials, unreachable server). It leaves an existing repository alone.
+The URL scheme picks the backend. The deploy runs `restic init` on it and warns if that fails (no rclone remote, bad credentials, unreachable server); the weekly job alerts if it stays broken. It leaves an existing repository alone.
 
 **Google Drive** goes through rclone, which the deploy installs for `rclone:` repositories. Its login needs a browser, so the token comes from the vault:
 

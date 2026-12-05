@@ -37,8 +37,10 @@
   loop_control:
     label: "{{ item.dest }}"
 
-# A repository that cannot be initialised (no rclone remote, wrong credentials, unreachable server) fails the deploy, so a
-# backup that would never run is caught here. `init` on an existing repository fails with "already exists", which is fine.
+# A local repository that cannot be initialised fails the deploy, so a backup that would never run is caught here. The
+# offsite one only warns: Google Drive refuses requests for a while after a busy run, which must not stop a deploy, and
+# the weekly job and the stale-backup check alert if it stays broken. `init` on an existing repository fails with
+# "already exists", which is fine.
 - name: Create each repository if it is new
   ansible.builtin.command:
     cmd: resticprofile --no-ansi -c {{ (scripts_dir ~ '/profiles.yaml') | quote }} {{ item }}.init
@@ -48,10 +50,21 @@
   failed_when:
     - backup_repo_init.rc != 0
     - "'already exists' not in backup_repo_init.stderr ~ backup_repo_init.stdout"
+    - item == 'local'
   become: true
   become_user: "{{ ansible_user }}"
   # A preview has not installed resticprofile or written the profiles yet.
   when: not ansible_check_mode
+
+- name: Warn when the offsite repository did not answer
+  ansible.builtin.debug:
+    msg: >-
+      The offsite repository did not answer ({{ (item.stderr | default('')).splitlines() | select('search', 'Fatal') | first | default('no message') }}).
+      The deploy goes on; if this repeats, check the rclone login (docs/backups.md#cloud-repository-restic_cloud_repository).
+  loop: "{{ backup_repo_init.results | default([]) | selectattr('item', 'equalto', 'cloud-1') | selectattr('rc', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.rc != 0 and 'already exists' not in item.stderr ~ item.stdout
 
 - name: Install the alert a failed job sends
   ansible.builtin.template:
