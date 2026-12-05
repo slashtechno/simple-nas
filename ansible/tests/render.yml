@@ -160,7 +160,7 @@
           services/myapp/photos: {dir: /mnt/primary/appdata/myapp/photos, access: {myapp: rwm}}
           services/myapp/trash: {dir: /mnt/primary/appdata/myapp/trash, access: {myapp: rwmd}}
         copyparty_extra_conf: "[global]\n  sftp: 3922"
-        stacks: [copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude lists; the page needs its socket
+        stacks: [tinyauth, copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude lists; the page needs its socket
         usb_automount_enabled: true
 
     - name: Turn on the optional settings that change a template
@@ -211,10 +211,13 @@
       register: site_yml
 
     # An undeclared flag would make the role silently skip (or fail) instead of being off by default.
-    - name: Every flag site.yml tests is declared in group_vars/all/defaults-flags.yml
+    # A flag worked out from `stacks` (tinyauth_enabled) is in derived.yml instead.
+    - name: Every flag site.yml tests is declared in group_vars/all/defaults-flags.yml or derived.yml
       ansible.builtin.assert:
-        that: "(item ~ '_enabled') in lookup('ansible.builtin.file', repo + '/group_vars/all/defaults-flags.yml') | from_yaml"
-        fail_msg: "site.yml tests {{ item }}_enabled, which group_vars/all/defaults-flags.yml does not declare."
+        that: >-
+          (item ~ '_enabled') in lookup('ansible.builtin.file', repo + '/group_vars/all/defaults-flags.yml') | from_yaml
+          or (item ~ '_enabled') in lookup('ansible.builtin.file', repo + '/group_vars/all/derived.yml') | from_yaml
+        fail_msg: "site.yml tests {{ item }}_enabled, which neither group_vars/all/defaults-flags.yml nor derived.yml declares."
       loop: "{{ site_yml.content | b64decode | regex_findall('(\\w+)_enabled') | unique }}"
 
     # After include_vars, which would reset drives to the example's empty list and the stacks folder to tests/stacks.
@@ -522,7 +525,7 @@
       loop_control:
         label: "{{ item.key }}"
 
-    # Tinyauth's client id is the service key (roles/tinyauth/templates/docker-compose.yml.j2); each app is told the same
+    # Tinyauth's client id is the service key (stacks/tinyauth/.env.j2); each app is told the same
     # id in its own role, and a changed id orphans the accounts linked to it.
     - name: Each app uses its service key as its Tinyauth client id
       vars:
@@ -674,9 +677,15 @@
         mode: "0644"
       loop: [copyparty.conf, compose.yml, .env]
 
+    - name: Render the Tinyauth stack's settings
+      ansible.builtin.template:
+        src: "{{ repo }}/stacks/tinyauth/.env.j2"
+        dest: "{{ out_dir }}/tinyauth.env"
+        mode: "0644"
+
     - name: The optional template branches rendered
       vars:
-        tinyauth_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml') }}"
+        tinyauth_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/tinyauth.env') }}"
         setup_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/setup-encrypted-folder.sh') }}"
         unlock_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock.sh') }}"
         hook_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/00-containers.sh') }}"
@@ -788,32 +797,33 @@
           - "'unlock.second.example.com' not in (caddy_site.keys() | join(' '))"
           - "(caddy_site['immich.pi4.example.com immich.second.example.com'] ~ '.import') not in caddy_labels"
           - "caddy_labels[caddy_site['(tinyauth_forwarder)'] ~ '.forward_auth.uri'] == '/api/auth/caddy'"
-          - "'TINYAUTH_AUTH_USERS: ' ~ \"'owner:$$2b$$\" in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
-          - "'TINYAUTH_AUTH_USERATTRIBUTES_OWNER_EMAIL: \"owner@real.example\"' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
-          - "'USERATTRIBUTES_SECOND' not in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
+          # Single-quoted .env values, which Compose reads as written: a $ stays one $.
+          - "\"TINYAUTH_AUTH_USERS='owner:$2b$\" in tinyauth_compose"
+          - "\"TINYAUTH_AUTH_USERATTRIBUTES_OWNER_EMAIL='owner@real.example'\" in tinyauth_compose"
+          - "'USERATTRIBUTES_SECOND' not in tinyauth_compose"
           # A GitHub login is limited by the emails of the listed users.
-          - "'TINYAUTH_OAUTH_WHITELIST: \"owner@real.example\"' in tinyauth_compose"
-          - "':JBSWY3DPEHPK3PXP\\'' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
-          - "'pass$word' not in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
-          - "'TINYAUTH_APPURL: \"https://auth.pi4.example.com\"' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
-          - "'TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET: \"s$$ecret\"' in lookup('ansible.builtin.file', out_dir ~ '/tinyauth/docker-compose.yml')"
-          # A client per app that signs in through Tinyauth, with the app's own redirect URIs and the secret escaped.
-          - "'TINYAUTH_OIDC_CLIENTS_GITEA_CLIENTID: \"gitea\"' in tinyauth_compose"
-          - "\"TINYAUTH_OIDC_CLIENTS_GITEA_CLIENTSECRET: 'gitea$$secret'\" in tinyauth_compose"
-          - "'TINYAUTH_OIDC_CLIENTS_GITEA_TRUSTEDREDIRECTURIS: \"https://git.pi4.example.com/user/oauth2/tinyauth/callback\"' in tinyauth_compose"
-          - "'TINYAUTH_OIDC_CLIENTS_IMMICH_CLIENTID: \"immich\"' in tinyauth_compose"
-          - "\"TINYAUTH_OIDC_CLIENTS_IMMICH_CLIENTSECRET: 'immich$$secret'\" in tinyauth_compose"
+          - "\"TINYAUTH_OAUTH_WHITELIST='owner@real.example'\" in tinyauth_compose"
+          - "\":JBSWY3DPEHPK3PXP'\" in tinyauth_compose"
+          - "'pass$word' not in tinyauth_compose"
+          - "\"TINYAUTH_APPURL='https://auth.pi4.example.com'\" in tinyauth_compose"
+          - "\"TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET='s$ecret'\" in tinyauth_compose"
+          # A client per app that signs in through Tinyauth, with the app's own redirect URIs.
+          - "\"TINYAUTH_OIDC_CLIENTS_GITEA_CLIENTID='gitea'\" in tinyauth_compose"
+          - "\"TINYAUTH_OIDC_CLIENTS_GITEA_CLIENTSECRET='gitea$secret'\" in tinyauth_compose"
+          - "\"TINYAUTH_OIDC_CLIENTS_GITEA_TRUSTEDREDIRECTURIS='https://git.pi4.example.com/user/oauth2/tinyauth/callback'\" in tinyauth_compose"
+          - "\"TINYAUTH_OIDC_CLIENTS_IMMICH_CLIENTID='immich'\" in tinyauth_compose"
+          - "\"TINYAUTH_OIDC_CLIENTS_IMMICH_CLIENTSECRET='immich$secret'\" in tinyauth_compose"
           - >-
-            ('TINYAUTH_OIDC_CLIENTS_IMMICH_TRUSTEDREDIRECTURIS: "https://immich.pi4.example.com/auth/login,'
+            ("TINYAUTH_OIDC_CLIENTS_IMMICH_TRUSTEDREDIRECTURIS='https://immich.pi4.example.com/auth/login,"
             ~ 'https://immich.pi4.example.com/user-settings,https://immich.second.example.com/auth/login,'
             ~ 'https://immich.second.example.com/user-settings,https://photos.example.org/auth/login,'
-            ~ 'https://photos.example.org/user-settings,app.immich:///oauth-callback"')
+            ~ "https://photos.example.org/user-settings,app.immich:///oauth-callback'")
             in tinyauth_compose
-          - "'TINYAUTH_OIDC_CLIENTS_FIXTURE_CLIENTID: \"fixture\"' in tinyauth_compose"
-          - "\"TINYAUTH_OIDC_CLIENTS_FIXTURE_CLIENTSECRET: 'fixture$$secret'\" in tinyauth_compose"
+          - "\"TINYAUTH_OIDC_CLIENTS_FIXTURE_CLIENTID='fixture'\" in tinyauth_compose"
+          - "\"TINYAUTH_OIDC_CLIENTS_FIXTURE_CLIENTSECRET='fixture$secret'\" in tinyauth_compose"
           - >-
-            ('TINYAUTH_OIDC_CLIENTS_FIXTURE_TRUSTEDREDIRECTURIS: "https://fixture.pi4.example.com/callback,'
-            ~ 'https://fixture.second.example.com/callback,http://nas:8100/callback"') in tinyauth_compose
+            ("TINYAUTH_OIDC_CLIENTS_FIXTURE_TRUSTEDREDIRECTURIS='https://fixture.pi4.example.com/callback,"
+            ~ "https://fixture.second.example.com/callback,http://nas:8100/callback'") in tinyauth_compose
           # An unlisted service has no per-app rule.
           - "'TINYAUTH_APPS_CRAFTY' not in tinyauth_compose"
           # Caddy answers the login page's name inside the Docker network, so the app containers can read its settings.
@@ -1141,7 +1151,7 @@
         path: "{{ out_dir }}/oidc-off/{{ item }}"
         state: directory
         mode: "0755"
-      loop: [tinyauth, caddy, gitea, immich]
+      loop: [caddy, gitea, immich]
 
     - name: Turn the two OIDC logins off
       ansible.builtin.set_fact:
@@ -1149,16 +1159,22 @@
         immich_sso_enabled: false
         fixture_sso_enabled: false
 
-    - name: Render the four templates that carry them
+    - name: Render the three role templates that carry them
       ansible.builtin.template:
         src: "{{ repo }}/roles/{{ item }}/templates/docker-compose.yml.j2"
         dest: "{{ out_dir }}/oidc-off/{{ item }}/docker-compose.yml"
         mode: "0644"
-      loop: [tinyauth, caddy, gitea, immich]
+      loop: [caddy, gitea, immich]
+
+    - name: Render the Tinyauth stack's settings without them
+      ansible.builtin.template:
+        src: "{{ repo }}/stacks/tinyauth/.env.j2"
+        dest: "{{ out_dir }}/oidc-off/tinyauth.env"
+        mode: "0644"
 
     - name: Without them, nothing asks Tinyauth for a login or Immich for its config file
       vars:
-        tinyauth_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/tinyauth/docker-compose.yml') }}"
+        tinyauth_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/tinyauth.env') }}"
         caddy_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/caddy/docker-compose.yml') }}"
         gitea_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/gitea/docker-compose.yml') }}"
       ansible.builtin.assert:

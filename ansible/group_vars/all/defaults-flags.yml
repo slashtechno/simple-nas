@@ -21,7 +21,6 @@ immich_enabled: false
 # Immich's login also accepts a Tinyauth login (docs/auth-reference.md#sign-in-with-tinyauth-oidc).
 immich_sso_enabled: false
 
-
 # Copyparty's web address behind the Tinyauth login; apps and the published port keep their own passwords (docs/services.md#copyparty-folders-and-logins).
 copyparty_sso_enabled: false
 
@@ -31,14 +30,8 @@ gitea_enabled: false
 # Gitea's login also accepts a Tinyauth login (docs/auth-reference.md#sign-in-with-tinyauth-oidc).
 gitea_sso_enabled: false
 
-
 # Cloudflare Tunnel that publishes the hostnames in cloudflared_ingress.
 cloudflared_enabled: false
-
-# Tinyauth, a login page that Caddy puts in front of every service with a Caddy name, except those with a login in
-# services.yml (docs/services.md#tinyauth-login). Here, not in the tinyauth role, because Caddy and Homepage read it.
-tinyauth_enabled: false
-
 
 # Caddy reverse proxy that routes by container label.
 caddy_enabled: false
@@ -48,7 +41,6 @@ backup_local_enabled: false
 
 # Weekly backup to restic_cloud_repository (what it copies: docs/backups.md).
 backup_cloud_enabled: false
-
 
 # Mount drives through fstab (the storage role). Set false on a host whose drives are already mounted.
 storage_enabled: true

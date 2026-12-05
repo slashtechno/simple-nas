@@ -42,7 +42,7 @@ The `common` role runs on every host. It:
 | [Homebridge](#homebridge) | HomeKit bridge | `roles/homebridge` | `fast` drive role |
 | [Garage](#garage-s3) | S3-compatible object storage | `roles/garage` | `fast` and `primary` drive roles, a Caddy name, `tinyauth_enabled`, `vault_garage_rpc_secret`, `vault_garage_admin_token` |
 | [ntfy](#ntfy-failure-alerts) | Push alerts for failed backups | `roles/ntfy` | `fast` drive role, `vault_ntfy_user`, `vault_ntfy_password`, `vault_ntfy_token` |
-| [Tinyauth](#tinyauth-login) | Login page in front of browser-only services | `roles/tinyauth` | `fast` drive role, a Caddy name, `vault_tinyauth_users` |
+| [Tinyauth](#tinyauth-login) | Login page in front of browser-only services | `stacks/tinyauth` | `fast` drive role, a Caddy name, `vault_tinyauth_users` |
 | [Dozzle](#dozzle-container-logs) | Container logs in a browser | `roles/dozzle` | `fast` drive role, a Caddy name, `tinyauth_enabled` |
 | [Scrutiny](#scrutiny-drive-health) | Drive health (SMART) dashboard | `roles/scrutiny` | `fast` drive role, a Caddy name, `tinyauth_enabled`, a drive that answers SMART |
 | [Cloudflare Tunnel](#cloudflare-add-a-public-hostname) | Public hostnames without port forwarding | `roles/cloudflared` | `cloudflare_zones`, `cloudflared_ingress`, `vault_cloudflared_api_token`, `vault_cloudflared_account_id` |
@@ -274,7 +274,7 @@ It cannot report the host being down or a backup that never started (cron not ru
 [Tinyauth](https://tinyauth.app/docs/about/) (`tinyauth_enabled`) is a small login page. Caddy asks it about every request to a protected name ([forward auth](./glossary.md#names-logins-and-the-web)), so a service needs no login of its own. A browser without a session goes to `https://auth.<first private domain>`, and other clients get a 401. It suits a homelab, not setups that need roles and fine-grained permissions. Tinyauth and the protected services must run on the same host.
 
 1. Make a login: add `name` and `password` to the list `vault_tinyauth_users` in `group_vars/all/vault.yml` (shape in `vault.yml.example`). The deploy hashes it, so the vault holds it in plain text. Another user is another list entry. Two-factor codes, GitHub or Google sign-in, Tailscale, sessions: [auth-reference.md](./auth-reference.md).
-2. On the host set `tinyauth_enabled: true`. It needs Caddy with a private domain: the page only has that https name.
+2. Add `tinyauth` to the host's `stacks`, first in the list. It needs Caddy with a private domain: the page only has that https name.
 3. `just deploy tinyauth,caddy,homepage --limit <host>`.
 
 - With `tinyauth_enabled`, every service with a Caddy name is behind the login except those with a `login` in `services.yml` (`own`, `tinyauth` or `tinyauth_users`; the header there says what each means). `login: own` is for apps, git, WebDAV or push clients that cannot log in through a web page, so the service keeps its own login. Tinyauth is its own login. Copyparty's web address joins with `copyparty_sso_enabled`. To exempt another service, give its entry a `login`.
@@ -344,6 +344,6 @@ A start page (`homepage_enabled`, [Homepage](https://gethomepage.dev)) for all y
 
 - **Dockge's login.** With a `dockge_port` set, the host port skips Caddy and Tinyauth, so Dockge keeps its own login. `dockge_port: ""` makes the Tinyauth login its only one. The deploy needs the first account before it can switch Dockge's login off, so create it, then deploy again. Then every name that reaches Dockge must import `tinyauth_forwarder`, including one in `caddy_sites`.
 - **Risk.** With its login off, any container on the `services` network can reach Dockge, and so the Docker socket ([glossary](./glossary.md#drives-and-docker)), without a password. Keep untrusted containers off that network, or leave `dockge_port` set. Anyone who can set a label on a container can also publish a route through Caddy.
-- **If Tinyauth is down or removed**, Dockge has no way in from a browser. Use ssh, or set `tinyauth_enabled: false` (or publish `dockge_port`) and `just deploy dockge --limit <host>` to get its own login back.
+- **If Tinyauth is down or removed**, Dockge has no way in from a browser. Use ssh, or take `tinyauth` out of `stacks` (or publish `dockge_port`) and `just deploy dockge --limit <host>` to get its own login back.
 - **Ansible deploys Dockge only.** The stacks are yours and stay when you delete Dockge. A stack keeps state in bind mounts ([storage.md](./storage.md#dockers-own-storage)), so deleting a stack is deleting its directory. Stacks, Dockge's data and Caddy's data sit on the `fast` drive and the host's backup covers them.
 - **Removal:** `just teardown <host> -e only=dockge,caddy,cloudflared` ([teardown](../ansible/README.md#turn-off-or-remove-a-service)).

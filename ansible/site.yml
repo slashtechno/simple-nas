@@ -185,12 +185,6 @@
       tags: [caddy]
       when: caddy_enabled | bool
 
-    - name: Deploy tinyauth
-      ansible.builtin.import_role:
-        name: tinyauth
-      tags: [tinyauth]
-      when: tinyauth_enabled | bool
-
     - name: Deploy immich
       ansible.builtin.import_role:
         name: immich

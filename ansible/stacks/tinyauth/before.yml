@@ -1,4 +1,5 @@
 ---
+# Tinyauth's settings are checked before its .env is written (stacks/tinyauth/.env.j2).
 - name: Check Tinyauth has a login name and users
   ansible.builtin.assert:
     that:
@@ -69,17 +70,10 @@
          | intersect(service_users | dict2items | selectattr('key', 'in', protected_service_keys) | map(attribute='value') | flatten | list) | list }}
   when: tinyauth_oauth_enabled | bool
 
-- name: Create the Tinyauth data directory
+- name: Create the Tinyauth data folder
   ansible.builtin.file:
     path: "{{ tinyauth_data_dir }}"
     state: directory
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
-
-- name: Deploy Tinyauth
-  ansible.builtin.import_role:
-    name: compose_service
-  vars:
-    compose_service_name: tinyauth
-    compose_service_has_secrets: true

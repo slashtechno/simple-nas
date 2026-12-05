@@ -112,6 +112,14 @@ enabled_service_keys: >-
   {%- endfor -%}
   {{ on }}
 
+# Whether this host runs Tinyauth: the tinyauth stack is in its `stacks`. Caddy writes its login snippet then, and the stacks
+# without a login of their own refuse to start without it.
+tinyauth_enabled: "{{ 'tinyauth' in stacks }}"
+
+# Whether tinyauth_environment sets an OAuth login (GitHub, Google, ...). Then the email whitelists are made from
+# vault_tinyauth_users and service_users (docs/auth-reference.md#sign-in-with-github-google-or-another-openid-connect-provider).
+tinyauth_oauth_enabled: "{{ tinyauth_environment.keys() | select('match', '^TINYAUTH_OAUTH_PROVIDERS_') | list | length > 0 }}"
+
 # The keys of the services Tinyauth sits in front of: those without login or a fixed port (services.yml), plus Copyparty when its
 # single sign-on is on. Tinyauth's cookie covers one parent domain, so these are served under the first private domain only.
 # Example: [dockge, dozzle, scrutiny] on a host with Tinyauth, [] on one without.

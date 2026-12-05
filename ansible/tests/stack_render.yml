@@ -19,9 +19,14 @@
     secrets: >-
       {{ query('ansible.builtin.varnames', '^vault_') | reject('search', '_users?$') | map('extract', vars) | select('string')
          | select('match', '.{6}') | list }}
+    # The users' emails are not secrets but are personal, and a password hash is made here, not stored in the vault.
+    emails: "{{ vault_tinyauth_users | selectattr('email', 'defined') | map(attribute='email') | list }}"
   ansible.builtin.assert:
-    that: secrets | select('in', compose_text) | list | length == 0
-    fail_msg: "{{ stack_dir | basename }}'s compose.yml holds a vault value; pass it through .env.j2 instead."
+    that:
+      - secrets | select('in', compose_text) | list | length == 0
+      - emails | select('in', compose_text) | list | length == 0
+      - "'$2b$' not in compose_text"
+    fail_msg: "{{ stack_dir | basename }}'s compose.yml holds a vault value, an email or a password hash; pass it through .env.j2 instead."
     quiet: true
 
 - name: Render {{ stack_dir | basename }}'s settings
@@ -38,6 +43,14 @@
   register: compose_config
   changed_when: false
   failed_when: compose_config.rc != 0 or 'variable is not set' in compose_config.stderr
+
+# Tinyauth's users reach the container as written: a single-quoted .env value keeps each $ of the bcrypt hash. Compose
+# prints its result as a compose file, where a literal $ is written $$.
+- name: Tinyauth gets its users' hashes whole
+  ansible.builtin.assert:
+    that: (compose_config.stdout | from_json).services.tinyauth.environment.TINYAUTH_AUTH_USERS is match('^owner:[$][$]2b[$][$]')
+    quiet: true
+  when: stack_dir | basename == 'tinyauth'
 
 # The backup's coverage check (backup_stack_dirs in roles/backup/defaults/main.yml) knows a stack's data folders only by
 # their .env names ending in _DIR. So every folder a stack mounts writable must be one or inside one, or a system path,

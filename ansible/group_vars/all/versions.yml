@@ -30,9 +30,6 @@ caddy_version: 2.11.7
 caddy_docker_proxy_version: 2.13.1
 caddy_cloudflare_dns_version: 0.2.4
 
-# Tinyauth (login in front of the web services): https://github.com/tinyauthapp/tinyauth/releases
-tinyauth_image: ghcr.io/tinyauthapp/tinyauth:v5.2.0
-
 # Zellij terminal multiplexer: https://github.com/zellij-org/zellij/releases
 # Static (musl) builds. The sha256 is of the .tar.gz, as GitHub shows it on the release page.
 zellij_version: v0.45.1

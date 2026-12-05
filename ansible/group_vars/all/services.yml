@@ -19,10 +19,6 @@ core_services:
      container: gitea, container_port: 3000, login: tinyauth, icon: gitea, description: Git, tile_url: gitea_root_url,
      oidc_secret: vault_gitea_oidc_secret,
      oidc: ["https://{{ gitea_root_url | default('') | urlsplit('hostname') }}/user/oauth2/tinyauth/callback"]}
-  # Tinyauth's oidc/ holds its OIDC signing keys, root-owned, and Tinyauth makes new keys when the folder is missing, which a non-root restore
-  # could not write back into a root-owned folder.
-  - {name: Tinyauth, key: tinyauth, compose: tinyauth, data: [tinyauth_data_dir], no_backup_in: {tinyauth_data_dir: oidc},
-     container: tinyauth, container_port: 3000, login: own, icon: mdi-shield-account, description: Login}
   - {name: Caddy, key: caddy, compose: caddy, data: [caddy_data_dir], no_backup_in: {caddy_data_dir: caddy}}
   # The tunnel itself lives at Cloudflare and is found by name on the next deploy.
   - {name: Cloudflare Tunnel, key: cloudflared, compose: cloudflared}
