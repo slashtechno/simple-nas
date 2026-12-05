@@ -1,6 +1,6 @@
 # Plan: refactor the whole repo
 
-**Status: active plan, in progress. Done and deployed on both hosts: phase 0, phase 2 (resticprofile, the backups viewer), phase 3 (roles/stacks; Dozzle, ntfy, Homebridge), and in phase 4 Scrutiny, Homepage and Dockge, the two networks only Caddy shares, and backup coverage of every stack's *_DIR folders. Next: phase 4 from Crafty.**
+**Status: active plan, in progress. Done and deployed on both hosts: phase 0, phase 2 (resticprofile, the backups viewer), phase 3 (roles/stacks; Dozzle, ntfy, Homebridge), and in phase 4 Scrutiny, Homepage, Dockge, Crafty and Copyparty, the two networks only Caddy shares, and backup coverage of every stack's *_DIR folders. Next: Garage, the unlock page, then Tinyauth before Gitea and Immich (they are its OIDC clients: a stack declares its client in oidc-client.yml.j2, read by Tinyauth's .env.j2 like backup-exclude.j2), then Caddy, cloudflared.**
 
 **Status details:** Work happens on the branch `refactor`, checked out in the worktree `../simple-nas-refactor`. This file is deleted when the branch merges.**
 
