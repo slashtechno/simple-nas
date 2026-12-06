@@ -3,9 +3,9 @@
 set -euo pipefail
 
 # Runs every dump script in {{ service_dump_scripts_dir }}/ and writes the dumps to
-# {{ service_dumps_dir }}/. Called by the restic backup scripts before they run.
+# {{ service_dumps_dir }}/. Called by backup-before.sh before each backup.
 #
-# Each service with a live database installs its own script there from its role
+# Each stack with a live database ships a dump.sh, which the stacks role installs there as <stack>.sh
 # (docs/backups.md), so a service that is not deployed leaves no script. A script receives the dump directory as $1 and
 # names its output <script name>-*, e.g. immich.sh writes immich-db-*.sql.gz.
 # Stacks whose data is plain files (Copyparty, Homebridge, most of your own)

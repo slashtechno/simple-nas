@@ -3,7 +3,7 @@
 # Code that works without a role asks `'fast' in drive_mounts`; code that needs one reads
 # fast_drive / primary_drive / backup_drive, which fail with a message naming the missing role.
 # Nothing builds a path from an unclaimed role, so no service can write to the root of the filesystem.
-# `subelements` pairs every drive with each of its roles; the dict is role -> mount point of that drive.
+# The loops pair every drive with each of its roles; the dict is role -> mount point of that drive.
 # Example: drives with roles [fast] on /mnt/fast and [primary, backup] on /mnt/big give {fast: /mnt/fast, primary: /mnt/big, backup: /mnt/big}.
 drive_mounts: >-
   {%- set mounts = {} -%}

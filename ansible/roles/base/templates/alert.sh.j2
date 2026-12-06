@@ -1,6 +1,6 @@
 #!/bin/bash
 # Ansible-managed (roles/base). Usage: alert.sh <sender> <log tag> <title> <message>
-# Run by a failed backup cron job and the connectivity watchdog (sender system), and by unlock.sh (sender unlock). Writes the message
+# Run by a failed backup job, the daily disk check and the connectivity watchdog (sender system), and by unlock.sh (sender unlock). Writes the message
 # to the system log under the tag, then sends it to the ntfy destination that sender's *_alert_to setting names, if it names one.
 sender="$1" tag="$2" title="$3" message="$4"
 logger -t "$tag" "$message"

@@ -3,7 +3,7 @@
 storage_enabled: true
 
 # This host's drives. Empty by default; a host that has drives lists them in config/host_vars/<host>/vars.yml
-# (explained in config.example/host_vars/vars.yml).
+# (explained in config.example/host_vars/pi/vars.yml).
 drives: []
 
 # The parent of each service's state on the fast drive. List it in encrypted_folders to encrypt all of it

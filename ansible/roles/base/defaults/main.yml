@@ -64,9 +64,9 @@ docker_data_root: ""
 # Every destination needs a url. A vault name used here must exist on the hosts that send to it (docs/operate.md#alerts).
 ntfy_destinations: {}
 
-# Which destination each alert goes to: a name from ntfy_destinations. "" sends nothing, which is the default for all four. Write "", not
-# an empty value. The system log (`journalctl -t backup`, `-t connectivity`, `-t unlock`) gets the alerts of the scripts in any case.
-# Failed backup jobs and the connectivity watchdog (alert.sh).
+# Which destination each alert goes to: a name from ntfy_destinations. "" sends nothing, which is the default for each. Write "", not
+# an empty value. The system log (`journalctl -t backup`, `-t drives`, `-t connectivity`, `-t unlock`) gets the alerts of the scripts in any case.
+# Failed backup jobs, the daily disk check and the connectivity watchdog (alert.sh).
 system_alert_to: ""
 
 # Folder on the host with one token file per alert that alert.sh sends (named after the sender). The backup
