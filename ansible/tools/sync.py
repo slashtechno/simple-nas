@@ -6,7 +6,7 @@
   just sync pull          download what changed on the hosts since your last push or pull
   just sync diff          list the files that differ between config/ and each host's latest snapshot
   just sync list          list each host's snapshots
-  just sync wipe <host>   delete the copies of config/ kept on one host, when you retire, sell or reuse it
+  just sync wipe <host>   delete the copies of config/ kept on one host
 
 `just deploy` and `just edit vault` pull before and push after. A host keeps its snapshots in ~/.simple-nas/config/, readable
 only by the deploy user. Vault files stay encrypted: the vault password (config/.vault-pass) never leaves your laptops; the

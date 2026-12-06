@@ -74,7 +74,7 @@ just sync push         # upload config/ to every host as a new snapshot
 just sync pull         # take what changed on the hosts since your last sync
 just sync diff         # files that differ from each host's latest snapshot
 just sync list         # each host's snapshots
-just sync wipe pinas   # delete the copies of config/ kept on one host, when you retire, sell or reuse it
+just sync wipe pinas   # delete the copies of config/ kept on one host
 ```
 
 `just deploy` and `just edit` pull before and push after; `just preview` only pulls.
