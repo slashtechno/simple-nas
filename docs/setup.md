@@ -151,7 +151,7 @@ drives:
 - `docker_data_root`, container log rotation, the shared Docker networks, `alert.sh`.
 - The system log kept on disk, so a frozen host leaves a record in `journalctl -b -1` (`journal_storage: volatile` keeps it in RAM).
 - Terminal tools (`terminal_tools_enabled: false` skips them): Ghostty terminfo, zellij, and zoxide, bat and eza in
-  interactive bash only.
+  interactive bash only. `sdu <folder>` shows what fills a drive (gdu, look-only).
 
 </details>
 

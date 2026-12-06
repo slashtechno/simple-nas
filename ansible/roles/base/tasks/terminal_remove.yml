@@ -1,4 +1,4 @@
-# Removes what terminal.yml installed outside apt (terminal_tools_enabled: false). The apt packages (zoxide, bat, eza) stay, like every
+# Removes what terminal.yml installed outside apt (terminal_tools_enabled: false). The apt packages (zoxide, bat, eza, gdu) stay, like every
 # installed package.
 - name: Remove the terminal tools block from the Ansible user's shell
   ansible.builtin.blockinfile:

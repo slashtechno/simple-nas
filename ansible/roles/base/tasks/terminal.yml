@@ -1,5 +1,5 @@
 ---
-# Terminal tools: the Ghostty terminfo entry, zellij, zoxide, bat and eza.
+# Terminal tools: the Ghostty terminfo entry, zellij, zoxide, bat, eza and gdu.
 
 # Terminals send TERM=xterm-ghostty, which a fresh Debian does not know: without it, full-screen
 # programs (zellij, vim) misbehave over SSH. Compiled from the Mac's own entry (infocmp -x xterm-ghostty).
@@ -56,15 +56,18 @@
 # the output as copyable as cat's, and bat prints plain text by itself when its output is piped.
 # eza is `ls` with colours and a tidier layout (`ls -l` and `-a` work as before; sizes are already human-readable,
 # and `-h` adds a header row). It is in apt from Debian 13 and Ubuntu 24.04, so an older host keeps the real ls.
+# gdu shows what fills a drive, folder by folder, as a browsable list: `sdu /mnt/apps`. sudo lets it read every folder,
+# and --no-delete leaves out its delete key, so it only looks.
 # They go at the end of the Ansible user's ~/.bashrc, after Debian's "return unless interactive" line, and
 # aliases and shell functions exist only in interactive shells, so scripts, cron, `ssh host command` and sudo
 # still get the real cd, cat and ls (`\cat` skips an alias by hand). blockinfile finds its own markers, so a rerun
 # changes nothing.
-- name: Install zoxide and bat
+- name: Install zoxide, bat and gdu
   ansible.builtin.apt:
     name:
       - zoxide
       - bat
+      - gdu
     state: present
     update_cache: true
     cache_valid_time: 3600
@@ -77,7 +80,7 @@
     name: eza
     state: present
 
-- name: Make cd use zoxide, cat use bat and ls use eza in the Ansible user's shell
+- name: Make cd use zoxide, cat use bat, ls use eza and sdu run gdu in the Ansible user's shell
   ansible.builtin.blockinfile:
     path: "/home/{{ ansible_user }}/.bashrc"
     marker: "# {mark} ANSIBLE MANAGED: terminal tools"
@@ -85,6 +88,7 @@
       command -v zoxide >/dev/null && eval "$(zoxide init bash --cmd cd)"
       command -v batcat >/dev/null && alias cat='batcat --style=plain --paging=never'
       command -v eza >/dev/null && alias ls='eza'
+      command -v gdu >/dev/null && alias sdu='sudo gdu --no-delete'
     create: true
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
