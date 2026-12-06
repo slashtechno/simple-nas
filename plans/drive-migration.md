@@ -44,21 +44,6 @@ Done: pinas's `backup` drive is the IronWolf at `/mnt/backup`, and the daily bac
 - [ ] After a good backup and a check that the copies match (`diff -rq` or file counts and sizes), delete the old folders from the T7 (the bulk parts, `files`, `shared`): left behind they are backed up twice and fill the SSD.
 - [ ] Docker's images and layers stay on the root drive unless `docker_data_root` is set ([drives.md](../docs/drives.md#dockers-own-storage)); the table above does not assume it. Setting it means Docker does not start when the T7 is missing.
 
-## 2b. T7 to btrfs
-
-Independent of the P10: it can run before or after step 2. The T7's files are parked on the IronWolf's free space (4.6 TB; the T7 holds 362 GB on Dec 5, about 2 GB after step 2) while it is reformatted. `/mnt/backup` is not a backup source, so the parked copy is not backed up twice. It is an SSD, so its databases on btrfs cost little ([drives.md](../docs/drives.md#btrfs)). Shrinking the ext4 partition to make room for a btrfs one does not work (the drive is 80% full), and `btrfs-convert` is not used ([drives.md](../docs/drives.md#move-an-ext4-drive-to-btrfs)).
-
-- [ ] Stop the backup timers for the whole move, so no backup snapshots an empty T7: `sudo systemctl stop backup-local.timer backup-cloud.timer backup-check.timer` (backup-stale stays on, as the reminder to start them again).
-- [ ] First copy, with everything running (about an hour for 362 GB): `sudo rsync -aHAX --exclude=/restic-cache/ /mnt/t7/ /mnt/backup/t7-move/` (`-aHAX`: owners, times, hard links, ACLs and attributes; restic's cache rebuilds itself).
-- [ ] Run a backup with the stacks up (`sudo systemctl start backup-local`; the dumps need the databases running), wait until `systemctl show backup-local -p ActiveState` is `inactive` (`is-active` already says inactive while it runs), check `local.snapshots` lists a new snapshot, then stop every stack (`docker compose down` in each `/opt/services/<stack>`).
-- [ ] Second copy, of what changed meanwhile (minutes): the same rsync with `--delete` added (and the same `--exclude`) (removes from the copy what was deleted on the T7). Check with `sudo rsync -aHAXn --delete --itemize-changes /mnt/t7/ /mnt/backup/t7-move/` (`-n`: change nothing): it must list nothing.
-- [ ] Reformat: `sudo systemctl stop mnt-t7.automount mnt-t7.mount` (a plain umount is undone by the automount), then `sudo apt install btrfs-progs` and `sudo mkfs.btrfs -f -L t7 /dev/disk/by-id/<the T7's serial>-part1` (by serial, not `/dev/sdX`: letters can change after an unmount; `ls /dev/disk/by-id` lists it, the T7 is serial S5TJNJ0R202246L). Put the new UUID from `sudo blkid` and `fstype: btrfs` in the T7's `drives` entry; `just preview storage --limit pinas` shows no stack starting, then `just deploy storage --limit pinas`; `docker ps` lists no app container before the copy back (a database started on the empty drive would make a new, empty one).
-- [ ] Copy back: `sudo rsync -aHAX /mnt/backup/t7-move/ /mnt/t7/`, check as above with the two folders swapped, `just deploy '' --limit pinas`, start the backup timers again, check Immich (a few photos open full size), Copyparty and Gitea.
-- [ ] `just disks pinas` shows `btrfs /mnt/t7: no recorded errors`; `sudo btrfs scrub start -B /mnt/t7` ends with no errors.
-- [ ] After the next backup, `sudo rm -rf /mnt/backup/t7-move`. That backup reads every T7 file again (a new filesystem), so it runs longer once.
-
-The IronWolf stays ext4. Reformatting it would need its 337 GB restic repository parked on another drive, leaving the only backup next to the data it protects for the window; restic checksums every pack itself, and `restic check` is its scrub.
-
 ## 3. Backup follow-up after the split
 
 The default `restic_local_rules` lists the `primary` and `fast` mounts as separate paths. While both roles are on the T7 that is one path. Once they are different drives it is two, so the first backup starts a new restic snapshot group ([backups.md](../docs/backups.md#choosing-what-is-backed-up)).

@@ -124,6 +124,8 @@ For a drive new to the host, before it goes in `drives`. Run on the host.
    Which one: [btrfs](#btrfs).
 
 5. **Read the UUID** with `sudo blkid /dev/sdX1` (`lsblk` can lag) and put it in the `drives` entry.
+   With `usb_automount_enabled`, the host may have mounted the new filesystem already: `sudo umount /run/media/system/<label>`
+   once the deploy has added it to fstab.
 
 ## Adding, replacing or retiring a drive
 
@@ -362,9 +364,9 @@ has repaired every damaged file on the drive. Run one now:
 
 Reformatting erases the drive, so its files sit somewhere else meanwhile:
 
-- **On another drive with room** (any drive): stop the stacks that use the drive, copy its files there with
-  `sudo rsync -aHAX <mount>/ <other>/<folder>/` ([flags](./operate.md#rare-commands)), unmount it ([detach a drive](#detach-a-drive),
-  steps 2 and 3), reformat ([preparing a drive](#preparing-a-drive), step 4), set the new `uuid` and `fstype: btrfs`,
+- **On another drive with room** (any drive): stop the backup timers (below) and the stacks that use the drive, copy its
+  files there with `sudo rsync -aHAX <mount>/ <other>/<folder>/` ([flags](./operate.md#rare-commands)), unmount it
+  ([detach a drive](#detach-a-drive), steps 2 and 3), reformat with the `mkfs.btrfs` line below, set `fstype: btrfs`,
   `just deploy storage --limit <host>`, copy back, `just deploy '' --limit <host>`. When the files are moving to a new
   drive anyway, follow [adding, replacing or retiring a drive](#adding-replacing-or-retiring-a-drive) and format the
   new one btrfs.
@@ -382,15 +384,15 @@ The backup way, on the host (`rp` is the alias from [running restic by hand](./b
 rp local.check --read-data-subset 100%        # read the whole repository; stop on any error
 sudo systemctl start backup-local             # a backup now, with the stacks running (the dumps need them)
 rp local.snapshots --latest 1                 # note this snapshot's ID
-sudo systemctl stop backup-local.timer        # no backup of a half-restored drive; the next deploy starts it again
+sudo systemctl stop backup-local.timer backup-cloud.timer backup-check.timer   # none runs on a half-restored drive; the next deploy starts them
 # then stop the stacks that use the drive: docker compose down in each /opt/services/<stack>
 sudo systemctl stop mnt-<name>.automount mnt-<name>.mount   # unmount; <name> as in systemctl list-units 'mnt-*'
 sudo apt install btrfs-progs                  # once, for mkfs.btrfs
-sudo mkfs.btrfs -f -L <label> /dev/sdX1       # -f: overwrite the ext4 filesystem
-sudo blkid /dev/sdX1                          # the new UUID, for the drives entry
+sudo mkfs.btrfs -f -L <label> -U <uuid> /dev/sdX1   # -f: overwrite the ext4 filesystem; -U: keep the uuid in its drives entry
 ```
 
-Set the new `uuid` and `fstype: btrfs` in `drives`, run `just deploy storage --limit <host>`, then restore and start the stacks:
+Keeping the uuid keeps fstab right, and keeps the USB automount from taking the drive as a new one. Set `fstype: btrfs` in
+`drives` (and drop `reserved_percent`: ext4 only), run `just deploy storage --limit <host>`, then restore and start the stacks:
 
 ```bash
 sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore <ID> --no-cache --include <mount> --target /   # the ID noted above; sudo: files of every owner
