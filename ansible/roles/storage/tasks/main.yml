@@ -21,7 +21,9 @@
       - item.fstype | default('ext4') in ['ext2', 'ext3', 'ext4']
       - item.reserved_percent | float >= 0
       - item.reserved_percent | float <= 50
-    fail_msg: "reserved_percent on {{ item.mount }} needs a uuid, an ext2/3/4 fstype and a value from 0 to 50 (docs/drives.md#set-an-ext4-drives-reserved-space)."
+    fail_msg: >-
+      reserved_percent on {{ item.mount }} needs a uuid, an ext2/3/4 fstype and a value from 0 to 50
+      (docs/drives.md#set-an-ext4-drives-reserved-space).
     quiet: true
   loop: "{{ drives | selectattr('reserved_percent', 'defined') | list }}"
   loop_control:
