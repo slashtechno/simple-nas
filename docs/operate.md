@@ -182,7 +182,7 @@ just remove pinas garage   # compose down, delete /opt/services/garage and its d
 ```
 
 Its data folders and named volumes stay. Their paths are the `*_DIR` lines of the stack's `.env`, which `remove` deletes:
-note them first, and delete the folders yourself once sure. Take out its `cloudflared_ingress` rule too.
+note them first, and delete the folders yourself once sure. Take out its `cloudflared_ingress` rule too and run `just deploy cloudflared --limit <host>`, which deletes its DNS record.
 
 ## Switch a part off
 
