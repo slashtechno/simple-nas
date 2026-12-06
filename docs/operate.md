@@ -83,7 +83,17 @@ just secrets wipe pinas   # delete every snapshot on one host, before you give i
 - **Conflict:** a file changed both here and on a host stops the command. `pull --force` takes the host's (yours goes to
   `config/.sync-backup/`); `push --force` uploads yours (the host's stays in an older snapshot).
 - **A deleted file** is not deleted elsewhere: delete it on every laptop.
-- `config/` can also be its own private git repository; the sync skips `.git/`.
+- `config/` can also be its own private git repository, for history and a copy off your laptops; the sync skips `.git/`
+  and works the same. Vault files stay encrypted in git.
+
+```bash
+cd config && git init -b main                    # from the repo root
+printf '%s\n' .sync.json .sync-backup/ > .gitignore                    # the sync's own state
+echo 'vault.yml diff=ansible-vault' > .gitattributes                   # vault files get the diff below
+git config diff.ansible-vault.textconv "ansible-vault view --vault-password-file $PWD/../ansible/.vault-pass"
+# ^ this laptop only: git diff and git log -p show vault changes decrypted
+git add -A && git commit -m config && git remote add origin <private repo URL> && git push -u origin main
+```
 
 <details>
 <summary>Without <code>just edit</code>, and checking a vault is encrypted</summary>
