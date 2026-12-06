@@ -80,8 +80,10 @@ def latest(target):
     # The host names the files a pull writes: refuse any outside config/, the vault password, and any in a git folder,
     # whatever its case (macOS ignores case; a hook would run on the laptop). A host is not trusted with the laptop.
     for rel in files:
-        parts = PurePosixPath(rel).parts
-        if not rel or rel.startswith("/") or ".." in parts or ".git" in [p.lower() for p in parts] or rel.startswith((".sync", ".vault-pass")) or not rel.isprintable():
+        parts = PurePosixPath(rel).parts   # drops ./ and doubled slashes
+        lower = [part.lower() for part in parts]
+        if (not rel or rel.startswith("/") or ".." in parts or ".git" in lower
+                or "/".join(lower).startswith((".sync", ".vault-pass")) or not rel.isprintable()):
             fail(f"{target}'s snapshot {lines[0]} names a file outside config/, or one only laptops keep: {rel!r}. Inspect it before pulling.")
     return lines[0], files
 

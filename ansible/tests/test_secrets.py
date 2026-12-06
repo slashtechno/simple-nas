@@ -107,9 +107,10 @@ tool.hosts = lambda: {"a": "a"}
 message = run("one", "pull")
 assert message and "outside config/" in message and not (ROOT / "evil").exists(), message
 # ...as is one that names the vault password, so a host cannot replace it.
-(bad / "MANIFEST").write_text("0" * 64 + "  .vault-pass\n")
-message = run("one", "pull")
-assert message and read("one", ".vault-pass") == "the vault password", message
+for name in (".vault-pass", "./.VAULT-PASS"):   # macOS ignores case
+    (bad / "MANIFEST").write_text("0" * 64 + f"  {name}\n")
+    message = run("one", "pull")
+    assert message and read("one", ".vault-pass") == "the vault password", (name, message)
 
 shutil.rmtree(ROOT)
 print("secrets.py: all cases passed")
