@@ -7,7 +7,8 @@ Steps 1 to 6 take a fresh clone to a host running its stacks, the first host or 
 - **A laptop** with Python 3 and these (`rclone` only for the Google Drive backup; `just check` also needs the Docker CLI):
 
   ```bash
-  brew install ansible just uv rclone
+  brew install ansible just uv rclone   # macOS
+  uv tool install ansible               # Linux: Ansible this way, the others from your package manager
   ```
 
   A deploy failing on `password_hash` needs `pip install passlib bcrypt` in Ansible's Python.
@@ -21,7 +22,7 @@ Steps 1 to 6 take a fresh clone to a host running its stacks, the first host or 
 Install the OS on the host's root drive with SSH and your key (Raspberry Pi Imager sets both for a Pi). Then, on the laptop:
 
 ```bash
-git clone <this repo> simple-nas && cd simple-nas/ansible
+git clone <this repo> simple-nas && cd simple-nas
 just deps            # install the Ansible collections and roles
 just setup pinas     # pinas: the host's nickname, your choice
 ```
@@ -161,10 +162,10 @@ drives:
 ([Secrets and syncing config](./operate.md#secrets-and-syncing-config)).
 
 1. Clone the repo, install the tools ([You need](#you-need)), run `just deps`.
-2. Copy `config/.vault-pass` and `config/inventory.yml` from the first laptop: the sync finds the hosts through the inventory.
-3. `just sync pull`: it fetches the shared files and each host's own vault.
-
-Or keep `config/` as its own private git repository and clone that: the sync skips `.git/`.
+2. Get `config/`, one of two ways:
+   - **`config/` in git** ([how](./operate.md#secrets-and-syncing-config)): `git clone <config repo URL> config`.
+   - **Otherwise:** copy `config/inventory.yml` from the first laptop, then `just sync pull` fetches the rest.
+3. Put the vault password from your password manager in `config/.vault-pass` (`chmod 600`); git and the sync both leave it out.
 
 ## Move a host to new hardware
 

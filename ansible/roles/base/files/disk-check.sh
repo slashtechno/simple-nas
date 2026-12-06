@@ -8,7 +8,7 @@
 # For tests: DISK_CHECK_SYS replaces /sys/fs/ext4, DISK_CHECK_LOG a command that prints the kernel log,
 # DISK_CHECK_BTRFS_MOUNTS the btrfs mount points (one per line).
 set -uo pipefail
-export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
+export PATH="$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"   # after the caller's PATH, so a test's fake tools come first
 status=false
 if [ "${1:-}" = --status ]; then status=true; shift; fi
 alert="$1"
