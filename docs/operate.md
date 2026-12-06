@@ -89,7 +89,7 @@ just secrets wipe pinas   # delete every snapshot on one host, before you give i
 ```bash
 cd config && git init -b main                                  # from the repo root
 cp ../config.example/.gitignore ../config.example/.gitattributes .   # leaves out .vault-pass and the sync's state
-git config --global diff.ansible-vault.textconv "ansible-vault view --vault-password-file .vault-pass"
+git config --global diff.ansible-vault.textconv "sh -c 'ansible-vault view --vault-password-file .vault-pass \"\$0\" 2>/dev/null || cat \"\$0\"'"
 # ^ once per laptop: git diff and git log -p show vault changes decrypted (.gitattributes says why it is global)
 git add -A && git commit -m config && git remote add origin <private repo URL> && git push -u origin main
 ```
