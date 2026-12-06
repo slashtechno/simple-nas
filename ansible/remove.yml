@@ -1,7 +1,7 @@
 ---
-# Stops one stack on one host and deletes its folder ({{ services_dir }}/<stack>) and its database dump. Its data folders
-# stay: delete them yourself once you are sure (their paths are the *_DIR lines of the stack's .env, which this deletes, so
-# note them first). Take the stack out of the host's `stacks` first, or the next deploy starts it again.
+# Stops one stack on one host and deletes its folder ({{ services_dir }}/<stack>) and the script that dumps its database.
+# Its data folders, and the dumps already written, stay: delete them yourself once you are sure (their paths are the
+# *_DIR lines of the stack's .env, which this deletes, so note them first). Take the stack out of the host's `stacks` first, or the next deploy starts it again.
 # Run with: just remove <host> <stack>
 - name: Remove a stack
   hosts: "{{ host | default('no-host-given') }}"   # without -e host it matches no host and does nothing
@@ -32,7 +32,7 @@
         remove_volumes: false
       when: remove_folder.stat.exists
 
-    - name: Remove the stack's folder and its database dump
+    - name: Remove the stack's folder and its dump script
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
