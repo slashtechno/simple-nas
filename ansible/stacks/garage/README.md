@@ -4,40 +4,29 @@ S3-compatible object storage ([Garage](https://garagehq.deuxfleurs.fr)) with a w
 
 ## Turn it on
 
-1. Add `garage` to the host's `stacks`, after `caddy` and `tinyauth`. The host needs a `caddy_private_domains` entry: the web page holds the admin token and has no login of its own.
-2. The vault needs `vault_garage_rpc_secret` and `vault_garage_admin_token`. `just setup pinas` fills both.
-3. Deploy, then give the new node its storage, once ([Garage's quick start](https://garagehq.deuxfleurs.fr/documentation/quick-start/)):
+1. Check the vault has `vault_garage_rpc_secret` and `vault_garage_admin_token` (`just setup pinas` fills both), then [turn the stack on](../README.md#turn-a-stack-on).
+2. Give the new node its storage, once, on the host ([Garage's quick start](https://garagehq.deuxfleurs.fr/documentation/quick-start/)):
 
-```bash
-just deploy garage --limit pinas                                  # this one stack, on the host pinas
-docker exec garage /garage status                                 # on the host: shows the node ID
-docker exec garage /garage layout assign -z dc1 -c 1T <node ID>   # -z: a zone name; -c: the space Garage may use
-docker exec garage /garage layout apply --version 1               # make that layout live
-```
+   ```bash
+   docker exec garage /garage status                                 # shows the node ID
+   docker exec garage /garage layout assign -z dc1 -c 1T <node ID>   # -z: a zone name; -c: the space Garage may use
+   docker exec garage /garage layout apply --version 1               # make that layout live
+   ```
 
-4. Create buckets and access keys in the web page. Apps connect with a key pair and the region `garage`, at `http://<host>:3900` or through a `cloudflared_ingress` entry with `service: http://garage-cors-proxy:3900` ([web-access.md](../../../docs/web-access.md)).
+3. Create buckets and access keys in the web page. Apps connect with a key pair and the region `garage`, at `http://<host>:<garage_s3_port>`. Tunnel service: `http://garage-cors-proxy:3900`.
 
-Never give the web page a tunnel hostname or a host port.
+The web page holds the admin token and has no login of its own: never give it a tunnel hostname or a host port.
+
+The proxy in front of the S3 API allows every origin. For browser requests with credentials, list the full origins in `garage_cors_allowed_origins`, such as `["https://app.example.com"]`.
 
 ## Data
 
 - `garage_blocks_dir` (primary drive): the objects' blocks, plain files. The backup covers it.
 - `garage_meta_dir` (fast drive): which blocks make which object. It is a live database that only root can read, so the backup leaves the folder out and `dump.sh` saves a Garage snapshot of it (`garage-meta-*.tar.gz`) before each backup.
 
-The two belong together: move or restore them as a pair. Restore: [recover.md](../../../docs/recover.md).
-
-## Settings worth knowing
-
-- `garage_s3_port`: the S3 API's port on the host.
-- `garage_cors_allowed_origins`: the proxy in front of the S3 API allows every origin. For browser requests with credentials, list the full origins, such as `["https://app.example.com"]`.
-
-The rest: `just settings garage`.
+The two belong together: move or restore them as a pair ([recover.md](../../../docs/recover.md#garage)).
 
 ## If it breaks
-
-### The deploy stops: the blocks folder has files but the metadata folder is empty
-
-Garage would start an empty cluster and orphan the blocks. Copy the old metadata folder over or restore its dump ([recover.md](../../../docs/recover.md)), then deploy again.
 
 ### rclone through a Cloudflare tunnel gets "Invalid signature"
 

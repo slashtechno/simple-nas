@@ -11,11 +11,11 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `<N> damaged files ... need you` | [drive-health.md](drive-health.md#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you) |
 | `btrfs on <mount> has recorded errors` | [drive-health.md](drive-health.md#btrfs-on-mount-has-recorded-errors--and-the-kernel-log-names-no-damaged-file) |
 | `<partition> has recorded <N> filesystem errors` | [drive-health.md](drive-health.md#partition-has-recorded-n-filesystem-errors) |
-| `backup stale` | [backups.md](backups.md#backup-stale-no-backup-within-its-limit) |
+| `backup stale` | [backups.md](backups.md#check-backup-status) |
 | `the drive holding <repository> is <N>% full` | [backups.md](backups.md#the-drive-holding-repository-is-n-full) |
 | A backup job failed | [backups.md](backups.md#if-it-breaks) |
-| `encrypted folders need attention` | [encryption.md](encryption.md#encrypted-folders-need-attention) |
-| Scrutiny: a drive failed | [drive-health.md](drive-health.md#scrutiny-shows-a-failed-drive) |
+| `encrypted folders need attention` | [encryption.md](encryption.md#unlock-after-a-boot) |
+| Scrutiny: a drive failed | [scrutiny README](../ansible/stacks/scrutiny/README.md) |
 | An alert you expected never came | [alerts.md](alerts.md#an-alert-did-not-arrive) |
 
 ## A command stops with a message
@@ -26,9 +26,9 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `No tag '<name>' in site.yml` | [deploy.md](deploy.md#no-tag-name-in-siteyml) |
 | `Missing sudo password` | [deploy.md](deploy.md#missing-sudo-password) |
 | A task fails on `password_hash` | [deploy.md](deploy.md#a-task-fails-on-password_hash) |
-| An assert names a setting | [deploy.md](deploy.md#a-setting-is-missing-or-wrong) |
+| An assert names a setting | [deploy.md](deploy.md#if-it-breaks) |
 | `required variable ... is missing a value` | [extending.md](extending.md#required-variable-myapp_-is-missing-a-value) |
-| `These data directories are outside every path in restic_local_rules` | [extending.md](extending.md#these-data-directories-are-outside-every-path-in-restic_local_rules) |
+| `These data directories are outside every path in restic_local_rules` | [extending.md](backups.md#choose-what-is-backed-up) |
 | SSH: the host's key changed | [network.md](network.md#ssh-says-the-hosts-key-changed) |
 | The encryption scripts: `is not empty`, `A backup is running`, a checksum mismatch | [encryption.md](encryption.md#if-it-breaks) |
 | A stack's own deploy check (Garage, Gitea, Immich) | its README in [ansible/stacks/](../ansible/stacks/README.md) |
@@ -52,6 +52,6 @@ An index: find what you see, follow the link to the page that explains it. If no
 | Paths on a drive hang, then `No such device` | [drives.md](drives.md#paths-on-a-drive-hang-for-30-seconds-then-fail-with-no-such-device) |
 | Every access to a drive is an I/O error | [drives.md](drives.md#every-access-to-a-drive-returns-an-io-error) |
 | The backup drive `is not a mounted filesystem` | [drives.md](drives.md#a-backup-jobs-log-says-the-backup-drive-is-not-a-mounted-filesystem) |
-| An app's folder is empty, or a stack fails on a locked folder | [deploy.md](deploy.md#a-stack-fails-on-a-locked-folder) |
+| An app's folder is empty, or a stack fails on a locked folder | [deploy.md](encryption.md#unlock-after-a-boot) |
 | The host is slow or apps are killed | [host.md](host.md#memory-is-running-out) |
 | A file, a database, a drive or a host is lost | [recover.md](recover.md) |

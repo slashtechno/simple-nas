@@ -8,7 +8,7 @@
   just sync list          list each host's snapshots
   just sync wipe <host>   delete the copies of config/ kept on one host
 
-`just deploy` and `just edit vault` pull before and push after. A host keeps its snapshots in ~/.simple-nas/config/, readable
+`just deploy` pulls, then pushes, before the playbook runs; `just edit vault` pulls before the edit and pushes after. A host keeps its snapshots in ~/.simple-nas/config/, readable
 only by the deploy user. Vault files stay encrypted: the vault password (config/.vault-pass) never leaves your laptops; the
 sync neither sends nor takes it. A host gets no other host's vault.yml.
 

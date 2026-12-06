@@ -1,6 +1,6 @@
 # Drives
 
-The `drives` list in `config/host_vars/<host>/vars.yml` names a host's data drives and what each one holds; the `storage` role mounts them. Switch: `storage_enabled` (on; off skips the role on a host that mounts its drives another way, and removes nothing). Settings: `just settings dir` lists every path. Finding a failing drive is in [drive-health.md](./drive-health.md).
+The `drives` list in `config/host_vars/<host>/vars.yml` names a host's data drives and what each holds; the `storage` role mounts them. Switch: `storage_enabled` (on; off skips the role on a host that mounts its drives another way, and removes nothing). Settings: `just settings dir` lists every path. Needs: nothing. Finding a failing drive is in [drive-health.md](./drive-health.md).
 
 ## How it works
 
@@ -22,7 +22,9 @@ A `drives` entry is a mount point, the drive's UUID and the roles the drive fill
 /var/lib/docker/           root drive: Docker's images and layers
 ```
 
-Each drive mounts on first access (a systemd automount). With the drive missing, that access fails after 30 seconds, so no container writes to the root drive in its place. Containers keep their data in bind mounts (a host folder shown inside the container) on these drives, where the backup reads it.
+Each drive mounts on first access (a systemd automount). With the drive missing, that access fails after 30 seconds and nothing is written under the mount point. A filesystem too damaged to mount is the exception: systemd gives up and leaves a plain folder, and a container that starts then writes to the root drive ([the fix](./drive-health.md#a-drive-will-not-mount)).
+
+Containers keep their data in bind mounts on these drives, where the backup reads it. A container keeps the mount it was created with ([deploy.md](./deploy.md#recreate-containers)), so every move of data is the same four steps: stop the containers (a database copied while running is corrupt), copy, point the `drives` entry or the path setting at the new place, recreate the containers. The tasks below give what differs.
 
 ## Write the `drives` list
 
@@ -30,12 +32,12 @@ Each drive mounts on first access (a systemd automount). With the drive missing,
 |---|---|
 | `mount` | The mount point (required) |
 | `uuid` | The ID written when the drive was formatted. `/dev/sdb1` changes with plug order; the UUID changes only on a reformat. Without it the entry is a folder on the root drive |
-| `fstype` | `ext4` unless set. `btrfs` suits a drive with files you cannot replace ([which to pick](./drive-health.md#choose-btrfs-or-ext4)) |
-| `reserved_percent` | ext4 only, needs a `uuid`: the share kept for root ([below](#set-an-ext4-drives-reserved-space)) |
+| `fstype` | `ext4` unless set, or `btrfs` ([which to pick](./drive-health.md#choose-btrfs-or-ext4)) |
+| `reserved_percent` | ext4 only: the share kept for root ([below](#set-an-ext4-drives-reserved-space)) |
 | `options` | Mount options, `defaults` unless set |
 | `roles` | Any of `fast`, `primary`, `backup`. None: the drive is only mounted |
 
-One drive can hold several roles; with `fast` and `primary` on one drive the two `appdata` folders are one folder. A role is claimed by one drive per host. The deploy fails on a role claimed twice, an unknown role, or a stack that needs a role no drive has. The root drive (the one the OS boots from) is not listed.
+One drive can hold several roles; with `fast` and `primary` on one drive the two `appdata` folders are one folder. The deploy fails on a role claimed by two drives, an unknown role, or a stack that needs a role no drive has. The root drive (the one the OS boots from) is not listed.
 
 ### Examples
 
@@ -46,7 +48,7 @@ drives:
   - { uuid: "1111-AAAA", mount: /mnt/data, roles: [fast, backup] }
 ```
 
-An SSD for apps and files, and a backup drive:
+An SSD for apps and files, and a backup drive. A bulk drive of its own would take `primary` from the first entry.
 
 ```yaml
 drives:
@@ -54,22 +56,7 @@ drives:
   - { uuid: "...", mount: /mnt/backup, roles: [backup] }
 ```
 
-A fast SSD, a bulk drive and a backup drive:
-
-```yaml
-drives:
-  - { uuid: "...", mount: /mnt/data,   roles: [fast] }
-  - { uuid: "...", mount: /mnt/bulk,   roles: [primary] }
-  - { uuid: "...", mount: /mnt/backup, roles: [backup] }
-```
-
-A folder on the root drive for apps and files (no `uuid`, nothing goes in fstab). One root drive failure then loses the OS and the data together, and a database wears out an SD card. The `backup` role needs a `uuid`: the deploy refuses a backup on the root drive.
-
-```yaml
-drives:
-  - { mount: /srv/data, roles: [fast, primary] }
-  - { uuid: "...", mount: /mnt/backup, roles: [backup] }
-```
+An entry without `uuid`, such as `{ mount: /srv/data, roles: [fast, primary] }`, is a folder on the root drive. One root drive failure then loses the OS and the data together, and a database wears out an SD card. The deploy refuses the `backup` role on such an entry.
 
 ## Prepare a drive
 
@@ -79,19 +66,10 @@ For a drive new to the host, before it goes in `drives`. Run on the host.
 
    ```bash
    lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE   # every drive, with model and serial
-   sudo smartctl -i -d sat /dev/sdX         # -i: identity; -d sat: through a USB adapter
    ```
 
-2. Look before wiping. A second-hand drive can hold files.
-
-   ```bash
-   sudo mount -o ro /dev/sdX1 /mnt/check    # -o ro: read-only; add -t ntfs-3g for NTFS
-   sudo ls -la /mnt/check
-   sudo umount /mnt/check
-   ```
-
-3. [Vet a used drive](./drive-health.md#vet-a-used-drive).
-4. Partition and format. This wipes the drive.
+2. [Vet a used drive](./drive-health.md#vet-a-used-drive).
+3. Partition and format. This wipes the drive, so mount a second-hand one read-only first if it may hold files you want.
 
    ```bash
    sudo wipefs -a /dev/sdX1                                    # erase the old filesystem's signature; skip if no partition
@@ -101,25 +79,25 @@ For a drive new to the host, before it goes in `drives`. Run on the host.
    sudo mkfs.ext4 -L <label> -m 0 /dev/sdX1                    # -m 0: no share kept for root
    ```
 
-5. Read the UUID for the `drives` entry.
+4. Read the UUID for the `drives` entry.
 
    ```bash
    sudo blkid /dev/sdX1   # lsblk can lag behind a fresh format
    ```
 
-With `usb_automount_enabled`, the host may mount the new filesystem at `/run/media/system/<label>` before its deploy. Once the deploy has added it to fstab, unmount that copy: `sudo umount /run/media/system/<label>`.
+With `usb_automount_enabled`, the host may mount the new filesystem at `/run/media/system/<label>` first. After the deploy that adds it to fstab, run `sudo umount /run/media/system/<label>`.
 
 ## Add or replace a drive
 
 1. [Prepare the drive](#prepare-a-drive). Add its `drives` entry, or point an existing entry at the new `uuid`. If it takes the old drive's mount point, [detach the old drive](#detach-a-drive) first.
-2. Mount it. Run no full deploy until the copy in step 3 is done: the stacks would start on the empty drive.
+2. Mount it. Run no full deploy until the copy is done: the stacks would start on the empty drive.
 
    ```bash
    just deploy storage --limit pinas   # only the storage role, only this host
    ```
 
-3. Stop the containers that use the data (a database copied while running is corrupt), then [copy it](#copy-a-folder-between-drives). If the old drive died, [restore from a backup](./recover.md) instead.
-4. Recreate every container: a container keeps its old mount until it is recreated, and a deploy skips one whose compose file did not change.
+3. Stop the containers that use the data and [copy it](#copy-a-folder-between-drives). If the old drive died, [restore from a backup](./recover.md#3-replace-a-lost-drive) instead.
+4. Recreate every container.
 
    ```bash
    just deploy '' --limit pinas -e docker_recreate=always   # '': every role and stack; always: recreate unchanged containers too
@@ -137,14 +115,14 @@ Remove its `drives` entry and deploy. The role never removes an fstab line: dele
 
 The example is `/mnt/backup`, whose units are `mnt-backup.*` (the mount path with `/` as `-`). `sdX` is the device from `lsblk`.
 
-1. Stop what uses it: a running backup (`pgrep -a restic`) and each stack that mounts it (`docker compose down` in its folder under `/opt/services`; for the backup drive that includes `backups`). A container keeps its own copy of the mount, which `findmnt` on the host does not show.
+1. Stop what uses it: a running backup (`pgrep -a restic`) and each stack that mounts it (`docker compose down` in its folder under `/opt/services`; for the backup drive that includes `backups`).
 2. Stop the automount, then the mount. A plain `umount` is undone by the next access.
 
    ```bash
    sudo systemctl stop mnt-backup.automount mnt-backup.mount
    ```
 
-3. Check nothing holds it. Both print nothing when it is free; otherwise `sudo lsof /dev/sdX1` names the holder.
+3. Check nothing holds it. Both print nothing when it is free.
 
    ```bash
    findmnt /mnt/backup
@@ -154,11 +132,11 @@ The example is `/mnt/backup`, whose units are `mnt-backup.*` (the mount path wit
 4. Flush and power it off, then unplug when the activity light stops.
 
    ```bash
-   sync                                # write out what is still in memory
+   sync                                   # write out what is still in memory
    sudo udisksctl power-off -b /dev/sdX   # -b: the whole drive, not a partition
    ```
 
-To mount it again: plug it in, `sudo systemctl start mnt-backup.automount`, open the path (`ls /mnt/backup/.`) and start the stacks (`docker compose up -d` in each).
+To mount it again: plug it in, `sudo systemctl start mnt-backup.automount`, and start the stacks (`docker compose up -d` in each).
 
 ## Copy a folder between drives
 
@@ -167,7 +145,6 @@ sudo rsync -aHAX --progress /mnt/old/photos/ /mnt/new/photos/
 # sudo         so it can keep owners
 # -a           keep owner, permissions, dates and symbolic links
 # -H -A -X     also keep hard links, access lists and extended attributes
-# --progress   show each file as it copies
 # trailing /   copy what is inside the folder (without it: /mnt/new/photos/photos)
 # -n           dry run: copy nothing (add -v to list the files)
 ```
@@ -176,122 +153,76 @@ If it stops, run it again: it copies only what is missing or changed.
 
 ## Move a service's data
 
-Each stack's folders are settings (`just settings <stack>`, such as `immich_photos_dir`) and can point anywhere. With the local backup on, the deploy fails on a stack folder the backup does not cover ([backups.md](./backups.md#choose-what-is-backed-up)).
+Each stack's folders are settings (`just settings <stack>`, such as `immich_photos_dir`) and can point anywhere the [local backup covers](./backups.md#choose-what-is-backed-up).
 
 1. Set the new path in `config/host_vars/<host>/vars.yml`.
-2. On the host, stop the stack and [copy its data](#copy-a-folder-between-drives).
-
-   ```bash
-   cd /opt/services/<stack> && docker compose down
-   sudo rsync -aHAX <old path>/ <new path>/
-   ```
-
-3. Deploy the stack, check it works, then delete the old copy.
-
-   ```bash
-   just deploy <stack> --limit pinas
-   ```
+2. On the host, run `docker compose down` in `/opt/services/<stack>` and [copy the data](#copy-a-folder-between-drives).
+3. Run `just deploy <stack> --limit pinas`, which recreates its containers. Check it works, then delete the old copy.
 
 ## Move an ext4 drive to btrfs
 
-Reformatting erases the drive, so its files wait somewhere else. `rp` and the root restore form are defined in [recover.md](./recover.md#before-you-start).
+Reformatting erases the drive, so its files wait on another drive with room, or in the local backup. The backup works only for a drive that holds just `primary`: a `fast` drive holds databases the backup has only as dumps, and files the backup leaves out are lost.
 
-1. Pick where the files wait. Another drive with room works for any drive. The local backup works only for a drive that holds just `primary`: a `fast` drive holds databases the backup has only as dumps, and files the backup leaves out are lost.
-2. With an [encrypted folder](./encryption.md) on the drive, run `just lock pinas`, so a copy carries only the encrypted files. The backup holds the decrypted files: on that route, [set up each folder](./encryption.md#set-up-a-folder) again after step 7 and unlock it before step 8.
-3. Backup route only: check the repository and take a fresh backup with the stacks running (the dumps need them).
+1. Backup route: check the repository, then take a fresh backup with the stacks running ([`rp`](./recover.md#before-you-start)).
 
    ```bash
-   rp local.check --read-data-subset 100%   # read the whole repository; stop on any error
+   rp local.check --read-data-subset 100%   # read all of it; stop on any error
    sudo systemctl start backup-local        # a backup now
    rp local.snapshots --latest 1            # note this snapshot's ID
    ```
 
-4. Stop the backup timers, then the stacks that use the drive (`docker compose down` in each).
-
-   ```bash
-   sudo systemctl stop backup-local.timer backup-cloud.timer backup-check.timer   # the next deploy starts them
-   ```
-
-5. Copy route only: `sudo rsync -aHAX <mount>/ <other drive>/<folder>/`.
-6. Unmount and reformat with the same UUID. That keeps the `drives` entry and fstab right, and keeps the USB automount from taking the drive as a new one.
+2. Stop the backup timers ([recover.md](./recover.md#3-replace-a-lost-drive), step 1) and the stacks that use the drive. With an [encrypted folder](./encryption.md) on it, run `just lock pinas`, so a copy carries only the encrypted files.
+3. Copy route: [copy](#copy-a-folder-between-drives) the whole mount to the other drive.
+4. Unmount and reformat with the same UUID, which keeps the `drives` entry and fstab right.
 
    ```bash
    sudo blkid /dev/sdX1                                        # note the UUID
    sudo systemctl stop mnt-<name>.automount mnt-<name>.mount   # unmount; <name> as in systemctl list-units 'mnt-*'
-   sudo apt install btrfs-progs                                # once, for mkfs.btrfs
    sudo mkfs.btrfs -f -L <label> -U <old uuid> /dev/sdX1       # -f: overwrite the ext4 filesystem; -U: reuse the UUID
    ```
 
-7. Set `fstype: btrfs` on the entry, drop `reserved_percent`, and run `just deploy storage --limit pinas`.
-8. Put the files back: copy them back with rsync, or restore the snapshot from step 3.
+5. Set `fstype: btrfs` on the entry and drop `reserved_percent`. Then follow [recover.md](./recover.md#3-replace-a-lost-drive) from the deploy in its step 2; on the copy route, copy the files back in place of its restore. The backup holds decrypted files, so the backup route sets each encrypted folder up again.
 
-   ```bash
-   sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore <ID> --no-cache --include <mount> --target /
-   ```
-
-9. From your laptop: `just deploy '' --limit pinas`.
-
-The next backup reads every file again, so it takes longer once. `btrfs-convert` (in place) is not used: its own docs suggest a new filesystem and a copy.
+`btrfs-convert` (in place) is not used: its own docs suggest a new filesystem and a copy.
 
 ## Set an ext4 drive's reserved space
 
-ext4 keeps 5% of a drive for root. Once only that share is left, a program running as another user, such as a database in a container, fails with `No space left on device` while `df` still shows free space. A data drive holds no system files, so 1% is enough: set `reserved_percent: 1` on its entry and run `just deploy storage`. It applies at once, with no remount. A drive without the field is left alone.
-
-```bash
-sudo tune2fs -l /dev/disk/by-uuid/<uuid> | grep -i "block count"   # reserved blocks divided by block count is the share
-```
+ext4 keeps 5% of a drive for root. With only that share left, a program running as another user, such as a database in a container, fails with `No space left on device` while `df` shows free space. On a data drive set `reserved_percent: 1` on its entry and run `just deploy storage`; it applies without a remount.
 
 ## Move Docker's storage
 
-Docker keeps images, layers and volumes in `/var/lib/docker` and `/var/lib/containerd` on the root drive. State lives in bind mounts under a drive role, never there, so a deploy can re-create all of it; named volumes hold only rebuildable caches. To put it on a drive, set `docker_data_root`, which moves both folders. Docker then does not start while that drive is missing.
+Docker keeps images, layers and volumes in `/var/lib/docker` and `/var/lib/containerd` on the root drive. A deploy can re-create all of it: state lives in bind mounts, and named volumes hold only caches. `docker_data_root` moves both folders to a drive; Docker then does not start while that drive is missing.
 
 1. Add the drive to `drives` and run `just deploy storage --limit pinas`.
 2. Set `docker_data_root: "/mnt/data/docker-root"` in the host's `vars.yml`.
-3. Stop Docker and containerd on the host. A deploy restarts them only when it writes their config, so a failed run could leave the old settings running.
+3. Stop Docker and containerd on the host, so neither keeps running on the old location.
 
    ```bash
    sudo systemctl stop docker.service docker.socket containerd.service   # docker.socket too, or it restarts Docker
    ```
 
-4. Write the new location:
+4. Write the new location, start them, and deploy everything so the images are pulled and the containers recreated.
 
    ```bash
-   just deploy base --limit pinas
+   just deploy base --limit pinas                           # from your laptop
+   sudo systemctl start containerd.service docker.service   # on the host
+   just deploy '' --limit pinas                             # from your laptop
    ```
 
-5. Start them, then deploy everything so the images are pulled and the containers recreated.
-
-   ```bash
-   sudo systemctl start containerd.service docker.service
-   just deploy '' --limit pinas
-   ```
-
-6. When the stacks are healthy, delete the old contents of `/var/lib/docker` and `/var/lib/containerd`.
+5. When the stacks are healthy, delete the old contents of `/var/lib/docker` and `/var/lib/containerd`.
 
 To go back, set `docker_data_root: ""` and repeat. Do not rsync layers: whiteouts, hard links and extended attributes copy badly.
 
-`docker volume ls` can list volumes left by old project names. Remove one after checking no container uses it. Never run `docker volume prune -a`: it also removes the named volumes of stopped containers.
-
-```bash
-docker ps -a --filter volume=<name>   # prints nothing when no container uses it
-docker volume rm <name>
-```
-
 ## Mount plugged-in USB drives
 
-Set `usb_automount_enabled: true` and any USB drive or card reader you plug in is mounted at `/run/media/system/<label>`. Copyparty's admins see them under `/drives`.
+With `usb_automount_enabled: true` and `just deploy storage,copyparty`, a USB drive or card reader you plug in is mounted at `/run/media/system/<label>`, where Copyparty's admins see it under `/drives`. Nothing on it can run. It is read-only unless `usb_automount_writable: true`; a writable drive is repaired first (`fsck -y`) and appears when that ends.
+
+Unmount before unplugging, or a writable drive can be corrupted, then power off as in [Detach a drive](#detach-a-drive), step 4.
 
 ```bash
-just deploy storage,copyparty --limit pinas
+systemctl list-units 'run-media-*'                     # the unit's name
+sudo systemctl stop 'run-media-system-<label>.mount'
 ```
-
-- They are read-only unless `usb_automount_writable: true`, which lets Copyparty's admins change and delete files. A writable drive is checked and repaired first (`fsck -y`) and appears when the check ends.
-- Nothing on them can run (`nosuid,nodev,noexec`).
-- Unmount before unplugging, or a writable drive can be corrupted. `systemctl list-units 'run-media-*'` shows the unit name; stop it, then power off as in [Detach a drive](#detach-a-drive), step 4.
-
-  ```bash
-  sudo systemctl stop 'run-media-system-<label>.mount'
-  ```
 
 ## Limits
 
@@ -304,11 +235,7 @@ just deploy storage,copyparty --limit pinas
 
 ### Paths on a drive hang for 30 seconds, then fail with `No such device`
 
-The drive is missing, and the containers that use it are down. Nothing is written under the mount point. Plug it in, then start the stacks: the next access mounts the drive, but stopped containers stay stopped.
-
-```bash
-just deploy '' --limit pinas
-```
+The drive is missing, and the containers that use it are down. Plug it in, then run `just deploy '' --limit pinas`: the next access mounts the drive, but stopped containers stay stopped.
 
 ### Every access to a drive returns an I/O error
 
@@ -319,30 +246,22 @@ A process still held the drive when it was pulled. Run `sudo umount -l <mount>` 
 The backup drive dropped out. The apps keep running; the backups refuse to run rather than write to the root drive. Plug it in and the next run mounts it. To check now:
 
 ```bash
-mountpoint /mnt/backup/.                # the trailing /. mounts it, or fails if it is missing
+mountpoint /mnt/backup/.                # the trailing /. opens the path, which mounts the drive or fails
 systemctl status mnt-backup.automount   # active (waiting) until something opens the path
 ```
 
-A drive that keeps dropping out is usually short of power; several dropping together on a bus-powered host almost always are, and a powered hub fixes it. On a Raspberry Pi:
+### A drive keeps dropping out
+
+It is usually short of power; several dropping together on a bus-powered host almost always are, and a powered hub fixes it. On a Raspberry Pi:
 
 ```bash
 vcgencmd get_throttled                        # 0x0 means no under-voltage
 dmesg | grep -iE 'sdb|voltage|over-current'   # over-current: the USB ports' own limit
 ```
 
-### A drive will not mount
-
-The filesystem is damaged: [drive-health.md](./drive-health.md#a-drive-will-not-mount).
-
 <details>
 <summary>The fstab options the role adds</summary>
 
-The role adds `x-systemd.automount,x-systemd.device-timeout=30s` to each drive's `options`, `nofail` unless yours has it, and `errors=remount-ro` on ext4 unless yours sets `errors=`. systemd turns each fstab line into two units, such as `mnt-data.automount` and `mnt-data.mount`.
-
-- `nofail`: a drive that fails to mount cannot stop a headless host booting.
-- No `x-systemd.idle-timeout`: it would unmount a quiet drive, and a running container would keep its dead mount.
-- `mnt-data.automount` is `active (waiting)` and `mnt-data.mount` inactive until something opens the path; `df` shows the drive only after that.
-- `sudo systemctl restart mnt-data.automount` mounts again by hand. systemd gives up after five failed mounts in 10 seconds, which a broken filesystem causes, and leaves a plain folder.
-- `mountpoint -q <mount>/.`: the trailing `/.` opens the path, which mounts the drive or fails. Without it `mountpoint` succeeds on the placeholder of a missing drive. The deploy and the backups check drives this way.
+The role adds `x-systemd.automount,x-systemd.device-timeout=30s` to each drive's `options`, `nofail` unless yours has it (a drive that fails to mount cannot stop a headless host booting), and `errors=remount-ro` on ext4 unless yours sets `errors=`. It sets no `x-systemd.idle-timeout`: unmounting a quiet drive would leave a running container with a dead mount. systemd gives up after five failed mounts in 10 seconds; `sudo systemctl restart mnt-data.automount` arms it again.
 
 </details>

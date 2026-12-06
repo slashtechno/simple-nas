@@ -1,12 +1,30 @@
 # Extending
 
-Add an app of your own as a stack, change a shipped stack, or add a host role. Your stacks live in `config/stacks/<name>/` and sync with the rest of `config/` ([config.md](./config.md)); the shipped ones are in `ansible/stacks/<name>/` ([index](../ansible/stacks/README.md)).
+Add an app of your own as a stack, change a shipped stack, or add a host role. Switch: the stack's name in a host's `stacks`. Settings: a stack's `.env.j2`. Needs: nothing for a bare stack; `caddy` and `tinyauth` for a web name behind the login.
+
+## How it works
+
+A stack is a folder named after the app: yours in `config/stacks/<name>/`, synced with the rest of `config/` ([config.md](./config.md)); the shipped ones in `ansible/stacks/<name>/` ([index](../ansible/stacks/README.md)). The folder name is the stack's name and its tag for `just deploy`. On the host it becomes `/opt/services/<name>`. Only `compose.yml` (or `compose.yml.j2`) is required. A deploy handles the files in this order (`ansible/roles/stacks/tasks/stack.yml`):
+
+| File | What a deploy does with it |
+|---|---|
+| `before.yml` | Runs its Ansible tasks first: checks, data folders, an app config file rendered from another `*.j2`. `stack_src` is the folder on the laptop, `stack_dest` the one on the host. |
+| `compose.yml`, any other file or folder | Copies them as they are. |
+| `compose.override.yml` | For a shipped stack: [Change a shipped stack](#change-a-shipped-stack). |
+| `.env.j2` | Renders it to `.env`, mode 0600, where Compose reads `${NAME}` values. A preview never shows its content. |
+| `compose.yml.j2` | Renders it in place of a plain `compose.yml`, for mounts or labels that follow a setting. |
+| `dump.sh` | Installs it as the database dump run before every backup. |
+| (start) | `docker compose up -d`, with a build when the file has `build:`. |
+| `setup.yml` | Runs its tasks after the start, for an app configured through its API. |
+| `backup-exclude.j2` | Read by the `backup` role: paths the backup leaves out. |
+| `oidc-client.yml.j2` | Read by the `tinyauth` stack: makes the app a sign-in client. |
+| `remove.yml` | Runs when the stack has left `stacks`, before its containers stop, to clean up what it keeps outside its folder (DNS records). Keep the folder in `config/stacks/` until that deploy. |
 
 ## Add an app
 
-The template `config.example/stacks/example` is a working stack that `just check` renders: a small web app with a data folder, a private web name behind the Tinyauth login and a Homepage tile.
+The template `config.example/stacks/example` is a working stack: a small web app with a data folder, a private web name behind the Tinyauth login and a Homepage tile.
 
-1. Copy the template under the app's name. The folder name is the stack's name and its tag for `just deploy`. A shipped stack of the same name wins, so pick another.
+1. Copy the template under the app's name. A shipped stack of the same name wins, so pick another.
 
    ```bash
    mkdir -p config/stacks                                    # from the repo root
@@ -23,47 +41,20 @@ The template `config.example/stacks/example` is a working stack that `just check
    just deploy myapp    # copies the folder, renders .env, runs docker compose up -d
    ```
 
-To stop it, take it out of `stacks` and deploy ([deploy.md](./deploy.md)).
+To stop it, take it out of `stacks` and deploy ([deploy.md](./deploy.md#switch-a-part-off)).
 
-## The files of a stack
+## Add settings and secrets
 
-Only `compose.yml` (or `compose.yml.j2`) is required. On the host the stack is the folder `/opt/services/<name>`. A deploy handles the files in this order (`ansible/roles/stacks/tasks/stack.yml`).
+Any Ansible setting can be used in `.env.j2`, such as `{{ timezone }}` or `{{ inventory_hostname }}` (the host's name). Name a line after the setting it carries, in capitals (`MYAPP_PORT={{ myapp_port }}`), so one search finds every use.
 
-| File | What a deploy does with it |
-|---|---|
-| `before.yml` | Runs these Ansible tasks first: checks, data folders, an app config file rendered from a template. `stack_src` is the stack's folder on the laptop, `stack_dest` the one on the host. |
-| `compose.yml` and any other file or folder (a `Dockerfile`, an app's config) | Copies them to the host as they are. |
-| `compose.override.yml`, in `config/stacks/<shipped name>/` | Copies it beside a shipped stack's `compose.yml` ([Change a shipped stack](#change-a-shipped-stack)). |
-| `.env.j2` | Renders it to `.env`, mode 0600. Compose reads `${NAME}` values from it. A preview never shows its content. |
-| `compose.yml.j2` | Renders it to `compose.yml`, in place of a plain one, for a stack whose mounts or labels follow a setting. |
-| any other `*.j2` | Nothing: a template for your `before.yml` or `setup.yml` to render. |
-| `dump.sh` | Installs it as the stack's database dump, run before every backup ([Keep its data backed up](#keep-its-data-backed-up)). |
-| (start) | Runs `docker compose up -d`, building first when the compose file has a `build:` line. |
-| `setup.yml` | Runs these tasks after the start, for an app configured through its API or command line. |
-| `backup-exclude.j2` | Read by the `backup` role, not by this deploy: paths the backup leaves out. |
-| `oidc-client.yml.j2` | Read by the `tinyauth` stack: makes the app a client that signs in through Tinyauth ([login.md](./login.md)). |
-| `remove.yml` | Runs when the stack has left `stacks`, before its containers stop, to clean up what it keeps outside the host (DNS records). Keep the stack's folder in `config/stacks/` until that deploy. |
-| `README.md` | Nothing: your notes. |
-
-In `before.yml`, stop a deploy with `ansible.builtin.assert` and a `fail_msg` that says what to set, so the app never starts half-configured. `ansible/stacks/garage/before.yml` renders a config file; `ansible/stacks/immich/setup.yml` calls an API.
-
-## Settings and secrets
-
-Any Ansible setting can be used in `.env.j2`: `{{ timezone }}`, `{{ fast_appdata_dir }}`, `{{ inventory_hostname }}` (the host's name). `just settings` lists the shipped ones. Name a line after the setting it carries, in capitals (`MYAPP_PORT={{ myapp_port }}`), so one search finds every use.
-
-- **A setting of your own** gets its default in `.env.j2`, as `{{ myapp_port | default(8080) }}`. Set it in `config/host_vars/<host>/vars.yml` for one host, or in `config/group_vars/all/vars.yml` for all. `just settings` does not list your own settings: the stack's `.env.j2` is their list.
-- **A secret** goes in the vault as `vault_myapp_<what>`, a user name and its password together as `vault_myapp_user` and `vault_myapp_password`:
-
-  ```bash
-  just edit vault --host pinas   # --host: this host's vault; --all: the vault every host shares
-  ```
-
-  The template's `.env.j2` and `compose.yml` each hold a commented-out line that passes one on: uncomment both. In `.env.j2` the value is in single quotes, because Compose reads `$` in an unquoted value as a variable. In `compose.yml`, `${MYAPP_PASSWORD:?}` stops the deploy when `.env` has no value. Never write a secret in `compose.yml`: a preview prints that file.
-- **A value the app makes at its first start** (an API key, a public key other hosts need): deploy, copy it from the app into the vault, and deploy the stacks that read it.
+- **A setting of your own** gets its default in `.env.j2`, as `{{ myapp_port | default(8080) }}`, and its value in a `vars.yml` in `config/`. `just settings` does not list it: the stack's `.env.j2` is the list.
+- **A secret** goes in the vault (`just edit vault --host pinas`) as `vault_myapp_<what>`, a user name and its password together as `vault_myapp_user` and `vault_myapp_password`. The template's `.env.j2` and `compose.yml` each hold a commented-out line that passes one on: uncomment both. In `.env.j2` the value is in single quotes, because Compose reads `$` in an unquoted value as a variable. In `compose.yml`, `${MYAPP_PASSWORD:?}` stops the deploy when `.env` has no value. Never write a secret in `compose.yml`: a preview prints that file.
+- **A value the app makes at its first start** (an API key): deploy, copy it from the app into the vault, and deploy the stacks that read it.
+- **A check** goes in `before.yml`, as `ansible.builtin.assert` with a `fail_msg` that says what to set, so the app never starts half-configured.
 
 ## Give it a web name and a login
 
-As copied, the template serves the app at `myapp.<first private domain>` behind the Tinyauth login, on the Docker network only Caddy shares, with no host port. That fits an app with no login of its own. [web-access.md](./web-access.md) explains the names, the networks and the tunnel; [login.md](./login.md) the login.
+As copied, the template serves the app at `myapp.<first private domain>` behind the Tinyauth login, with no host port. That fits an app with no login of its own. [web-access.md](./web-access.md#choose-how-to-expose-an-app) explains the names, the networks, host ports and public names; [login.md](./login.md) the login.
 
 For an app with its own login, change these lines and delete `before.yml`, which only checks that Tinyauth comes first:
 
@@ -83,32 +74,27 @@ networks:
 DOCKER_NETWORK={{ docker_network }}
 ```
 
-- **A host port** (`ports:` in `compose.yml`) answers on every address of the host and skips Caddy and Tinyauth, so publish one only for an app with its own login. It must be free: `just settings port` lists the ports the shipped stacks use.
-- **A public name** is an entry in `cloudflared_ingress` with `service: http://<container name>:<port>`. The tunnel reaches only apps on `${DOCKER_NETWORK}`.
+- **A host port** (`ports:` in `compose.yml`) skips Caddy and Tinyauth, so publish one only for an app with its own login. `just settings port` lists the ports the shipped stacks use.
 - **No web page** (an agent, a worker): delete the `caddy` and `homepage` labels and the `CADDY_HOST` line. An app that must see the host's own network takes `network_mode: host` and no `networks:` block, as in `ansible/stacks/homebridge/compose.yml`.
-- **A Homepage tile** comes from the `homepage.*` labels. Delete them for no tile.
-- **Clients that cannot open a login page** (phone apps, git, WebDAV, webhooks) get a 401 from Tinyauth: give such an app its own login.
+- **No Homepage tile:** delete the `homepage.*` labels.
 
 An app behind Tinyauth that also has a login of its own asks you to sign in twice. Take the first that fits:
 
-1. It speaks OpenID Connect: keep its own login as above and add an `oidc-client.yml.j2` (copy `ansible/stacks/gitea/oidc-client.yml.j2`). The client id is the stack's name and the issuer is `{{ tinyauth_url }}`.
+1. It speaks OpenID Connect: keep its own login as above and add an `oidc-client.yml.j2` (copy `ansible/stacks/gitea/oidc-client.yml.j2`: `name`, `secret`, `redirect_uris`, which must match the app's exactly). The client id is the stack's name and the issuer is `{{ tinyauth_url }}`.
 2. It trusts a proxy's user header: it reads the name from `Remote-User`, as Dozzle does.
 3. Its login can be switched off: every user then shares one account in the app, as in Dockge.
 
-`service_users` limits an app to some Tinyauth users only when the stack's `.env.j2` reads `service_users.myapp` and the app enforces the list ([login.md](./login.md)).
+To let in only some Tinyauth users, see [login.md](./login.md#limit-who-may-use-an-app).
 
 ## Keep its data backed up
 
-The rules of what the backup covers are in [backups.md](./backups.md). A stack follows them like this:
+What the backup covers, and the check that stops a deploy for a `_DIR` folder outside it, are in [backups.md](./backups.md). A stack follows the rules like this:
 
-- Every folder the app writes to is a line of `.env.j2` whose name ends in `_DIR`, mounted in `compose.yml`. Put small, busy data under `fast_appdata_dir` and bulk data under `primary_appdata_dir` ([drives.md](./drives.md)). With local backups on, the `backup` role stops a deploy when such a folder is outside every backed-up path.
-- Never mount `./something` for data. It is inside `/opt/services/<name>`, which is deleted when the stack leaves `stacks`.
+- Every folder the app writes to is a line of `.env.j2` whose name ends in `_DIR`, mounted in `compose.yml`. Put small, busy data under `fast_appdata_dir` and bulk data under `primary_appdata_dir` ([drives.md](./drives.md)).
+- Never mount `./something` for data: it is inside `/opt/services/<name>`, which is deleted when the stack leaves `stacks`. A named Docker volume is outside every backed-up path: use one only for data the app can fetch or build again.
 - Docker creates a missing folder owned by root. For an app that runs as another user, create the folder in `before.yml` with its owner.
-- A running database cannot be backed up by copying its files. Add a `dump.sh` that writes a file named `<stack>-<date>...` into the folder it gets as `$1`; the backup keeps the last three. `ansible/stacks/gitea/dump.sh` is a short example.
-- List live or rebuildable paths (the database files the dump covers, a cache) in `backup-exclude.j2`, one per line, with a `#` line saying why. `ansible/stacks/immich/backup-exclude.j2` is an example.
-- A named Docker volume is outside every backed-up path. Use one only for data the app fetches or builds again.
-
-The `backup` role reads `backup-exclude.j2` and runs the coverage check, so deploy it together with the stack after changing either:
+- A running database cannot be backed up by copying its files. Add a `dump.sh` that writes a file named `<stack>-<date>...` into the folder it gets as `$1`; the backup keeps the last three (`ansible/stacks/gitea/dump.sh`).
+- List live or rebuildable paths (the database files the dump covers, a cache) in `backup-exclude.j2`, one per line, with a `#` line saying why (`ansible/stacks/immich/backup-exclude.j2`).
 
 ```bash
 just deploy backup,myapp   # backup: writes the exclude lists and checks coverage; myapp: installs dump.sh
@@ -123,13 +109,11 @@ NTFY_URL={{ alert_targets.myapp.url }}
 NTFY_TOKEN='{{ alert_targets.myapp.token }}'
 ```
 
-Both are empty when the setting is `""`. `ansible/stacks/scrutiny/.env.j2` builds the Shoutrrr form of the address (`ntfy://...`) that many apps ask for. An app that sets alerts up in its web page needs no setting: type the destination's address in there.
+Both are empty when the setting is `""`. `ansible/stacks/scrutiny/.env.j2` builds the Shoutrrr form of the address (`ntfy://...`) that many apps ask for.
 
 ## Run it on several hosts
 
-List the stack in the `stacks` of each host that runs it; `just deploy myapp` then deploys it on all of them, and `--limit pinas` on one. A host's own values go in its `vars.yml` and its vault.
-
-An app with a central part and a part on every host (a hub and its agents) is two stacks: `myapp` in one host's `stacks` and `myapp-agent` in every host's. An agent reaches the hub at its Caddy name, or at `<hub host>:<port>` when the hub publishes a host port. Write that address once, as a setting of your own in `config/group_vars/all/vars.yml`, and read it in the agent's `.env.j2`. Reading it from the hub's `hostvars` works only for a value set in `config/`: another host's defaults are not visible there.
+List the stack in the `stacks` of each host that runs it. An app with a hub and agents is two stacks: `myapp` in one host's `stacks`, `myapp-agent` in every host's. Write the hub's address once, as a setting of your own in `config/group_vars/all/vars.yml`, and read it in the agent's `.env.j2`. The hub's `hostvars` show only values set in `config/`, never another host's defaults.
 
 ## Change a shipped stack
 
@@ -142,31 +126,22 @@ Put a `compose.override.yml` in `config/stacks/<shipped name>/`. Compose merges 
 
 ## Add an Ansible role
 
-For something on the host itself (a package, a system setting, a timer):
-
-1. Create `ansible/roles/<name>/defaults/main.yml` with `<name>_enabled: false` and a comment above it, and `tasks/main.yml` with two branches: set up when the switch is on, remove the files it wrote when it is off. A host where it never ran must show no change. `ansible/roles/zram/` is a short example.
-2. Import it in `ansible/site.yml` with a tag of its name, beside the other host roles.
-3. Turn it on in a host's `vars.yml`, then `just preview <name>` and `just deploy <name>`.
+For something on the host itself (a package, a system setting, a timer). Copy the shape of `ansible/roles/zram/`: a `<name>_enabled: false` default with a comment above it, and tasks that set up when it is on and remove what they wrote when it is off. Import it in `ansible/site.yml` with a tag of its name, then `just preview <name>`.
 
 ## Ship a stack in this repo
 
-For a stack meant for everyone who uses the repo:
+Create `ansible/stacks/<name>/` like the template, with every setting in a `# --- <name> ---` section of `ansible/roles/stacks/defaults/main.yml` (a comment above each, no `| default()` in `.env.j2`), a `README.md` and a row in `ansible/stacks/README.md`. Then run the checks:
 
-1. Create `ansible/stacks/<name>/` like the template, with no `| default()` in `.env.j2`.
-2. Add a `# --- <name> ---` section to `ansible/roles/stacks/defaults/main.yml` with every setting the stack reads and a comment above each. `just settings` reads them there.
-3. Add a `README.md` in the shape of the others and a row in `ansible/stacks/README.md`.
-4. Run the checks:
-
-   ```bash
-   just check       # see below
-   just platforms   # every pinned image has arm64 and x64 builds; needs Docker and a network
-   ```
+```bash
+just check       # see below
+just platforms   # every pinned image has arm64 and x64 builds; needs Docker and a network
+```
 
 ## What just check runs
 
 `just check` runs five private recipes in order; run one alone as `just _lint`.
 
-- `_lint`: ansible-lint, shellcheck on `roles/*/files/*.sh`, ruff on the shipped Python.
+- `_lint`: ansible-lint, shellcheck, ruff.
 - `_syntax`: `site.yml` parses.
 - `_vars`: no setting has a default in two roles; every `vault_*` name in use is in a `config.example` vault; every setting with no default is in a `config.example` vars file.
 - `_links`: every `file.md#heading` reference in a doc, comment or message names a heading that exists.
@@ -174,10 +149,6 @@ For a stack meant for everyone who uses the repo:
 
 ## If it breaks
 
-### required variable MYAPP_... is missing a value
+### `required variable MYAPP_... is missing a value`
 
 `compose.yml` reads a `${NAME:?}` that `.env.j2` does not set. Add the line to `.env.j2`.
-
-### These data directories are outside every path in restic_local_rules
-
-A `_DIR` folder is on a path the local backup does not copy. Move it under `fast_appdata_dir` or `primary_appdata_dir`, or follow [backups.md](./backups.md) to add or leave out the path.

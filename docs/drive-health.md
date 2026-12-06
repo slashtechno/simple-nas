@@ -1,6 +1,6 @@
 # Drive health
 
-What notices a failing drive or a damaged file, and what to do about each report. No switch: the daily check runs on every host, the scrub on every btrfs drive in `drives`, and SMART history is the [Scrutiny](../ansible/stacks/scrutiny/README.md) stack. The check alerts through `system_alert_to` ([alerts.md](./alerts.md)); with it unset, a finding reaches only the journal.
+What notices a failing drive or a damaged file, and what to do about each report. Switch: none; the daily check runs on every host and the scrub on every btrfs drive in `drives`. Settings: `system_alert_to` ([alerts.md](./alerts.md)); unset, a finding reaches only the journal. SMART history is the [Scrutiny](../ansible/stacks/scrutiny/README.md) stack.
 
 ## How it works
 
@@ -38,22 +38,17 @@ It prints `No filesystem or disk errors.` when all is well.
 Use btrfs (`fstype: btrfs`) for the drive with files you cannot replace, usually `primary`. Format a new drive that way ([prepare a drive](./drives.md#prepare-a-drive)) or [move an ext4 drive](./drives.md#move-an-ext4-drive-to-btrfs). What it adds:
 
 - Opening a damaged file fails with an I/O error instead of returning bad data, so restic never backs up the damage and the backup keeps the good copy.
-- The scrub reads every file, so damage in a file nobody opens is found within a month and logged with the file's name.
+- The scrub finds damage in a file nobody opens within a month and logs the file's name.
 - A power cut leaves the old or the new version of a block, never half of each.
 
 Keep ext4 for:
 
-- The `backup` drive. restic checksums its own repository and the weekly check reads a sample; read all of it now and then with `rp local.check --read-data-subset 100%` ([`rp`](./recover.md#before-you-start)).
-- A hard drive that holds `fast`. Databases rewrite files in place, which btrfs scatters across a hard drive. An SSD does not mind.
-- USB sticks, SD cards and a drive that drops off USB. A drive that loses writes in a power cut can leave btrfs unmountable, where ext4 usually mounts again with damage it cannot see. Fix the power first.
-- Files that are not backed up. btrfs would only tell you what you lost.
+- The `backup` drive: restic checksums its own repository. Read all of it now and then with `rp local.check --read-data-subset 100%` ([`rp`](./recover.md#before-you-start)).
+- A hard drive that holds `fast`: databases rewrite files in place, which btrfs scatters across a hard drive.
+- USB sticks, SD cards and a drive that drops off USB. Writes lost in a power cut can leave btrfs unmountable, where ext4 usually mounts again. Fix the power first.
+- Files that are not backed up: btrfs would only tell you what you lost.
 
-On a btrfs drive:
-
-- Read free space with `sudo btrfs filesystem usage <mount>`; `df` can show space a write cannot use. Keep 10 GB free.
-- Never run `btrfs check --repair`.
-- Never add `nodatacow` to `options` or run `chattr +C`: both turn the checksums off.
-- Leave quotas off and put no swapfile on it.
+On a btrfs drive, keep 10 GB free and read free space with `sudo btrfs filesystem usage <mount>` (`df` can show space a write cannot use). Never run `btrfs check --repair`, and never add `nodatacow` to `options` or run `chattr +C`: both turn the checksums off. Leave quotas off and put no swapfile on it.
 
 ## Run a scrub now
 
@@ -76,48 +71,28 @@ sudo smartctl -A -d sat /dev/disk/by-id/<drive>   # -A: the counters; -d sat: th
 |---|---|
 | `Reallocated_Sector_Ct` (5), `Current_Pending_Sector` (197), `Offline_Uncorrectable` (198) | Sectors the drive could not read. A small, stable count can stay. A rising count, new bad blocks after a repair, or a failed `smartctl -t long` mean replace the drive |
 | `UDMA_CRC_Error_Count` (199) | The cable or USB bridge, not the disk |
-| `Load_Cycle_Count` (193) divided by `Power_On_Hours` (9) | How often a hard drive parks its heads. Up to about 15 an hour is normal; the datasheet gives the rated total. `hdparm -B 254` stops aggressive parking, where the bridge passes it on |
-| `Temperature_Celsius` (194) | The only temperature reading behind a USB bridge. A hard drive in a closed enclosure can run near its limit; a fan lowers it by 10 to 15 °C |
+
+`Temperature_Celsius` (194) is the only temperature reading behind a USB bridge; a hard drive in a closed enclosure can run near its limit. Some bridges cut a long self-test off ("Aborted by host"); use the read-only scan below.
 
 ## Vet a used drive
 
-Do this before a cheap, used or worn drive holds data, and never give such a drive the `backup` role or the only copy of anything. Read its [SMART counters](#read-a-drives-smart-counters), then scan it. `<drive>` is the name under `/dev/disk/by-id/`. A drive that may be SMR (shingled) also needs a long write test: write 100 GB in one run and watch whether the speed collapses.
+Do this before a cheap, used or worn drive holds data, and never give such a drive the `backup` role or the only copy of anything. Read its [SMART counters](#read-a-drives-smart-counters), then read its whole surface with the drive unmounted. Both take hours on 2 TB.
 
-1. Scan read-only, with the drive unmounted. It takes hours on 2 TB. Never add `-w`, which overwrites.
+```bash
+# systemd-run: keeps going after SSH ends. -b 4096: count in 4 KiB blocks. -sv: show progress. -o: write the bad block numbers here
+# read-only; never add -w, which overwrites
+sudo systemd-run --unit=scan /usr/sbin/badblocks -b 4096 -sv -o /var/tmp/bad.txt /dev/disk/by-id/<drive>
+journalctl -u scan -f                           # progress
+sudo smartctl -t long /dev/disk/by-id/<drive>   # the drive's own test; a pass means the whole surface reads
+```
 
-   ```bash
-   # systemd-run: keeps going after SSH ends. -b 4096: count in 4 KiB blocks. -sv: show progress. -o: write the bad block numbers here
-   sudo systemd-run --unit=scan /usr/sbin/badblocks -b 4096 -sv -o /var/tmp/bad.txt /dev/disk/by-id/<drive>
-   journalctl -u scan -f   # progress
-   ```
-
-   To pause the scan while a hot drive cools, `sudo systemctl freeze scan` and `thaw`; stopping the unit kills it.
-
-2. On a drive that holds files, find the ones the bad blocks hit: mount read-only and read everything.
-
-   ```bash
-   sudo mount -o ro /dev/disk/by-id/<drive>-part1 /mnt/check
-   sudo find /mnt/check -xdev -type f -exec cat {} + >/dev/null   # an unreadable file prints its path
-   ```
-
-   Restore those files from a backup. A clean pass proves every file reads, not that its content is right.
-
-3. Overwrite each bad block no file needs, with the drive unmounted. The block's content is lost and the drive remaps it. Each number in `bad.txt` is a 4 KiB block counted from the start of the whole disk.
-
-   ```bash
-   # seek=<block>: where to write. count=1: one block. oflag=direct: skip the cache. conv=notrunc: change nothing else
-   sudo dd if=/dev/zero of=/dev/disk/by-id/<drive> bs=4096 seek=<block> count=1 oflag=direct conv=notrunc
-   sudo e2fsck -fn /dev/disk/by-uuid/<uuid>        # ext4: a block outside every file can hold metadata
-   sudo smartctl -t long /dev/disk/by-id/<drive>   # hours; a pass means the whole surface reads
-   ```
-
-Then keep watching the counters.
+A drive with bad blocks or a failed test does not hold data here.
 
 ## Limits
 
 - Damage in a file nothing has read is found only on btrfs, at the next scrub.
 - On ext4 and the root drive nothing finds changed bytes. Immich re-checks its original photos and videos each night and lists a mismatch under Administration, Maintenance; it sends no alert.
-- A damaged file that is new since the last backup, or outside it, cannot be repaired. The local backup is one drive, and the cloud holds no photos unless you add them ([backups.md](./backups.md)).
+- A damaged file that is new since the last backup, or outside it, cannot be repaired.
 - Some USB enclosures pass no SMART data at all.
 
 ## If it breaks
@@ -126,7 +101,7 @@ The alert "Disk errors on `<host>`" repeats every morning until its cause is gon
 
 ### `<N> disk errors in the kernel log since yesterday`
 
-With no filesystem named beside it, the drive, its cable, its USB bridge or its power misbehaved and no filesystem recorded damage. Nothing needs repair. Read the [SMART counters](#read-a-drives-smart-counters) and check the [power](./drives.md#a-backup-jobs-log-says-the-backup-drive-is-not-a-mounted-filesystem). The alert stops a day after the errors do.
+With no filesystem named beside it, the drive, its cable, its USB bridge or its power misbehaved and no filesystem recorded damage. Nothing needs repair. Read the [SMART counters](#read-a-drives-smart-counters) and check the [power](./drives.md#a-drive-keeps-dropping-out). The alert stops a day after the errors do.
 
 ### `Repaired <N> damaged files from the backup`
 
@@ -180,27 +155,15 @@ grep ' / ' /etc/fstab; cat /proc/cmdline
 
 4. Start the stacks with `just deploy '' --limit pinas`. Files they wrote to the root drive meanwhile sit under the mount point: remove them after `sudo umount <mount>`.
 
-A btrfs drive that logs `parent transid verify failed`, or will not mount, lost writes it had confirmed, usually in a power cut. Mount it read-only, copy off anything newer than the last backup (the checksums are skipped, so those copies are unverified), then reformat and restore as in [move an ext4 drive to btrfs](./drives.md#move-an-ext4-drive-to-btrfs), steps 6 to 9.
+A btrfs drive that logs `parent transid verify failed`, or will not mount, lost writes it had confirmed, usually in a power cut. Mount it read-only, copy off anything newer than the last backup (the checksums are skipped, so those copies are unverified), then reformat and restore as in [move an ext4 drive to btrfs](./drives.md#move-an-ext4-drive-to-btrfs), steps 4 and 5.
 
 ```bash
 sudo mount -o ro,rescue=all /dev/disk/by-uuid/<uuid> /mnt/rescue   # ro: read-only; rescue=all: skip every check that would refuse the mount
 ```
 
-An exFAT drive has no journal: `fsck.exfat -n /dev/sdX1` only reads, `-y` repairs. For worse damage, [restore from a backup](./recover.md).
-
-### `smartctl` fails through a USB enclosure
-
-- A long self-test (`smartctl -t long`) aborts with "Aborted by host": the bridge cut it off. Use the read-only `badblocks` scan.
-- `unsupported field in scsi command`: the bridge's pass-through is broken. Set a `usb-storage.quirks` kernel option for it (smartmontools' USB page lists them).
-- A plain `smartctl -A` spins up a sleeping drive; `smartctl -n standby -A` skips one that is asleep.
-
-### Scrutiny shows a failed drive
-
-[Scrutiny's notes](../ansible/stacks/scrutiny/README.md).
-
 <details>
 <summary>How the scrub and the check fit together</summary>
 
-Debian's `btrfsmaintenance` runs the scrub on the 1st of each month; the deploy sets `BTRFS_SCRUB_MOUNTPOINTS` in `/etc/default/btrfsmaintenance` and leaves its balance, trim and defrag jobs off. The scrub reads only used space: a few hours per TB on a USB hard drive, so on a large drive it can overlap the nightly backup. It logs each bad block as `BTRFS warning ... checksum error ... (path: <file>)` and counts it in `sudo btrfs device stats <mount>`. The job ends as succeeded whatever it finds, so the daily check (`disk-check.sh`) reads the kernel log and the counters. An app's read of a damaged file logs an inode number, which the check turns into a path. It restores each file with `--verify`, and clears a drive's counters once every damaged file on it is repaired.
+Debian's `btrfsmaintenance` runs the scrub on the 1st of each month: a few hours per TB on a USB hard drive, so it can overlap the nightly backup. Its job ends as succeeded whatever it finds, so the daily check (`disk-check.sh`) reads the kernel log and `btrfs device stats`. The check restores each file with `--verify`, and clears a drive's counters once every damaged file on it is repaired.
 
 </details>

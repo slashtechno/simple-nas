@@ -4,21 +4,24 @@ A photo and video library with smart search and face recognition ([Immich](https
 
 ## Turn it on
 
-1. Add `immich` to the host's `stacks`.
-2. The vault needs `vault_immich_db_password`. `just setup pinas` fills it.
-3. Deploy, open Immich and create the admin account:
-
-   ```bash
-   just deploy immich --limit pinas   # this one stack, on the host pinas
-   ```
-
-The phone app connects to `http://<host>:2283` or to the Caddy name.
+Check the vault has `vault_immich_db_password` (`just setup pinas` fills it), [turn the stack on](../README.md#turn-a-stack-on), open Immich and create the admin account. The phone app connects to `http://<host>:2283` or to the Caddy name.
 
 Optional:
 
-- **An API key for the deploy:** `immich_sso_enabled`, `immich_job_concurrency`, `immich_transcode_policy` and `immich_accepted_video_codecs` are written through Immich's API at every deploy. Any of them needs `vault_immich_api_key`, an admin's API key with only the permissions `systemConfig.read` and `systemConfig.update`, made in Immich after its first start. `immich_port` must stay set.
-- **Sign in with Tinyauth:** list `immich` after `tinyauth`, set `immich_sso_enabled: true` and put `vault_immich_oidc_secret` in the vault ([login.md](../../../docs/login.md)).
-- **A public name:** a `cloudflared_ingress` entry with `service: http://immich_server:2283` ([web-access.md](../../../docs/web-access.md)). Add the name to `immich_extra_origins`, or Tinyauth refuses sign-ins from it.
+- **Sign in with Tinyauth:** `immich_sso_enabled: true`, with `immich` after `tinyauth` in `stacks` ([login.md](../../../docs/login.md#let-an-app-sign-in-through-tinyauth)). The sign-in button works on every private domain and each `immich_extra_origins` entry. Switching the setting off leaves the sign-in block in Immich: clear it under Administration, Settings, Authentication.
+- **A public name:** tunnel service `http://immich_server:2283`. Add the name to `immich_extra_origins`, or Tinyauth refuses sign-ins from it.
+
+## Settings worth knowing
+
+`immich_sso_enabled`, `immich_job_concurrency`, `immich_transcode_policy` and `immich_accepted_video_codecs` are written through Immich's API at every deploy. Any of them needs `vault_immich_api_key`, an admin's API key with only the permissions `systemConfig.read` and `systemConfig.update`, made in Immich after its first start, and `immich_port` must stay set.
+
+On a small host, run fewer jobs at once and pick a light transcode policy (`just settings immich` explains each policy).
+
+- `immich_job_concurrency`: a deploy sets only the queues named and overwrites a change made to them in Immich.
+- `immich_machine_learning_memory_limit`: on a Raspberry Pi it needs the memory cgroup ([host.md](../../../docs/host.md)).
+- `immich_transcode_policy`, `immich_accepted_video_codecs`: transcoding runs `ffmpeg` on the CPU, so `all` keeps a small host busy for hours. Under `required`, accepting `hevc` and `av1` stops copies of most phone video; HDR video still gets one.
+
+Before raising the version in `compose.yml.j2`, read the [release notes](https://github.com/immich-app/immich/releases). The server and machine-learning images take the same version; change the Postgres and Valkey images only when the notes say so.
 
 ## Data
 
@@ -26,26 +29,9 @@ Optional:
 - `immich_postgres_dir` (fast drive): the live database. The backup leaves it out, and `dump.sh` dumps it (`immich-db-*.sql.gz`) before each backup. The dump carries the albums, faces and every setting made in Immich.
 - The machine-learning models are in a Docker volume and download again when missing.
 
-Restore: [recover.md](../../../docs/recover.md). To move `immich_photos_dir` ([drives.md](../../../docs/drives.md)), copy the whole folder with the hidden `.immich` file in each subfolder: Immich refuses to start without them.
-
-## Settings worth knowing
-
-On a small host, run fewer jobs at once and pick a light transcode policy.
-
-- `immich_job_concurrency`: queue name to jobs at once, such as `{thumbnailGeneration: 1, smartSearch: 1}`. A deploy sets only the queues named and overwrites a change made to them in Immich.
-- `immich_machine_learning_memory_limit`: a cap such as `1g` for smart search and face detection, the heaviest jobs. On a Raspberry Pi it needs the memory cgroup ([host.md](../../../docs/host.md)).
-- `immich_transcode_policy`, `immich_accepted_video_codecs`: which videos get a second, transcoded copy. Transcoding runs `ffmpeg` on the CPU, so `all` keeps a small host busy for hours. Under `required`, accepting `hevc` and `av1` stops copies of most phone video; HDR video still gets one.
-- `immich_port`: `""` publishes no host port and leaves only the Caddy name.
-
-Each policy is explained in the setting's comment: `just settings immich`.
-
-Before raising the version in `compose.yml.j2`, read the [release notes](https://github.com/immich-app/immich/releases). The server and machine-learning images take the same version; change the Postgres and Valkey images only when the notes say so.
+To move `immich_photos_dir` ([drives.md](../../../docs/drives.md)), copy the whole folder with the hidden `.immich` file in each subfolder: Immich refuses to start without them.
 
 ## If it breaks
-
-### The deploy stops: a queue in `immich_job_concurrency` is not one Immich has
-
-The message lists the real queue names. Use those.
 
 ### A policy change freed no space
 

@@ -58,8 +58,6 @@ A user with an `email` has a name of lower-case letters, digits and `-` only. Ot
 
 ## Add two-factor codes
 
-Tinyauth asks a user who has a `totp` secret for a six-digit code after the password.
-
 1. Make a secret:
 
    ```bash
@@ -69,11 +67,9 @@ Tinyauth asks a user who has a `totp` secret for a six-digit code after the pass
 2. Add `totp: "THE32LETTERSECRET"` to the user in `vault_tinyauth_users` and deploy `tinyauth`.
 3. In an authenticator app, choose "enter a setup key" and paste the secret. The app's defaults (time-based, 6 digits, 30 seconds) are right.
 
-A provider login skips the code: the second factor belongs to the password.
+A provider login skips the code.
 
 ## Add a provider login
-
-Sign in to Tinyauth with GitHub, Google or another OpenID Connect provider.
 
 1. Make an OAuth app at the provider. Its callback URL is `https://auth.pinas.example.com/api/oauth/callback/github` (or `google`).
 2. Put the client secret in the vault, and the client in the host's `vars.yml`:
@@ -85,13 +81,13 @@ Sign in to Tinyauth with GitHub, Google or another OpenID Connect provider.
      TINYAUTH_OAUTH_AUTOREDIRECT: github   # optional: skip the login page and go straight to GitHub
    ```
 
-3. Give each person who may sign in this way an `email` in `vault_tinyauth_users`, and deploy `tinyauth`.
+3. Give each person who may sign in this way an `email` in `vault_tinyauth_users`, named after their provider login ([Limits](#limits)), and deploy `tinyauth`.
 
-A provider accepts any of its accounts, so the deploy lets in only the emails of the users in `vault_tinyauth_users`. It stops if no user has one, or if `tinyauth_environment` sets a whitelist itself. Name each user after their provider login, so both ways of signing in give apps the same name ([Limits](#limits)). Another provider (Pocket ID, Authentik, Keycloak) takes its own id in place of `GITHUB`, plus its URLs ([Tinyauth's guide](https://tinyauth.app/docs/guides/other-oauth/)).
+A provider accepts any of its accounts, so the deploy lets in only the emails of the users in `vault_tinyauth_users`. It stops if no user has one, or if `tinyauth_environment` sets a whitelist itself. Another provider (Pocket ID, Authentik, Keycloak) takes its own id in place of `GITHUB`, plus its URLs ([Tinyauth's guide](https://tinyauth.app/docs/guides/other-oauth/)).
 
 ## Let an app sign in through Tinyauth
 
-For Gitea and Immich. The app's password login stays, so a Tinyauth problem does not lock you out.
+For Gitea and Immich. The app's password login stays, so a Tinyauth problem does not lock you out. An app of your own becomes a client as [extending.md](./extending.md#give-it-a-web-name-and-a-login) describes.
 
 1. Set `gitea_sso_enabled: true` or `immich_sso_enabled: true` in the host's `vars.yml`.
 2. Check the vault has `vault_gitea_oidc_secret` or `vault_immich_oidc_secret` (`just setup pinas` fills in missing random secrets). Immich also needs `vault_immich_api_key`: [its README](../ansible/stacks/immich/README.md).
@@ -107,26 +103,22 @@ For Gitea and Immich. The app's password login stays, so a Tinyauth problem does
 
 To change a secret, put the new value in the vault and run the same deploy. The deploy writes it into the app, so do not edit it there.
 
-An app of your own becomes a client, or sits behind the login, as [extending.md](./extending.md) describes.
-
 ## Limit who may use an app
+
+Every Tinyauth user opens every name behind the login ([which apps](./web-access.md#choose-how-to-expose-an-app)); Gitea and Immich let in whoever has an account there. Three settings narrow that:
 
 | App | Who gets in |
 |---|---|
-| Behind the login, no login of its own (Dozzle, Scrutiny, Homepage, Dockge, Garage's web UI, the unlock page) | Every Tinyauth user |
 | The backup viewer | The users in `backup_viewer_users` |
-| Gitea and Immich | Whoever has an account there |
 | Copyparty with `copyparty_sso_enabled` | Every Tinyauth user opens the page; folder access is [Copyparty's](../ansible/stacks/copyparty/README.md) |
 | A stack of your own that reads `service_users` | The users listed for it |
-
-`service_users` names, per stack, the Tinyauth users the app lets in:
 
 ```yaml
 service_users:     # config/group_vars/all/vars.yml, or a host's vars.yml
   myapp: [alice, bob]
 ```
 
-The list does nothing by itself: the stack's `.env.j2` must pass `service_users.myapp` to the app, as an OIDC allow list or a list the app checks `Remote-User` against. No shipped stack reads it. The `tinyauth` deploy stops for a name not in `vault_tinyauth_users`, a key that is no stack, an empty list (it would leave the app open), or a stack on this host whose `.env.j2` does not read its entry (the list would protect nothing).
+The list does nothing by itself: the stack's `.env.j2` must pass `service_users.myapp` to the app, as an OIDC allow list or a list the app checks `Remote-User` against. The `tinyauth` deploy stops for a name not in `vault_tinyauth_users`, a key that is no stack, an empty list, or a stack on this host whose `.env.j2` does not read its entry.
 
 ## Change how long a session lasts
 
@@ -138,20 +130,17 @@ Sessions are a database in `tinyauth_data_dir`, which a deploy keeps. On the hos
 
 ```bash
 docker stop tinyauth    # nothing writes the database while you delete it
-# delete the database file in tinyauth_data_dir (`just settings tinyauth_data_dir` prints the path); keep the oidc folder
+# delete the database file in tinyauth_data_dir (`just settings tinyauth_data_dir` prints the path); keep the oidc folder, whose keys Gitea and Immich check sign-ins with
 docker start tinyauth
 ```
-
-The `oidc` folder holds the keys Gitea and Immich check Tinyauth's sign-ins with.
 
 ## Limits
 
 - **Clients that cannot show a web page** (phone apps, git, WebDAV, webhooks) get a 401 from a name behind the login. Such an app keeps its own login on the `services` network, as Gitea and Immich do.
 - **No recovery codes.** For a lost phone, delete the user's `totp` line, deploy, and enrol with a new secret. Keep the vault password somewhere other than the phone.
-- **One person, several names.** A password login and a provider login give the session different names unless the user is named after the provider login; Tinyauth cannot link them. To the apps, a name not in `vault_tinyauth_users` is another person: `service_users` takes only vault names, and Immich and Gitea see a new login that you link to the account by hand. Renaming a user also needs that link again.
-- **A provider login can become another user.** Do not give an `email` to someone whose provider login name equals another user's name: they would be that user in every app.
+- **One person, several names.** A password login and a provider login give apps different names unless the user is named after the provider login. To Immich and Gitea another name, or a renamed user, is another person until you link the account by hand. Never give an `email` to someone whose provider login name equals another user's name: they would be that user in every app.
 - **Provider emails are not checked.** A provider where anyone may register any address lets anyone in.
-- **Where the sign-in button works.** Immich: on every private domain and each `immich_extra_origins` entry. Gitea: on `gitea_root_url`'s name only. Turning `immich_sso_enabled` off leaves the sign-in block in Immich: clear it under Administration, Settings, Authentication.
+- **Switching `immich_sso_enabled` off** leaves the sign-in block in Immich: clear it under Administration, Settings, Authentication.
 
 ## If it breaks
 
@@ -166,17 +155,3 @@ just deploy tinyauth --limit pinas     # on the laptop
 ```
 
 Meanwhile, an app with a host port opens at `http://pinas:<port>` with its own login ([which apps](./web-access.md#choose-how-to-expose-an-app)), and `just unlock pinas` stands in for the unlock page.
-
-<details>
-<summary>Why the vault holds plain passwords</summary>
-
-Tinyauth wants bcrypt hashes. The deploy hashes each password into Tinyauth's `.env` (mode 0600) with a fixed salt, so an unchanged password gives an unchanged file.
-
-</details>
-
-<details>
-<summary>How a stack becomes an OIDC client</summary>
-
-A stack in `stacks` with an `oidc-client.yml.j2` (`name`, `secret`, `redirect_uris`) is a client; its client id is the stack's name. `ansible/stacks/gitea/oidc-client.yml.j2` is the example. The redirect URIs must match the app's exactly. The issuer is `https://auth.<first private domain>`; a container on the `services` network reaches that name through Caddy, which answers it there.
-
-</details>
