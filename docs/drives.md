@@ -393,7 +393,7 @@ sudo blkid /dev/sdX1                          # the new UUID, for the drives ent
 Set the new `uuid` and `fstype: btrfs` in `drives`, run `just deploy storage --limit <host>`, then restore and start the stacks:
 
 ```bash
-sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore <ID> --include <mount> --target /   # the ID noted above; sudo: files of every owner
+sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore <ID> --no-cache --include <mount> --target /   # the ID noted above; sudo: files of every owner
 just deploy '' --limit <host>                  # from your computer
 ```
 

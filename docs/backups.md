@@ -111,7 +111,7 @@ The backup runs as the ansible user, but some files (a container's secrets, for 
 
 With `backup_read_all_files: false` the packaged restic runs, and each root-only file makes a run exit 3: the snapshot is saved, nothing is pruned, and the job alerts. Exclude the file or change its permissions. Every drive's `lost+found` is one.
 
-A restore runs as the ansible user and cannot write into root-owned folders: for those run `sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore ...` (an alias does not work after `sudo`). The next deploy gives the restic cache back to the backup user.
+A restore runs as the ansible user and cannot write into root-owned folders: for those run `sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore ... --no-cache` (an alias does not work after `sudo`; `--no-cache` keeps root out of the backup user's restic cache, and a deploy gives back any cache root wrote to).
 
 ## Choosing what is backed up
 
