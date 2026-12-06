@@ -55,7 +55,7 @@ repo or `config/`.
 
 ## Secrets and syncing config
 
-Secrets live in the `vault.yml` files, encrypted with the password in `ansible/.vault-pass`, which never goes to a host or
+Secrets live in the `vault.yml` files, encrypted with the password in `config/.vault-pass`, which never goes to a host (the sync skips it) or
 into git. Keep it in your password manager.
 
 ```bash
@@ -87,18 +87,17 @@ just secrets wipe pinas   # delete every snapshot on one host, before you give i
   and works the same. Vault files stay encrypted in git.
 
 ```bash
-cd config && git init -b main                    # from the repo root
-printf '%s\n' .sync.json .sync-backup/ > .gitignore                    # the sync's own state
-echo 'vault.yml diff=ansible-vault' > .gitattributes                   # vault files get the diff below
-git config --global diff.ansible-vault.textconv "ansible-vault view --vault-password-file ../ansible/.vault-pass"
-# ^ git diff and git log -p show vault changes decrypted; global, as git never runs a command a repo names itself
+cd config && git init -b main                                  # from the repo root
+cp ../config.example/.gitignore ../config.example/.gitattributes .   # leaves out .vault-pass and the sync's state
+git config --global diff.ansible-vault.textconv "ansible-vault view --vault-password-file .vault-pass"
+# ^ once per laptop: git diff and git log -p show vault changes decrypted (.gitattributes says why it is global)
 git add -A && git commit -m config && git remote add origin <private repo URL> && git push -u origin main
 ```
 
 <details>
 <summary>Without <code>just edit</code>, and checking a vault is encrypted</summary>
 
-`ansible-vault edit --vault-password-file .vault-pass <file>` always works. An unencrypted vault still deploys, with its
+`ansible-vault edit --vault-password-file ../config/.vault-pass <file>` (in `ansible/`) always works. An unencrypted vault still deploys, with its
 secrets in plain text on your laptop: `head -1 <file>` must start with `$ANSIBLE_VAULT`.
 
 </details>

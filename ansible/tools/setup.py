@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ANSIBLE = Path(__file__).resolve().parent.parent
-VAULT_PASS = ANSIBLE / ".vault-pass"
+VAULT_PASS = CONFIG / ".vault-pass"
 REPO = ANSIBLE.parent
 CONFIG = REPO / "config"
 EXAMPLE = REPO / "config.example"

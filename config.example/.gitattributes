@@ -1,0 +1,5 @@
+# For when config/ is its own git repository (docs/operate.md#secrets-and-syncing-config). Vault files stay encrypted in
+# git; to see their changes decrypted in git diff and git log -p, add once to your global git config (git never runs a
+# command a repository names itself; git runs this from config/, where the vault password is):
+#   git config --global diff.ansible-vault.textconv "ansible-vault view --vault-password-file .vault-pass"
+vault.yml diff=ansible-vault

@@ -66,7 +66,7 @@ check: _lint _syntax _vars _links _test
 deploy tags='' *flags: (_tags tags)
     python3 tools/secrets.py pull
     python3 tools/secrets.py push
-    ansible-playbook site.yml --vault-password-file .vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} {{ flags }}
+    ansible-playbook site.yml --vault-password-file ../config/.vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} {{ flags }}
 
 # Stops a deploy or preview whose tag matches no role: ansible runs nothing for an unknown tag and exits 0.
 _tags tags playbook='site.yml':
@@ -83,13 +83,13 @@ _tags tags playbook='site.yml':
 
 # Stop one stack and delete its folder; its data stays (remove.yml). Take it out of the host's `stacks` first: `just remove pinas garage`
 remove host stack *flags:
-    ansible-playbook remove.yml -e host={{ host }} -e stack={{ stack }} --vault-password-file .vault-pass {{ flags }}
+    ansible-playbook remove.yml -e host={{ host }} -e stack={{ stack }} --vault-password-file ../config/.vault-pass {{ flags }}
 
 # apt upgrade on every server, or one: `just os-upgrade pinas`. Reboot afterwards if the kernel or firmware changed.
 os-upgrade limit='servers' *flags:
-    ansible {{ limit }} --vault-password-file .vault-pass --become -m ansible.builtin.apt -a "update_cache=yes upgrade=safe" {{ flags }}
+    ansible {{ limit }} --vault-password-file ../config/.vault-pass --become -m ansible.builtin.apt -a "update_cache=yes upgrade=safe" {{ flags }}
 
-# First-run setup for a host: .vault-pass, config/host_vars/<host>/vars.yml, random vault secrets. Safe to rerun.
+# First-run setup for a host: config/.vault-pass, config/host_vars/<host>/vars.yml, random vault secrets. Safe to rerun.
 setup host:
     python3 tools/setup.py {{ host }}
 
@@ -108,7 +108,7 @@ secrets *args:
 # Preview a deploy without changing anything. Takes the same arguments as deploy.
 preview tags='' *flags: (_tags tags)
     python3 tools/secrets.py pull
-    ansible-playbook site.yml --check --diff --vault-password-file .vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} {{ flags }}
+    ansible-playbook site.yml --check --diff --vault-password-file ../config/.vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} {{ flags }}
 
 # Unlock a host's encrypted folders over SSH (the scripts are in the default scripts_dir; the recipe assumes that default); it asks for the passphrase here: `just unlock pinas` (docs/encryption.md)
 unlock host:
@@ -133,4 +133,4 @@ encryption-status host:
 
 # Prints user@address for a host, from the inventory (the same ones `deploy` uses).
 _ssh_target host:
-    @ansible-inventory --host {{ host }} --vault-password-file .vault-pass | python3 -c 'import json, sys; h = json.load(sys.stdin); print(h["ansible_user"] + "@" + h.get("ansible_host", "{{ host }}"))'
+    @ansible-inventory --host {{ host }} --vault-password-file ../config/.vault-pass | python3 -c 'import json, sys; h = json.load(sys.stdin); print(h["ansible_user"] + "@" + h.get("ansible_host", "{{ host }}"))'

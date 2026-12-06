@@ -9,7 +9,8 @@
   just secrets wipe <host>   delete every snapshot on one host (before you give the host away)
 
 `just deploy` and `just edit vault` pull before and push after. A host keeps its snapshots in ~/.simple-nas/config/, readable
-only by the deploy user. Vault files stay encrypted: the vault password (.vault-pass) never leaves your laptops. A host
+only by the deploy user. Vault files stay encrypted: the vault password (config/.vault-pass) never leaves your laptops; the
+sync neither sends nor takes it. A host
 gets no other host's vault.yml.
 
 There is no merging. A file changed both here and on a host since the last sync is a conflict, and the command stops.
@@ -40,7 +41,7 @@ def fail(message):
 
 def hosts():
     """{inventory name: ssh target} for every host in config/inventory.yml."""
-    out = subprocess.run(["ansible-inventory", "--list", "--vault-password-file", str(ANSIBLE / ".vault-pass")],
+    out = subprocess.run(["ansible-inventory", "--list", "--vault-password-file", str(CONFIG / ".vault-pass")],
                          cwd=ANSIBLE, capture_output=True, text=True)
     if out.returncode != 0:
         fail(f"ansible-inventory failed: {out.stderr.strip()}")
@@ -61,7 +62,7 @@ def local_files(host):
     found = {}
     for path in sorted(CONFIG.rglob("*")):
         rel = path.relative_to(CONFIG).as_posix()
-        if not path.is_file() or rel.startswith((".sync", ".git/")) or "/__pycache__/" in rel:
+        if not path.is_file() or rel.startswith((".sync", ".vault-pass", ".git/")) or "/__pycache__/" in rel:
             continue
         if rel.startswith("host_vars/") and rel.endswith("/vault.yml") and rel.split("/")[1] != host:
             continue
@@ -76,12 +77,12 @@ def latest(target):
     if not lines:
         return None, {}
     files = dict(reversed(line.split("  ", 1)) for line in lines[1:])
-    # The host names the files a pull writes: refuse any that would land outside config/ or in a git folder there, any case
-    # (macOS ignores case; a hook would run on the laptop, and a host is not trusted with the laptop).
+    # The host names the files a pull writes: refuse any outside config/, the vault password, and any in a git folder,
+    # whatever its case (macOS ignores case; a hook would run on the laptop). A host is not trusted with the laptop.
     for rel in files:
         parts = PurePosixPath(rel).parts
-        if not rel or rel.startswith("/") or ".." in parts or ".git" in [p.lower() for p in parts] or rel.startswith(".sync") or not rel.isprintable():
-            fail(f"{target}'s snapshot {lines[0]} names a file outside config/: {rel!r}. Inspect it before pulling.")
+        if not rel or rel.startswith("/") or ".." in parts or ".git" in [p.lower() for p in parts] or rel.startswith((".sync", ".vault-pass")) or not rel.isprintable():
+            fail(f"{target}'s snapshot {lines[0]} names a file outside config/, or one only laptops keep: {rel!r}. Inspect it before pulling.")
     return lines[0], files
 
 

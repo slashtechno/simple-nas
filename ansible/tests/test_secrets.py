@@ -52,10 +52,13 @@ write("one", "inventory.yml", "v1")
 write("one", "group_vars/all/vault.yml", "shared v1")
 write("one", "host_vars/a/vault.yml", "a only")
 write("one", "host_vars/b/vault.yml", "b only")
+write("one", ".vault-pass", "the vault password")
 assert run("one", "push") is None
 # Each host has the shared files and its own vault, not the other host's.
 snap_a = next((ROOT / "hosts/a" / tool.REMOTE).iterdir())
 assert (snap_a / "host_vars/a/vault.yml").exists() and not (snap_a / "host_vars/b/vault.yml").exists()
+# The vault password never leaves the laptop.
+assert not list((ROOT / "hosts").rglob(".vault-pass"))
 
 # A second laptop with nothing gets everything.
 assert run("two", "pull") is None
@@ -103,6 +106,10 @@ bad.mkdir()
 tool.hosts = lambda: {"a": "a"}
 message = run("one", "pull")
 assert message and "outside config/" in message and not (ROOT / "evil").exists(), message
+# ...as is one that names the vault password, so a host cannot replace it.
+(bad / "MANIFEST").write_text("0" * 64 + "  .vault-pass\n")
+message = run("one", "pull")
+assert message and read("one", ".vault-pass") == "the vault password", message
 
 shutil.rmtree(ROOT)
 print("secrets.py: all cases passed")

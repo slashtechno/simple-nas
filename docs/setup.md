@@ -26,7 +26,7 @@ just deps            # install the Ansible collections and roles
 just setup pinas     # pinas: the host's nickname, your choice
 ```
 
-`just setup` makes `config/` from `config.example/`, both `vault.yml` files with random secrets, and `ansible/.vault-pass`.
+`just setup` makes `config/` from `config.example/`, both `vault.yml` files with random secrets, and `config/.vault-pass`.
 Rerunning it adds only what is missing. **Copy `.vault-pass` into your password manager now:** without it neither the
 vault nor the backups open.
 
@@ -161,7 +161,7 @@ drives:
 ([Secrets and syncing config](./operate.md#secrets-and-syncing-config)).
 
 1. Clone the repo, install the tools ([You need](#you-need)), run `just deps`.
-2. Copy `ansible/.vault-pass` and `config/inventory.yml` from the first laptop: the sync finds the hosts through the inventory.
+2. Copy `config/.vault-pass` and `config/inventory.yml` from the first laptop: the sync finds the hosts through the inventory.
 3. `just secrets pull`: it fetches the shared files and each host's own vault.
 
 Or keep `config/` as its own private git repository and clone that: the sync skips `.git/`.

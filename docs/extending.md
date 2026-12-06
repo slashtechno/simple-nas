@@ -177,8 +177,8 @@ jobs:
       - uses: extractions/setup-just@v2
       - run: uv tool install "ansible>=14,<15" && just deps
       - run: |
-          install -m 600 /dev/stdin .vault-pass <<< "${{ secrets.VAULT_PASS }}"   # the vault password
-          install -D -m 600 /dev/stdin ../config/inventory.yml <<< "${{ secrets.INVENTORY }}"   # -D: create config/
+          install -D -m 600 /dev/stdin ../config/.vault-pass <<< "${{ secrets.VAULT_PASS }}"   # the vault password; -D: create config/
+          install -m 600 /dev/stdin ../config/inventory.yml <<< "${{ secrets.INVENTORY }}"
           install -m 700 -d ~/.ssh && install -m 600 /dev/stdin ~/.ssh/id_ed25519 <<< "${{ secrets.SSH_KEY }}"
       - run: just deploy
 ```

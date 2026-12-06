@@ -142,7 +142,7 @@ def main():
         sys.exit(subprocess.call([*editor, str(path)]))
     if not shutil.which("ansible-vault"):
         fail("ansible-vault is not on the PATH; install the tools first (docs/operate.md)")
-    password_file = ANSIBLE / ".vault-pass"
+    password_file = CONFIG / ".vault-pass"
     if not password_file.exists():
         fail(".vault-pass does not exist; `just setup <host>` creates it")
     env = {**os.environ, "EDITOR": shlex.join(editor)}
