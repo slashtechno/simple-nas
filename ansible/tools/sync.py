@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Keep config/ the same on every laptop, through the hosts: `just sync <command>`. Standard library only.
 
-  just sync push    upload config/ to every host, as a new snapshot (each host gets the shared files and its own;
-                       each host keeps its 20 newest)
-  just sync pull    download what changed on the hosts since your last push or pull
-  just sync diff    list the files that differ between config/ and each host's latest snapshot
-  just sync list    list each host's snapshots
+  just sync push          upload config/ to every host as a new snapshot (each host gets the shared files and its own
+                          vault, and keeps its 20 newest snapshots)
+  just sync pull          download what changed on the hosts since your last push or pull
+  just sync diff          list the files that differ between config/ and each host's latest snapshot
+  just sync list          list each host's snapshots
   just sync wipe <host>   delete every snapshot on one host (before you give the host away)
 
 `just deploy` and `just edit vault` pull before and push after. A host keeps its snapshots in ~/.simple-nas/config/, readable
@@ -151,8 +151,11 @@ def main():
     args = [a for a in sys.argv[1:] if a != "--force"]
     force = "--force" in sys.argv
     command = args[0] if args else ""
+    if not command:
+        print(__doc__.strip())
+        return
     if command not in ("push", "pull", "diff", "list", "wipe"):
-        fail(__doc__)
+        fail(f"no command {command!r}. Commands: push, pull, diff, list, wipe <host> (`just sync` alone explains them).")
     targets = hosts()
     if command == "wipe":
         if len(args) != 2 or args[1] not in targets:
