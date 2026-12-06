@@ -1,5 +1,5 @@
 ---
-# Removes what the connectivity_watchdog role installs. Used by the role (switched off) and by teardown.yml.
+# Removes what the connectivity_watchdog role installs. Used by the role when it is switched off.
 - name: Remove the connectivity watchdog cron job
   ansible.builtin.cron:
     name: connectivity-watchdog

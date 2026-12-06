@@ -1,0 +1,39 @@
+---
+# Google Drive is reached through rclone, whose remote needs an OAuth token. It comes from the vault
+# (vault_rclone_gdrive_token, made with `rclone authorize` on a computer with a browser). The file is
+# written only when it does not exist: rclone writes refreshed tokens back into it, so overwriting
+# it on every deploy would replace a fresh token with the stale one from the vault.
+- name: Create the rclone config directory
+  ansible.builtin.file:
+    path: "{{ rclone_config_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0700"
+  when: vault_rclone_gdrive_token | default('') | length > 0
+
+- name: Write the rclone Google Drive remote (only if there is no rclone.conf yet)
+  ansible.builtin.template:
+    src: rclone.conf.j2
+    dest: "{{ rclone_config_dir }}/rclone.conf"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+    force: false
+  no_log: true   # the rendered file holds the OAuth token and would show in --diff
+  when: vault_rclone_gdrive_token | default('') | length > 0
+
+# The offsite list is short on purpose (photos and files are large), so say what it leaves out instead of letting
+# the owner assume everything is offsite. Read-only: it also runs under --check.
+- name: Find the service data the offsite backup does not include
+  ansible.builtin.import_tasks: find_uncovered.yml
+  vars:
+    backup_dirs: "{{ backup_service_dirs }}"
+    backup_paths: "{{ (restic_cloud_rules | reject('match', '^- ') | list) | map('regex_replace', '/$', '') | list }}"
+
+- name: Say which service data the offsite backup does not include
+  ansible.builtin.debug:
+    msg: >-
+      Not in the offsite backup: {{ backup_uncovered }}. Add the ones you want to restic_cloud_extra_rules
+      (docs/backups.md); they stay in the local backup either way.
+  when: backup_uncovered | length > 0

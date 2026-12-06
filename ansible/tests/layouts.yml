@@ -10,39 +10,26 @@
     repo: "{{ playbook_dir }}/.."
     ansible_user: pi
   tasks:
-    - name: Load the shared defaults
-      ansible.builtin.include_vars:
-        dir: "{{ repo }}/group_vars/all"
-        files_matching: "{{ shared_defaults_regex }}"
+    - name: Find every role's defaults and worked-out values
+      ansible.builtin.find:
+        paths: "{{ playbook_dir | dirname }}/roles"
+        patterns: [main.yml]
+        recurse: true
+      register: role_main_files
 
-    - name: Load the all/ examples and the Backup, Common and Copyparty defaults
+    - name: Load every role's defaults and worked-out values, then the all/ examples
       ansible.builtin.include_vars:
         file: "{{ item }}"
-      loop:
-        - "{{ repo }}/roles/backup/defaults/main.yml"
-        - "{{ repo }}/roles/common/defaults/main.yml"
-        - "{{ repo }}/roles/copyparty/defaults/main.yml"
-        - "{{ repo }}/roles/tinyauth/defaults/main.yml"
-        - "{{ repo }}/group_vars/all/derived.yml"
-        - "{{ repo }}/group_vars/all/vars.yml.example"
-        - "{{ repo }}/group_vars/all/vault.yml.example"
-        - "{{ repo }}/group_vars/all/versions.yml"
-        - "{{ repo }}/group_vars/all/services.yml"
+      loop: >-
+        {{ role_main_files.files | map(attribute='path') | select('search', '/defaults/main.yml$') | sort | list
+           + role_main_files.files | map(attribute='path') | select('search', '/vars/main.yml$') | sort | list
+           + [repo ~ '/../config.example/group_vars/all/vars.yml', repo ~ '/../config.example/group_vars/all/vault.yml'] }}
 
-    # After include_vars, which would reset drives to the example's empty list.
-    - name: Give the host its fixture drives
+    # After include_vars, which would reset drives to the example's empty list and the stacks folder to tests/stacks.
+    - name: Give the host its fixture drives and the shipped stacks
       ansible.builtin.set_fact:
         drives: "{{ fixture_drives }}"
-
-    # Every host loops over whole entries (site.yml's web check, Caddy, Homepage, teardown), so an entry must not need a
-    # drive role to render: a host with no fast or primary drive still has to get through them.
-    - name: Looping over every service entry needs no drive role
-      ansible.builtin.debug:
-        msg: "{{ item }}"
-        verbosity: 4
-      loop: "{{ services + web_services }}"
-      loop_control:
-        label: "{{ item.key }}"
+        stacks_shipped_dir: "{{ repo }}/stacks"
 
     # The flags follow the fixture: local when it claims a backup drive, cloud when it says so.
     - name: Turn the backups on as the fixture says
@@ -64,6 +51,12 @@
       ansible.builtin.set_fact:
         "{{ item }}_enabled": true
       loop: "{{ expect.services | default([]) }}"
+
+    - name: Give the host the fixture's stacks
+      ansible.builtin.set_fact:
+        stacks: "{{ expect.stacks | default([]) }}"
+        gitea_root_url: https://git.example.com/   # the fixture hosts have no Caddy name for Gitea to default to
+        vault_immich_db_password: layout-test   # Immich's .env needs one to render
 
     - name: The paths follow the claimed roles
       vars:
@@ -111,34 +104,36 @@
             dest: "{{ out_dir }}/layouts/{{ inventory_hostname }}/{{ item.path | basename | regex_replace('\\.j2$', '') }}"
             mode: "0644"
           vars:
-            local_only: '/(backup-restic-local\.sh|restic-check\.sh|restic-excludes-local\.txt)\.j2$'
+            local_only: '/restic-excludes-local\.txt\.j2$'
+            # The backup role renders its job units once per job, and these come from its vars/main.yml.
+            job: {name: backup-cloud, description: Weekly offsite backup, when: "Sun 04:00", command: /usr/local/bin/resticprofile --name cloud backup}
+            backup_stale_limits: {cloud-1: 192}
           loop: >-
             {{ backup_templates.files if backup_local_enabled | bool
                else backup_templates.files | rejectattr('path', 'search', local_only) | list }}
           loop_control:
             label: "{{ item.path | basename }}"
 
-        - name: Read the offsite script and path list
+        - name: Read the before-backup check, the profiles and the offsite exclude list
           ansible.builtin.slurp:
             src: "{{ out_dir }}/layouts/{{ inventory_hostname }}/{{ item }}"
-          loop: [backup-restic-cloud.sh, backup-paths.txt, restic-excludes-cloud.txt]
+          loop: [backup-before.sh, profiles.yaml, restic-excludes-cloud.txt]
           register: cloud_files
 
-        # The offsite script refuses to run unless every data drive is mounted, and the backup drive when it is local.
+        # A backup refuses to run unless every data drive is mounted, and the backup drive when it is local.
         - name: The offsite backup follows the layout
           vars:
             offsite_script: "{{ cloud_files.results[0].content | b64decode }}"
             offsite_paths: "{{ cloud_files.results[1].content | b64decode }}"
             offsite_excludes: "{{ cloud_files.results[2].content | b64decode }}"
-            # Every directory an enabled service leaves out of the backup (no_backup), and every folder inside its data
-            # directories it leaves out (no_backup_in).
-            enabled: "{{ services | selectattr('key', 'in', enabled_service_keys) | list }}"
+            # Every line the host's stacks leave out of the backup (their backup-exclude.j2).
             left_out: >-
-              {%- set out = query('ansible.builtin.vars', *(enabled | map(attribute='no_backup', default=[]) | flatten | select | list)) | list -%}
-              {%- for entry in enabled | map(attribute='no_backup_in', default={}) -%}
-              {%- for setting, folder in entry.items() -%}
-              {%- set _ = out.append(lookup('ansible.builtin.vars', setting) ~ '/' ~ folder) -%}
-              {%- endfor -%}
+              {%- set out = [] -%}
+              {%- for stack in stacks if (stacks_shipped_dir ~ '/' ~ stack ~ '/backup-exclude.j2') is file -%}
+              {%-   for line in lookup('ansible.builtin.template', stacks_shipped_dir ~ '/' ~ stack ~ '/backup-exclude.j2').splitlines()
+                      if line | trim and not line.startswith('#') -%}
+              {%-     set _ = out.append(line | trim) -%}
+              {%-   endfor -%}
               {%- endfor -%}
               {{ out }}
           ansible.builtin.assert:
@@ -146,7 +141,8 @@
               - >-
                 offsite_script | regex_findall('if ! mountpoint -q \\S+/\\.; then') | length
                 == data_drive_mounts | length + (1 if backup_local_enabled | bool else 0) + encrypted_folders | length
-              - "not offsite_paths is search('(?m)^- ')"
+              - "not offsite_paths is search('source: \\[\"- ')"
+              - "(offsite_paths | from_yaml).groups.cloud | length > 0 if backup_cloud_enabled | bool else true"
               - left_out | select('in', offsite_excludes) | list | length == left_out | length
 
         - name: Read the local exclude list
@@ -175,32 +171,6 @@
           ansible.builtin.import_tasks: ../roles/backup/tasks/check_coverage.yml
           when: backup_local_enabled | bool
 
-        # Every service with data turned on, on each layout that has a fast and a primary role (a layout without one cannot
-        # resolve the paths). On a single drive the fast and primary folders are one folder, which is where a part could collide.
-        - name: No data directory is the same as, or inside, another
-          ansible.builtin.include_tasks: ../check_data_dirs.yml
-          vars:
-            enabled_service_keys: "{{ services | selectattr('data', 'defined') | map(attribute='key') | list }}"
-          when: "'fast' in drive_mounts and 'primary' in drive_mounts"
-
-        - name: A data directory inside another is refused
-          when: "'fast' in drive_mounts and 'primary' in drive_mounts"
-          block:
-            - name: Put Immich's photos inside its Postgres folder
-              ansible.builtin.include_tasks: ../check_data_dirs.yml
-              vars:
-                enabled_service_keys: [immich]
-                immich_photos_dir: "{{ immich_postgres_dir }}/photos"
-            - name: The check must have failed
-              ansible.builtin.fail:
-                msg: check_data_dirs.yml accepted a data directory inside another
-          rescue:
-            - name: Only the data directory check may fail here, naming both settings
-              ansible.builtin.assert:
-                that:
-                  - "'immich_photos_dir' in ansible_failed_result.msg"
-                  - "'immich_postgres_dir' in ansible_failed_result.msg"
-
         - name: A data directory outside every backed-up path is refused
           when: backup_local_enabled | bool
           block:
@@ -208,7 +178,7 @@
             - name: Move Immich's photos to an uncovered path
               ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
               vars:
-                immich_enabled: true
+                stacks: [immich]
                 immich_photos_dir: /not-backed-up/photos
             - name: The coverage check must have failed
               ansible.builtin.fail:
@@ -217,6 +187,28 @@
             - name: Only the coverage check may fail here
               ansible.builtin.assert:
                 that: "'/not-backed-up/photos' in ansible_failed_result.msg"
+
+        - name: A stack's data folder outside every backed-up path is refused, and one it leaves out is not named
+          when: backup_local_enabled | bool
+          block:
+            - name: Run Scrutiny with its settings on an uncovered path
+              ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
+              vars:
+                stacks: [scrutiny]
+                caddy_private_domains: [example.com]
+                caddy_enabled: true
+                tinyauth_enabled: true
+                scrutiny_config_dir: /not-backed-up/scrutiny
+                scrutiny_influx_dir: /not-backed-up/influxdb   # in its backup-exclude.j2
+            - name: The coverage check must have failed
+              ansible.builtin.fail:
+                msg: check_coverage.yml accepted a stack folder outside restic_local_rules
+          rescue:
+            - name: Only the coverage check may fail here, naming the settings folder but not the excluded one
+              ansible.builtin.assert:
+                that:
+                  - "'/not-backed-up/scrutiny' in ansible_failed_result.msg"
+                  - "'/not-backed-up/influxdb' not in ansible_failed_result.msg"
 
         # The Copyparty checks, on the first host only: good input passes, and each bad input is refused with a message that names it.
         # Each case's vars are laid over `good`.
@@ -328,7 +320,7 @@
         - name: That rule makes the coverage check accept the directory
           ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
           vars:
-            immich_enabled: true
+            stacks: [immich]
             immich_photos_dir: /not-backed-up/photos
             restic_local_rules: "{{ rules_with_opt_out }}"
           when: backup_local_enabled | bool
@@ -340,35 +332,16 @@
               - "'/.config/rclone' in (local_excludes_file.content | b64decode)"
           when: backup_local_enabled | bool
 
-        # The dashboard reads one status file per job; each script writes it at the start and on exit.
-        - name: The scripts write the status files the dashboard reads
+        # resticprofile records each job's last run in the status file the viewer and the stale-backup check read.
+        - name: The profiles write the status file
           vars:
-            out: "{{ out_dir }}/layouts/{{ inventory_hostname }}"
-            app: "{{ lookup('ansible.builtin.file', repo ~ '/roles/backup_status/files/app.py') }}"
-            cloud_script: "{{ lookup('ansible.builtin.file', out ~ '/backup-restic-cloud.sh') }}"
+            profiles: "{{ lookup('ansible.builtin.file', out_dir ~ '/layouts/' ~ inventory_hostname ~ '/profiles.yaml') }}"
           ansible.builtin.assert:
             that:
-              - "(backup_logs_dir ~ '/restic-cloud.status.json') in cloud_script"
-              - "'restic-cloud.status.json' in app"
-              - "'trap ' in cloud_script and 'write_status failed null null' in cloud_script"
+              - "('status-file: ' ~ backup_status_file) in profiles"
               # rclone reads its remote from rclone_config_dir, which a host can move into an encrypted folder.
-              - "('RCLONE_CONFIG=\"${RCLONE_CONFIG:-' ~ rclone_config_dir ~ '/rclone.conf}\"') in cloud_script"
-              - "'=== Complete' not in app"
+              - "('RCLONE_CONFIG: ' ~ rclone_config_dir ~ '/rclone.conf') in profiles"
             quiet: true
-
-        - name: The local and check scripts write their status files too
-          vars:
-            out: "{{ out_dir }}/layouts/{{ inventory_hostname }}"
-            app: "{{ lookup('ansible.builtin.file', repo ~ '/roles/backup_status/files/app.py') }}"
-          ansible.builtin.assert:
-            that:
-              - "(backup_logs_dir ~ '/restic-local.status.json') in lookup('ansible.builtin.file', out ~ '/backup-restic-local.sh')"
-              - "(backup_logs_dir ~ '/restic-check.status.json') in lookup('ansible.builtin.file', out ~ '/restic-check.sh')"
-              - "'restic-local.status.json' in app and 'restic-check.status.json' in app"
-              # The dashboard reads the logs directory through this read-only mount.
-              - "(backup_logs_dir ~ ':/data/logs:ro') in lookup('ansible.builtin.file', out_dir ~ '/backup_status/docker-compose.yml')"
-            quiet: true
-          when: backup_local_enabled | bool
 
         - name: Send nothing unless a destination is named
           ansible.builtin.assert:
@@ -379,7 +352,7 @@
         # set_fact, not task vars: include_vars set the alert settings and outranks them. Keep this last.
         - name: Render alert.sh with no destination
           ansible.builtin.template:
-            src: "{{ repo }}/roles/common/templates/alert.sh.j2"
+            src: "{{ repo }}/roles/base/templates/alert.sh.j2"
             dest: "{{ out_dir }}/layouts/{{ inventory_hostname }}/alert.sh"
             mode: "0644"
 
@@ -391,7 +364,7 @@
 
         - name: Render alert.sh with an ntfy topic set
           ansible.builtin.template:
-            src: "{{ repo }}/roles/common/templates/alert.sh.j2"
+            src: "{{ repo }}/roles/base/templates/alert.sh.j2"
             dest: "{{ out_dir }}/layouts/{{ inventory_hostname }}/alert-with-ntfy.sh"
             mode: "0644"
 
@@ -418,7 +391,7 @@
 
         - name: Render alert.sh with no token
           ansible.builtin.template:
-            src: "{{ repo }}/roles/common/templates/alert.sh.j2"
+            src: "{{ repo }}/roles/base/templates/alert.sh.j2"
             dest: "{{ out_dir }}/layouts/{{ inventory_hostname }}/alert-no-token.sh"
             mode: "0644"
 

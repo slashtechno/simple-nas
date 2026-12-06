@@ -1,0 +1,51 @@
+---
+- name: Check the Garage secrets are in the vault
+  ansible.builtin.assert:
+    that:
+      - vault_garage_rpc_secret is defined
+      - vault_garage_admin_token is defined
+    fail_msg: >-
+      garage needs vault_garage_rpc_secret and vault_garage_admin_token in the vault that applies to {{ inventory_hostname }}
+      (config/host_vars/{{ inventory_hostname }}/vault.yml or config/group_vars/all/vault.yml; see config.example).
+    quiet: true
+
+# An empty metadata folder next to data blocks means the metadata was not moved along with them: Garage would start a
+# new, empty cluster and orphan the blocks.
+- name: Look for Garage's metadata and data blocks
+  ansible.builtin.find:
+    path: "{{ item }}"
+    file_type: any
+  loop: ["{{ garage_meta_dir }}", "{{ garage_blocks_dir }}"]
+  register: garage_contents
+
+- name: Stop if the data blocks are here but the metadata is not
+  ansible.builtin.assert:
+    that: not (garage_contents.results[0].matched == 0 and garage_contents.results[1].matched > 0)
+    fail_msg: >-
+      {{ garage_blocks_dir }} has files but {{ garage_meta_dir }} is empty. Copy the old metadata folder over (or restore
+      the metadata dump, docs/backups.md#restore-garage), then deploy again.
+    quiet: true
+
+- name: Create Garage's folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  loop: ["{{ stack_dest }}", "{{ garage_meta_dir }}", "{{ garage_blocks_dir }}"]
+
+- name: Render garage.toml and the CORS proxy's Caddyfile
+  ansible.builtin.template:
+    src: "{{ stack_src }}/{{ item.name }}.j2"
+    dest: "{{ stack_dest }}/{{ item.name }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "{{ item.mode }}"
+  diff: "{{ item.name != 'garage.toml' }}"   # garage.toml holds the RPC secret and admin token
+  loop:
+    - {name: garage.toml, mode: "0640"}
+    - {name: Caddyfile, mode: "0644"}
+  loop_control:
+    label: "{{ item.name }}"
+  register: garage_config

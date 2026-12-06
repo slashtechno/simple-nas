@@ -1,0 +1,69 @@
+---
+# The tunnel is remotely managed: its ingress rules live at Cloudflare and the container only needs
+# a token. A deploy makes Cloudflare match cloudflared_ingress: it creates the tunnel if it does not
+# exist, sets the rules, and creates, corrects and deletes DNS records so they match (plan shown first).
+# Cloudflare's API: https://developers.cloudflare.com/api/
+#   check.yml   the settings, and each hostname's zone (files in this folder)
+#   tunnel.yml  find or create the tunnel
+#   rules.yml   the tunnel's hostname rules
+#   dns.yml     the DNS records
+#
+# API calls run on your computer, so cloudflared on the server needs only the tunnel token. The broad token
+# (cloudflare_api_token) still reaches the server through Caddy's DNS challenge (docs/web-and-login.md#web-addresses-and-https).
+# Tasks with `check_mode: false` only read, so --check can show the plan.
+- name: Check the settings
+  ansible.builtin.import_tasks: check.yml
+
+- name: Make Cloudflare match cloudflared_ingress
+  delegate_to: localhost
+  become: false
+  module_defaults:
+    ansible.builtin.uri:
+      headers:
+        Authorization: "Bearer {{ cloudflare_api_token }}"
+  vars:
+    # Every DNS record this stack writes carries this comment; a later deploy treats a record with it as its own.
+    # Changing it orphans the records: the next deploy refuses to touch them.
+    cloudflared_dns_comment: "managed by simple-nas, tunnel {{ cloudflared_tunnel_name }}"
+    # A tunnel's DNS records are CNAMEs to <tunnel id> followed by this.
+    cloudflared_tunnel_suffix: .cfargotunnel.com
+  block:
+    - name: Find or create the tunnel
+      ansible.builtin.import_tasks: tunnel.yml
+
+    # Everything below needs the tunnel, which does not exist yet in a --check on a new setup.
+    - name: Make the tunnel's rules and DNS match
+      when: cloudflared_tunnel_id | length > 0
+      block:
+        - name: Set the rules
+          ansible.builtin.import_tasks: rules.yml
+
+        - name: Set the DNS records
+          ansible.builtin.import_tasks: dns.yml
+
+# The token is how the container proves it is this tunnel. It is fetched on every deploy, so it
+# can always be rewritten, and it can be revoked in Cloudflare without touching the API token.
+- name: Fetch the tunnel token
+  ansible.builtin.uri:
+    url: "{{ cloudflare_api_url }}/accounts/{{ cloudflare_account_id }}/cfd_tunnel/{{ cloudflared_tunnel_id }}/token"
+    headers:
+      Authorization: "Bearer {{ cloudflare_api_token }}"
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  no_log: true
+  register: cloudflared_token
+  when: cloudflared_tunnel_id | length > 0
+
+# The image runs as user 65532, so only that user can read the file (mode 0400).
+- name: Write the tunnel token
+  ansible.builtin.copy:
+    content: "{{ cloudflared_token.json.result }}"
+    dest: "{{ cloudflared_token_file }}"
+    owner: "65532"
+    group: "65532"
+    mode: "0400"
+  no_log: true
+  when: cloudflared_tunnel_id | length > 0
+  register: cloudflared_token_written   # setup.yml restarts the container when it changed

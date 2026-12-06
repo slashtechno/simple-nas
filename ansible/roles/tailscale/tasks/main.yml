@@ -1,30 +1,16 @@
 ---
-# Tailscale's install script adds its own apt source and keyring. The collection role below writes a source for
-# the same repository (tailscale.sources, key in /etc/apt/keyrings), and apt refuses two sources with different
-# keys. These two files are the install script's; the collection never writes them.
-- name: Remove the install script's Tailscale apt source
-  ansible.builtin.file:
-    path: /etc/apt/sources.list.d/tailscale.list
-    state: absent
-
-- name: Remove the install script's Tailscale apt keyring
-  ansible.builtin.file:
-    path: /usr/share/keyrings/tailscale-archive-keyring.gpg
-    state: absent
-
-# artis3n.tailscale.machine installs the package and starts the service. It does not log in:
-# join a new host once by hand with `sudo tailscale up` (add flags such as --advertise-exit-node
-# there; Tailscale remembers them). No auth key is stored anywhere in this repo.
-# state: present installs Tailscale if missing but never upgrades it during a deploy; the role's
-# default, latest, would. Upgrade it with `just os-upgrade`.
-# include_role, not import_role (AGENTS.md exception): import_role would tag every inner task of the collection role.
-# Skipped under --check: the collection reads `tailscale status --json` with a plain command task, which
-# --check skips, so its next task then fails parsing the empty output. A preview therefore does not show
-# Tailscale's install.
 - name: Install Tailscale
-  ansible.builtin.include_role:
-    name: artis3n.tailscale.machine
-  vars:
-    state: present
-    tailscale_up_skip: true
-  when: not ansible_check_mode
+  ansible.builtin.import_tasks: install.yml
+  when: tailscale_enabled | bool
+
+- name: Advertise this host as an exit node, or stop
+  ansible.builtin.import_tasks: exit_node.yml
+  when: tailscale_enabled | bool
+
+# The package and the login stay; without the source, apt no longer updates Tailscale.
+- name: Remove the Tailscale apt source and key when Tailscale is off
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: [/etc/apt/sources.list.d/tailscale.sources, /etc/apt/keyrings/tailscale.gpg]
+  when: not tailscale_enabled | bool

@@ -1,3 +1,0 @@
----
-# Marks the DNS records this role owns (same idea as roles/cloudflared/vars/main.yml).
-caddy_dns_comment: "managed by simple-nas, caddy {{ inventory_hostname }}"

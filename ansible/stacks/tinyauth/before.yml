@@ -1,0 +1,82 @@
+---
+# Tinyauth's settings are checked before its .env is written (stacks/tinyauth/.env.j2).
+- name: Check Tinyauth has a login name and users
+  ansible.builtin.assert:
+    that:
+      - caddy_enabled | bool
+      - caddy_private_domains | length > 0
+      - tinyauth_subdomain | length > 0
+      - vault_tinyauth_users is defined
+      - vault_tinyauth_users | length > 0
+    fail_msg: >-
+      Tinyauth needs an https name: set caddy_enabled, a caddy_private_domains entry and a tinyauth_subdomain on this
+      host, and vault_tinyauth_users in config/group_vars/all/vault.yml (or this host's vault.yml, for users of its own;
+      config.example/group_vars/all/vault.yml says how to make it).
+    quiet: true
+
+# Tinyauth reads the setting name in lower case, so a user name with a capital or an underscore would get no email.
+- name: Check the Tinyauth users with an email have a plain name
+  ansible.builtin.assert:
+    that: item.name is match('^[a-z0-9-]+$')
+    fail_msg: "The Tinyauth user {{ item.name }} has an email, so its name may use only lower-case letters, digits and -."
+    quiet: true
+  loop: "{{ vault_tinyauth_users | selectattr('email', 'defined') | list }}"
+  loop_control: {label: "{{ item.name }}"}
+
+# service_users names, per app, who may use it: only an app that reads it from its own settings limits its users (pics'
+# .env.j2 reads service_users.pics). service_users may be shared by every host, so a name only has to be a stack somewhere;
+# a stack this host runs must also read it, or every Tinyauth user would get in while service_users seems to say otherwise.
+- name: Check service_users names real users and stacks that read it
+  ansible.builtin.assert:
+    that:
+      - unknown_users | length == 0
+      - unknown_stacks | length == 0
+      - not_limited | length == 0
+      - not_lists | length == 0
+    fail_msg: >-
+      service_users must name Tinyauth users from vault_tinyauth_users, and stacks whose .env.j2 reads service_users.<stack>.
+      Unknown users: {{ unknown_users }}. Not a stack: {{ unknown_stacks }}. Stacks here that do not read it: {{ not_limited }}.
+      Each value must be a non-empty list (an empty one would leave the app open): {{ not_lists }}.
+    quiet: true
+  vars:
+    unknown_users: "{{ service_users.values() | flatten | unique | difference(vault_tinyauth_users | map(attribute='name') | list) }}"
+    unknown_stacks: >-
+      {{ service_users.keys() | reject('in', [stacks_shipped_dir, stacks_owner_dir] | product(service_users.keys()) | map('join', '/')
+         | select('directory') | map('basename') | list) | list }}
+    not_lists: >-
+      {%- set bad = [] -%}
+      {%- for name, users in service_users.items() if users is string or users is not sequence or users | length == 0 -%}
+      {%- set _ = bad.append(name) -%}
+      {%- endfor -%}
+      {{ bad }}
+    not_limited: >-
+      {%- set out = [] -%}
+      {%- for key in service_users.keys() if key in stacks -%}
+      {%-   set env = [stacks_shipped_dir, stacks_owner_dir] | map('regex_replace', '$', '/' ~ key ~ '/.env.j2') | select('file') | first | default('') -%}
+      {%-   if not env or ('service_users.' ~ key) not in lookup('ansible.builtin.file', env) -%}
+      {%-     set _ = out.append(key) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ out }}
+
+# An OAuth login accepts every account at the provider unless a whitelist names the allowed emails (an empty one allows
+# all), and Tinyauth then lets it into every name behind the login. The whitelists are made from the users' emails.
+- name: Check an OAuth login can only be used by the people with an email
+  ansible.builtin.assert:
+    that:
+      - vault_tinyauth_users | selectattr('email', 'defined') | list | length > 0
+      - tinyauth_environment.keys() | select('match', '^TINYAUTH_OAUTH_(WHITELIST|PROVIDERS_.*_WHITELIST)$') | list | length == 0
+    fail_msg: >-
+      tinyauth_environment sets an OAuth login, so give each person who may use it an email in vault_tinyauth_users
+      (at least one), and do not set TINYAUTH_OAUTH_WHITELIST or a provider
+      whitelist yourself (docs/web-and-login.md).
+    quiet: true
+  when: tinyauth_oauth_enabled | bool
+
+- name: Create the Tinyauth data folder
+  ansible.builtin.file:
+    path: "{{ tinyauth_data_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"

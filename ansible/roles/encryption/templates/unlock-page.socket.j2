@@ -1,0 +1,14 @@
+# Ansible-managed (roles/encryption). The unlock page's container connects here; only root can (socket mode 0600).
+[Unit]
+Description=Unlock page requests
+
+[Socket]
+ListenStream={{ unlock_page_socket_dir }}/unlock.sock
+DirectoryMode=0700
+SocketMode=0600
+# One copy of the service per connection (unlock-page@.service).
+# No MaxConnections: a limit would make a Lock press wait for a slow Unlock, and only the page's container can connect.
+Accept=yes
+
+[Install]
+WantedBy=sockets.target

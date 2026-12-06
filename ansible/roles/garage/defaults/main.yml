@@ -1,7 +1,0 @@
----
-# Port of the S3 API.
-garage_s3_port: 3900
-# Origins the CORS proxy allows. A list; use "*" for any, or full origins for requests with credentials.
-garage_cors_allowed_origins:
-  - "*"           # wildcard: static header, works for non-credentialed requests
-  # - "https://myapp.example.com"   # specific origin, reflected per request (needed for credentials: 'include')

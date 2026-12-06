@@ -11,3 +11,8 @@
 - name: Reload systemd daemon
   ansible.builtin.systemd:
     daemon_reload: true
+
+- name: Apply the btrfs scrub schedule
+  ansible.builtin.systemd:
+    name: btrfsmaintenance-refresh.service
+    state: restarted

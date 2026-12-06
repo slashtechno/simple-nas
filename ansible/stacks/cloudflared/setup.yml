@@ -1,0 +1,7 @@
+---
+# A replaced token file is a new file, which a running container's bind mount does not follow.
+- name: Restart cloudflared for its new token
+  community.docker.docker_compose_v2:
+    project_src: "{{ stack_dest }}"
+    state: restarted
+  when: cloudflared_token_written is changed

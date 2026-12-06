@@ -1,0 +1,7 @@
+---
+# Tailscale is installed by default; set false on a host that reaches the network another way.
+tailscale_enabled: true
+
+# Advertise this host as a Tailscale exit node: other devices on the tailnet can send all their traffic through it. Approve
+# it once in the Tailscale admin console (Machines, the host, Edit route settings). false stops advertising it.
+tailscale_exit_node: false

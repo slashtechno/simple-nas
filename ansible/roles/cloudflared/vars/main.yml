@@ -1,5 +1,0 @@
----
-# Every DNS record this role writes carries this comment; a later deploy treats a record with it as its own.
-cloudflared_dns_comment: "managed by simple-nas, tunnel {{ cloudflared_tunnel_name }}"
-# A tunnel's DNS records are CNAMEs to <tunnel id> followed by this.
-cloudflared_tunnel_suffix: .cfargotunnel.com

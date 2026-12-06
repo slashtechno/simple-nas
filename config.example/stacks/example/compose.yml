@@ -1,0 +1,29 @@
+# A stack of your own: copy this folder to config/stacks/<name>/, rename `example` throughout, and add <name> to the host's
+# `stacks` list (docs/extending.md). This one runs a tiny web app that shows each request it gets; swap in your app.
+services:
+  example:
+    image: traefik/whoami:v1.11.0   # pin a version: a deploy then changes nothing you did not change
+    container_name: example
+    restart: unless-stopped
+    volumes:
+      # Every writable folder is a *_DIR line of .env, so the backup knows to cover it (docs/backups.md).
+      - ${EXAMPLE_DATA_DIR:?}:/data
+    environment:
+      TZ: ${TZ:-UTC}
+      # APP_PASSWORD: ${EXAMPLE_PASSWORD:?}   # a secret from .env, under the name the app expects (docs/extending.md)
+    labels:
+      # Its web name, through Caddy, behind the Tinyauth login (docs/web-and-login.md#protect-an-app-of-your-own).
+      caddy: ${CADDY_HOST:?}
+      caddy.import: tinyauth_forwarder
+      caddy.reverse_proxy: example:80
+      # Its tile on Homepage.
+      homepage.group: ${HOST:?}
+      homepage.name: Example
+      homepage.icon: mdi-test-tube
+      homepage.href: https://${CADDY_HOST}
+      homepage.description: A template stack
+
+networks:
+  default:
+    name: ${LOGIN_NETWORK:?}   # shared only with Caddy, so nothing else reaches the app past the login
+    external: true

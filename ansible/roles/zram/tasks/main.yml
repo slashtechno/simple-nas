@@ -1,58 +1,12 @@
-# zram swap (zram_enabled), on any Debian-family host. Raspberry Pi OS sets zram up through rpi-swap, which owns the device;
-# elsewhere systemd-zram-generator does. Both read a drop-in directory, so the file written here is the only change.
-- name: Look for rpi-swap
-  ansible.builtin.stat:
-    path: /etc/rpi/swap.conf
-  register: zram_rpi_swap
+---
+- name: Set up zram swap
+  ansible.builtin.import_tasks: install.yml
+  when: zram_enabled | bool
 
-- name: Size zram through rpi-swap (applies after a reboot)
-  when: zram_rpi_swap.stat.exists
-  block:
-    - name: Create the rpi-swap drop-in directory
-      ansible.builtin.file:
-        path: "{{ zram_swap_dropin | dirname }}"
-        state: directory
-        owner: root
-        group: root
-        mode: "0755"
-
-    - name: Set the zram size and writeback for rpi-swap
-      ansible.builtin.copy:
-        content: |
-          [Main]
-          Mechanism={{ 'zram+file' if zram_writeback_enabled | bool else 'zram' }}
-
-          [Zram]
-          RamMultiplier={{ zram_ram_fraction }}
-          # rpi-swap caps zram at 2048 MiB unless told otherwise. Its documented "empty means no cap" does not work (its config tool
-          # drops empty values), so a number far above any RAM size stands for no cap and zram_ram_fraction alone sets the size.
-          MaxSizeMiB=1048576
-        dest: "{{ zram_swap_dropin }}"
-        owner: root
-        group: root
-        mode: "0644"
-
-- name: Size zram through systemd-zram-generator (applies after a reboot)
-  when: not zram_rpi_swap.stat.exists
-  block:
-    - name: Install systemd-zram-generator
-      ansible.builtin.apt:
-        name: systemd-zram-generator
-        state: present
-        update_cache: true
-
-    - name: Create the zram-generator drop-in directory
-      ansible.builtin.file:
-        path: "{{ zram_generator_dropin | dirname }}"
-        state: directory
-        owner: root
-        group: root
-        mode: "0755"
-
-    - name: Set the zram size for systemd-zram-generator
-      ansible.builtin.copy:
-        content: "[zram0]\nzram-size = ram * {{ zram_ram_fraction }}\n"
-        dest: "{{ zram_generator_dropin }}"
-        owner: root
-        group: root
-        mode: "0644"
+# The zram size returns to the OS default at the next boot; the package stays installed.
+- name: Remove the zram size drop-ins when zram is off
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: ["{{ zram_swap_dropin }}", "{{ zram_generator_dropin }}"]
+  when: not zram_enabled | bool

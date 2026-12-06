@@ -1,0 +1,112 @@
+---
+# resticprofile runs restic from profiles.yaml: the paths, retention and checks of each repository (docs/backups.md).
+# systemd timers start it, one unit per job, so `systemctl list-timers` shows the schedule and `journalctl -u <job>` the log.
+- name: Look up the installed resticprofile version
+  ansible.builtin.command: /usr/local/bin/resticprofile version
+  register: resticprofile_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install resticprofile {{ resticprofile_version }}
+  ansible.builtin.unarchive:
+    src: "https://github.com/creativeprojects/resticprofile/releases/download/v{{ resticprofile_version }}/{{ archive }}"
+    remote_src: true
+    dest: /usr/local/bin
+    include: [resticprofile]
+    owner: root
+    group: root
+    mode: "0755"
+  vars:
+    archive: "resticprofile_no_self_update_{{ resticprofile_version }}_linux_{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}.tar.gz"
+  when: resticprofile_version not in resticprofile_installed.stdout | default('')
+
+- name: Render the backup profiles, the before-backup check and the exclude lists
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ scripts_dir }}/{{ item.dest }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "{{ item.mode }}"
+  loop: >-
+    {{ [{'src': 'profiles.yaml.j2', 'dest': 'profiles.yaml', 'mode': '0644'},
+        {'src': 'backup-before.sh.j2', 'dest': 'backup-before.sh', 'mode': '0755'},
+        {'src': 'backup-stale.py.j2', 'dest': 'backup-stale.py', 'mode': '0755'}]
+       + ([{'src': 'restic-excludes-local.txt.j2', 'dest': 'restic-excludes-local.txt', 'mode': '0644'}] if backup_local_enabled | bool else [])
+       + ([{'src': 'restic-excludes-cloud.txt.j2', 'dest': 'restic-excludes-cloud.txt', 'mode': '0644'}] if backup_cloud_enabled | bool else []) }}
+  loop_control:
+    label: "{{ item.dest }}"
+
+# A local repository that cannot be initialised fails the deploy, so a backup that would never run is caught here. The
+# offsite one only warns: Google Drive refuses requests for a while after a busy run, which must not stop a deploy, and
+# the weekly job and the stale-backup check alert if it stays broken. `init` on an existing repository fails with
+# "already exists", which is fine.
+- name: Create each repository if it is new
+  ansible.builtin.command:
+    cmd: resticprofile --no-ansi -c {{ (scripts_dir ~ '/profiles.yaml') | quote }} {{ item }}.init
+  loop: "{{ (['local'] if backup_local_enabled | bool else []) + (['cloud-1'] if backup_cloud_enabled | bool else []) }}"
+  register: backup_repo_init
+  changed_when: "'created restic repository' in backup_repo_init.stdout"
+  failed_when:
+    - backup_repo_init.rc != 0
+    - "'already exists' not in backup_repo_init.stderr ~ backup_repo_init.stdout"
+    - item == 'local'
+  become: true
+  become_user: "{{ ansible_user }}"
+  # A preview has not installed resticprofile or written the profiles yet.
+  when: not ansible_check_mode
+
+- name: Warn when the offsite repository did not answer
+  ansible.builtin.debug:
+    msg: >-
+      The offsite repository did not answer ({{ (item.stderr | default('')).splitlines() | select('search', 'Fatal') | first | default('no message') }}).
+      The deploy goes on; if this repeats, check the rclone login (docs/backups.md#cloud-repository-restic).
+  loop: "{{ backup_repo_init.results | default([]) | selectattr('item', 'equalto', 'cloud-1') | selectattr('rc', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.rc != 0 and 'already exists' not in item.stderr ~ item.stdout
+
+- name: Install the alert a failed job sends
+  ansible.builtin.template:
+    src: backup-alert@.service.j2
+    dest: /etc/systemd/system/backup-alert@.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Install the backup jobs
+  ansible.builtin.template:
+    src: backup-job.{{ item.1 }}.j2
+    dest: /etc/systemd/system/{{ item.0.name }}.{{ item.1 }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ backup_jobs | product(['service', 'timer']) | list }}"
+  loop_control:
+    label: "{{ item.0.name }}.{{ item.1 }}"
+  vars:
+    job: "{{ item.0 }}"
+  notify: Reload systemd
+  register: backup_units
+
+- name: Remove the jobs of a backup that is switched off
+  ansible.builtin.file:
+    path: /etc/systemd/system/{{ item.0 }}.{{ item.1 }}
+    state: absent
+  loop: "{{ backup_all_job_names | difference(backup_jobs | map(attribute='name')) | product(['service', 'timer']) | list }}"
+  notify: Reload systemd
+
+- name: Apply the new jobs before starting their timers
+  ansible.builtin.meta: flush_handlers
+
+- name: Start the timers
+  ansible.builtin.systemd_service:
+    name: "{{ item.name }}.timer"
+    enabled: true
+    state: started
+  loop: "{{ backup_jobs }}"
+  loop_control:
+    label: "{{ item.name }}"
+  # A preview has not installed new unit files, so there is nothing to start yet.
+  when: not (ansible_check_mode and backup_units is changed)

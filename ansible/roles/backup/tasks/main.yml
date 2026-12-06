@@ -1,89 +1,10 @@
 ---
-- name: Check the backup settings and drive
-  ansible.builtin.import_tasks: checks.yml
+# On when backup_local_enabled or backup_cloud_enabled is true; off removes the jobs and scripts (remove.yml). The repositories,
+# dumps, logs and password file stay either way.
+- name: Set up the backups
+  ansible.builtin.import_tasks: install.yml
+  when: backup_local_enabled | bool or backup_cloud_enabled | bool
 
-- name: Install restic, and rclone for an rclone repository
-  ansible.builtin.apt:
-    name: "{{ ['restic', 'libcap2-bin'] + (['rclone'] if backup_cloud_enabled | bool and restic_cloud_repository.startswith('rclone:') else []) }}"
-    state: present
-    update_cache: true
-
-# With backup_read_all_files the backup, which runs as the ansible user, gets its own copy of restic with the capability to read any file,
-# so root-only files (a container's secrets, say) do not make a run exit 3. The packaged binary stays as it is, so no other user gains
-# it, and only the ansible user's group may run the copy. A restic upgrade by apt is copied again on the next deploy, which sets the
-# capability again. The copy is on the root drive: file capabilities do not work on mounts with nosuid.
-- name: Copy restic for the backup
-  ansible.builtin.copy:
-    src: /usr/bin/restic
-    remote_src: true
-    dest: "{{ restic_copy_path }}"
-    owner: root
-    group: "{{ ansible_user }}"
-    mode: "0750"
-  register: restic_copied
-  when: backup_read_all_files | bool
-
-- name: Let the copy of restic read any file
-  community.general.capabilities:
-    path: "{{ restic_copy_path }}"
-    capability: cap_dac_read_search=ep
-    state: present
-  # A preview does not create the copy, so there is nothing to read the capability of yet.
-  when: backup_read_all_files | bool and not (ansible_check_mode and restic_copied is changed)
-
-- name: Remove the copy of restic when backup_read_all_files is off
-  ansible.builtin.file:
-    path: "{{ restic_copy_path }}"
-    state: absent
-  when: not backup_read_all_files | bool
-
-# With a local backup the work dir is the backup drive's mount root, so it is not listed: this task would change its mode.
-- name: Create the backup directories
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: directory
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "{{ '0700' if item == service_dumps_dir else '0755' }}"   # the dumps hold databases and keys: only the backup user reads them
-  loop: >-
-    {{ ([] if backup_local_enabled | bool else [backup_work_dir])
-       + [restic_cache_dir, backup_logs_dir, service_dumps_dir]
-       + ([restic_repo_path] if backup_local_enabled | bool else []) }}
-
-- name: Render backup scripts that reference deployment-specific paths
-  ansible.builtin.template:
-    src: "{{ item }}.j2"
-    dest: "{{ scripts_dir }}/{{ item }}"
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0755"
-  loop:
-    - backup-services.sh
-
-- name: Deploy backup scripts with no deployment-specific paths
-  ansible.builtin.copy:
-    src: "{{ item }}"
-    dest: "{{ scripts_dir }}/{{ item }}"
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0755"
-  loop:
-    - restore-services.sh
-
-# This file is the only key to the existing snapshots, and restic cannot change a repository's password by changing this
-# one. A different vault value replaces the file, so backup: true keeps the old one beside it (docs/backups.md).
-- name: Write restic password file
-  ansible.builtin.copy:
-    content: "{{ vault_restic_password }}"
-    dest: "{{ restic_password_file }}"
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0600"
-    backup: true
-  no_log: true   # the password would show in --diff
-
-- name: Set up or remove the local backup
-  ansible.builtin.import_tasks: local.yml
-
-- name: Set up or remove the offsite backup
-  ansible.builtin.import_tasks: cloud.yml
+- name: Remove the backup jobs and scripts when both backups are off
+  ansible.builtin.import_tasks: remove.yml
+  when: not (backup_local_enabled | bool or backup_cloud_enabled | bool)

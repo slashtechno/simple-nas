@@ -1,0 +1,45 @@
+---
+# Deploys each stack in `stacks` (docs/extending.md). A stack is a folder: compose.yml and any files it builds from, plus
+#   .env.j2      its settings, rendered to .env (mode 0600: it may hold secrets), which Compose reads for ${...}
+#   compose.yml.j2  in place of compose.yml, for a stack whose mounts follow a setting; secrets stay in .env
+#   before.yml   tasks run first: checks, folders the stack mounts, an app config file it renders
+#   setup.yml    tasks run after the stack starts, for an app configured through its API
+#   *.j2         templates, never copied as they are: .env.j2 and compose.yml.j2 above, any other for before.yml or setup.yml
+#   dump.sh      a database dump the backup runs first (docs/backups.md)
+#   backup-exclude.j2  restic exclude lines for this stack's live or rebuildable data, added to the backup's lists
+# include_tasks, not import_tasks (AGENTS.md exception): import cannot loop. The loop carries `always` so --tags reaches it,
+# and `apply` tags the stack's tasks: --tags ntfy deploys one stack, --tags stacks all of them.
+- name: Deploy the stacks
+  ansible.builtin.include_tasks:
+    file: stack.yml
+    apply:
+      tags: ["{{ stack }}", stacks]
+  loop: "{{ stacks }}"
+  loop_control:
+    loop_var: stack   # not `item`: the stack's own loops would collide with it
+  tags: [always]
+
+# Each dump runs before every backup (docs/backups.md), so one left behind by a stack this host no longer runs, or whose
+# dump.sh is gone, would fail the backup against a container that is gone. Every other file there is removed.
+- name: Find the installed database dumps
+  ansible.builtin.find:
+    paths: "{{ service_dump_scripts_dir }}"
+    patterns: "*.sh"
+  register: stacks_installed_dumps
+  check_mode: false
+
+- name: Remove the dumps of stacks this host does not run
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ stacks_installed_dumps.files | map(attribute='path') | reject('in', wanted) | list }}"
+  vars:
+    wanted: >-
+      {%- set out = [] -%}
+      {%- for stack in stacks -%}
+      {%-   set src = stacks_shipped_dir ~ '/' ~ stack if (stacks_shipped_dir ~ '/' ~ stack) is directory else stacks_owner_dir ~ '/' ~ stack -%}
+      {%-   if (src ~ '/dump.sh') is file -%}
+      {%-     set _ = out.append(service_dump_scripts_dir ~ '/' ~ stack ~ '.sh') -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ out }}

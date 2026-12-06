@@ -1,0 +1,3 @@
+# Crafty's own backup archives dedupe badly and would grow the repository; the live servers/ folder is backed up.
+# To keep them, add "- !{{ crafty_data_dir }}/backups" to restic_local_extra_rules.
+{{ crafty_data_dir }}/backups

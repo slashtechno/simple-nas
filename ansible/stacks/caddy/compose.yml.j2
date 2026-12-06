@@ -1,0 +1,89 @@
+# Caddy: the https names of this host's apps. caddy-docker-proxy builds its config from the labels of containers on the
+# networks in CADDY_INGRESS_NETWORKS (label syntax: docs/web-and-login.md#web-addresses-and-https); it has the Docker socket, like Dockge.
+# A template for the labels that follow settings (the private domains, Tinyauth, caddy_sites); the token stays in .env.
+# Built on the host (Dockerfile): Caddy (https://github.com/caddyserver/caddy/releases), caddy-docker-proxy
+# (https://github.com/lucaslorentz/caddy-docker-proxy/releases) and the Cloudflare DNS plugin
+# (https://github.com/caddy-dns/cloudflare/releases). The first build compiles Caddy: 20+ minutes on a small host.
+services:
+  caddy:
+    build:
+      context: .
+      args:
+        CADDY_VERSION: 2.11.7
+        CADDY_DOCKER_PROXY_VERSION: 2.13.1
+        CADDY_CLOUDFLARE_DNS_VERSION: 0.2.4
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443/tcp"
+      - "443:443/udp"
+    environment:
+      CADDY_INGRESS_NETWORKS: ${DOCKER_NETWORK:?},${LOGIN_NETWORK:?},${ADMIN_NETWORK:?}
+{% if caddy_private_domains | length > 0 %}
+      CLOUDFLARE_API_TOKEN: ${CADDY_DNS_API_TOKEN:?}
+{% endif %}
+{% if caddy_private_domains | length > 0 or caddy_sites | length > 0 %}
+    labels:
+{% set site = namespace(n=0) %}
+{% if caddy_private_domains | length > 0 %}
+      # A global option: every site Caddy serves gets its certificate through the Cloudflare DNS challenge.
+      caddy.acme_dns: cloudflare {env.CLOUDFLARE_API_TOKEN}
+{% if tinyauth_enabled | bool %}
+      # A snippet: a site that imports it sends each request to Tinyauth first and passes the user on as headers.
+      # An app opts in with one label: caddy.import: tinyauth_forwarder
+      caddy_{{ site.n }}: (tinyauth_forwarder)
+      caddy_{{ site.n }}.forward_auth: tinyauth:3000
+      caddy_{{ site.n }}.forward_auth.uri: /api/auth/caddy
+      caddy_{{ site.n }}.forward_auth.copy_headers: Remote-User Remote-Name Remote-Email Remote-Groups
+{% set site.n = site.n + 1 %}
+{% endif %}
+      # One wildcard site per private domain, so a name no app has gets a 404 (docs/web-and-login.md#web-addresses-and-https).
+{% for domain in caddy_private_domains %}
+      caddy_{{ site.n }}: "*.{{ domain }}"
+      caddy_{{ site.n }}.respond: "404"
+{% set site.n = site.n + 1 %}
+{% endfor %}
+{% endif %}
+      # Your own sites (caddy_sites).
+{% for address, directives in caddy_sites.items() %}
+      caddy_{{ site.n }}: "{{ address }}"
+{% for directive, value in directives.items() %}
+      caddy_{{ site.n }}.{{ directive }}: {{ value | to_json }}
+{% endfor %}
+{% set site.n = site.n + 1 %}
+{% endfor %}
+{% if caddy_private_domains | length > 0 %}
+      # Short name: http://{{ inventory_hostname }}, which MagicDNS resolves here, redirects to the first private domain.
+      caddy_{{ site.n }}: "http://{{ inventory_hostname }}"
+      caddy_{{ site.n }}.redir: "https://{{ caddy_private_domains[0] }}{uri}"
+{% endif %}
+{% endif %}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${CADDY_DATA_DIR:?}:/data
+    networks:
+      shared:
+{% if tinyauth_enabled | bool and caddy_private_domains | length > 0 %}
+        # The login page's names, which Docker's DNS resolves to this container for every other container on the
+        # network: Gitea, Immich and pics read Tinyauth's settings from inside their own containers.
+        aliases:
+{% for domain in caddy_private_domains %}
+          - "{{ tinyauth_subdomain }}.{{ domain }}"
+{% endfor %}
+{% endif %}
+      login:
+      admin:
+
+networks:
+  shared:
+    name: ${DOCKER_NETWORK:?}
+    external: true
+  # Shared only with the apps whose login is Tinyauth.
+  login:
+    name: ${LOGIN_NETWORK:?}
+    external: true
+  # Shared only with Dockge.
+  admin:
+    name: ${ADMIN_NETWORK:?}
+    external: true

@@ -1,0 +1,37 @@
+---
+# Removes what the backup role installs, when both backups are off. The repositories, the dumps, the logs and the password file stay.
+# The dump scripts in dump.d belong to the stacks: the stacks role removes each with its stack.
+- name: Stop the backup timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}.timer"
+    state: stopped
+    enabled: false
+  loop: "{{ backup_all_job_names }}"
+  failed_when: false   # a timer that was never installed
+
+- name: Remove the backup jobs
+  ansible.builtin.file:
+    path: /etc/systemd/system/{{ item }}
+    state: absent
+  loop: "{{ backup_all_job_names | product(['service', 'timer']) | map('join', '.') | list + ['backup-alert@.service'] }}"
+  notify: Reload systemd
+
+- name: Remove the backup scripts, profiles and the copy of restic
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ [restic_copy_path, '/usr/local/bin/resticprofile']
+       + ['backup-services.sh', 'restore-services.sh', 'backup-before.sh', 'backup-stale.py', 'profiles.yaml',
+          'restic-excludes-local.txt', 'restic-excludes-cloud.txt'] | map('regex_replace', '^', scripts_dir ~ '/') | list }}
+
+# rmdir only succeeds when the directory is empty.
+- name: Remove the dump.d and scripts directories (only if empty)
+  ansible.builtin.command:
+    cmd: rmdir "{{ item }}"
+  loop:
+    - "{{ service_dump_scripts_dir }}"
+    - "{{ scripts_dir }}"
+  register: rmdir_scripts
+  changed_when: rmdir_scripts.rc == 0
+  failed_when: false   # a non-empty or missing directory is fine

@@ -1,0 +1,53 @@
+---
+# Catches a missing or incomplete vault. (An encrypted vault with no password given fails earlier, when
+# Ansible loads the variables: use --vault-password-file .vault-pass or `just deploy`.)
+- name: Check what the Immich API settings need
+  ansible.builtin.assert:
+    that:
+      - vault_immich_api_key is defined
+      - immich_port != ''
+    fail_msg: >-
+      The Immich API settings (immich_sso_enabled, immich_job_concurrency, immich_transcode_policy,
+      immich_accepted_video_codecs) need vault_immich_api_key (an admin's API key with the permissions
+      systemConfig.read and systemConfig.update) and a non-empty immich_port, because the deploy sets them through Immich's
+      API on that port (docs/web-and-login.md#sign-in-with-tinyauth-oidc, ansible/stacks/immich/README.md#memory).
+    quiet: true
+  when: immich_api_settings_set
+
+- name: Check the Immich database password is in the vault
+  ansible.builtin.assert:
+    that: vault_immich_db_password is defined
+    fail_msg: >-
+      vault_immich_db_password is not defined. Add it to the vault that applies to {{ inventory_hostname }}
+      (config/host_vars/{{ inventory_hostname }}/vault.yml or config/group_vars/all/vault.yml; see config.example).
+    quiet: true
+
+- name: Create Immich's photos folder
+  ansible.builtin.file:
+    path: "{{ immich_photos_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+
+- name: Create Postgres data directory (container runs as UID 999)
+  ansible.builtin.file:
+    path: "{{ immich_postgres_dir }}"
+    state: directory
+    owner: "999"
+    group: "999"
+    mode: "0700"
+
+# Signing in through Tinyauth needs Tinyauth on this host, deployed before Immich (earlier in `stacks`): Immich checks
+# the issuer when the settings are written (setup.yml).
+- name: Check Immich's Tinyauth sign-in has Tinyauth before it
+  ansible.builtin.assert:
+    that:
+      - "'tinyauth' in stacks"
+      - stacks.index('tinyauth') < stacks.index('immich')
+      - vault_immich_oidc_secret is defined
+    fail_msg: >-
+      immich_sso_enabled needs the tinyauth stack before immich in `stacks` on {{ inventory_hostname }}, and
+      vault_immich_oidc_secret in the vault (docs/web-and-login.md#sign-in-with-tinyauth-oidc).
+    quiet: true
+  when: immich_sso_enabled | bool

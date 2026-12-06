@@ -1,0 +1,31 @@
+---
+# One stack of the example config, for tests/example.yml: a shipped one, or one in config.example/stacks/.
+- name: Find {{ stack }}
+  ansible.builtin.set_fact:
+    example_src: "{{ stacks_shipped_dir ~ '/' ~ stack if (stacks_shipped_dir ~ '/' ~ stack) is directory else stacks_owner_dir ~ '/' ~ stack }}"
+
+- name: Make {{ stack }}'s folder
+  ansible.builtin.file:
+    path: "{{ out_dir }}/example/{{ stack }}"
+    state: directory
+    mode: "0755"
+
+- name: Copy or render {{ stack }}'s compose.yml
+  ansible.builtin.template:
+    src: "{{ example_src }}/{{ 'compose.yml' if (example_src ~ '/compose.yml') is file else 'compose.yml.j2' }}"
+    dest: "{{ out_dir }}/example/{{ stack }}/compose.yml"
+    mode: "0644"
+
+- name: Render {{ stack }}'s settings
+  ansible.builtin.template:
+    src: "{{ example_src }}/.env.j2"
+    dest: "{{ out_dir }}/example/{{ stack }}/.env"
+    mode: "0600"
+  when: (example_src ~ '/.env.j2') is file
+
+- name: Compose accepts {{ stack }}
+  ansible.builtin.command:
+    cmd: docker compose --project-directory {{ (out_dir ~ '/example/' ~ stack) | quote }} config --quiet
+  register: example_compose
+  changed_when: false
+  failed_when: example_compose.rc != 0 or 'variable is not set' in example_compose.stderr

@@ -54,6 +54,14 @@
     job: sleep 120 && {{ (scripts_dir ~ '/unlock.sh') | quote }} --alert
     state: "{{ 'present' if alert_targets.unlock.url | length > 0 else 'absent' }}"
 
+- name: Install the unlock page's socket
+  ansible.builtin.import_tasks: unlock_page.yml
+  when: encrypted_folders | length > 0 and 'unlock-page' in stacks
+
+- name: Remove the unlock page's socket when the page is not deployed here
+  ansible.builtin.import_tasks: unlock_page_remove.yml
+  when: not (encrypted_folders | length > 0 and 'unlock-page' in stacks)
+
 - name: Remove the encryption scripts when no folder is listed
   ansible.builtin.import_tasks: remove.yml
   when: encrypted_folders | length == 0

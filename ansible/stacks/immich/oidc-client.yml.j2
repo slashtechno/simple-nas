@@ -1,0 +1,10 @@
+{# Immich's client at Tinyauth, read by stacks/tinyauth/.env.j2 when immich is in `stacks`; empty when its sign-in is off.
+   The redirect URIs are its web login and its "link OAuth" page under every private domain and extra origin (the browser
+   sends the address it was opened on), and the phone apps' fixed callback. The client id is the stack's name, which
+   setup.yml also gives Immich ('clientId': 'immich'): a changed id orphans the linked accounts. #}
+{% if immich_sso_enabled | bool %}
+name: Immich
+secret: {{ vault_immich_oidc_secret | to_json }}
+redirect_uris: {{ ((caddy_private_domains | map('regex_replace', '^', 'https://' ~ immich_subdomain ~ '.') | list + immich_extra_origins)
+                   | product(['/auth/login', '/user-settings']) | map('join') | list + ['app.immich:///oauth-callback']) | to_json }}
+{% endif %}

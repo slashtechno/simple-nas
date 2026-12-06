@@ -14,14 +14,32 @@
   ansible.builtin.set_fact:
     known_keys: "{{ known_keys + (lookup('ansible.builtin.file', item) | from_yaml | default({}, true)).keys() | list }}"
   loop: >-
-    {{ [repo + '/group_vars/all/derived.yml', repo + '/group_vars/all/versions.yml',
-        repo + '/group_vars/all/vars.yml.example', repo + '/host_vars/vars.yml.example'] + defaults_files + shared_defaults_files }}
+    {{ [repo + '/../config.example/group_vars/all/vars.yml', repo + '/../config.example/host_vars/pi/vars.yml'] + defaults_files }}
+
+# A stack's settings are the names its templates and setup.yml read, e.g. `{{ ntfy_data_dir | default(...) }}`.
+# The owner's own stacks (config/stacks) count too, with their before.yml.
+- name: Find each stack's templates and setup.yml
+  ansible.builtin.find:
+    paths: ["{{ repo }}/stacks", "{{ repo }}/../config/stacks"]
+    patterns: ['*.j2', setup.yml, before.yml]
+    hidden: true
+    recurse: true
+  register: stack_env_files
+
+- name: Add the settings each stack's templates and setup.yml read
+  ansible.builtin.set_fact:
+    # A name at the start of an expression, or anywhere with `| default(`: a setting the stack gives a default.
+    known_keys: >-
+      {{ known_keys + lookup('ansible.builtin.file', item.path) | regex_findall('[{][{][ ]*([a-z][a-z0-9_]*)')
+         + lookup('ansible.builtin.file', item.path) | regex_findall('([a-z][a-z0-9_]*) *[|] *default[(]') }}
+  loop: "{{ stack_env_files.files }}"
+  loop_control:
+    label: "{{ item.path | dirname | basename }}"
 
 - name: Every key in {{ real_file | basename }} must be declared somewhere
   vars:
     unknown: >-
-      {{ real_vars.keys() | list | difference(known_keys)
-         | reject('match', '^(' ~ (plugin_prefixes | default([]) | join('|') or '(?!)') ~ ')_') | list }}
+      {{ real_vars.keys() | list | difference(known_keys) | list }}
   ansible.builtin.assert:
     that: unknown | length == 0
     fail_msg: "In {{ real_file }} but declared in no example or role defaults: {{ unknown }}"

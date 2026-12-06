@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Fails when a `file.md#anchor` reference, in any doc, comment or message, names a heading that does not exist.
+"""Fails when a `file.md#anchor` reference, in any doc, comment or message, names a heading or file that does not exist,
+or a `docs/<name>.md` mention names a file that is not there.
 
     python3 tools/check_links.py
 
@@ -49,8 +50,16 @@ def main():
         for match in re.finditer(r"([\w./-]*?(\w[\w-]*\.md))#([\w-]+)", text):
             name, anchor = match.group(2), match.group(3)
             targets = [h for p, h in headings.items() if p.name == name]
-            if targets and not any(anchor in h for h in targets):
+            if name == "file.md":   # the example in this docstring
+                continue
+            if not targets:
+                problems.append(f"{path.relative_to(REPO)}: {name} (in {name}#{anchor}) does not exist")
+            elif not any(anchor in h for h in targets):
                 problems.append(f"{path.relative_to(REPO)}: {name}#{anchor} is not a heading")
+        # A mention of a doc by path, linked or not, must name a file in docs/.
+        for match in re.finditer(r"\bdocs/([\w-]+\.md)\b", text):
+            if not (REPO / "docs" / match.group(1)).exists():
+                problems.append(f"{path.relative_to(REPO)}: docs/{match.group(1)} does not exist")
         if path.suffix == ".md":
             for match in re.finditer(r"\]\(([^)#\s:]+\.md)[)#]", text):
                 if not (path.parent / match.group(1)).exists():

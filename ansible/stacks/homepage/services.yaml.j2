@@ -1,0 +1,38 @@
+# Ansible-managed (stacks/homepage/setup.yml). One group per host in the inventory: a tile for each container there with
+# homepage.* labels, then homepage_links.
+# Values go through to_json so a colon or quote in a name or description stays valid YAML.
+{% for host in groups['servers'] %}
+{% set run = homepage_labels.results | selectattr('item', 'equalto', host) | first %}
+{% set labelled = (run.stdout_lines | default([]) | map('from_json') | list) if run is not unreachable else [] %}
+{% if labelled | length > 0 %}
+- {{ host }}:
+{% endif %}
+{# Sorted by name: pairs of [name, labels], since sort(attribute=) would read homepage.name as a nested key. #}
+{% set by_name = [] %}
+{% for labels in labelled %}
+{% set _ = by_name.append([labels['homepage.name'], labels]) %}
+{% endfor %}
+{% for _name, labels in by_name | sort %}
+    - {{ labels['homepage.name'] | to_json }}:
+        href: {{ labels['homepage.href'] | default('') | to_json }}
+        description: {{ (labels['homepage.description'] | default('') ~ (' · ' ~ host if groups['servers'] | length > 1 else '')) | to_json }}
+        icon: {{ labels['homepage.icon'] | default('') | to_json }}
+        siteMonitor: {{ labels['homepage.href'] | default('') | to_json }}
+{% endfor %}
+{% endfor %}
+{% if homepage_links | length > 0 %}
+- Links:
+{% for link in homepage_links %}
+    - {{ link.name | to_json }}:
+        href: {{ link.href | to_json }}
+{% if link.description is defined %}
+        description: {{ link.description | to_json }}
+{% endif %}
+{% if link.icon is defined %}
+        icon: {{ link.icon | to_json }}
+{% endif %}
+{% if link.monitor | default(false) %}
+        siteMonitor: {{ link.href | to_json }}
+{% endif %}
+{% endfor %}
+{% endif %}

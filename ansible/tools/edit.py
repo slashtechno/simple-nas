@@ -6,9 +6,9 @@
 """Open a vars or vault file in an editor: `just edit [vars|vault] [--host NAME | --all] [--editor CMD]`.
 
   just edit                          asks for the file and the host (or all hosts) with the arrow keys, opens $EDITOR
-  just edit vault --host pinas       host_vars/pinas/vault.yml in $EDITOR, no questions
+  just edit vault --host pinas       config/host_vars/pinas/vault.yml in $EDITOR, no questions
   just edit -c                       also asks which editor
-  just edit vars --all --editor nvim group_vars/all/vars.yml in Neovim
+  just edit vars --all --editor nvim config/group_vars/all/vars.yml in Neovim
 
 `--all` is the files shared by every host (group_vars/all). The editor is your $VISUAL or $EDITOR; without one, or with
 `-c`, a menu of the editors found on the PATH (VS Code, Cursor, Zed, Sublime Text, Neovim, Vim, Helix, Micro, Nano).
@@ -31,6 +31,7 @@ from pathlib import Path
 import questionary
 
 ANSIBLE = Path(__file__).resolve().parent.parent
+CONFIG = ANSIBLE.parent / "config"
 
 # (name, command, flag that makes the editor wait until the file is closed)
 EDITORS = [
@@ -102,7 +103,7 @@ def choose_editor(given, choose):
 
 
 def hosts():
-    return sorted(p.name for p in (ANSIBLE / "host_vars").iterdir() if p.is_dir())
+    return sorted(p.name for p in (CONFIG / "host_vars").iterdir() if p.is_dir())
 
 
 def main():
@@ -130,18 +131,17 @@ def main():
         host = None if choice == SHARED else choice
     editor = choose_editor(args.editor, args.choose)
 
-    folder = ANSIBLE / ("host_vars/" + host if host else "group_vars/all")
+    folder = CONFIG / ("host_vars/" + host if host else "group_vars/all")
     path = folder / f"{kind}.yml"
     if not path.exists():
-        fail(f"{path.relative_to(ANSIBLE)} does not exist; `just setup {host or '<host>'}` creates it"
-             if host else f"{path.relative_to(ANSIBLE)} does not exist; copy {kind}.yml.example next to it")
+        fail(f"config/{path.relative_to(CONFIG)} does not exist; `just setup {host or '<host>'}` creates it")
 
     if not shutil.which(editor[0]):
         fail(f"{editor[0]} is not on the PATH")
     if kind == "vars":
         sys.exit(subprocess.call([*editor, str(path)]))
     if not shutil.which("ansible-vault"):
-        fail("ansible-vault is not on the PATH; install the tools first (ansible/README.md)")
+        fail("ansible-vault is not on the PATH; install the tools first (docs/operate.md)")
     password_file = ANSIBLE / ".vault-pass"
     if not password_file.exists():
         fail(".vault-pass does not exist; `just setup <host>` creates it")

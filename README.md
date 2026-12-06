@@ -4,9 +4,11 @@ Ansible playbooks that turn a Raspberry Pi, or any Debian-family machine, into a
 
 Runs on arm64 (tested on Raspberry Pi 4 and 5) and on x64, the 64-bit Intel/AMD PCs (a mini PC, an old laptop). Every pinned image has both builds. `just platforms` in `ansible/` checks that after a version change.
 
-**New here?** [docs/quick-start.md](./docs/quick-start.md) takes a fresh clone to a complete server.
+**New here?** [docs/setup.md](./docs/setup.md) takes a fresh clone to a complete server.
 
-You switch on each part per host, so use only what you want ([ansible/README.md](./ansible/README.md#pick-what-you-use)). The services and what each needs: [docs/services.md](./docs/services.md#services). Drive roles: [docs/storage.md](./docs/storage.md).
+Each host lists the apps it runs (`stacks: [caddy, tinyauth, immich]`) and switches on only the host parts it wants
+([docs/setup.md](./docs/setup.md#pick-what-you-use)). The shipped apps: [ansible/stacks/README.md](./ansible/stacks/README.md).
+Your own apps go in `config/stacks/`: [docs/extending.md](./docs/extending.md).
 
 ```
 A host
@@ -15,42 +17,34 @@ A host
 ├─ primary drive   (photos, files)     the fast and primary roles can share one drive
 └─ backup drive    (restic repo, dumps, logs)
 
-Internet → Cloudflare Tunnel (hostnames come from cloudflared_ingress)
-  ├─ <host-a>.example.com  → a service on the Docker network
-  └─ <host-b>.example.com  → another service on the Docker network
+Internet → Cloudflare Tunnel (public names come from cloudflared_ingress)
+  └─ photos.example.com          → an app on the host
+Tailscale → Caddy (names come from container labels)
+  └─ <app>.<host>.example.com    → apps behind the Tinyauth login
 ```
 
 <details>
 <summary>Only two drives? That works: one for data, one for backups.</summary>
 
-A drive can fill several roles, so two are enough (`[fast, primary]` and `[backup]`). The layouts are in [docs/storage.md](./docs/storage.md#examples).
+A drive can fill several roles, so two are enough (`[fast, primary]` and `[backup]`). The layouts are in [docs/drives.md](./docs/drives.md#examples).
 
 </details>
 
 ## Docs
 
-| Start here | |
+| | |
 |---|---|
-| [docs/quick-start.md](./docs/quick-start.md) | A fresh clone to a complete server |
-| [ansible/README.md](./ansible/README.md) | Task index, files, `just` commands, vault, adding a host or service |
-| [docs/services.md](./docs/services.md) | Each service: what it needs and its gotchas |
-
-| When something happens | |
-|---|---|
-| [docs/backups.md](./docs/backups.md) | Schedules, restore, a dead or disconnected backup drive |
-| [docs/storage.md](./docs/storage.md) | Add or replace a drive, a drive that will not mount, drive wear |
-| [docs/networking.md](./docs/networking.md) | A host that dropped off the network |
-| [docs/memory.md](./docs/memory.md) | A host short of RAM |
+| [docs/setup.md](./docs/setup.md) | A fresh clone to a complete server; pick what you use; memory, swap and network options |
+| [docs/operate.md](./docs/operate.md) | The `just` commands, settings, secrets and syncing `config/`, alerts, updates, stopping a stack |
+| [docs/backups.md](./docs/backups.md) | What is backed up where, restores, checking backups |
+| [docs/drives.md](./docs/drives.md) | Drive roles; add, replace or move a drive; drive wear |
 | [docs/encryption.md](./docs/encryption.md) | Encrypted folders: set up, unlock after a boot, lock, the unlock page |
-
-| Reference | |
-|---|---|
-| [docs/glossary.md](./docs/glossary.md) | The words the docs use, plus the Ansible parts you meet when editing |
-| [docs/caddy-reference.md](./docs/caddy-reference.md) | Caddy: names, ports, HTTPS, label syntax |
-| [docs/auth-reference.md](./docs/auth-reference.md) | Tinyauth: users, 2FA, sign in with GitHub or Google, OIDC |
+| [docs/web-and-login.md](./docs/web-and-login.md) | Web names and HTTPS, public names through Cloudflare, Tinyauth logins |
+| [docs/troubleshooting.md](./docs/troubleshooting.md) | A host off the network, a drive missing, a failed deploy |
+| [docs/extending.md](./docs/extending.md) | Add an app or a role of your own |
 | [TODO.md](./TODO.md) | The owner's list of work waiting on time or hardware |
-| `.github/workflows/` | CI: runs `just check` on every push |
-| `ansible/roles/`, `ansible/group_vars/`, `ansible/host_vars/`, `ansible/tests/` | One role per service, the shared defaults, the owner's own values (replace them if you copy the repo: [how](./ansible/README.md#using-this-repo-for-your-own-hosts)), and the tests |
 | [AGENTS.md](./AGENTS.md) | Rules for AI agents (not for humans) |
 
-Plans for unfinished work are in `plans/`. Each plan is deleted when its work is done (git history keeps it). Everything else under `docs/` describes how the repo works.
+`ansible/` holds the playbooks, host roles (`roles/`), shipped stacks (`stacks/`), tools and tests; `config.example/` is a
+commented example of the gitignored `config/`. CI runs `just check` on every push (`.github/workflows/`). Plans for
+unfinished work are in `plans/`, each deleted when its work is done.

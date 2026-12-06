@@ -1,12 +1,7 @@
 # Run from ansible/:  uvx ansible-lint   (needs the collections from requirements.yml installed)
-exclude_paths:
-  # Settings files, not playbooks: the linter has no rules for them.
-  - group_vars/
-  # Plugins fetched from git are someone else's code, replaced on every deploy; the ones in plugins/ are linted (`just _lint`).
-  - plugins/.fetched/
 skip_list:
   # Role-private names such as `register: restic_init` are not worth a prefix; the shared
-  # variables in group_vars are global by design.
+  # settings in the roles' defaults are read across roles by design.
   - var-naming[no-role-prefix]
-  # compose_service and teardown_service are shared task files; the service name is the point.
+  # roles/stacks deploys every stack with the same tasks; the stack's name in each task name is the point.
   - name[template]

@@ -4,9 +4,6 @@
 all:
   vars:
     ansible_connection: local
-    # The files in group_vars/all/ that hold shared defaults: every .yml except the owner's vars.yml and vault.yml,
-    # versions.yml, derived.yml, services.yml and plugins.yml (written by `just plugins`). Matches a file name or a path.
-    shared_defaults_regex: '(^|/)(?!(vars|vault|versions|derived|services|plugins)\.yml$)[a-z0-9_-]+\.yml$'
   children:
     servers:
       hosts:
@@ -36,7 +33,7 @@ all:
             unclaimed: [backup]
             cloud: true
             rules: ["- /srv/apps/tmp/*", "- !/srv/apps/tmp/keep"]
-            services: [immich, gitea]
+            stacks: [immich, gitea]
         # A folder on the root drive for services, a USB drive for backups.
         root-folder-usb-backup:
           fixture_drives:
@@ -66,7 +63,7 @@ all:
             - {uuid: "5555-EEEE", mount: /mnt/primary, fstype: ext4, options: "defaults,nofail", roles: [primary]}
             - {uuid: "6666-FFFF", mount: /mnt/backup, fstype: ext4, options: "defaults,nofail", roles: [backup]}
           expect:
-            services: [immich, copyparty, gitea]
+            stacks: [immich, gitea]
             local_paths: [/mnt/primary, /mnt/fast]
             cache_dir: /mnt/fast/restic-cache
             unclaimed: []

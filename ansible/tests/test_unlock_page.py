@@ -107,7 +107,7 @@ def serve():
 threading.Thread(target=serve, daemon=True).start()
 
 os.environ["UNLOCK_SOCKET"] = sock_path
-spec = importlib.util.spec_from_file_location("unlock_app", Path(__file__).resolve().parent.parent / "roles/unlock_page/files/app.py")
+spec = importlib.util.spec_from_file_location("unlock_app", Path(__file__).resolve().parent.parent / "stacks/unlock-page/app.py")
 app = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(app)
 

@@ -1,0 +1,59 @@
+{# Origins the CORS proxy allows (garage_cors_allowed_origins): "*" for any, or full origins for requests with credentials. #}
+{% set origins = garage_cors_allowed_origins %}
+# Ansible-managed (stacks/garage/before.yml).
+# SigV4 S3 clients that sign Accept-Encoding (e.g. rclone) get "Invalid signature" through the Cloudflare Tunnel in front of this -- Cloudflare rewrites that header in transit; client-side fix is excluding it from the signature (rclone: sign_accept_encoding = false), see git.deuxfleurs.fr/Deuxfleurs/garage/issues/895.
+:3900 {
+{% if origins == ['*'] %}
+    # Wildcard: set static header — no per-origin reflection needed.
+    @options {
+        method OPTIONS
+    }
+
+    handle @options {
+        header Access-Control-Allow-Origin "*"
+        header Access-Control-Allow-Methods "GET, PUT, DELETE, HEAD"
+        header Access-Control-Allow-Headers "*"
+        header Access-Control-Max-Age "3600"
+        respond 200
+    }
+
+    handle {
+        reverse_proxy garage:3900
+        header Access-Control-Allow-Origin "*"
+    }
+{% else %}
+    # Specific origins: reflect the request Origin only if it's in the allowlist.
+    # Required for credentialed requests (cookies/auth headers) since browsers
+    # reject Access-Control-Allow-Origin: * when credentials: 'include' is set.
+    # Uses CEL expression matcher so multiple origins are OR'd, not AND'd.
+    @cors_origin expression `{http.request.header.Origin} in [{{ origins | map('tojson') | join(', ') }}]`
+
+    @options_allowed expression `{method} == "OPTIONS" && {http.request.header.Origin} in [{{ origins | map('tojson') | join(', ') }}]`
+
+    @options_other {
+        method OPTIONS
+    }
+
+    handle @options_allowed {
+        header Access-Control-Allow-Origin "{http.request.header.Origin}"
+        header Access-Control-Allow-Methods "GET, PUT, DELETE, HEAD"
+        header Access-Control-Allow-Headers "*"
+        header Access-Control-Max-Age "3600"
+        respond 200
+    }
+
+    # Preflight from unknown origin — reject with 403.
+    handle @options_other {
+        respond 403
+    }
+
+    handle @cors_origin {
+        reverse_proxy garage:3900
+        header Access-Control-Allow-Origin "{http.request.header.Origin}"
+    }
+
+    handle {
+        reverse_proxy garage:3900
+    }
+{% endif %}
+}

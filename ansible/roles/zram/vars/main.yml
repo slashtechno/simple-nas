@@ -1,0 +1,4 @@
+---
+zram_swap_dropin: /etc/rpi/swap.conf.d/50-zram.conf
+
+zram_generator_dropin: /etc/systemd/zram-generator.conf.d/50-zram.conf

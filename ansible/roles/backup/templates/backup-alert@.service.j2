@@ -1,0 +1,8 @@
+# Ansible-managed (roles/backup). A backup unit's OnFailure= starts this with the failed unit's name.
+[Unit]
+Description=Alert that %i failed
+
+[Service]
+Type=oneshot
+User={{ ansible_user }}
+ExecStart=/bin/bash {{ (scripts_dir ~ '/alert.sh') | quote }} system backup "backup failed" "%i failed on %H: journalctl -u %i"

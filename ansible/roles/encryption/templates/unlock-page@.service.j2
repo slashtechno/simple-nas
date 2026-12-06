@@ -1,0 +1,16 @@
+# Ansible-managed (roles/encryption). One request from the unlock page: the connection is the script's input and output.
+# systemd starts one copy per request (see the .socket file). It runs as root; the connection is its input and output, which is
+# how the page's one word arrives and the reply goes back. Logs: journalctl -u 'unlock-page@*'.
+[Unit]
+Description=Unlock page request
+
+[Service]
+ExecStart=/bin/bash {{ (scripts_dir ~ '/unlock-page-request.sh') | quote }}
+StandardInput=socket
+StandardOutput=socket
+StandardError=socket
+# An unlock of a large folder or a stuck lock must not run forever.
+RuntimeMaxSec=900
+# unlock.sh starts gocryptfs, which keeps running as the mount. systemd kills everything left in the unit when the script ends,
+# and that would unmount the folders at once (tested on a Pi 4). With "process" it ends only the script.
+KillMode=process

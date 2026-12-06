@@ -5,7 +5,7 @@
     that:
       - vault_restic_password is defined
     fail_msg: >-
-      vault_restic_password is missing from group_vars/all/vault.yml (see group_vars/all/vault.yml.example).
+      vault_restic_password is missing from config/group_vars/all/vault.yml (see config.example/group_vars/all/vault.yml).
     quiet: true
 
 - name: Check the local backup has a drive
@@ -13,7 +13,7 @@
     that: "'backup' in drive_mounts"
     fail_msg: >-
       backup_local_enabled is true but {{ inventory_hostname }} has no drive with the `backup` role.
-      Claim one in `drives` (host_vars/{{ inventory_hostname }}/vars.yml) or set backup_local_enabled: false.
+      Claim one in `drives` (config/host_vars/{{ inventory_hostname }}/vars.yml) or set backup_local_enabled: false.
     quiet: true
   when: backup_local_enabled | bool
 
@@ -22,7 +22,7 @@
     that: restic_cloud_repository | length > 0
     fail_msg: >-
       backup_cloud_enabled is true but restic_cloud_repository is empty. Set it in
-      host_vars/{{ inventory_hostname }}/vars.yml, e.g. "rclone:gdrive:/{{ inventory_hostname }}-backups".
+      config/host_vars/{{ inventory_hostname }}/vars.yml, e.g. "rclone:gdrive:/{{ inventory_hostname }}-backups".
     quiet: true
   when: backup_cloud_enabled | bool
 
@@ -65,13 +65,12 @@
     that: backup_drive_mountpoint.rc == 0
     fail_msg: >-
       {{ backup_drive }} is not mounted. Plug the backup drive in and deploy again. Only a `drives` entry with a
-      `uuid` is mounted by the storage role (docs/storage.md), so give the backup drive one.
+      `uuid` is mounted by the storage role (docs/drives.md), so give the backup drive one.
     quiet: true
   when: backup_local_enabled | bool
 
-# The cron jobs in local.yml and cloud.yml send a failed run through alert.sh, which the common role installs. A deploy
-# of the backup role alone (the documented habit after a teardown) would otherwise leave jobs whose alerts go nowhere.
-- name: Look for the alert script the cron jobs call
+# A failed backup job alerts through alert.sh, which the base role installs; without it the alerts would go nowhere.
+- name: Look for the alert script the backup jobs call
   ansible.builtin.stat:
     path: "{{ scripts_dir }}/alert.sh"
   register: backup_alert_script
@@ -82,29 +81,6 @@
     that: backup_alert_script.stat.exists
     fail_msg: >-
       {{ scripts_dir }}/alert.sh is missing, so a failed backup would only reach the log file. Install it with
-      `just deploy common --limit {{ inventory_hostname }}`.
+      `just deploy base --limit {{ inventory_hostname }}`.
     quiet: true
   when: backup_local_enabled | bool or backup_cloud_enabled | bool
-
-# The backup leaves out the live database directories of the services marked dump_required (restic-excludes-services.txt.j2), and
-# some are copied live; the dump their roles install is the only copy. Without the dump script the backup would run
-# without errors and hold no consistent database. The roles run before this one in site.yml.
-- name: Look for the dump scripts of the services whose live database is left out
-  ansible.builtin.stat:
-    path: "{{ service_dump_scripts_dir }}/{{ item.compose }}.sh"
-  register: backup_dump_scripts
-  loop: "{{ services | selectattr('key', 'in', dump_service_keys) | list }}"
-  loop_control:
-    label: "{{ item.key }}"
-  check_mode: false
-
-- name: Check those dump scripts are installed
-  ansible.builtin.assert:
-    that: item.stat.exists
-    fail_msg: >-
-      {{ item.item.key }} is enabled but {{ service_dump_scripts_dir }}/{{ item.item.compose }}.sh is not installed, so the
-      backup would hold no {{ item.item.key }} database. Deploy {{ item.item.key }} first: just deploy {{ item.item.key }}.
-    quiet: true
-  loop: "{{ backup_dump_scripts.results | default([]) }}"
-  loop_control:
-    label: "{{ item.item.key }}"

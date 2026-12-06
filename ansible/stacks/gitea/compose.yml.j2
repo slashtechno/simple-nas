@@ -1,0 +1,65 @@
+# Gitea: git hosting with its own accounts, optionally signed in through Tinyauth (setup.yml adds the login source), and
+# an Actions runner when vault_gitea_runner_token is set (COMPOSE_PROFILES in .env). Its database is SQLite in GITEA_DATA_DIR;
+# the backup runs dump.sh first. On the shared network: the tunnel and Caddy reach it as gitea:3000. A template only for
+# the Caddy labels: Gitea has its own login, so it runs without Caddy too. Secrets stay in .env.
+services:
+  gitea:
+    image: gitea/gitea:1.27.3
+    container_name: gitea
+    restart: unless-stopped
+    volumes:
+      - ${GITEA_DATA_DIR:?}:/data
+    environment:
+      TZ: ${TZ:-UTC}
+      # The uid and gid of the Ansible user, who owns GITEA_DATA_DIR; before.yml checks they are 1000.
+      USER_UID: 1000
+      USER_GID: 1000
+      GITEA__server__ROOT_URL: ${GITEA_ROOT_URL:?}
+      GITEA__server__DOMAIN: ${GITEA_DOMAIN:?}
+      GITEA__server__SSH_DOMAIN: ${GITEA_SSH_DOMAIN:?}
+      GITEA__server__SSH_PORT: ${GITEA_SSH_PORT:?}
+      GITEA__database__DB_TYPE: sqlite3
+      GITEA__database__PATH: /data/gitea/gitea.db
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      # Hides "Sign in with OpenID": Gitea's own OpenID 2.0 login, a different protocol from Tinyauth's.
+      GITEA__openid__ENABLE_OPENID_SIGNIN: "false"
+      # For the Tinyauth login source (setup.yml): with auto-registration off, a first login goes to Gitea's link page,
+      # where the user attaches it to their existing account. The scopes are needed for the email claim.
+      GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION: "false"
+      GITEA__oauth2_client__OPENID_CONNECT_SCOPES: openid email profile
+      GITEA_RUNNER_REGISTRATION_TOKEN: ${RUNNER_TOKEN:-}
+    ports:
+      - "${GITEA_SSH_PORT:?}:22"
+      - "${GITEA_PORT:?}:3000"
+    networks: [shared]
+    labels:
+{% if caddy_enabled | bool and caddy_private_domains | length > 0 and gitea_subdomain | length > 0 %}
+      caddy: ${CADDY_HOSTS:?}
+      caddy.reverse_proxy: gitea:3000
+{% endif %}
+      homepage.group: ${HOST:?}
+      homepage.name: Gitea
+      homepage.icon: gitea
+      homepage.href: ${GITEA_ROOT_URL}
+      homepage.description: Git
+
+  gitea-runner:
+    image: docker.io/gitea/act_runner:0.6.1
+    container_name: gitea-runner
+    restart: unless-stopped
+    profiles: [runner]
+    environment:
+      GITEA_INSTANCE_URL: http://gitea:3000
+      GITEA_RUNNER_REGISTRATION_TOKEN: ${RUNNER_TOKEN:-}
+      GITEA_RUNNER_NAME: ${HOST}-runner
+      GITEA_RUNNER_EPHEMERAL: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${GITEA_RUNNER_DATA_DIR:?}:/data
+    networks: [shared]
+    depends_on: [gitea]
+
+networks:
+  shared:
+    name: ${DOCKER_NETWORK:-services}
+    external: true

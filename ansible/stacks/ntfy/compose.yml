@@ -1,0 +1,38 @@
+# ntfy: push notifications, which the backups and the other alerts send (docs/operate.md#alerts). Its users, access and
+# token come from .env at every start; it denies everyone else.
+services:
+  ntfy:
+    image: binwiederhier/ntfy:v2.33.1
+    container_name: ntfy
+    restart: unless-stopped
+    command: serve
+    ports:
+      - "${NTFY_PORT:?}:80"   # the address the alerts of every host send to
+    volumes:
+      - ${NTFY_DATA_DIR:?}:/var/lib/ntfy
+    environment:
+      TZ: ${TZ:-UTC}
+      NTFY_BASE_URL: ${NTFY_BASE_URL:?}
+      NTFY_LISTEN_HTTP: ":80"
+      # Behind Caddy: the visitor is the rightmost X-Forwarded-For address, which Caddy sets, so rate limits are per client.
+      NTFY_BEHIND_PROXY: "true"
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_AUTH_FILE: /var/lib/ntfy/user.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_AUTH_USERS: ${AUTH_USERS:?}
+      NTFY_AUTH_ACCESS: ${AUTH_ACCESS:?}
+      NTFY_AUTH_TOKENS: ${AUTH_TOKENS:?}
+      NTFY_UPSTREAM_BASE_URL: ${UPSTREAM_BASE_URL:-}
+    labels:
+      caddy: ${CADDY_HOSTS:?}
+      caddy.reverse_proxy: ntfy:80
+      homepage.group: ${HOST:?}
+      homepage.name: ntfy
+      homepage.icon: ntfy
+      homepage.href: ${NTFY_BASE_URL}
+      homepage.description: Alerts
+
+networks:
+  default:
+    name: ${DOCKER_NETWORK:-services}
+    external: true

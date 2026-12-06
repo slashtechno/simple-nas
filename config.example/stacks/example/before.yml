@@ -1,0 +1,8 @@
+---
+# Optional: Ansible tasks run before the stack starts (checks, folders, an app config file). Delete this file if the stack
+# needs none. stack_dest is the stack's folder on the host.
+- name: Check the example stack has Caddy and Tinyauth before it
+  ansible.builtin.assert:
+    that: "'caddy' in stacks and 'tinyauth' in stacks and stacks.index('tinyauth') < stacks.index('example')"
+    fail_msg: The example stack is served behind the Tinyauth login: list caddy and tinyauth before it in `stacks`.
+    quiet: true

@@ -19,42 +19,35 @@ deps:
     ansible-galaxy role install -r requirements.yml
 
 # (Steps of `check`; private, run one with e.g. `just _lint`.)
-# Style and bug checks: ansible-lint (twice: it does not find a role that include_role loads by a templated name, so plugins/ is named), shellcheck on shipped scripts, ruff on the shipped Python
+# Style and bug checks: ansible-lint, shellcheck on shipped scripts, ruff on the shipped Python
 _lint:
     uvx {{ ansible_lint }}
-    uvx {{ ansible_lint }} plugins
-    find roles plugins plugin-template -path '*/files/*.sh' -not -path '*/.fetched/*' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
-    uvx {{ ruff }} check --isolated --select F,B roles/backup_status/files roles/dockge/files roles/unlock_page/files tools/edit.py
+    find roles -path '*/files/*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
+    uvx {{ ruff }} check --isolated --select F,B stacks/backups stacks/dockge stacks/unlock-page tools/edit.py tools/secrets.py tests/test_secrets.py
 
-# Both playbooks parse
+# The playbooks parse
 _syntax:
-    ansible-playbook --syntax-check site.yml teardown.yml update_plugins.yml
+    ansible-playbook --syntax-check site.yml remove.yml
 
 # Render every template with the example vars, then shellcheck the rendered scripts
 _test:
     #!/usr/bin/env bash
     set -euo pipefail
     out="$(mktemp -d)"
-    python3 -I tests/test_backup_status.py
     ansible-playbook -i tests/inventory.yml tests/render.yml -e "out_dir=$out"
-    python3 -I tests/test_unlock_page.py "$out/unlock_page/unlock-page-request.sh"
+    python3 -I tests/test_unlock_page.py "$out/encryption/unlock-page-request.sh"
     python3 -I tests/test_containers_hook.py "$out/encryption/00-containers.sh"
     python3 -I tests/test_unlock_alert.py "$out/encryption/unlock.sh"
+    python3 -I tests/test_secrets.py
+    python3 -I tests/test_disk_check.py roles/base/files/disk-check.sh
     python3 -I tests/test_alert_sh.py "$out/sso-off/own-alert.sh" "$out/sso-off/own-alert-off.sh"
     ansible-playbook -i tests/inventory.yml tests/layouts.yml -e "out_dir=$out"
     ansible-playbook -i tests/inventory.yml tests/encryption.yml
+    ansible-playbook -i ../config.example/inventory.yml tests/example.yml -e "out_dir=$out"
     find "$out" -name '*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
     echo "Rendered templates are in $out"
 
-# Run the plugin generator on a copy of the repo with no network, and check each mistake a plugin author can make is refused
-_plugins:
-    tests/plugins.sh
-
-# Load a copy of group_vars with Ansible itself and check which file wins: defaults, vars.yml, host_vars, versions.yml
-_precedence:
-    tests/precedence.sh
-
-# Fail if a vault name or a setting with no default is missing from its example file
+# Fail if a setting has a default in two roles, or a vault name or a setting with no default is missing from config.example
 _vars:
     python3 tools/check_vars.py
 
@@ -62,59 +55,59 @@ _vars:
 _links:
     python3 tools/check_links.py
 
-# Check that every pinned image has arm64 and x64 builds (needs docker and network; not part of `check`)
+# Check that every image the stacks pin has arm64 and x64 builds (needs docker and network; not part of `check`)
 platforms:
     python3 tools/check_platforms.py
 
 # Everything CI runs. Run this before committing.
-check: _lint _syntax _vars _links _precedence _plugins _test
+check: _lint _syntax _vars _links _test
 
-# Fetch the plugins listed in `plugins` (vars.yml), check them with the ones in ansible/plugins/, and write group_vars/all/plugins.yml.
-# Deploy, preview and teardown do this themselves; run it alone to see what a plugin would do (docs/writing-a-plugin.md).
-plugins:
-    ansible-playbook update_plugins.yml --vault-password-file .vault-pass
-
-# Deploy everything, or one service: `just deploy immich`. Extra flags go after: `just deploy '' --limit pinas -K`
+# Deploy everything, or one stack or role: `just deploy immich`. Extra flags go after: `just deploy '' --limit pinas -K`
 deploy tags='' *flags: (_tags tags)
+    python3 tools/secrets.py pull
+    python3 tools/secrets.py push
     ansible-playbook site.yml --vault-password-file .vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} {{ flags }}
 
-# Stops a deploy, preview or teardown whose tag matches no role: ansible runs nothing for an unknown tag and exits 0.
+# Stops a deploy or preview whose tag matches no role: ansible runs nothing for an unknown tag and exits 0.
 _tags tags playbook='site.yml':
     #!/usr/bin/env bash
     set -euo pipefail
     [ -n "{{ tags }}" ] || exit 0
     known=$(ansible-playbook {{ playbook }} --list-tags | sed -n 's/.*TASK TAGS: \[\(.*\)\]/\1/p' | tr -d ',')
     [ -n "$known" ] || { echo "Could not read the tags from 'ansible-playbook --list-tags' (its output format changed?)." >&2; exit 1; }
-    # A looped include shows only `always` here: a plugin's tag is its folder name (plugins/, or plugins/.fetched/ once fetched) or its
-    # key in the `plugins` list of vars.yml, and `plugins` is the tag for all of them.
-    known="$known plugins $(ls plugins plugins/.fetched 2>/dev/null | tr '\n' ' ') $(sed -n -E 's/^ +- key: *([a-z0-9_]+) *$/\1/p' group_vars/all/vars.yml | tr '\n' ' ')"
+    # A looped include shows only `always` here: a stack's tag is its folder name (stacks/, or config/stacks/).
+    known="$known stacks $(for d in stacks/*/ ../config/stacks/*/; do [ -d "$d" ] && basename "$d"; done | tr '\n' ' ')"
     for tag in $(echo "{{ tags }}" | tr ',' ' '); do
       echo "$known" | tr ' ' '\n' | grep -qx -- "$tag" || { echo "No tag '$tag' in {{ playbook }}. Tags: $known" >&2; exit 1; }
     done
 
-# Remove services from a host (teardown.yml refuses to run without a host): `just teardown pi4 -e only=garage`
-teardown host *flags:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    tags=$(echo " {{ flags }} " | { grep -oE -- ' (--tags|-t)[= ][^ ]+' || true; } | sed -E 's/^ (--tags|-t)[= ]//' | paste -sd, -)
-    just _tags "$tags" teardown.yml
-    ansible-playbook teardown.yml --limit {{ host }} --vault-password-file .vault-pass {{ flags }}
+# Stop one stack and delete its folder; its data stays (remove.yml). Take it out of the host's `stacks` first: `just remove pinas garage`
+remove host stack *flags:
+    ansible-playbook remove.yml -e host={{ host }} -e stack={{ stack }} --vault-password-file .vault-pass {{ flags }}
 
 # apt upgrade on every server, or one: `just os-upgrade pinas`. Reboot afterwards if the kernel or firmware changed.
 os-upgrade limit='servers' *flags:
     ansible {{ limit }} --vault-password-file .vault-pass --become -m ansible.builtin.apt -a "update_cache=yes upgrade=safe" {{ flags }}
 
-# First-run setup for a host: .vault-pass, host_vars/<host>/vars.yml, random vault secrets. Safe to rerun.
+# First-run setup for a host: .vault-pass, config/host_vars/<host>/vars.yml, random vault secrets. Safe to rerun.
 setup host:
     python3 tools/setup.py {{ host }}
 
 # Open a vars or vault file in an editor, asking for what you leave out (needs uv): `just edit vault --host pinas`
 [positional-arguments]
 edit *args:
+    python3 tools/secrets.py pull
     uv run --quiet tools/edit.py "$@"
+    python3 tools/secrets.py push
+
+# Copy config/ between your laptops through the hosts: push, pull, diff, list, prune, wipe <host> (tools/secrets.py says more)
+[positional-arguments]
+secrets *args:
+    python3 tools/secrets.py "$@"
 
 # Preview a deploy without changing anything. Takes the same arguments as deploy.
 preview tags='' *flags: (_tags tags)
+    python3 tools/secrets.py pull
     ansible-playbook site.yml --check --diff --vault-password-file .vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} {{ flags }}
 
 # Unlock a host's encrypted folders over SSH (the scripts are in the default scripts_dir; the recipe assumes that default); it asks for the passphrase here: `just unlock pinas` (docs/encryption.md)
@@ -124,6 +117,15 @@ unlock host:
 # Stop the containers that use a host's encrypted folders and unlock them again later with `just unlock`: `just lock pinas` (docs/encryption.md)
 lock host:
     ssh -t "$(just _ssh_target {{ host }})" sudo /opt/services/scripts/unlock.sh --lock
+
+# Each backup job's last run and result, then when the backups run next: `just backups pinas` (docs/backups.md)
+backups host:
+    ssh "$(just _ssh_target {{ host }})" 'sudo /opt/services/scripts/backup-stale.py --status; systemctl list-timers "backup-*" --no-pager'
+
+# Each drive's recorded errors, the damaged files the daily check could not repair, and when the btrfs scrub runs next:
+# `just disks pinas` (docs/drives.md#corruption). It repairs nothing.
+disks host:
+    ssh "$(just _ssh_target {{ host }})" 'sudo /opt/services/scripts/disk-check.sh --status /opt/services/scripts/alert.sh /opt/services/scripts/profiles.yaml; systemctl list-timers "btrfs-scrub*" --no-pager --no-legend'
 
 # Show which encrypted folders are locked and which containers wait for them: `just encryption-status pinas`
 encryption-status host:

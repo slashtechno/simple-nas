@@ -1,0 +1,95 @@
+---
+# SSH public keys allowed to log in as the Ansible user, one per device (a list of lines like `ssh-ed25519 AAAA... you@laptop`). Added, never removed:
+# a key you delete here stays on the hosts until removed from ~/.ssh/authorized_keys by hand.
+ssh_authorized_keys: []
+# Install the Ghostty terminfo entry, zellij (a terminal multiplexer), zoxide (a smarter `cd`), bat (a `cat` with colours),
+# eza (an `ls` with colours, on Debian 13 / Ubuntu 24.04 and later) and gdu (what fills a drive: `sdu <folder>`). They are
+# set up in the Ansible user's ~/.bashrc, interactive shells only. Set false to leave all of them out.
+terminal_tools_enabled: true
+
+# Zellij terminal multiplexer: https://github.com/zellij-org/zellij/releases
+# Static (musl) builds. The sha256 is of the .tar.gz, as GitHub shows it on the release page.
+zellij_version: v0.45.1
+zellij_sha256:
+  aarch64: 05f0802afadd53f8db9514e7cae53c9ae8432fed1b35b8294aa816ee3044a16b
+  x86_64: 40bcc2e03f5d5ae8e054e39f676081fe12ab70871506996ba595834c3718eefc
+
+# Timezone for the host and the containers whose image reads TZ. List names with `timedatectl list-timezones`.
+timezone: UTC
+
+# Where compose projects are deployed on the host.
+services_dir: /opt/services
+
+# Where the helper and backup scripts are deployed. The recovery commands in the docs and `just unlock`, `lock` and `encryption-status`
+# assume the default.
+scripts_dir: "{{ services_dir }}/scripts"
+
+# Where the dump scripts live, one per service with a live database. (The dumps they write go to service_dumps_dir.)
+service_dump_scripts_dir: "{{ scripts_dir }}/dump.d"
+
+# Name of the shared Docker network the services join.
+docker_network: services
+
+# Name of the network that only Caddy shares with the apps whose login is Tinyauth (Dozzle, Scrutiny, the backup viewer).
+# Such an app trusts the signed-in user Caddy names, or has no login at all, so no other container may reach it.
+login_network: tinyauth-apps
+
+# Name of the network only Caddy shares with Dockge: Dockge controls every container, so not even the other apps behind
+# Tinyauth may reach it.
+admin_network: tinyauth-admin
+
+# Log rotation for every container: json-file keeps 3 files of 10m per container. Docker's default
+# never rotates, and logs fill the root drive. Allowed: json-file options (strings).
+# CAUTION: applies only to containers created after the change; recreate the rest with
+# `docker compose up -d --force-recreate` in each project.
+docker_log_opts:
+  max-size: "10m"
+  max-file: "3"
+
+# Where journald keeps the system log: persistent (on disk, kept across reboots, so a host that froze or reset leaves a
+# record) or volatile (in memory only, which spares the root drive the writes). Raspberry Pi OS defaults to
+# volatile. Other values are in `man journald.conf`.
+journal_storage: persistent
+
+# Where Docker and containerd keep images and layers. Empty keeps /var/lib/docker on the root drive; set it per host to a
+# directory on a mounted drive (docs/drives.md#dockers-own-storage).
+# CAUTION: changing it hides existing images and containers until they are pulled/created again.
+docker_data_root: ""
+
+# The ntfy topics alerts can go to, by name: {name: {url, token}}. Put it in config/group_vars/all/vars.yml (a host's own value replaces it
+# whole, so list every name that host needs). The url is the full address of a topic, such as
+# "http://pinas:8090/alerts" (the ntfy this repo runs, over the tailnet) or "https://ntfy.sh/<your-topic>". The token is the login;
+# leave it out for a topic with no login. A topic name on a public server works like a password: keep it in the vault and write
+# "{{ vault_<name> }}" as the url. Use https:// or a tailnet address, because the token travels in the request.
+# Every destination needs a url. A vault name used here must exist on the hosts that send to it (docs/operate.md#alerts).
+ntfy_destinations: {}
+
+# Which destination each alert goes to: a name from ntfy_destinations. "" sends nothing, which is the default for all four. Write "", not
+# an empty value. The system log (`journalctl -t backup`, `-t connectivity`, `-t unlock`) gets the alerts of the scripts in any case.
+# Failed backup jobs and the connectivity watchdog (alert.sh).
+system_alert_to: ""
+
+# Folder on the host with one token file per alert that alert.sh sends (named after the sender). The backup
+# leaves it out.
+alert_token_dir: "{{ services_dir }}/alert-tokens"
+
+# A cable straight from this host to a laptop: a static address on the host, no gateway, and a dnsmasq that hands the
+# laptop its address on that port only. The port must be idle, not the one the host is managed over.
+direct_link_enabled: false
+
+# The host's network port for the cable (`ip link` lists them). A Raspberry Pi's wired port is eth0; on an x64
+# machine it is named like enp3s0, so set it there.
+direct_link_iface: eth0
+
+# The host's address on the link.
+direct_link_ip: 10.10.20.1
+
+# The address handed to the laptop.
+direct_link_peer_ip: 10.10.20.2
+
+# Prefix length; 30 leaves room for just these two addresses.
+direct_link_prefix: 30
+
+# Keep the Wi-Fi radio out of power saving, for a host that is managed or served over Wi-Fi and must not stall
+# (docs/setup.md#wi-fi-power-saving). Needs NetworkManager. Takes effect at the next Wi-Fi reconnect.
+wifi_powersave_off_enabled: false

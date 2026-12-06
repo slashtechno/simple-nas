@@ -18,7 +18,7 @@ restic_local_extra_rules: []
 # paths to upload more, e.g. a drive's data on a host with no local backup; Immich's photos are not included
 # (they are large): add "{{ immich_photos_dir }}" to restic_cloud_extra_rules.
 restic_cloud_rules: >-
-  {{ ([copyparty_config_dir] if copyparty_enabled | bool else [])
+  {{ ([copyparty_config_dir] if 'copyparty' in stacks else [])
      + [services_dir] + restic_cloud_extra_rules }}
 # Rules added after the default cloud rules. Same line format.
 restic_cloud_extra_rules: []
@@ -34,14 +34,73 @@ restic_cache_dir: "{{ drive_mounts.fast ~ '/restic-cache' if 'fast' in drive_mou
 service_dumps_dir: "{{ backup_work_dir }}/service-dumps"
 # Where rclone keeps its remote's login. The cloud backup creates it and the backup lists never copy it.
 rclone_config_dir: "/home/{{ ansible_user }}/.config/rclone"
-# The directories the backup must cover: the data of every service this host runs (group_vars/all/services.yml;
-# the `no_backup` ones are left out on purpose), plus the folders in encrypted_folders, which can be anywhere, and the
+# The data folders of the stacks this host runs: each line of a stack's .env whose name ends in _DIR (a convention
+# tests/stack_render.yml enforces: every writable folder a stack mounts is one), less the folders its backup-exclude.j2
+# leaves out on purpose. Example: the scrutiny stack gives [/mnt/fast/appdata/scrutiny/config].
+backup_stack_dirs: >-
+  {%- set dirs = [] -%}
+  {%- for stack in stacks -%}
+  {%- set src = [stacks_shipped_dir ~ '/' ~ stack, stacks_owner_dir ~ '/' ~ stack] | select('directory') | first | default('') -%}
+  {%- set skip = (lookup('ansible.builtin.template', src ~ '/backup-exclude.j2') if (src ~ '/backup-exclude.j2') is file else '')
+                 .splitlines() | map('trim') | map('regex_replace', '/$', '') | list -%}
+  {%- if (src ~ '/.env.j2') is file -%}
+  {%- for line in lookup('ansible.builtin.template', src ~ '/.env.j2').splitlines() if line is match('[A-Z0-9_]+_DIR=') -%}
+  {%- set dir = line.split('=', 1)[1] | trim | trim('\'"') | regex_replace('/$', '') -%}
+  {%- if dir not in skip -%}
+  {%- set _ = dirs.append(dir) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ dirs }}
+# The directories the backup must cover: the data of every stack this host runs (backup_stack_dirs), plus the folders in
+# encrypted_folders, which can be anywhere, and the
 # hidden folder next to each that holds its gocryptfs.conf (the backups keep the conf, docs/encryption.md).
 # Used by roles/backup/tasks/check_coverage.yml and the offsite notice in cloud.yml.
 # Example: with Gitea and an encrypted folder /mnt/primary/photos it gives
 # [/mnt/fast/appdata/gitea/data, /mnt/fast/appdata/gitea/runner, /mnt/primary/photos, /mnt/primary/.photos.gocryptfs].
 backup_service_dirs: >-
-  {{ query('ansible.builtin.vars',
-           *(services | selectattr('key', 'in', enabled_service_keys) | map(attribute='data', default=[]) | flatten | select | list
-             + services | selectattr('key', 'in', enabled_service_keys) | map(attribute='keep', default=[]) | flatten | select | list))
-     + encrypted_pairs | map(attribute='mount') | list + encrypted_pairs | map(attribute='cipher') | list }}
+  {{ backup_stack_dirs + encrypted_pairs | map(attribute='mount') | list + encrypted_pairs | map(attribute='cipher') | list }}
+# The resticprofile release installed from GitHub (https://github.com/creativeprojects/resticprofile/releases).
+resticprofile_version: "0.35.0"
+
+# Daily backup to the drive with the `backup` role, plus a weekly integrity check.
+backup_local_enabled: false
+
+# Weekly backup to restic_cloud_repository (what it copies: docs/backups.md).
+backup_cloud_enabled: false
+
+# Local repository; used only when a backup drive is claimed.
+restic_repo_path: "{{ backup_drive }}/restic-repo"
+
+# Cloud repository, set per host (docs/backups.md#cloud-repository-restic). The URL scheme picks the backend:
+# "rclone:gdrive:/path" for Google Drive, "sftp:user@host:/path" for SFTP.
+restic_cloud_repository: ""
+
+# File holding the restic repository password, written from vault_restic_password.
+restic_password_file: "/home/{{ ansible_user }}/.restic-password"
+
+# Where backup logs and service dumps live: on the backup drive with a local backup, else on the root drive.
+backup_work_dir: "{{ drive_mounts.backup if backup_local_enabled | bool else '/var/lib/backup-work' }}"
+
+# Where the backup logs are written.
+backup_logs_dir: "{{ backup_work_dir }}/logs"
+
+# true: the backup runs its own copy of restic that can read any file (the Linux capability cap_dac_read_search), so root-only files
+# such as a container's secrets are backed up. Anyone who can run the backup as the ansible user can then read any file on the host
+# without sudo. false: the packaged restic runs, root-only files make a run exit 3, and each one needs an exclude (docs/backups.md#root-only-files).
+backup_read_all_files: true
+
+# Snapshots the local repository keeps, per period: restic forget's --keep-<period> options (daily, weekly, monthly, yearly, last).
+restic_local_keep: {daily: 7, weekly: 4, monthly: 1}
+
+# Snapshots the offsite repository keeps, per period, as restic_local_keep.
+restic_cloud_keep: {weekly: 12, monthly: 6}
+
+# resticprofile's record of each backup job's last run: the viewer and the stale-backup check read it.
+backup_status_file: "{{ backup_logs_dir }}/status.json"
+
+# rclone's default Google Drive client is shared by all rclone users, so a burst of small uploads can
+# fail with 403 RATE_LIMIT_EXCEEDED. This throttle avoids that; no custom OAuth client (docs/backups.md).
+# Leave it alone unless you see that error.
+restic_cloud_rclone_args: "serve restic --stdio --tpslimit=4"

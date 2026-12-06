@@ -1,12 +1,7 @@
-# Secrets and the local inventory (never commit these). vault.yml.example is tracked.
-ansible/group_vars/*/vault.yml
-ansible/host_vars/*/vault.yml
-ansible/inventory/hosts.yml
+# Your settings, secrets and own stacks (config.example/ shows the shape). Optionally its own git repository.
+/config/
+# The vault password: never committed, never copied to a host.
 .vault-pass*
-
-# Written by `just plugins`: the plugins fetched from git, and the settings and entries of every plugin
-ansible/plugins/.fetched/
-ansible/group_vars/all/plugins.yml
 
 # macOS and Python leftovers
 .DS_Store

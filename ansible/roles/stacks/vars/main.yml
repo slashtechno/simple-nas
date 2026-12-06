@@ -1,0 +1,66 @@
+---
+# The zone IDs of the cloudflare_zones domains that zone_name equals or ends with after a dot (not any domain that merely
+# appears inside it: example.com must not match ample.com). Set zone_name where you read this; exactly one ID is a match.
+# Example: cloudflare_zones {example.com: abc123} and zone_name git.example.com give [abc123]; zone_name notexample.com gives [].
+cloudflare_zone_ids_of_name: >-
+  {%- set ids = [] -%}
+  {%- for zone in cloudflare_zones | dict2items -%}
+  {%- if zone_name == zone.key or zone_name.endswith('.' ~ zone.key) -%}
+  {%- set _ = ids.append(zone.value) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {{ ids }}
+
+# True when the deploy sets something through Immich's API (stacks/immich/setup.yml), which needs vault_immich_api_key and a port.
+immich_api_settings_set: >-
+  {{ immich_sso_enabled | bool or immich_job_concurrency | length > 0 or immich_transcode_policy != ""
+  or immich_accepted_video_codecs | length > 0 }}
+
+# Whether this host runs Tinyauth: the tinyauth stack is in its `stacks`. Caddy writes its login snippet then, and the stacks
+# without a login of their own refuse to start without it.
+tinyauth_enabled: "{{ 'tinyauth' in stacks }}"
+
+# Whether this host runs Caddy: the caddy stack is in `stacks`.
+caddy_enabled: "{{ 'caddy' in stacks }}"
+
+# Whether this host runs a Cloudflare Tunnel: the cloudflared stack is in `stacks`.
+cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
+
+# Whether tinyauth_environment sets an OAuth login (GitHub, Google, ...). Then the email whitelist is made from
+# the emails in vault_tinyauth_users (docs/web-and-login.md#sign-in-with-github-google-or-another-openid-connect-provider).
+tinyauth_oauth_enabled: "{{ tinyauth_environment.keys() | select('match', '^TINYAUTH_OAUTH_PROVIDERS_') | list | length > 0 }}"
+
+# copyparty_folders with every dir, access and root filled in: {name: {dir, access, root}}. The folder's directory is what the container mounts.
+copyparty_volumes: >-
+  {%- set out = {} -%}
+  {%- for name, folder in copyparty_folders.items() -%}
+  {%- set _ = out.update({name: {'dir': folder.dir | default(copyparty_shared_dir ~ '/' ~ name, true),
+                                 'access': folder.access | default({}), 'root': folder.root | default(false)}}) -%}
+  {%- endfor -%}
+  {{ out }}
+
+# The .env name of each folder's host path (stacks/copyparty): photos is FOLDER_PHOTOS_DIR, myapp/photos FOLDER_MYAPP_PHOTOS_DIR.
+copyparty_folder_vars: >-
+  {%- set out = {} -%}
+  {%- for name in copyparty_folders -%}
+  {%- set _ = out.update({name: 'FOLDER_' ~ (name | upper | regex_replace('[^A-Z0-9]+', '_')) ~ '_DIR'}) -%}
+  {%- endfor -%}
+  {{ out }}
+
+# Parents of nested folder names (myapp for myapp/photos) that are not folders themselves: {parent: [logins]}. Each becomes a
+# read-only volume so the parent address opens and lists its children. The logins are those named in the children's access.
+copyparty_parents: >-
+  {%- set out = {} -%}
+  {%- for name, folder in copyparty_volumes.items() -%}
+  {%- set parts = name.split('/') -%}
+  {%- for i in range(1, parts | length) -%}
+  {%- set parent = parts[:i] | join('/') -%}
+  {%- if parent not in copyparty_volumes -%}
+  {%- set _ = out.update({parent: ((out[parent] | default([])) + (folder.access | list)) | unique | list}) -%}
+  {%- endif -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {{ out }}
+
+# The address of the Tinyauth login page; Tinyauth and every app that signs in through it read it.
+tinyauth_url: "https://{{ tinyauth_subdomain }}.{{ caddy_private_domains[0] }}"

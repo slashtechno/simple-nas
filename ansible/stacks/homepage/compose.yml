@@ -1,0 +1,22 @@
+# Homepage: a start page with a tile for each web app on every host. It has no login of its own, so Caddy serves it
+# only behind Tinyauth. Its tiles come from the homepage.* labels of each host's containers, read at deploy (setup.yml);
+# it has no Docker socket.
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v2.6.0
+    container_name: homepage
+    restart: unless-stopped
+    volumes:
+      - ./config:/app/config
+    environment:
+      # Homepage answers only on these exact addresses; any other gets a 400.
+      HOMEPAGE_ALLOWED_HOSTS: ${ALLOWED_HOSTS:?}
+    labels:
+      caddy: ${CADDY_HOST:?}
+      caddy.import: tinyauth_forwarder
+      caddy.reverse_proxy: homepage:3000
+
+networks:
+  default:
+    name: ${LOGIN_NETWORK:?}
+    external: true

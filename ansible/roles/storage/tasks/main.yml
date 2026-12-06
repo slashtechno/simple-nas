@@ -21,7 +21,7 @@
       - item.fstype | default('ext4') in ['ext2', 'ext3', 'ext4']
       - item.reserved_percent | float >= 0
       - item.reserved_percent | float <= 50
-    fail_msg: "reserved_percent on {{ item.mount }} needs a uuid, an ext2/3/4 fstype and a value from 0 to 50 (docs/storage.md#reserved-space)."
+    fail_msg: "reserved_percent on {{ item.mount }} needs a uuid, an ext2/3/4 fstype and a value from 0 to 50 (docs/drives.md#reserved-space)."
     quiet: true
   loop: "{{ drives | selectattr('reserved_percent', 'defined') | list }}"
   loop_control:
@@ -41,18 +41,21 @@
 # Each drive is mounted lazily by systemd (x-systemd.automount): a tripwire filesystem sits on the mount point
 # from boot and mounts the drive on first access. With the drive missing, an access fails with "No such device"
 # after 30 seconds instead of writing to a plain folder on the root drive, and the next access after the drive
-# returns mounts it again. See docs/storage.md.
+# returns mounts it again. See docs/drives.md.
 # `nofail` makes the drive's mount wanted, not required, by local-fs.target, so a drive that fails to mount cannot
 # drop a headless host into emergency mode, unreachable over SSH. It is added unless the drive's options have it.
 # systemd reads fstab at boot and on daemon-reload; the tripwire is armed at the next boot.
 - name: Add drives to fstab
   vars:
     drive_options: "{{ item.options | default('defaults') }}"
+    # After the kernel finds damage on an ext4 filesystem it keeps writing by default, which can spread the damage;
+    # errors=remount-ro makes it read-only instead (docs/drives.md#corruption). Added unless the options set errors=.
+    drive_errors: "{{ ',errors=remount-ro' if item.fstype | default('ext4') in ['ext2', 'ext3', 'ext4'] and 'errors=' not in drive_options else '' }}"
   ansible.posix.mount:
     path: "{{ item.mount }}"
     src: "UUID={{ item.uuid }}"
     fstype: "{{ item.fstype | default('ext4') }}"
-    opts: "{{ drive_options ~ ('' if 'nofail' in drive_options else ',nofail') }},x-systemd.automount,x-systemd.device-timeout=30s"
+    opts: "{{ drive_options ~ ('' if 'nofail' in drive_options else ',nofail') ~ drive_errors }},x-systemd.automount,x-systemd.device-timeout=30s"
     state: mounted
   loop: "{{ mounted_drives }}"
   notify: Reload systemd daemon
@@ -87,6 +90,25 @@
   when: drive_reserved | int != (drive_blocks | int * item.item.reserved_percent / 100) | int
   changed_when: true   # it runs only when the value differs
 
+# btrfs checks each block against its checksum when it is read; the scrub reads every block, so a file nobody opens is
+# checked too (docs/drives.md#btrfs). Debian's btrfsmaintenance runs it monthly on the mounts listed in its config, and
+# applies a change to that file when its refresh service restarts. The scrub job reports success even when it finds
+# errors; the daily disk check reads them from the kernel log and the btrfs error counters.
+- name: Install the monthly btrfs scrub (removed when no drive is btrfs)
+  ansible.builtin.apt:
+    name: btrfsmaintenance
+    state: "{{ 'present' if btrfs_mounts else 'absent' }}"
+
+- name: Scrub every btrfs drive
+  ansible.builtin.lineinfile:
+    path: /etc/default/btrfsmaintenance
+    regexp: '^BTRFS_SCRUB_MOUNTPOINTS='
+    line: "BTRFS_SCRUB_MOUNTPOINTS=\"{{ btrfs_mounts | join(':') }}\""
+    create: true   # a preview installs nothing, so the package's file is not there yet
+    mode: "0644"
+  when: btrfs_mounts | length > 0
+  notify: Apply the btrfs scrub schedule
+
 - name: Set ownership of mounted drives to ansible user  # noqa: risky-file-permissions (mode is left as the filesystem's)
   ansible.builtin.file:
     path: "{{ item.mount }}"
@@ -118,7 +140,7 @@
   when: not usb_automount_enabled | bool
 
 # The parents of the service data directories: fast_appdata_dir on the fast drive, primary_appdata_dir on the primary.
-# Each service role creates its own folder below them. They exist before any service is deployed, because
+# Each stack creates its own folder below them. They exist before any service is deployed, because
 # setup-encrypted-folder.sh refuses a folder that does not exist.
 - name: Create the appdata directory on the fast drive
   ansible.builtin.file:
