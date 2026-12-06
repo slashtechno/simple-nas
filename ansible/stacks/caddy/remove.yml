@@ -1,0 +1,9 @@
+---
+# Run when caddy leaves `stacks`, before its container stops: this host's DNS records for its private domains are deleted
+# (dns.yml with no domains listed deletes every record it owns).
+- name: Delete Caddy's DNS records
+  ansible.builtin.import_tasks: dns.yml
+  when: cloudflare_zones | length > 0
+  vars:
+    caddy_private_domains: []
+    caddy_dns_comment: "managed by simple-nas, caddy {{ inventory_hostname }}"

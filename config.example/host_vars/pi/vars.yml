@@ -2,7 +2,7 @@
 # Secrets for one host (a wifi password) go in vault.yml beside this file.
 
 # The stacks this host runs, in order (ansible/stacks/ holds the shipped ones; your own go in config/stacks/).
-# Caddy first, homepage last. Taking one out does not stop it: `just remove <host> <stack>` does.
+# Caddy first, homepage last. One taken out is removed at the next deploy; its data stays.
 stacks: [caddy, tinyauth, ntfy, dozzle, homepage]
 # The domain Caddy serves this host's stacks under (dozzle.pi.example.com, ...): a domain or subdomain of one in
 # cloudflare_zones, which gets DNS records pointing at this host and Let's Encrypt certificates (docs/web-and-login.md#web-addresses-and-https).

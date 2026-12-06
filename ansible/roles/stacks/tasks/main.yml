@@ -4,11 +4,34 @@
 #   compose.yml.j2  in place of compose.yml, for a stack whose mounts follow a setting; secrets stay in .env
 #   before.yml   tasks run first: checks, folders the stack mounts, an app config file it renders
 #   setup.yml    tasks run after the stack starts, for an app configured through its API
+#   remove.yml   tasks run when the stack leaves `stacks`, before it stops: for what it keeps outside its folder (DNS records)
 #   *.j2         templates, never copied as they are: .env.j2 and compose.yml.j2 above, any other for before.yml or setup.yml
 #   dump.sh      a database dump the backup runs first (docs/backups.md)
 #   backup-exclude.j2  restic exclude lines for this stack's live or rebuildable data, added to the backup's lists
 # include_tasks, not import_tasks (AGENTS.md exception): import cannot loop. The loop carries `always` so --tags reaches it,
 # and `apply` tags the stack's tasks: --tags ntfy deploys one stack, --tags stacks all of them.
+# A folder in services_dir with a compose.yml is a stack a deploy put there (Dockge keeps its own stacks elsewhere).
+# One whose name is not in `stacks` is removed, before the others deploy so a replacement can take its names and ports.
+- name: Find the stacks on the host
+  ansible.builtin.find:
+    paths: "{{ services_dir }}"
+    patterns: [compose.yml]
+    recurse: true
+    depth: 2
+  register: stacks_on_host
+  check_mode: false
+  tags: [stacks]
+
+- name: Remove the stacks taken out of `stacks`
+  ansible.builtin.include_tasks:
+    file: remove.yml
+    apply:
+      tags: [stacks]
+  loop: "{{ stacks_on_host.files | map(attribute='path') | map('dirname') | map('basename') | reject('in', stacks) | list }}"
+  loop_control:
+    loop_var: stack
+  tags: [stacks]
+
 - name: Deploy the stacks
   ansible.builtin.include_tasks:
     file: stack.yml

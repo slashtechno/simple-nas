@@ -1,0 +1,23 @@
+---
+# One stack, `stack`, that left the host's `stacks`: its remove.yml if it has one, then its containers and its folder.
+# Its data folders and named volumes stay. The dump script goes with the other unused ones (main.yml).
+- name: Find the {{ stack }} stack's files
+  ansible.builtin.set_fact:
+    stack_src: "{{ shipped if shipped is directory else stacks_owner_dir ~ '/' ~ stack }}"
+  vars:
+    shipped: "{{ stacks_shipped_dir }}/{{ stack }}"
+
+- name: Clean up after {{ stack }}
+  ansible.builtin.include_tasks: "{{ stack_src }}/remove.yml"
+  when: (stack_src ~ '/remove.yml') is file
+
+- name: Stop {{ stack }}
+  community.docker.docker_compose_v2:
+    project_src: "{{ services_dir }}/{{ stack }}"
+    state: absent
+    remove_volumes: false
+
+- name: Delete the {{ stack }} folder
+  ansible.builtin.file:
+    path: "{{ services_dir }}/{{ stack }}"
+    state: absent

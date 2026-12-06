@@ -7,6 +7,7 @@
 #   tunnel.yml  find or create the tunnel
 #   rules.yml   the tunnel's hostname rules
 #   dns.yml     the DNS records
+#   cloudflare.yml  the three above, which remove.yml also runs
 #
 # API calls run on your computer, so cloudflared on the server needs only the tunnel token. The broad token
 # (cloudflare_api_token) still reaches the server through Caddy's DNS challenge (docs/web-and-login.md#web-addresses-and-https).
@@ -15,31 +16,9 @@
   ansible.builtin.import_tasks: check.yml
 
 - name: Make Cloudflare match cloudflared_ingress
-  delegate_to: localhost
-  become: false
-  module_defaults:
-    ansible.builtin.uri:
-      headers:
-        Authorization: "Bearer {{ cloudflare_api_token }}"
+  ansible.builtin.import_tasks: cloudflare.yml
   vars:
-    # Every DNS record this stack writes carries this comment; a later deploy treats a record with it as its own.
-    # Changing it orphans the records: the next deploy refuses to touch them.
-    cloudflared_dns_comment: "managed by simple-nas, tunnel {{ cloudflared_tunnel_name }}"
-    # A tunnel's DNS records are CNAMEs to <tunnel id> followed by this.
-    cloudflared_tunnel_suffix: .cfargotunnel.com
-  block:
-    - name: Find or create the tunnel
-      ansible.builtin.import_tasks: tunnel.yml
-
-    # Everything below needs the tunnel, which does not exist yet in a --check on a new setup.
-    - name: Make the tunnel's rules and DNS match
-      when: cloudflared_tunnel_id | length > 0
-      block:
-        - name: Set the rules
-          ansible.builtin.import_tasks: rules.yml
-
-        - name: Set the DNS records
-          ansible.builtin.import_tasks: dns.yml
+    cloudflared_create_tunnel: true
 
 # The token is how the container proves it is this tunnel. It is fetched on every deploy, so it
 # can always be rewritten, and it can be revoked in Cloudflare without touching the API token.

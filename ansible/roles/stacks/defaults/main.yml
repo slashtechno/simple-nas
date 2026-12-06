@@ -4,7 +4,7 @@
 
 # --- Every stack ---
 # The stacks this host runs, by folder name: a shipped one in ansible/stacks/, or one of your own in stacks_owner_dir.
-# Example: [caddy, tinyauth, ntfy, dozzle]. A name you take out stays running until `just remove <host> <name>`.
+# Example: [caddy, tinyauth, ntfy, dozzle]. A name you take out is removed at the next full deploy; its data stays (docs/operate.md#stop-a-stack).
 # They deploy in this order: list homepage last, since it reads the tiles from the others' labels.
 stacks: []
 

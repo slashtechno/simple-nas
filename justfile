@@ -30,7 +30,7 @@ _lint:
 
 # The playbooks parse
 _syntax:
-    ansible-playbook --syntax-check site.yml remove.yml
+    ansible-playbook --syntax-check site.yml
 
 # Render every template with the example vars, then shellcheck the rendered scripts
 _test:
@@ -84,10 +84,6 @@ _tags tags playbook='site.yml':
     for tag in $(echo "{{ tags }}" | tr ',' ' '); do
       echo "$known" | tr ' ' '\n' | grep -qx -- "$tag" || { echo "No tag '$tag' in {{ playbook }}. Tags: $known" >&2; exit 1; }
     done
-
-# Stop one stack and delete its folder; its data stays (remove.yml). Take it out of the host's `stacks` first: `just remove pinas garage`
-remove host stack *flags:
-    ansible-playbook remove.yml -e host={{ host }} -e stack={{ stack }} --vault-password-file ../config/.vault-pass {{ flags }}
 
 # apt upgrade on every server, or one: `just os-upgrade pinas`. Reboot afterwards if the kernel or firmware changed.
 os-upgrade limit='servers' *flags:

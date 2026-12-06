@@ -1,0 +1,13 @@
+---
+# Run when cloudflared leaves `stacks`, before its container stops: the tunnel's rules are emptied and its DNS records
+# deleted. The empty tunnel stays in the dashboard (Zero Trust, Networks, Tunnels) until you delete it there.
+- name: Delete the tunnel's rules and DNS records
+  vars:
+    cloudflared_ingress: []
+    cloudflared_create_tunnel: false
+  block:
+    - name: Check the settings
+      ansible.builtin.import_tasks: check.yml
+
+    - name: Empty the tunnel
+      ansible.builtin.import_tasks: cloudflare.yml

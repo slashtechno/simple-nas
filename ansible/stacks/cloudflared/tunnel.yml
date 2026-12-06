@@ -27,7 +27,7 @@
 - name: Say that the tunnel will be created
   ansible.builtin.debug:
     msg: "There is no tunnel called {{ cloudflared_tunnel_name }}. A real deploy creates it; --check cannot show the steps that depend on it."
-  when: cloudflared_existing | length == 0
+  when: cloudflared_existing | length == 0 and cloudflared_create_tunnel
 
 - name: Create the tunnel
   ansible.builtin.uri:
@@ -38,7 +38,7 @@
       name: "{{ cloudflared_tunnel_name }}"
       config_src: cloudflare
   register: cloudflared_created
-  when: cloudflared_existing | length == 0
+  when: cloudflared_existing | length == 0 and cloudflared_create_tunnel
 
 # The ID is empty only in --check, when the tunnel does not exist yet. The tasks that need it are skipped then.
 - name: Remember the tunnel ID
