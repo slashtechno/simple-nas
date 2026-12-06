@@ -62,7 +62,7 @@ def local_files(host):
     found = {}
     for path in sorted(CONFIG.rglob("*")):
         rel = path.relative_to(CONFIG).as_posix()
-        if not path.is_file() or rel.startswith((".sync", ".vault-pass", ".git/")) or "/__pycache__/" in rel:
+        if not path.is_file() or rel.lower().startswith((".sync", ".vault-pass", ".git/")) or "/__pycache__/" in rel:
             continue
         if rel.startswith("host_vars/") and rel.endswith("/vault.yml") and rel.split("/")[1] != host:
             continue
