@@ -23,38 +23,60 @@
   loop: "{{ vault_tinyauth_users | selectattr('email', 'defined') | list }}"
   loop_control: {label: "{{ item.name }}"}
 
-# service_users names, per app, who may use it: only an app that reads it from its own settings limits its users (pics'
-# .env.j2 reads service_users.pics). service_users may be shared by every host, so a name only has to be a stack somewhere;
-# a stack this host runs must also read it, or every Tinyauth user would get in while service_users seems to say otherwise.
-- name: Check service_users names real users and stacks that read it
+# app_users and the users' own `apps` decide who may open each app (roles/stacks/vars/main.yml: app_access). A wrong name
+# would restrict nothing, and an app nobody may open would be shut by mistake, so both stop the deploy here.
+- name: Check app_users and the users' apps
   ansible.builtin.assert:
     that:
-      - unknown_users | length == 0
-      - unknown_stacks | length == 0
-      - not_limited | length == 0
+      - app_users is mapping
       - not_lists | length == 0
+      - unknown_users | length == 0
+      - unknown_apps | length == 0
+      - closed | length == 0
+      - "'backups' not in stacks or 'backups' in app_users"
+      - unenforced | length == 0
     fail_msg: >-
-      service_users must name Tinyauth users from vault_tinyauth_users, and stacks whose .env.j2 reads service_users.<stack>.
-      Unknown users: {{ unknown_users }}. Not a stack: {{ unknown_stacks }}. Stacks here that do not read it: {{ not_limited }}.
-      Each value must be a non-empty list (an empty one would leave the app open): {{ not_lists }}.
+      Who may open what (docs/login.md#decide-who-may-open-an-app):
+      {{ ('Each app_users value and each user\'s apps must be a non-empty list: ' ~ not_lists ~ '. ') if not_lists else '' -}}
+      {{ ('Not users in vault_tinyauth_users: ' ~ unknown_users ~ '. ') if unknown_users else '' -}}
+      {{ ('Not a stack or a caddy_sites address: ' ~ unknown_apps ~ '. ') if unknown_apps else '' -}}
+      {{ ('No user may open: ' ~ closed ~ '. ') if closed else '' -}}
+      {{ 'app_users must name who may open the backup viewer (backups: [you]): it can download any backed-up file. '
+         if 'backups' in stacks and 'backups' not in app_users else '' -}}
+      {{ ('These stacks here are limited but neither behind the login nor reading app_access.<stack> in their .env.j2, so the
+         limit would not apply: ' ~ unenforced ~ '.') if unenforced else '' }}
     quiet: true
   vars:
-    unknown_users: "{{ service_users.values() | flatten | unique | difference(vault_tinyauth_users | map(attribute='name') | list) }}"
-    unknown_stacks: >-
-      {{ service_users.keys() | reject('in', [stacks_shipped_dir, stacks_owner_dir] | product(service_users.keys()) | map('join', '/')
-         | select('directory') | map('basename') | list) | list }}
+    user_names: "{{ vault_tinyauth_users | map(attribute='name') | list }}"
+    named_apps: "{{ app_users.keys() | list + vault_tinyauth_users | map(attribute='apps', default=[]) | flatten }}"
     not_lists: >-
       {%- set bad = [] -%}
-      {%- for name, users in service_users.items() if users is string or users is not sequence or users | length == 0 -%}
-      {%- set _ = bad.append(name) -%}
+      {%- for name, users in app_users.items() if users is string or users is not sequence or users | length == 0 -%}
+      {%-   set _ = bad.append(name) -%}
+      {%- endfor -%}
+      {%- for user in vault_tinyauth_users if user.apps is defined and (user.apps is string or user.apps is not sequence or user.apps | length == 0) -%}
+      {%-   set _ = bad.append(user.name ~ '.apps') -%}
       {%- endfor -%}
       {{ bad }}
-    not_limited: >-
+    unknown_users: "{{ app_users.values() | select('sequence') | reject('string') | flatten | unique | difference(user_names) }}"
+    # An app may be on another host: a stack in either stacks folder, or a caddy_sites address of any host.
+    sites: "{{ groups['servers'] | map('extract', hostvars) | map(attribute='caddy_sites', default={}) | map('list') | flatten + caddy_sites.keys() | list }}"
+    unknown_apps: >-
       {%- set out = [] -%}
-      {%- for key in service_users.keys() if key in stacks -%}
-      {%-   set env = [stacks_shipped_dir, stacks_owner_dir] | map('regex_replace', '$', '/' ~ key ~ '/.env.j2') | select('file') | first | default('') -%}
-      {%-   if not env or ('service_users.' ~ key) not in lookup('ansible.builtin.file', env) -%}
-      {%-     set _ = out.append(key) -%}
+      {%- for app in named_apps | unique if app not in sites -%}
+      {%-   if not ([stacks_shipped_dir, stacks_owner_dir] | map('regex_replace', '$', '/' ~ app) | select('directory') | list) -%}
+      {%-     set _ = out.append(app) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ out }}
+    closed: "{{ tinyauth_apps.keys() | reject('in', app_access | dict2items | selectattr('value') | map(attribute='key') | list) | list }}"
+    # A stack that signs in through Tinyauth's OpenID Connect (pics) is not behind the login, so it must apply the list itself.
+    unenforced: >-
+      {%- set out = [] -%}
+      {%- for app in app_access.keys() if app in stacks and app not in tinyauth_apps and app_access[app] | length < user_names | length -%}
+      {%-   set env = [stacks_shipped_dir, stacks_owner_dir] | map('regex_replace', '$', '/' ~ app ~ '/.env.j2') | select('file') | first | default('') -%}
+      {%-   if not env or ('app_access.' ~ app) not in lookup('ansible.builtin.file', env) -%}
+      {%-     set _ = out.append(app) -%}
       {%-   endif -%}
       {%- endfor -%}
       {{ out }}

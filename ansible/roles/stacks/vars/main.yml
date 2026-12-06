@@ -26,6 +26,41 @@ caddy_enabled: "{{ 'caddy' in stacks }}"
 # Whether this host runs a Cloudflare Tunnel: the cloudflared stack is in `stacks`.
 cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
 
+# The apps behind the login on this host, {app: its web name}: each stack in `stacks` whose compose file imports Caddy's
+# tinyauth_forwarder snippet, at <stack>.<first private domain>, and each caddy_sites address that imports it.
+tinyauth_apps: >-
+  {%- set out = {} -%}
+  {%- for stack in stacks if caddy_private_domains | length > 0 -%}
+  {%-   set files = [stacks_shipped_dir, stacks_owner_dir] | product(['/' ~ stack ~ '/compose.yml', '/' ~ stack ~ '/compose.yml.j2'])
+                   | map('join') | select('file') | list -%}
+  {%-   if files and lookup('ansible.builtin.file', files | first) is search('(?m)^\\s*caddy[.0-9_a-z]*\\.import:\\s*tinyauth_forwarder') -%}
+  {%-     set _ = out.update({stack: stack ~ '.' ~ caddy_private_domains[0]}) -%}
+  {%-   endif -%}
+  {%- endfor -%}
+  {%- for address, site in caddy_sites.items() if 'tinyauth_forwarder' in ([site.import | default([])] | flatten) -%}
+  {%-   set _ = out.update({address: address | regex_replace('^https?://', '')}) -%}
+  {%- endfor -%}
+  {{ out }}
+
+# Who may open each app, {app: [user names]}, from app_users and each user's own `apps` (docs/login.md): every stack this
+# host runs, every app named in app_users or in a user's `apps`, and every app behind the login here. A user may open an
+# app when its own `apps` (none: every app) includes it and app_users lists either no one for it or that user.
+app_access: >-
+  {%- set names = stacks + app_users.keys() | list + vault_tinyauth_users | map(attribute='apps', default=[]) | flatten
+                  + tinyauth_apps.keys() | list -%}
+  {%- set out = {} -%}
+  {%- for app in names | unique -%}
+  {%-   set allowed = [] -%}
+  {%-   for user in vault_tinyauth_users -%}
+  {%-     if (user.apps is not defined or app in user.apps)
+            and (app not in app_users or user.name in app_users[app]) -%}
+  {%-       set _ = allowed.append(user.name) -%}
+  {%-     endif -%}
+  {%-   endfor -%}
+  {%-   set _ = out.update({app: allowed}) -%}
+  {%- endfor -%}
+  {{ out }}
+
 # Whether tinyauth_environment sets an OAuth login (GitHub, Google, ...). Then the email whitelist is made from
 # the emails in vault_tinyauth_users (docs/login.md#add-a-provider-login).
 tinyauth_oauth_enabled: "{{ tinyauth_environment.keys() | select('match', '^TINYAUTH_OAUTH_PROVIDERS_') | list | length > 0 }}"

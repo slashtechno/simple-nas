@@ -21,7 +21,8 @@ vault_restic_password: "change-me-generate-with-openssl-rand-base64-32"
 # prints on a computer with a browser (docs/backups.md). Optional: leave empty if rclone.conf is set up by hand.
 vault_rclone_gdrive_token: ""
 # Tinyauth logins: a list of name and password, plus an optional totp (a base32 two-factor secret, docs/web-access.md)
-# and an optional email (the address apps see; the name then uses lower-case letters, digits and - only).
+# an optional email (the address apps see; the name then uses lower-case letters, digits and - only), and an optional apps
+# list: the only apps that user may open (without it, every app; docs/login.md#decide-who-may-open-an-app).
 # The deploy hashes the passwords; none is stored hashed. Shared by every host with Tinyauth; per-host logins:
 # docs/web-access.md.
 vault_tinyauth_users:

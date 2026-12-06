@@ -84,7 +84,7 @@ An app behind Tinyauth that also has a login of its own asks you to sign in twic
 2. It trusts a proxy's user header: it reads the name from `Remote-User`, as Dozzle does.
 3. Its login can be switched off: every user then shares one account in the app, as in Dockge.
 
-To let in only some Tinyauth users, see [login.md](./login.md#limit-who-may-use-an-app).
+Keep the template's name, `<stack>.<first private domain>`: the login knows an app behind it by that name, and closes a name it does not know. To let in only some users, see [login.md](./login.md#decide-who-may-open-an-app).
 
 ## Keep its data backed up
 

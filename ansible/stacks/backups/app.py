@@ -140,7 +140,7 @@ PAGES = {"/": status_page, "/ls": ls_page, "/diff": diff_page, "/find": find_pag
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Remote-User") not in BACKUP_VIEWER_USERS:
-            return self.send(403, "text/plain", b"Not a user of the backup viewer (backup_viewer_users).")
+            return self.send(403, "text/plain", b"Not a user of the backup viewer (app_users.backups).")
         url = urlparse(self.path)
         query = {key: values[0] for key, values in parse_qs(url.query).items()}
         try:

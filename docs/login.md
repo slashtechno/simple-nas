@@ -24,7 +24,7 @@ sequenceDiagram
 
 Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them, which is safe because only Caddy shares its network.
 
-Tinyauth knows users, not apps: every user passes every protected name, and any limit comes from the app.
+Tinyauth also decides which apps each user may open: the deploy writes it one rule per app behind the login, and a name with no rule is closed ([Decide who may open an app](#decide-who-may-open-an-app)).
 
 Gitea and Immich work the other way round: they keep their own accounts and add a "Sign in with Tinyauth" button (OpenID Connect, OIDC).
 
@@ -103,22 +103,45 @@ For Gitea and Immich. The app's password login stays, so a Tinyauth problem does
 
 To change a secret, put the new value in the vault and run the same deploy. The deploy writes it into the app, so do not edit it there.
 
-## Limit who may use an app
+## Decide who may open an app
 
-Every Tinyauth user opens every name behind the login ([which apps](./web-access.md#choose-how-to-expose-an-app)); Gitea and Immich let in whoever has an account there. Three settings narrow that:
+Two lists decide it, and a user gets into an app only when both allow it:
 
-| App | Who gets in |
+- **The app's list,** `app_users` in `vars.yml`: an app listed there is open only to the users it names. An app not listed is open to everyone.
+- **The user's list,** `apps` on the user in `vault_tinyauth_users`: a user with one may open only those apps. A user without one may open every app.
+
+An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forwarder`.
+
+| You want | Write |
 |---|---|
-| The backup viewer | The users in `backup_viewer_users` |
-| Copyparty with `copyparty_sso_enabled` | Every Tinyauth user opens the page; folder access is [Copyparty's](../ansible/stacks/copyparty/README.md) |
-| A stack of your own that reads `service_users` | The users listed for it |
+| An app open to every user | nothing |
+| An app only Alice may open | `app_users: {pics: [alice]}` |
+| Alice may open three apps and nothing else | `apps: [immich, copyparty, pics]` on Alice in the vault |
+| Bob may open everything | no `apps` on Bob |
 
 ```yaml
-service_users:     # config/group_vars/all/vars.yml, or a host's vars.yml
-  myapp: [alice, bob]
+# config/group_vars/all/vars.yml, or a host's vars.yml
+app_users:
+  backups: [alice]        # the backup viewer can download any backed-up file; setting app_users replaces its default
+  pics: [alice, bob]
 ```
 
-The list does nothing by itself: the stack's `.env.j2` must pass `service_users.myapp` to the app, as an OIDC allow list or a list the app checks `Remote-User` against. The `tinyauth` deploy stops for a name not in `vault_tinyauth_users`, a key that is no stack, an empty list, or a stack on this host whose `.env.j2` does not read its entry.
+```yaml
+# just edit vault --all
+vault_tinyauth_users:
+  - {name: alice, password: "...", email: alice@example.com}
+  - {name: carol, password: "...", apps: [immich, copyparty]}
+```
+
+Then deploy Tinyauth, and any app that reads its list: `just deploy tinyauth,backups`.
+
+**Where the rule is applied:**
+
+- **Apps behind the login** (Dozzle, Scrutiny, the backup viewer, the unlock page, your own with `tinyauth_forwarder`): Tinyauth refuses anyone the lists leave out, before the app sees the request. A GitHub or Google login counts as the user with that email.
+- **Apps that sign in through Tinyauth's OIDC** (pics): Tinyauth signs in any user, so the app must apply the list itself. Its `.env.j2` passes `app_access.<stack>`, the worked-out list of users who may open it, to the app. The deploy stops if such an app is limited but its `.env.j2` does not read it.
+- **Apps with their own accounts** (Gitea, Immich, Copyparty's folder rules): whoever has an account there gets in; the two lists do not reach them.
+
+The deploy also stops for a name that is no user, no stack and no `caddy_sites` address; for an empty list; for an app here that no user may open; and when `app_users` leaves out `backups` on a host that runs it.
 
 ## Change how long a session lasts
 

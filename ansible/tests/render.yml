@@ -134,7 +134,11 @@
         caddy_sites:
           homepage.pi4.example.com: {reverse_proxy: "homepage:3000"}
           "gh.pi4.example.com": {redir: "https://github.com{uri}"}
-        vault_tinyauth_users: [{name: owner, password: "pass$word", email: "owner@real.example"}, {name: second, password: second, totp: JBSWY3DPEHPK3PXP}]
+        # second may open Garage only; the unlock page is the owner's only; every other app is open to both.
+        vault_tinyauth_users:
+          - {name: owner, password: "pass$word", email: "owner@real.example"}
+          - {name: second, password: second, totp: JBSWY3DPEHPK3PXP, apps: [garage]}
+        app_users: {unlock-page: [owner], backups: [owner]}
         tinyauth_environment: {TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET: "s$ecret"}
         immich_port: ""
         immich_extra_origins: ["https://photos.example.org"]
@@ -564,8 +568,17 @@
             ~ 'https://immich.second.example.com/user-settings,https://photos.example.org/auth/login,'
             ~ "https://photos.example.org/user-settings,app.immich:///oauth-callback'")
             in tinyauth_compose
-          # An unlisted service has no per-app rule.
-          - "'TINYAUTH_APPS_CRAFTY' not in tinyauth_compose"
+          # Each app behind the login (in `stacks` order: copyparty with single sign-on, garage, unlock-page) gets a rule, and a
+          # name with no rule is closed. second's own apps leave it Garage only; app_users leaves the unlock page to the owner.
+          - "'TINYAUTH_AUTH_ACLS_POLICY=deny' in tinyauth_compose"
+          - "\"TINYAUTH_APPS_APP1_CONFIG_DOMAIN='copyparty.pi4.example.com'\" in tinyauth_compose"
+          - "\"TINYAUTH_APPS_APP1_USERS_ALLOW='owner'\" in tinyauth_compose"
+          - "\"TINYAUTH_APPS_APP1_OAUTH_WHITELIST='owner@real.example'\" in tinyauth_compose"
+          - "\"TINYAUTH_APPS_APP2_CONFIG_DOMAIN='garage.pi4.example.com'\" in tinyauth_compose"
+          - "\"TINYAUTH_APPS_APP2_USERS_ALLOW='owner,second'\" in tinyauth_compose"
+          - "\"TINYAUTH_APPS_APP3_CONFIG_DOMAIN='unlock-page.pi4.example.com'\" in tinyauth_compose"
+          - "\"TINYAUTH_APPS_APP3_USERS_ALLOW='owner'\" in tinyauth_compose"
+          - "'TINYAUTH_APPS_APP4' not in tinyauth_compose"
           # Caddy answers the login page's name inside the Docker network, so the app containers can read its settings.
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/caddy/compose.yml') | from_yaml).services.caddy.networks.shared.aliases
