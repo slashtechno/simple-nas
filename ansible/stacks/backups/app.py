@@ -122,7 +122,7 @@ def find_page(query):
     if not pattern:
         return "<p>Type a name or pattern to find.</p>"
     rows = []
-    for result in json.loads(restic("find", "--json", "--ignore-case", pattern) or "[]"):
+    for result in json.loads(restic("find", "--json", "--ignore-case", "--", pattern) or "[]"):
         snap = result["snapshot"][:8]
         for match in result.get("matches", [])[:200]:
             link = (f'/ls?snap={snap}&path={quote(match["path"])}' if match["type"] == "dir"

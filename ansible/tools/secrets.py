@@ -76,10 +76,11 @@ def latest(target):
     if not lines:
         return None, {}
     files = dict(reversed(line.split("  ", 1)) for line in lines[1:])
-    # The host names the files a pull writes: refuse any that would land outside config/ (a host is not trusted with the laptop).
+    # The host names the files a pull writes: refuse any that would land outside config/ or in a git folder there (a hook
+    # would run on the laptop; a host is not trusted with the laptop).
     for rel in files:
         parts = PurePosixPath(rel).parts
-        if not rel or rel.startswith("/") or ".." in parts or rel.startswith(".sync") or not rel.isprintable():
+        if not rel or rel.startswith("/") or ".." in parts or ".git" in parts or rel.startswith(".sync") or not rel.isprintable():
             fail(f"{target}'s snapshot {lines[0]} names a file outside config/: {rel!r}. Inspect it before pulling.")
     return lines[0], files
 
