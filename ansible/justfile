@@ -38,7 +38,7 @@ _test:
     python3 -I tests/test_unlock_page.py "$out/encryption/unlock-page-request.sh"
     python3 -I tests/test_containers_hook.py "$out/encryption/00-containers.sh"
     python3 -I tests/test_unlock_alert.py "$out/encryption/unlock.sh"
-    python3 -I tests/test_secrets.py
+    python3 -I tests/test_sync.py
     python3 -I tests/test_setup.py
     python3 -I tests/test_disk_check.py roles/base/files/disk-check.sh
     python3 -I tests/test_alert_sh.py "$out/sso-off/own-alert.sh" "$out/sso-off/own-alert-off.sh"
@@ -65,8 +65,8 @@ check: _lint _syntax _vars _links _test
 
 # Deploy everything, or one stack or role: `just deploy immich`. Extra flags go after: `just deploy '' --limit pinas -K`
 deploy tags='' *flags: (_tags tags)
-    python3 tools/secrets.py pull
-    python3 tools/secrets.py push
+    python3 tools/sync.py pull
+    python3 tools/sync.py push
     ansible-playbook site.yml --vault-password-file ../config/.vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} {{ flags }}
 
 # Stops a deploy or preview whose tag matches no role: ansible runs nothing for an unknown tag and exits 0.
@@ -97,18 +97,18 @@ setup host:
 # Open a vars or vault file in an editor, asking for what you leave out (needs uv): `just edit vault --host pinas`
 [positional-arguments]
 edit *args:
-    python3 tools/secrets.py pull
+    python3 tools/sync.py pull
     uv run --quiet tools/edit.py "$@"
-    python3 tools/secrets.py push
+    python3 tools/sync.py push
 
-# Copy config/ between your laptops through the hosts: push, pull, diff, list, wipe <host> (tools/secrets.py says more)
+# Copy config/ between your laptops through the hosts: push, pull, diff, list, wipe <host> (tools/sync.py says more)
 [positional-arguments]
-secrets *args:
-    python3 tools/secrets.py "$@"
+sync *args:
+    python3 tools/sync.py "$@"
 
 # Preview a deploy without changing anything. Takes the same arguments as deploy.
 preview tags='' *flags: (_tags tags)
-    python3 tools/secrets.py pull
+    python3 tools/sync.py pull
     ansible-playbook site.yml --check --diff --vault-password-file ../config/.vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} {{ flags }}
 
 # Unlock a host's encrypted folders over SSH (the scripts are in the default scripts_dir; the recipe assumes that default); it asks for the passphrase here: `just unlock pinas` (docs/encryption.md)

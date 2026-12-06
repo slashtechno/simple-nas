@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Keep config/ the same on every laptop, through the hosts: `just secrets <command>`. Standard library only.
+"""Keep config/ the same on every laptop, through the hosts: `just sync <command>`. Standard library only.
 
-  just secrets push    upload config/ to every host, as a new snapshot (each host gets the shared files and its own;
+  just sync push    upload config/ to every host, as a new snapshot (each host gets the shared files and its own;
                        each host keeps its 20 newest)
-  just secrets pull    download what changed on the hosts since your last push or pull
-  just secrets diff    list the files that differ between config/ and each host's latest snapshot
-  just secrets list    list each host's snapshots
-  just secrets wipe <host>   delete every snapshot on one host (before you give the host away)
+  just sync pull    download what changed on the hosts since your last push or pull
+  just sync diff    list the files that differ between config/ and each host's latest snapshot
+  just sync list    list each host's snapshots
+  just sync wipe <host>   delete every snapshot on one host (before you give the host away)
 
 `just deploy` and `just edit vault` pull before and push after. A host keeps its snapshots in ~/.simple-nas/config/, readable
 only by the deploy user. Vault files stay encrypted: the vault password (config/.vault-pass) never leaves your laptops; the
@@ -36,7 +36,7 @@ KEEP = 20
 
 
 def fail(message):
-    sys.exit(f"secrets: {message}")
+    sys.exit(f"sync: {message}")
 
 
 def hosts():
@@ -101,7 +101,7 @@ def push(target, host, state, force):
     _, theirs = latest(target)
     clash = conflicts(state.get(host, {}), mine, theirs)
     if clash and not force:
-        fail(f"{host} has changes you do not: {', '.join(clash)}. Run `just secrets pull` first (or push --force).")
+        fail(f"{host} has changes you do not: {', '.join(clash)}. Run `just sync pull` first (or push --force).")
     if mine != theirs:
         buffer = io.BytesIO()
         with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
@@ -156,7 +156,7 @@ def main():
     targets = hosts()
     if command == "wipe":
         if len(args) != 2 or args[1] not in targets:
-            fail("usage: just secrets wipe <host>")
+            fail("usage: just sync wipe <host>")
         ssh(targets[args[1]], f"rm -rf {REMOTE}")
         print(f"{args[1]}: every snapshot deleted")
         return

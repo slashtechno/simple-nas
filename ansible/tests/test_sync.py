@@ -1,4 +1,4 @@
-"""tools/secrets.py against two fake hosts (folders on this machine) and two laptops: push, pull, conflicts and --force.
+"""tools/sync.py against two fake hosts (folders on this machine) and two laptops: push, pull, conflicts and --force.
 Run by `just _test`. Touches no real host."""
 import importlib.util
 import json
@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(tempfile.mkdtemp())
-spec = importlib.util.spec_from_file_location("secrets_tool", Path(__file__).resolve().parent.parent / "tools/secrets.py")
+spec = importlib.util.spec_from_file_location("sync_tool", Path(__file__).resolve().parent.parent / "tools/sync.py")
 tool = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tool)
 
@@ -31,7 +31,7 @@ def run(laptop, *argv):
     """Run one command as `laptop`, whose config/ is ROOT/<laptop>. Returns the exit message, or None on success."""
     tool.CONFIG = ROOT / laptop
     tool.STATE = tool.CONFIG / ".sync.json"
-    sys.argv = ["secrets.py", *argv]
+    sys.argv = ["sync.py", *argv]
     try:
         tool.main()
     except SystemExit as stop:
@@ -130,4 +130,4 @@ for name in (".vault-pass", "./.VAULT-PASS"):   # macOS ignores case
     assert message and read("one", ".vault-pass") == "the vault password", (name, message)
 
 shutil.rmtree(ROOT)
-print("secrets.py: all cases passed")
+print("sync.py: all cases passed")

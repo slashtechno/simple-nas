@@ -13,7 +13,7 @@ Running set-up hosts; commands run from `ansible/`. Your own stacks: [extending.
 | `just preview [tags] [flags]` | The same with `--check --diff`: shows what would change, changes nothing |
 | `just settings [word]` | Every setting with its comment, default and your overrides |
 | `just edit [vars\|vault] [--host H \| --all]` | Opens a vars or vault file in your editor, syncing `config/` around it |
-| `just secrets <command>` | [Secrets and syncing config](#secrets-and-syncing-config) |
+| `just sync <command>` | [Secrets and syncing config](#secrets-and-syncing-config) |
 | `just backups <host>` | Each backup job's last run and the next runs ([backups.md](./backups.md)) |
 | `just disks <host>` | Each drive's recorded errors and the damaged files not yet repaired ([drives.md](./drives.md#corruption)) |
 | `just unlock`, `lock`, `encryption-status <host>` | Encrypted folders ([encryption.md](./encryption.md)) |
@@ -66,15 +66,15 @@ just edit vault --host pinas   # one host's secrets
 - A login is `vault_<service>_user` plus `vault_<service>_password`. Names are flat: Ansible replaces a dict, never merges it.
 - A name in both vaults takes the host's value: move a key, do not copy it.
 
-`just secrets` keeps `config/` the same on every laptop through snapshots on the hosts (`~/.simple-nas/config/`, readable
+`just sync` keeps `config/` the same on every laptop through snapshots on the hosts (`~/.simple-nas/config/`, readable
 only by the deploy user). Each host gets the shared files and its own vault, never another host's.
 
 ```bash
-just secrets push         # upload config/ to every host as a new snapshot
-just secrets pull         # take what changed on the hosts since your last sync
-just secrets diff         # files that differ from each host's latest snapshot
-just secrets list         # each host's snapshots
-just secrets wipe pinas   # delete every snapshot on one host, before you give it away
+just sync push         # upload config/ to every host as a new snapshot
+just sync pull         # take what changed on the hosts since your last sync
+just sync diff         # files that differ from each host's latest snapshot
+just sync list         # each host's snapshots
+just sync wipe pinas   # delete every snapshot on one host, before you give it away
 ```
 
 `just deploy` and `just edit` pull before and push after; `just preview` only pulls.
@@ -226,7 +226,7 @@ ssh-keygen -R pinas.example.ts.net   # -R: forget the saved key for this address
 `check` runs five private recipes in order; run one alone with e.g. `just _lint`.
 
 - `_lint`: ansible-lint; shellcheck (warning and up) on `roles/*/files/*.sh`; ruff (rules `F` and `B`) on the `backups`,
-  `dockge` and `unlock-page` stacks, `tools/edit.py`, `tools/secrets.py` and `tests/test_secrets.py`.
+  `dockge` and `unlock-page` stacks, `tools/` and `tests/`.
 - `_syntax`: `site.yml` and `remove.yml` parse.
 - `_vars` (`tools/check_vars.py`): no setting has a default in two roles; every `vault_*` name in use is in a
   `config.example` vault; every setting with no default is in a `config.example` vars file.

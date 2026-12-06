@@ -157,12 +157,12 @@ drives:
 
 ## A second laptop
 
-`config/` is not in git; `just secrets` copies it between laptops through the hosts
+`config/` is not in git; `just sync` copies it between laptops through the hosts
 ([Secrets and syncing config](./operate.md#secrets-and-syncing-config)).
 
 1. Clone the repo, install the tools ([You need](#you-need)), run `just deps`.
 2. Copy `config/.vault-pass` and `config/inventory.yml` from the first laptop: the sync finds the hosts through the inventory.
-3. `just secrets pull`: it fetches the shared files and each host's own vault.
+3. `just sync pull`: it fetches the shared files and each host's own vault.
 
 Or keep `config/` as its own private git repository and clone that: the sync skips `.git/`.
 
@@ -175,7 +175,7 @@ The old host keeps running until the new one works.
 2. Plug in the data drives, one at a time, or restore onto new ones ([restore](./backups.md#restore-files)).
 3. Deploy the new host (steps 3 to 6) and check each stack.
 4. Move public names last: a hostname may be in only one host's `cloudflared_ingress`. Take it out of the old host, deploy both.
-5. Retire the old host: `just remove <old> <stack>` for each stack, `just secrets wipe <old>`, then take it out of `config/inventory.yml`.
+5. Retire the old host: `just remove <old> <stack>` for each stack, `just sync wipe <old>`, then take it out of `config/inventory.yml`.
 
 ## Memory limits
 

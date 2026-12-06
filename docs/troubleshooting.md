@@ -219,7 +219,7 @@ Read the last red message: the checks name the setting or file to fix.
 - **`No tag '<name>' in site.yml`:** the tag matches no role or stack; the message lists the valid ones.
 - **Flags with no tag:** pass an empty tag first: `just deploy '' --limit <host>`.
 - **A setting is missing or wrong:** `just settings <word>` shows its comment, default and your value.
-- **`secrets: ... changed both here and on <host>`:** a config file changed here and on another laptop. `just secrets diff` shows which; `just secrets pull --force` takes the host's copy (yours goes to `config/.sync-backup/`), `push --force` uploads yours.
+- **`sync: ... changed both here and on <host>`:** a config file changed here and on another laptop. `just sync diff` shows which; `just sync pull --force` takes the host's copy (yours goes to `config/.sync-backup/`), `push --force` uploads yours.
 - **A container in a locked encrypted folder:** see [encryption.md](./encryption.md#containers-and-locked-folders).
 
 <details>
