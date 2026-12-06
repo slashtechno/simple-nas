@@ -17,7 +17,7 @@ STATUS_FILE = "/logs/status.json"
 # The command that restores from this repository on the host, shown beside each file and folder (.env).
 RESTORE_COMMAND = os.environ.get("RESTORE_COMMAND", "")
 # The Tinyauth users who may use the page; Caddy's Tinyauth forwarder names the signed-in user in Remote-User.
-ALLOWED_USERS = {name.strip() for name in os.environ.get("ALLOWED_USERS", "").split(",") if name.strip()}
+BACKUP_VIEWER_USERS = {name.strip() for name in os.environ.get("BACKUP_VIEWER_USERS", "").split(",") if name.strip()}
 SNAPSHOT_ID = re.compile(r"^[0-9a-f]{8,64}$")
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Backups</title><link rel="stylesheet" href="/pico.min.css"></head><body><main class="container">
@@ -69,7 +69,7 @@ def status_page(_):
     disk = shutil.disk_usage("/repo")
     used = round(disk.used / disk.total * 100)
     body = [f"<p>Backup drive: {size(disk.free)} free of {size(disk.total)} ({used}% used)"
-            f"{'. <mark>The daily backup stops at 95%.</mark>' if used >= 90 else ''}</p>",
+            f"{'. <mark>Nearly full: the daily backup stops itself before the drive fills (docs/backups.md).</mark>' if used >= 90 else ''}</p>",
             "<h2>Last run of each job</h2><p>Times are UTC. A job missing here has never run.</p>",
             "<table><tr><th>Profile</th><th>Job</th><th>Last run</th><th>Result</th><th>Took</th><th>Added</th></tr>",
             *rows, "</table><h2>Snapshots in the local repository</h2><table>",
@@ -104,7 +104,8 @@ def ls_page(query):
 
 
 def restore_command(snap, path):
-    return f"{RESTORE_COMMAND} {snap} --include {shlex.quote(path)} --target /"
+    # --include reads [ ] * ? as a pattern: escaped, the name matches only itself.
+    return f"{RESTORE_COMMAND} {snap} --include {shlex.quote(re.sub(r'([][*?\\])', r'\\\1', path))} --target /"
 
 
 def diff_page(query):
@@ -138,7 +139,7 @@ PAGES = {"/": status_page, "/ls": ls_page, "/diff": diff_page, "/find": find_pag
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.headers.get("Remote-User") not in ALLOWED_USERS:
+        if self.headers.get("Remote-User") not in BACKUP_VIEWER_USERS:
             return self.send(403, "text/plain", b"Not a user of the backup viewer (backup_viewer_users).")
         url = urlparse(self.path)
         query = {key: values[0] for key, values in parse_qs(url.query).items()}
@@ -162,12 +163,21 @@ class Handler(BaseHTTPRequestHandler):
         self.send(status, "text/html; charset=utf-8", PAGE.format(body=body, query=esc(query.get("q", ""))).encode())
 
     def dump(self, snap, path):
-        """Streams one file from a snapshot."""
-        proc = subprocess.Popen(["restic", "--no-lock", "dump", snap, path], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        """Streams one file from a snapshot. Nothing is sent until restic has produced data, so a failure shows as an error
+        page; the size goes in Content-Length, so a browser marks a download cut short as failed."""
+        nodes = [e for e in json_lines(restic("ls", "--json", snap, path)) if e.get("path") == path and e.get("type") == "file"]
+        if not nodes:
+            raise ValueError(f"{path} is not a file in snapshot {snap}.")
+        proc = subprocess.Popen(["restic", "--no-lock", "dump", snap, path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        first = proc.stdout.read(1 << 20)
+        if not first and proc.wait() != 0:
+            raise RuntimeError(proc.stderr.read().decode().strip() or f"restic exited {proc.returncode}")
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(nodes[0]["size"]))
         self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(os.path.basename(path))}")
         self.end_headers()
+        self.wfile.write(first)
         while chunk := proc.stdout.read(1 << 20):
             self.wfile.write(chunk)
         proc.wait()
