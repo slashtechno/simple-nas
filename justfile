@@ -79,8 +79,9 @@ _tags tags playbook='site.yml':
     [ -n "{{ tags }}" ] || exit 0
     known=$(ansible-playbook {{ playbook }} --list-tags | sed -n 's/.*TASK TAGS: \[\(.*\)\]/\1/p' | tr -d ',')
     [ -n "$known" ] || { echo "Could not read the tags from 'ansible-playbook --list-tags' (its output format changed?)." >&2; exit 1; }
-    # A looped include shows only `always` here: a stack's tag is its folder name (stacks/, or config/stacks/).
-    known="$known stacks $(for d in stacks/*/ ../config/stacks/*/; do [ -d "$d" ] && basename "$d"; done | tr '\n' ' ')"
+    # A looped include shows only `always` here: a stack's tag is its name, valid when some host lists it in `stacks`.
+    known="$known stacks $(ansible-inventory --list --vault-password-file ../config/.vault-pass \
+      | python3 -c 'import json, sys; print(*sorted({s for v in json.load(sys.stdin)["_meta"]["hostvars"].values() for s in v.get("stacks", [])}))')"
     for tag in $(echo "{{ tags }}" | tr ',' ' '); do
       echo "$known" | tr ' ' '\n' | grep -qx -- "$tag" || { echo "No tag '$tag' in {{ playbook }}. Tags: $known" >&2; exit 1; }
     done

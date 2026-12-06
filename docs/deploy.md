@@ -203,7 +203,7 @@ Read the last red message first: the checks name the setting or file to fix.
 
 ### `No tag '<name>' in site.yml`
 
-The tag matches no role and no stack folder; the message lists the valid ones. With `No tag '--limit'`, a flag stood where the tags go: pass `''` first ([Deploy part of the system](#deploy-part-of-the-system)). The recipe checks tags because Ansible runs nothing for an unknown tag and reports success.
+The tag matches no role and no stack in any host's `stacks`; the message lists the valid ones. With `No tag '--limit'`, a flag stood where the tags go: pass `''` first ([Deploy part of the system](#deploy-part-of-the-system)). The recipe checks tags because Ansible runs nothing for an unknown tag and reports success.
 
 ### `Missing sudo password`
 

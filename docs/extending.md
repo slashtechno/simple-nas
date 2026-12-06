@@ -138,7 +138,7 @@ Put a `compose.override.yml` in `config/stacks/<shipped name>/`. Compose merges 
 ## Keep stacks elsewhere
 
 - **The app's code in a git repository:** build it from a pinned commit, as `build: https://github.com/you/app.git#<commit>` in `compose.yml`, or clone it in `before.yml` with `ansible.builtin.git` and use `build: ./src`. A deploy then changes nothing until you change the commit.
-- **Your stacks in a repository of their own:** set `stacks_owner_dir` in `config/group_vars/all/vars.yml` to its checkout. `just deploy <name>` knows only the stack names in `config/stacks/`, so deploy such a stack with `just deploy stacks`.
+- **Your stacks in a repository of their own:** set `stacks_owner_dir` in `config/group_vars/all/vars.yml` to its checkout.
 
 ## Add an Ansible role
 
@@ -173,10 +173,6 @@ For a stack meant for everyone who uses the repo:
 - `_test`: renders every template with the example values, runs the `tests/test_*.py` scripts, and has Compose check each shipped stack and the template (needs the Docker CLI). A stack fails when it mounts a writable folder with no `_DIR` line or keeps data in a named volume.
 
 ## If it breaks
-
-### No tag 'myapp' in site.yml
-
-`just deploy <name>` takes the name of a folder in `ansible/stacks/` or `config/stacks/`. Check the spelling. For a stack in another `stacks_owner_dir`, see [Keep stacks elsewhere](#keep-stacks-elsewhere).
 
 ### required variable MYAPP_... is missing a value
 
