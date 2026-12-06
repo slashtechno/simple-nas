@@ -9,7 +9,7 @@
 
 It does not touch the host and never prints a secret. Every other secret in the examples (account names, Cloudflare,
 GitHub, Google Drive, optional and list-valued ones) is listed at the end; add the ones your services use with
-`ansible-vault edit`.
+`just edit vault`.
 """
 import os
 import re
@@ -21,9 +21,9 @@ import sys
 from pathlib import Path
 
 ANSIBLE = Path(__file__).resolve().parent.parent
-VAULT_PASS = CONFIG / ".vault-pass"
 REPO = ANSIBLE.parent
 CONFIG = REPO / "config"
+VAULT_PASS = CONFIG / ".vault-pass"
 EXAMPLE = REPO / "config.example"
 GROUP_VAULT = (CONFIG / "group_vars/all/vault.yml", EXAMPLE / "group_vars/all/vault.yml")
 # The example host is named pi in config.example/inventory.yml.
@@ -49,7 +49,7 @@ def vault(*args, stdin=None):
     if result.returncode != 0:
         sys.exit(f"ansible-vault {args[0]} failed: {result.stderr.strip()}\n"
                  "A vault file you forget to encrypt still deploys, with its secrets in plain text on your computer: "
-                 "check that it starts with $ANSIBLE_VAULT (ansible-vault encrypt --vault-password-file .vault-pass "
+                 "check that it starts with $ANSIBLE_VAULT (ansible-vault encrypt --vault-password-file ../config/.vault-pass "
                  "<file>).")
     return result.stdout
 
@@ -92,11 +92,12 @@ def main():
     if not VAULT_PASS.exists():
         existing = sorted(CONFIG.glob("group_vars/*/vault.yml")) + sorted(CONFIG.glob("host_vars/*/vault.yml"))
         if existing:
-            sys.exit(f"{existing[0].relative_to(REPO)} exists but .vault-pass does not: put the existing vault "
-                     "password in .vault-pass (a new one could not open it).")
+            sys.exit(f"{existing[0].relative_to(REPO)} exists but config/.vault-pass does not: put the existing vault "
+                     "password in config/.vault-pass (a new one could not open it).")
+        CONFIG.mkdir(exist_ok=True)
         with open(os.open(VAULT_PASS, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
             f.write(secrets.token_urlsafe(32) + "\n")
-        print(f"Created {VAULT_PASS.relative_to(ANSIBLE)}. Copy it into your password manager now: every vault file")
+        print(f"Created {VAULT_PASS.relative_to(REPO)}. Copy it into your password manager now: every vault file")
         print("needs it, and the restic backups cannot be read without the vault.")
 
     for name in ("inventory.yml", "group_vars/all/vars.yml"):

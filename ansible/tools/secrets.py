@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """Keep config/ the same on every laptop, through the hosts: `just secrets <command>`. Standard library only.
 
-  just secrets push    upload config/ to every host, as a new snapshot (each host gets the shared files and its own)
+  just secrets push    upload config/ to every host, as a new snapshot (each host gets the shared files and its own;
+                       each host keeps its 20 newest)
   just secrets pull    download what changed on the hosts since your last push or pull
   just secrets diff    list the files that differ between config/ and each host's latest snapshot
   just secrets list    list each host's snapshots
-  just secrets prune   keep only each host's 20 newest snapshots
   just secrets wipe <host>   delete every snapshot on one host (before you give the host away)
 
 `just deploy` and `just edit vault` pull before and push after. A host keeps its snapshots in ~/.simple-nas/config/, readable
 only by the deploy user. Vault files stay encrypted: the vault password (config/.vault-pass) never leaves your laptops; the
-sync neither sends nor takes it. A host
-gets no other host's vault.yml.
+sync neither sends nor takes it. A host gets no other host's vault.yml.
 
 There is no merging. A file changed both here and on a host since the last sync is a conflict, and the command stops.
 `pull --force` takes the host's copy and keeps yours in config/.sync-backup/; `push --force` uploads yours, and the host's
-copy stays in its older snapshot. config/.sync.json records what each host had at the last sync.
+copy stays in its older snapshot. A file deleted on one laptop is deleted on the others at their next pull, unless they
+changed it (the deleted copy goes to config/.sync-backup/). config/.sync.json records what each host had at the last sync.
 """
 import hashlib
 import io
@@ -62,7 +62,9 @@ def local_files(host):
     found = {}
     for path in sorted(CONFIG.rglob("*")):
         rel = path.relative_to(CONFIG).as_posix()
-        if not path.is_file() or rel.lower().startswith((".sync", ".vault-pass", ".git/")) or "/__pycache__/" in rel:
+        lower = rel.lower()
+        if (not path.is_file() or lower.startswith((".sync", ".vault-pass")) or ".git" in lower.split("/")
+                or "/__pycache__/" in rel):
             continue
         if rel.startswith("host_vars/") and rel.endswith("/vault.yml") and rel.split("/")[1] != host:
             continue
@@ -110,7 +112,11 @@ def push(target, host, state, force):
             info.size = len(manifest)
             tar.addfile(info, io.BytesIO(manifest))
         snapshot = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")   # sorts in time order
-        ssh(target, f"umask 077 && mkdir -p {REMOTE}/{snapshot} && tar -xzf - -C {REMOTE}/{snapshot}", buffer.getvalue())
+        # Unpacked under a hidden name, then renamed: a dropped connection leaves no half snapshot as the newest. The oldest
+        # beyond KEEP are deleted.
+        new = f"{REMOTE}/.new-{snapshot}"
+        ssh(target, f"umask 077 && mkdir -p {new} && tar -xzf - -C {new} && mv {new} {REMOTE}/{snapshot}"
+                    f" && cd {REMOTE} && rm -rf .new-* && ls -1 | sort -r | tail -n +{KEEP + 1} | while read -r old; do rm -rf \"$old\"; done", buffer.getvalue())
         print(f"{host}: pushed {len(mine)} files as {snapshot}")
     state[host] = mine
 
@@ -130,6 +136,14 @@ def pull(target, host, state, force):
             (CONFIG / rel).parent.mkdir(parents=True, exist_ok=True)
             (CONFIG / rel).write_bytes(ssh(target, "cat " + shlex.quote(f"{REMOTE}/{snapshot}/{rel}")))
             print(f"{host}: took {rel}" + (" (yours is in config/.sync-backup/)" if rel in clash and rel in mine else ""))
+    # A file the host had at the last sync and no longer has was deleted on another laptop: delete it here too, unless it
+    # changed here since. Not when the host has no snapshot at all (wiped, or new), which says nothing about any file.
+    if snapshot:
+        for rel, sha in base.items():
+            if rel not in theirs and mine.get(rel) == sha:
+                (backup / rel).parent.mkdir(parents=True, exist_ok=True)
+                (CONFIG / rel).replace(backup / rel)
+                print(f"{host}: deleted {rel}, deleted on another laptop (a copy is in config/.sync-backup/)")
     state[host] = theirs
 
 
@@ -137,7 +151,7 @@ def main():
     args = [a for a in sys.argv[1:] if a != "--force"]
     force = "--force" in sys.argv
     command = args[0] if args else ""
-    if command not in ("push", "pull", "diff", "list", "prune", "wipe"):
+    if command not in ("push", "pull", "diff", "list", "wipe"):
         fail(__doc__)
     targets = hosts()
     if command == "wipe":
@@ -161,8 +175,6 @@ def main():
                 print(f"{host}: " + (", ".join(changed) if changed else "the same"))
             elif command == "list":
                 print(f"{host}:\n" + ssh(target, f"ls -1 {REMOTE} 2>/dev/null || true").decode())
-            elif command == "prune":
-                ssh(target, f"cd {REMOTE} 2>/dev/null && ls -1 | head -n -{KEEP} | xargs -r rm -rf")
         except ConnectionError as error:
             print(f"{host}: skipped, not reachable ({error})", file=sys.stderr)
     if command in ("push", "pull"):

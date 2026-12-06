@@ -23,7 +23,7 @@ deps:
 _lint:
     uvx {{ ansible_lint }}
     find roles -path '*/files/*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
-    uvx {{ ruff }} check --isolated --select F,B stacks/backups stacks/dockge stacks/unlock-page tools/edit.py tools/secrets.py tests/test_secrets.py
+    uvx {{ ruff }} check --isolated --select F,B stacks/backups stacks/dockge stacks/unlock-page tools tests
 
 # The playbooks parse
 _syntax:
@@ -39,6 +39,7 @@ _test:
     python3 -I tests/test_containers_hook.py "$out/encryption/00-containers.sh"
     python3 -I tests/test_unlock_alert.py "$out/encryption/unlock.sh"
     python3 -I tests/test_secrets.py
+    python3 -I tests/test_setup.py
     python3 -I tests/test_disk_check.py roles/base/files/disk-check.sh
     python3 -I tests/test_alert_sh.py "$out/sso-off/own-alert.sh" "$out/sso-off/own-alert-off.sh"
     ansible-playbook -i tests/inventory.yml tests/layouts.yml -e "out_dir=$out"
@@ -100,7 +101,7 @@ edit *args:
     uv run --quiet tools/edit.py "$@"
     python3 tools/secrets.py push
 
-# Copy config/ between your laptops through the hosts: push, pull, diff, list, prune, wipe <host> (tools/secrets.py says more)
+# Copy config/ between your laptops through the hosts: push, pull, diff, list, wipe <host> (tools/secrets.py says more)
 [positional-arguments]
 secrets *args:
     python3 tools/secrets.py "$@"

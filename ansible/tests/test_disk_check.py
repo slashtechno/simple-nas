@@ -25,7 +25,8 @@ def tool(name, body):
 
 
 tool("alert.sh", f'printf "%s|%s|%s|%s\\n" "$1" "$2" "$3" "$4" >> {sent}\n')
-tool("findmnt", f'echo {mnt}\n')   # every device and file is on the one btrfs drive
+# Every file is on the one btrfs drive, /dev/sda1; another device has no mount, as with the real findmnt.
+tool("findmnt", f'while [ $# -gt 0 ]; do [ "$1" = -S ] && [ "$2" != /dev/sda1 ] && exit 1; shift; done\necho {mnt}\n')
 tool("btrfs", f'''case "$1 $2" in
   "device stats") if [ "$3" = -z ]; then echo 0 > {counters}; exit 0; fi
                   n=$(cat {counters}); echo "[/dev/sda1].corruption_errs $n"; echo "[/dev/sda1].read_io_errs 0"
@@ -85,11 +86,11 @@ assert code == 0 and alerts == [], alerts
 damaged(mnt / "photos" / "a.jpg", backed_up=True)
 damaged(mnt / "photos" / "b.jpg", backed_up=True)
 damaged(mnt / "new.pdf", backed_up=False)
-scrub_log = (f"BTRFS warning (device sda1): checksum error at logical 1 on dev /dev/sda1, physical 2, root 5, inode 300, "
-             f"offset 0, length 4096, links 1 (path: photos/a.jpg)\n"
-             f"BTRFS warning (device sda1): checksum error at logical 9 on dev /dev/sda1, physical 9, root 5, inode 301, "
-             f"offset 0, length 4096, links 1 (path: new.pdf)\n"
-             f"BTRFS warning (device sda1): csum failed root 5 ino 257 off 0 csum 0x1 expected csum 0x2 mirror 1\n")
+scrub_log = ("BTRFS warning (device sda1 state EA): checksum error at logical 1 on dev /dev/sda1, physical 2, root 5, inode 300, "
+             "offset 0, length 4096, links 1 (path: photos/a.jpg)\n"
+             "BTRFS warning (device sda1): checksum error at logical 9 on dev /dev/sda1, physical 9, root 5, inode 301, "
+             "offset 0, length 4096, links 1 (path: new.pdf)\n"
+             "BTRFS warning (device sda1): csum failed root 5 ino 257 off 0 csum 0x1 expected csum 0x2 mirror 1\n")
 
 code, alerts, out = run(scrub_log, btrfs_errors=3, status=True)   # --status: report, change nothing
 assert code == 0 and alerts == [] and "corruption_errs 3" in out and "photos/a.jpg" in out and "new.pdf" in out, out

@@ -74,7 +74,6 @@ just secrets push         # upload config/ to every host as a new snapshot
 just secrets pull         # take what changed on the hosts since your last sync
 just secrets diff         # files that differ from each host's latest snapshot
 just secrets list         # each host's snapshots
-just secrets prune        # keep each host's 20 newest
 just secrets wipe pinas   # delete every snapshot on one host, before you give it away
 ```
 
@@ -82,7 +81,8 @@ just secrets wipe pinas   # delete every snapshot on one host, before you give i
 
 - **Conflict:** a file changed both here and on a host stops the command. `pull --force` takes the host's (yours goes to
   `config/.sync-backup/`); `push --force` uploads yours (the host's stays in an older snapshot).
-- **A deleted file** is not deleted elsewhere: delete it on every laptop.
+- **A deleted file** is deleted on your other laptops at their next pull, unless one changed it; the deleted copy goes to
+  `config/.sync-backup/`.
 - `config/` can also be its own private git repository, for history and a copy off your laptops; the sync skips `.git/`
   and works the same. Vault files stay encrypted in git.
 
@@ -232,6 +232,6 @@ ssh-keygen -R pinas.example.ts.net   # -R: forget the saved key for this address
   `config.example` vault; every setting with no default is in a `config.example` vars file.
 - `_links` (`tools/check_links.py`): every link to a heading in a doc names one that exists, and every `docs/<name>.md` a file.
 - `_test`, into a temporary folder: `tests/render.yml` renders every template with the example values (an undefined
-  variable or unknown `config/` key fails); the five `tests/test_*.py` scripts; `tests/layouts.yml` (each drive layout);
+  variable or unknown `config/` key fails); the `tests/test_*.py` scripts; `tests/layouts.yml` (each drive layout);
   `tests/encryption.yml` (a wrong `encrypted_folders` entry fails); `tests/example.yml` (`config.example`'s stacks, checked
   by Compose, so it needs the Docker CLI); shellcheck on every rendered script.

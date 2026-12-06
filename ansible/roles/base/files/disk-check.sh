@@ -42,7 +42,7 @@ fi
 # A scrub logs the path from the drive's top folder; a read logs only the inode number, which btrfs turns into a path.
 damaged_files() {
   printf '%s\n' "$log" | grep -E 'BTRFS .*(checksum error at .*\(path: |csum failed root )' | while read -r line; do
-    device=$(sed -n 's/.*(device \([^)]*\)).*/\1/p' <<< "$line")
+    device=$(sed -n 's/.*(device \([^) ]*\).*/\1/p' <<< "$line")   # "(device sda1)", or "(device sda1 state EA)"
     mount=$(findmnt -rn -S "/dev/$device" -o TARGET | head -n 1)
     [ -n "$mount" ] || continue
     if [[ $line == *"(path: "* ]]; then
@@ -59,7 +59,7 @@ damaged_files() {
 # then moves it over the damaged file, but only when the backup's copy has the same size and modification time: the file
 # rotted without being changed since. A file changed since the backup (a live database, an edited document) is left for
 # a person, so nothing silently goes back to an older version. --no-cache: root must not write into the backup user's
-# restic cache.
+# restic cache. The name is escaped, as --include reads [ ] * ? as a pattern.
 size() { ls -ln -- "$1" | awk '{print $5}'; }   # from the file's metadata: a damaged file may not open
 
 restore_file() {
@@ -67,7 +67,7 @@ restore_file() {
   mount=$(findmnt -rn -T "$file" -o TARGET)
   tmp="$mount/.disk-check-restore"
   rm -rf "$tmp"
-  resticprofile -c "$profiles" local.restore latest --no-cache --include "$file" --target "$tmp" --verify > /dev/null 2>&1 \
+  resticprofile -c "$profiles" local.restore latest --no-cache --include "$(sed 's/[][*?\\]/\\&/g' <<< "$file")" --target "$tmp" --verify > /dev/null 2>&1 \
     && [ -f "$tmp$file" ] && [ "$(size "$tmp$file")" = "$(size "$file")" ] \
     && ! [ "$tmp$file" -nt "$file" ] && ! [ "$tmp$file" -ot "$file" ] && mv -f -- "$tmp$file" "$file"
   result=$?
@@ -85,6 +85,9 @@ while read -r file; do
   fi
 done <<< "$(damaged_files)"
 
+# How many of the files given are on $mount (a mount at / included).
+under() { printf '%s\n' "$@" | awk -v p="${mount%/}/" 'index($0, p) == 1 { n++ } END { print n + 0 }'; }
+
 # btrfs keeps a count of each drive's read, write and checksum errors until `btrfs device stats -z` clears it. Once every
 # damaged file on a drive is repaired its count is cleared, so a count stands for damage that still needs someone.
 while read -r mount; do
@@ -95,8 +98,8 @@ while read -r mount; do
   fi
   counts=$(printf '%s\n' "$stats" | grep -v ' 0$' | tr '\n' ' ')
   $status && echo "btrfs $mount: $counts"
-  left=$(printf '%s\n' ${unrepaired[@]+"${unrepaired[@]}"} | grep -c "^$mount/")
-  fixed=$(printf '%s\n' ${repaired[@]+"${repaired[@]}"} | grep -c "^$mount/")
+  left=$(under ${unrepaired[@]+"${unrepaired[@]}"})
+  fixed=$(under ${repaired[@]+"${repaired[@]}"})
   if [ "$left" -eq 0 ] && [ "$fixed" -gt 0 ]; then
     btrfs device stats -z "$mount" > /dev/null
   elif [ "$left" -eq 0 ]; then

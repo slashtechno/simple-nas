@@ -93,6 +93,23 @@ assert run("one", "push") is None
 assert len(list((ROOT / "hosts/a" / tool.REMOTE).iterdir())) == before
 assert json.loads((ROOT / "one/.sync.json").read_text())["a"]["inventory.yml"]
 
+# A file deleted on one laptop is deleted on the other at its next pull, with a copy kept aside.
+write("one", "stacks/old/compose.yml", "old")
+assert run("one", "push") is None and run("two", "pull") is None and read("two", "stacks/old/compose.yml") == "old"
+(ROOT / "one/stacks/old/compose.yml").unlink()
+assert run("one", "push") is None and run("two", "pull") is None
+assert not (ROOT / "two/stacks/old/compose.yml").exists()
+assert [p.read_text() for p in (ROOT / "two/.sync-backup").rglob("compose.yml")] == ["old"]
+
+# A git folder anywhere in config/ (a cloned stack) is not sent, and a push keeps the 20 newest snapshots.
+write("one", "stacks/cloned/.git/HEAD", "ref")
+for n in range(25):
+    write("one", "inventory.yml", f"v{n}")
+    assert run("one", "push") is None
+names = sorted(p.name for p in (ROOT / "hosts/a" / tool.REMOTE).iterdir())
+assert len(names) == tool.KEEP and not any(".git" in str(p) for p in (ROOT / "hosts").rglob("*")), names
+assert run("two", "pull") is None and read("two", "inventory.yml") == "v24"
+
 # An unreachable host is skipped, not fatal.
 tool.hosts = lambda: {"a": "a", "gone": "gone"}
 real_ssh = tool.ssh
