@@ -2,7 +2,7 @@
 
 Ansible playbooks that turn a Raspberry Pi, or any Debian-family machine, into a home server. Its Docker services keep their data on the plugged-in drives.
 
-Runs on arm64 (tested on Raspberry Pi 4 and 5) and on x64, the 64-bit Intel/AMD PCs (a mini PC, an old laptop). Every pinned image has both builds. `just platforms` in `ansible/` checks that after a version change.
+Runs on arm64 (tested on Raspberry Pi 4 and 5) and on x64, the 64-bit Intel/AMD PCs (a mini PC, an old laptop). Every pinned image has both builds. `just platforms` checks that after a version change.
 
 **New here?** [docs/setup.md](./docs/setup.md) takes a fresh clone to a complete server.
 

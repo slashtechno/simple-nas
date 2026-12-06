@@ -15,7 +15,7 @@ ones this repo ships are in `ansible/stacks/<name>/`. A host runs the stacks its
 2. In `config/stacks/myapp/`, replace `example` with `myapp` in every file (and `EXAMPLE` with `MYAPP`, `Example` with its name), and put your app's image (with a pinned
    version) and its options in `compose.yml`. Each part of the template is explained in the sections below.
 3. Add `myapp` to the host's `stacks` in `config/host_vars/<host>/vars.yml`, after `caddy` and `tinyauth`.
-4. Preview it, then deploy it (in `ansible/`):
+4. Preview it, then deploy it:
 
    ```bash
    just preview myapp   # shows what would change; changes nothing
@@ -135,7 +135,7 @@ For a stack meant for everyone who uses the repo, not only you:
 2. Add a `# --- <name> ---` section to `ansible/roles/stacks/defaults/main.yml` with each setting the stack reads, a comment
    above each. That is where `just settings` finds them.
 3. Add a `README.md` for anything the owner must do by hand, and a row in `ansible/stacks/README.md`.
-4. Run `just check` (in `ansible/`): it renders every shipped stack and asks Compose to check it, and it stops on a writable
+4. Run `just check`: it renders every shipped stack and asks Compose to check it, and it stops on a writable
    mount without a `_DIR` line or data in a named volume. `just platforms` checks the image runs on arm64 and x64.
 
 ## Stacks kept elsewhere
@@ -165,7 +165,6 @@ password, an SSH key the hosts accept and a way onto the tailnet, all as CI secr
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    defaults: {run: {working-directory: ansible}}
     steps:
       - uses: actions/checkout@v4
       - uses: tailscale/github-action@v3          # joins the tailnet with an OAuth client
@@ -177,8 +176,8 @@ jobs:
       - uses: extractions/setup-just@v2
       - run: uv tool install "ansible>=14,<15" && just deps
       - run: |
-          install -D -m 600 /dev/stdin ../config/.vault-pass <<< "${{ secrets.VAULT_PASS }}"   # the vault password; -D: create config/
-          install -m 600 /dev/stdin ../config/inventory.yml <<< "${{ secrets.INVENTORY }}"
+          install -D -m 600 /dev/stdin config/.vault-pass <<< "${{ secrets.VAULT_PASS }}"   # the vault password; -D: create config/
+          install -m 600 /dev/stdin config/inventory.yml <<< "${{ secrets.INVENTORY }}"
           install -m 700 -d ~/.ssh && install -m 600 /dev/stdin ~/.ssh/id_ed25519 <<< "${{ secrets.SSH_KEY }}"
       - run: just deploy
 ```

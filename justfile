@@ -1,6 +1,9 @@
 # Common commands. Run `just` to list them. Install: brew install just
 # (or run any recipe without installing: uvx --from rust-just just <recipe>)
 
+# Every recipe runs in ansible/, where ansible.cfg and the playbooks are; run `just` from anywhere in the repo.
+set working-directory := 'ansible'
+
 # Lint tool versions. A new release can fail `just check` with no change in this repo, so they are pinned; raise them on purpose.
 ansible_lint := "ansible-lint==26.10.1"
 shellcheck := "shellcheck-py==0.11.0.1"

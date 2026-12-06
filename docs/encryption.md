@@ -4,7 +4,7 @@ Optional. List folders in `encrypted_folders` (the *listed folders*) and [gocryp
 
 ## Unlocking
 
-After every boot, from your computer (in `ansible/`):
+After every boot, from your computer:
 
 ```bash
 just unlock pinas              # asks for the passphrase once, mounts every locked folder, starts what waits for them

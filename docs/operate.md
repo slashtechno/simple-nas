@@ -5,7 +5,7 @@ Running set-up hosts; commands run from `ansible/`. Your own stacks: [extending.
 
 ## Everyday commands
 
-[`just`](https://just.systems) runs the recipes in `ansible/justfile`; `just` alone lists them.
+[`just`](https://just.systems) runs the recipes in the repo's `justfile`, from any folder in the repo; `just` alone lists them.
 
 | Command | Does |
 |---|---|
@@ -97,7 +97,7 @@ git add -A && git commit -m config && git remote add origin <private repo URL> &
 <details>
 <summary>Without <code>just edit</code>, and checking a vault is encrypted</summary>
 
-`ansible-vault edit --vault-password-file ../config/.vault-pass <file>` (in `ansible/`) always works. An unencrypted vault still deploys, with its
+`ansible-vault edit --vault-password-file config/.vault-pass <file>` (from the repo root) always works. An unencrypted vault still deploys, with its
 secrets in plain text on your laptop: `head -1 <file>` must start with `$ANSIBLE_VAULT`.
 
 </details>
