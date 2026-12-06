@@ -12,7 +12,9 @@
   ansible.builtin.systemd:
     daemon_reload: true
 
+# Not in a preview: there the package is only pretended installed, so its service does not exist yet on a host's first btrfs drive.
 - name: Apply the btrfs scrub schedule
   ansible.builtin.systemd:
     name: btrfsmaintenance-refresh.service
     state: restarted
+  when: not ansible_check_mode
