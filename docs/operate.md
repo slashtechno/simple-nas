@@ -90,8 +90,8 @@ just secrets wipe pinas   # delete every snapshot on one host, before you give i
 cd config && git init -b main                    # from the repo root
 printf '%s\n' .sync.json .sync-backup/ > .gitignore                    # the sync's own state
 echo 'vault.yml diff=ansible-vault' > .gitattributes                   # vault files get the diff below
-git config diff.ansible-vault.textconv "ansible-vault view --vault-password-file $PWD/../ansible/.vault-pass"
-# ^ this laptop only: git diff and git log -p show vault changes decrypted
+git config --global diff.ansible-vault.textconv "ansible-vault view --vault-password-file ../ansible/.vault-pass"
+# ^ git diff and git log -p show vault changes decrypted; global, as git never runs a command a repo names itself
 git add -A && git commit -m config && git remote add origin <private repo URL> && git push -u origin main
 ```
 
