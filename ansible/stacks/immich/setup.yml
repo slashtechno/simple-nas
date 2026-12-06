@@ -65,7 +65,7 @@
         fail_msg: >-
           GET {{ immich_api }}/system-config answered {{ immich_settings.status | default('nothing') }}, not 200. Check that vault_immich_api_key
           is a valid key of an Immich admin with the permissions systemConfig.read and systemConfig.update
-          (docs/web-and-login.md#sign-in-with-tinyauth-oidc) and that immich_port is Immich's.
+          (docs/login.md#let-an-app-sign-in-through-tinyauth) and that immich_port is Immich's.
         quiet: true
 
     - name: Check every queue in immich_job_concurrency is one Immich has
@@ -96,6 +96,6 @@
         that: immich_write.status | default(0) == 200
         fail_msg: >-
           PUT {{ immich_api }}/system-config answered {{ immich_write.status | default('nothing') }}, not 200. Check the key has the permission
-          systemConfig.update (docs/web-and-login.md#sign-in-with-tinyauth-oidc) and that the values in immich_job_concurrency are whole numbers.
+          systemConfig.update (docs/login.md#let-an-app-sign-in-through-tinyauth) and that the values in immich_job_concurrency are whole numbers.
         quiet: true
       when: immich_write is not skipped

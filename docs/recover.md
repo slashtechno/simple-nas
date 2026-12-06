@@ -1,0 +1,177 @@
+# Recover
+
+| What was lost | Go to |
+|---|---|
+| A file or a folder | [1. Restore files or a folder](#1-restore-files-or-a-folder) |
+| An app's database (Immich, Gitea, Garage) | [2. Restore an app's database](#2-restore-an-apps-database) |
+| A whole drive | [3. Replace a lost drive](#3-replace-a-lost-drive) |
+| A whole host, or you are moving it to new hardware | [4. Rebuild or move a host](#4-rebuild-or-move-a-host) |
+| The local backup too | [5. Restore from the cloud or an offline copy](#5-restore-from-the-cloud-or-an-offline-copy) |
+| Your laptop | [6. Replace a lost laptop or vault password](#6-replace-a-lost-laptop-or-vault-password) |
+| The vault password | The same section |
+| The restic password | Nothing opens a repository without it: [backups.md](./backups.md#limits) |
+| An encrypted folder's `gocryptfs.conf`, passphrase or key | [encryption.md](./encryption.md#recover-a-lost-gocryptfsconf) |
+
+What the backups hold, and what they leave out: [backups.md](./backups.md#choose-what-is-backed-up).
+
+## Before you start
+
+Restores run on the host. SSH in as the ansible user (not root) and set this alias once per session:
+
+```bash
+alias rp='resticprofile -c /opt/services/scripts/profiles.yaml'
+```
+
+resticprofile fills in the repository, password and cache. `rp local.<command>` runs a restic command on the local repository, `rp cloud-1.<command>` on the cloud one.
+
+The ansible user cannot write into root-owned folders such as Immich's photos. Restore those as root, with the long form (an alias does not survive `sudo`):
+
+```bash
+# local.restore: or cloud-1.restore. --no-cache: keep root out of the backup user's restic cache
+# --include: only this path. --target /: back to the original place
+sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include <path> --target /
+```
+
+- With encrypted folders, run `just unlock pinas` first: a locked folder refuses writes.
+- A restore into a scratch folder needs real free space. `/tmp` can be a RAM disk and the root drive small, so use a path on a data drive.
+- The paths below use `/mnt/fast`, `/mnt/primary` and `/mnt/backup`; yours are the `mount` values in `drives`.
+
+## 1. Restore files or a folder
+
+1. Find the snapshot. `latest` is the newest; a file deleted before the last backup is in an older one.
+
+   ```bash
+   rp local.snapshots               # every snapshot and its ID
+   rp local.find '<file name>'      # the snapshots that hold a matching file
+   ```
+
+2. Restore into a scratch folder to look first, or straight back, which replaces the current files.
+
+   ```bash
+   rp local.restore latest --include /mnt/primary/shared/files --target /mnt/primary/restore-scratch
+   rp local.restore latest --include /mnt/primary/shared/files --target /
+   ```
+
+To copy a file to another machine, download it from the [backup viewer](./backups.md#add-the-backup-viewer), which also shows each file's restore command.
+
+## 2. Restore an app's database
+
+The dumps are in `/mnt/backup/service-dumps` (`service_dumps_dir`), the last three of each app. For an older one, restore that folder from a snapshot as in section 1.
+
+### Immich
+
+The dump holds only the `immich` database and replays into the one Postgres creates on first start, so it also works on a fresh container.
+
+```bash
+ls -lh /mnt/backup/service-dumps/immich-db-*.sql.gz        # pick a dump
+docker stop immich_server
+/opt/services/scripts/restore-services.sh immich /mnt/backup/service-dumps/immich-db-<timestamp>.sql.gz
+docker start immich_server
+```
+
+### Gitea
+
+The restore replaces Gitea's data and repositories with the dump's: whatever was pushed since is gone, so copy it first. If the restore fails, Gitea stays stopped.
+
+```bash
+ls -lh /mnt/backup/service-dumps/gitea-dump-*.zip
+/opt/services/scripts/restore-services.sh gitea /mnt/backup/service-dumps/gitea-dump-<timestamp>.zip   # stops and starts Gitea itself
+```
+
+### Garage
+
+Garage's metadata is backed up only as the `garage-meta-*.tar.gz` dump, which holds the node key: keep it as private as the vault. The data blocks are plain files, restored as in section 1. A deploy stops while the blocks folder has files and the metadata folder is empty, so restore the metadata first.
+
+```bash
+docker stop garage
+mkdir -p /mnt/fast/garage-restore
+tar -xzf /mnt/backup/service-dumps/garage-meta-<timestamp>.tar.gz -C /mnt/fast/garage-restore   # -x: unpack; -z: gzip; -f: this file; -C: into this folder
+META=/mnt/fast/appdata/garage/meta                     # your garage_meta_dir
+sudo mv $META/db.lmdb $META/db.lmdb.old                # keep the broken one until the restore checks out
+sudo mkdir $META/db.lmdb
+sudo cp /mnt/fast/garage-restore/snapshots/<newest>/db.lmdb $META/db.lmdb/data.mdb   # the newest snapshot is one LMDB file
+sudo cp /mnt/fast/garage-restore/{node_key,node_key.pub,cluster_layout} $META/
+docker start garage
+```
+
+Delete `db.lmdb.old` and the scratch folder once buckets and keys show up in the web UI.
+
+## 3. Replace a lost drive
+
+A lost backup drive: [prepare a new one](./drives.md#prepare-a-drive), put its `uuid` in `drives`, deploy, and [run the first backup](./backups.md#switch-backups-on). The old snapshots are gone; the cloud repository is not affected.
+
+A lost data drive:
+
+1. On the host, stop the backup timers, so no run saves the empty drive.
+
+   ```bash
+   sudo systemctl stop backup-local.timer backup-cloud.timer backup-check.timer   # the next full deploy starts them
+   ```
+
+2. [Prepare the new drive](./drives.md#prepare-a-drive), put its `uuid` in the old drive's `drives` entry, and mount it.
+
+   ```bash
+   just deploy storage --limit pinas
+   ```
+
+3. With encrypted folders on the drive, [set each up again](./encryption.md#set-up-a-folder) (a new key: save it) and unlock.
+4. Restore the drive from the newest snapshot that held it (`rp local.snapshots`).
+
+   ```bash
+   sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include /mnt/primary --target /
+   ```
+
+5. Start everything, then restore the databases the backup holds only as dumps (section 2).
+
+   ```bash
+   just deploy '' --limit pinas -e docker_recreate=always   # every role and stack; recreate unchanged containers too, so each sees the new drive
+   ```
+
+## 4. Rebuild or move a host
+
+You need the vault password and `config/` ([section 6](#6-replace-a-lost-laptop-or-vault-password) without them). A rebuilt host keeps its name and its files in `config/`.
+
+A move keeps the old host running until the new one works. Add the new host to `config/inventory.yml` under a new name and copy the whole `config/host_vars/<old>/` folder, `vault.yml` included. Do not run `just setup` for it: its new random database passwords would not match the data you restore.
+
+1. Install the OS and bring the host up as far as SSH and the tailnet ([setup.md](./setup.md)).
+2. Plug in the data drives that survived, one at a time so you can tell them apart. [Prepare](./drives.md#prepare-a-drive) new ones for the rest and put their `uuid` values in `drives`.
+3. Deploy, and run `just unlock pinas` if you use encrypted folders (on new drives, [set them up](./encryption.md#set-up-a-folder) first). Stacks whose drive is new start empty.
+
+   ```bash
+   just deploy '' --limit pinas
+   ```
+
+4. For each new data drive, restore it: from the backup drive as in section 3, steps 1 and 4, or from the cloud as in section 5.
+5. Restore the databases (section 2).
+6. Deploy again, so the rendered files match `config/`.
+7. After a move, move the public names last: a hostname may be in only one host's `cloudflared_ingress`. Take it out of the old host and deploy both. Then retire the old host ([deploy.md](./deploy.md)).
+
+## 5. Restore from the cloud or an offline copy
+
+1. Stop the weekly job, so its next run does not make the empty host the newest snapshot.
+
+   ```bash
+   sudo systemctl stop backup-cloud.timer   # the next deploy starts it again
+   ```
+
+2. Each path in the cloud is its own snapshot group. Restore each group's newest snapshot.
+
+   ```bash
+   rp cloud-1.snapshots --group-by paths    # one block per path; note each block's newest ID
+   sudo resticprofile -c /opt/services/scripts/profiles.yaml cloud-1.restore <snapshot-id> --no-cache --target /   # once per group
+   ```
+
+3. Restore the databases from the restored dumps (section 2). Garage's metadata is useful only with its data blocks.
+
+With the default rules the cloud holds no photos or Copyparty files. Those come back only from an [offline copy](./backups.md#keep-an-offline-copy):
+
+```bash
+# -r: the copy's repository. ~ is your home, where the deploy writes the password file. latest: or an ID from `snapshots`
+sudo restic -r /mnt/offline/restic-repo --password-file ~/.restic-password --no-cache restore latest --target /
+```
+
+## 6. Replace a lost laptop or vault password
+
+A lost laptop: every host holds snapshots of `config/`. Follow [a second laptop](./config.md) with the vault password from your password manager.
+
+A lost vault password: no vault file opens again. A deployed host still has the values in plain files: the restic password in `~/.restic-password`, and each stack's secrets in `/opt/services/<stack>/.env`. Copy the restic password to your password manager first, then write new vault files with those values ([config.md](./config.md)) under a new vault password.

@@ -10,7 +10,7 @@
 #   cloudflare.yml  the three above, which remove.yml also runs
 #
 # API calls run on your computer, so cloudflared on the server needs only the tunnel token. The broad token
-# (cloudflare_api_token) still reaches the server through Caddy's DNS challenge (docs/web-and-login.md#web-addresses-and-https).
+# (cloudflare_api_token) still reaches the server through Caddy's DNS challenge (docs/web-access.md#give-the-host-a-private-domain).
 # Tasks with `check_mode: false` only read, so --check can show the plan.
 - name: Check the settings
   ansible.builtin.import_tasks: check.yml

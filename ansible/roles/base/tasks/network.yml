@@ -24,7 +24,7 @@
     mode: "0644"
   when: network_cloud_init_dir.stat.exists
 
-# Wi-Fi power saving (see docs/setup.md#wi-fi-power-saving). NetworkManager turns the radio's power saving
+# Wi-Fi power saving (see docs/network.md#turn-off-wi-fi-power-saving). NetworkManager turns the radio's power saving
 # on by default; wifi.powersave = 2 is its documented value for "off", set as a default for every Wi-Fi profile
 # so the profiles themselves stay as they are. NetworkManager reads conf.d files in name order and a later one wins;
 # the name sorts after Ubuntu's default-wifi-powersave-on.conf, so this setting wins there too.
@@ -63,7 +63,7 @@
     state: absent
   notify: Reload NetworkManager
 
-# Direct Ethernet link to a laptop (see docs/setup.md#direct-ethernet-link).
+# Direct Ethernet link to a laptop (see docs/network.md#set-up-a-direct-ethernet-link).
 # The port must be idle, not the connection Ansible uses: setting it up on that one would drop it.
 - name: Set up direct Ethernet link
   when: direct_link_enabled | bool
@@ -91,7 +91,7 @@
         that: network_uses_nm or network_netplan.stat.exists
         fail_msg: >-
           {{ inventory_hostname }} runs neither NetworkManager nor netplan, so the direct link cannot be set up
-          here. Set direct_link_enabled to false for this host (docs/setup.md#direct-ethernet-link).
+          here. Set direct_link_enabled to false for this host (docs/network.md#set-up-a-direct-ethernet-link).
 
     - name: Refuse to touch the interface this host is managed over
       ansible.builtin.assert:

@@ -11,8 +11,8 @@ vault_caddy_dns_api_token: "your_dns_only_token"
 # ID of the Cloudflare account that owns the tunnel.
 vault_cloudflared_account_id: "your_cloudflare_account_id"
 # Login token for the ntfy server (ansible/stacks/ntfy), used by the server and by every host that sends alerts.
-# Referenced as "{{ vault_ntfy_token }}" by a destination in ntfy_destinations (docs/operate.md#alerts). A topic with no login needs no token.
-# A destination on a public server keeps its secret topic address here too, as vault_<name> (docs/operate.md#alerts).
+# Referenced as "{{ vault_ntfy_token }}" by a destination in ntfy_destinations (docs/alerts.md). A topic with no login needs no token.
+# A destination on a public server keeps its secret topic address here too, as vault_<name> (docs/alerts.md).
 # "tk_" and 29 letters or digits: `docker run --rm binwiederhier/ntfy token generate`.
 vault_ntfy_token: "tk_changeMe0123456789abcdefghijk"
 # Encrypts every restic repository the hosts write.
@@ -20,10 +20,10 @@ vault_restic_password: "change-me-generate-with-openssl-rand-base64-32"
 # Google Drive login for the cloud backup: the JSON that `rclone authorize "drive" --drive-scope drive.file`
 # prints on a computer with a browser (docs/backups.md). Optional: leave empty if rclone.conf is set up by hand.
 vault_rclone_gdrive_token: ""
-# Tinyauth logins: a list of name and password, plus an optional totp (a base32 two-factor secret, docs/web-and-login.md)
+# Tinyauth logins: a list of name and password, plus an optional totp (a base32 two-factor secret, docs/web-access.md)
 # and an optional email (the address apps see; the name then uses lower-case letters, digits and - only).
 # The deploy hashes the passwords; none is stored hashed. Shared by every host with Tinyauth; per-host logins:
-# docs/web-and-login.md.
+# docs/web-access.md.
 vault_tinyauth_users:
   - name: you
     password: "change-me-generate-with-openssl-rand-base64-24"

@@ -60,7 +60,7 @@
   ansible.builtin.debug:
     msg: >-
       The offsite repository did not answer ({{ (item.stderr | default('')).splitlines() | select('search', 'Fatal') | first | default('no message') }}).
-      The deploy goes on; if this repeats, check the rclone login (docs/backups.md#cloud-repository-restic).
+      The deploy goes on; if this repeats, check the rclone login (docs/backups.md#set-up-the-cloud-repository).
   loop: "{{ backup_repo_init.results | default([]) | selectattr('item', 'equalto', 'cloud-1') | selectattr('rc', 'defined') | list }}"
   loop_control:
     label: "{{ item.item }}"

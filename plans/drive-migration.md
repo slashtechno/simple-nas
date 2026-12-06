@@ -22,11 +22,11 @@ Vet each new drive yourself, not on the seller's word: `sudo smartctl -d sat -a 
 - [ ] IronWolf (3.5") needs a powered USB-SATA dock (12V).
 - [ ] Power and ports: the T7 and the P10 share the Pi's USB current budget (1.6 A on a Pi 5 with a 5 A supply or `usb_max_current_enable=1`; 1.2 A on a Pi 4), and the IronWolf has its own 12 V supply. Put the T7 and the P10 on the two USB 3 ports and the IronWolf on USB 2. With all three plugged in, check `lsusb -t` (separate buses, the driver and speed of each), `dmesg | grep -iE 'usb|uas|reset|over-current|voltage'`, and `vcgencmd get_throttled` (`0x0`, also while the P10 spins up and during the 02:00 backup). If the P10 resets, try `usb-storage.quirks=<vid>:<pid>:u` in `cmdline.txt`; if the budget is exceeded, put it in a self-powered dock.
 - [ ] P10 (WD_BLACK P10, 2.5", bus-powered, USB 3.2 Gen 1): vet it before it holds photos. WD publishes no failure rate, and it may be SMR. It must not hold the only copy or the restic repository.
-  - Done: SMART and `smartctl -t long` work through its bridge; a full read-only `badblocks -b 4096` scan found 8 bad blocks in 4 small spots (13 pending sectors, 0 reallocated), which were overwritten ([drives.md](../docs/drives.md#drive-damage-and-wear)); a full-surface long test then passed.
+  - Done: SMART and `smartctl -t long` work through its bridge; a full read-only `badblocks -b 4096` scan found 8 bad blocks in 4 small spots (13 pending sectors, 0 reallocated), which were overwritten ([drives.md](../docs/drive-health.md)); a full-surface long test then passed.
   - Open: pending still reads 13 until the drive recounts on its next scan. Run `smartctl -t offline`, then read pending again: a count that stays or rises means the repair failed. Also write 100 GB or more in one run and watch whether the speed collapses (SMR).
   - Until 2026-11-24, watch pending and reallocated in Scrutiny (a rise means new bad blocks), then run `smartctl -t long` again.
   - Dec 5 (on pi4, exFAT, as a plugged-in drive): reallocated 0, pending 13 (unchanged), offline-uncorrectable 0, CRC 0, 12,902 power-on hours; the long test at 12,311 h passed. A new long test was started Dec 5 (done after 21:07): read it with `sudo smartctl -l selftest -d sat /dev/disk/by-id/usb-WD_Game_Drive_*`. Its model, WD20SMRW, is the SMR line: the sustained write test matters.
-  - Filesystem: btrfs ([drives.md](../docs/drives.md#btrfs)), if the sustained write test above holds up and the drive never drops off USB on the Pi's power. A bus-powered drive that loses writes on a power dip can leave btrfs unmountable; then use ext4. Before it holds data: format it btrfs, write the test data, run `sudo btrfs scrub start -B /mnt/main` and check it reports no errors.
+  - Filesystem: btrfs ([drives.md](../docs/drive-health.md#choose-btrfs-or-ext4)), if the sustained write test above holds up and the drive never drops off USB on the Pi's power. A bus-powered drive that loses writes on a power dip can leave btrfs unmountable; then use ext4. Before it holds data: format it btrfs, write the test data, run `sudo btrfs scrub start -B /mnt/main` and check it reports no errors.
   - Keep it for `primary` only if, on that date, pending is 0 or unchanged, reallocated is small and stable, no new bad block has appeared and the second long test passes. Otherwise replace it; plan to buy a replacement either way.
 
 ## 1. Backup drive swap
@@ -42,11 +42,11 @@ Done: pinas's `backup` drive is the IronWolf at `/mnt/backup`, and the daily bac
 - [ ] Run no full `just deploy` between changing `drives` and finishing the copy: the stacks would start again on the empty `/mnt/main`. Deploy `storage` only until the copy is done.
 - [ ] `just deploy`, then check Immich. Copyparty re-scans its index on the first start; that is expected.
 - [ ] After a good backup and a check that the copies match (`diff -rq` or file counts and sizes), delete the old folders from the T7 (the bulk parts, `files`, `shared`): left behind they are backed up twice and fill the SSD.
-- [ ] Docker's images and layers stay on the root drive unless `docker_data_root` is set ([drives.md](../docs/drives.md#dockers-own-storage)); the table above does not assume it. Setting it means Docker does not start when the T7 is missing.
+- [ ] Docker's images and layers stay on the root drive unless `docker_data_root` is set ([drives.md](../docs/drives.md#move-dockers-storage)); the table above does not assume it. Setting it means Docker does not start when the T7 is missing.
 
 ## 3. Backup follow-up after the split
 
-The default `restic_local_rules` lists the `primary` and `fast` mounts as separate paths. While both roles are on the T7 that is one path. Once they are different drives it is two, so the first backup starts a new restic snapshot group ([backups.md](../docs/backups.md#choosing-what-is-backed-up)).
+The default `restic_local_rules` lists the `primary` and `fast` mounts as separate paths. While both roles are on the T7 that is one path. Once they are different drives it is two, so the first backup starts a new restic snapshot group ([backups.md](../docs/backups.md#choose-what-is-backed-up)).
 
 - [ ] After that backup, list the groups with `resticprofile -c /opt/services/scripts/profiles.yaml local.snapshots --group-by host,paths`, then remove the old group's snapshots by hand (`local.forget <snapshot-id> --prune`). The retention policy never touches a group that no longer grows.
 
@@ -61,7 +61,7 @@ Do this only once the new repository has verified snapshots and the old snapshot
 
 ## 5. Retire the old 500GB HDD
 
-- [ ] Use it as an offline copy: [backups.md](../docs/backups.md#offline-copy-on-a-second-drive).
+- [ ] Use it as an offline copy: [backups.md](../docs/backups.md#keep-an-offline-copy).
 - [ ] Unplug the drive and store it elsewhere.
 
 ## Not done on purpose

@@ -43,9 +43,9 @@ def fail(message):
 def hosts():
     """{inventory name: ssh target} for every host in config/inventory.yml."""
     if not shutil.which("ansible-inventory"):
-        fail("Ansible is not installed (docs/setup.md#you-need).")
+        fail("Ansible is not installed (docs/setup.md#1-install-the-tools-on-the-laptop).")
     if not (CONFIG / "inventory.yml").is_file() or not (CONFIG / ".vault-pass").is_file():
-        fail("config/ needs inventory.yml and .vault-pass to find the hosts. On a new laptop: docs/setup.md#a-second-laptop.")
+        fail("config/ needs inventory.yml and .vault-pass to find the hosts. On a new laptop: docs/config.md#set-up-a-second-laptop.")
     out = subprocess.run(["ansible-inventory", "--list", "--vault-password-file", str(CONFIG / ".vault-pass")],
                          cwd=ANSIBLE, capture_output=True, text=True)
     if out.returncode != 0:

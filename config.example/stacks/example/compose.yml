@@ -12,7 +12,7 @@ services:
       TZ: ${TZ:-UTC}
       # APP_PASSWORD: ${EXAMPLE_PASSWORD:?}   # a secret from .env, under the name the app expects (docs/extending.md)
     labels:
-      # Its web name, through Caddy, behind the Tinyauth login (docs/web-and-login.md#protect-an-app-of-your-own).
+      # Its web name, through Caddy, behind the Tinyauth login (docs/extending.md#give-it-a-web-name-and-a-login).
       caddy: ${CADDY_HOST:?}
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: example:80

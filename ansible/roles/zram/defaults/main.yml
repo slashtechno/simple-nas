@@ -1,11 +1,11 @@
 ---
 # Size of the zram swap as a fraction of RAM. zram holds compressed pages in RAM (about 3 to 1 on typical data), so a full
 # device costs about a third of this fraction of RAM; it uses no RAM while empty. Above 2 is not advised. Takes effect after
-# a reboot (docs/setup.md#swap).
+# a reboot (docs/host.md#add-compressed-swap).
 zram_ram_fraction: 0.75
 # Raspberry Pi OS only (rpi-swap): let zram write idle pages to a file on the root drive, first a few hours after boot, then
 # daily. That frees RAM at a few writes a day, and is rpi-swap's own default; false keeps everything in RAM. Other hosts have no writeback and ignore it.
 zram_writeback_enabled: true
 
-# zram swap: compressed swap in RAM, sized by zram_ram_fraction. Any Debian-family host (docs/setup.md#swap).
+# zram swap: compressed swap in RAM, sized by zram_ram_fraction. Any Debian-family host (docs/host.md#add-compressed-swap).
 zram_enabled: false

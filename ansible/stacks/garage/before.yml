@@ -23,7 +23,7 @@
     that: not (garage_contents.results[0].matched == 0 and garage_contents.results[1].matched > 0)
     fail_msg: >-
       {{ garage_blocks_dir }} has files but {{ garage_meta_dir }} is empty. Copy the old metadata folder over (or restore
-      the metadata dump, docs/backups.md#restore-garage), then deploy again.
+      the metadata dump, docs/recover.md#garage), then deploy again.
     quiet: true
 
 - name: Create Garage's folders

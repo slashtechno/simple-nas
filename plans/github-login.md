@@ -2,7 +2,7 @@
 
 > **Status: active plan. Delete this file when done; git history keeps it.** It records one owner's steps, not conventions: the rules are in AGENTS.md and the code.
 
-Waiting on the owner. Goal: sign in to Tinyauth with the password or with GitHub as the same person ([rule](../docs/web-and-login.md#sign-in-with-github-google-or-another-openid-connect-provider)).
+Waiting on the owner. Goal: sign in to Tinyauth with the password or with GitHub as the same person ([rule](../docs/login.md#add-a-provider-login)).
 
 Done: the vault user has an `email:`, the Copyparty admin logins and `service_users` use it, pi4 and pinas are deployed, and Immich and Gitea are linked to the new login.
 

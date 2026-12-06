@@ -16,6 +16,6 @@ encrypted_pairs: >-
   {%- endfor -%}
   {{ pairs }}
 
-# The cron job the encryption role creates, which alerts after boot while a folder is locked (docs/encryption.md#alert-while-locked).
+# The cron job the encryption role creates, which alerts after boot while a folder is locked (docs/encryption.md#unlock-after-a-boot).
 # remove.yml removes it.
 encryption_alert_cron_job: unlock-alert-boot

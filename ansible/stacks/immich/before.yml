@@ -10,7 +10,7 @@
       The Immich API settings (immich_sso_enabled, immich_job_concurrency, immich_transcode_policy,
       immich_accepted_video_codecs) need vault_immich_api_key (an admin's API key with the permissions
       systemConfig.read and systemConfig.update) and a non-empty immich_port, because the deploy sets them through Immich's
-      API on that port (docs/web-and-login.md#sign-in-with-tinyauth-oidc, ansible/stacks/immich/README.md#memory).
+      API on that port (docs/login.md#let-an-app-sign-in-through-tinyauth, ansible/stacks/immich/README.md#settings-worth-knowing).
     quiet: true
   when: immich_api_settings_set
 
@@ -48,6 +48,6 @@
       - vault_immich_oidc_secret is defined
     fail_msg: >-
       immich_sso_enabled needs the tinyauth stack before immich in `stacks` on {{ inventory_hostname }}, and
-      vault_immich_oidc_secret in the vault (docs/web-and-login.md#sign-in-with-tinyauth-oidc).
+      vault_immich_oidc_secret in the vault (docs/login.md#let-an-app-sign-in-through-tinyauth).
     quiet: true
   when: immich_sso_enabled | bool

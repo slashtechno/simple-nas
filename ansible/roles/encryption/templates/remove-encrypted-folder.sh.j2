@@ -2,7 +2,7 @@
 # Ansible-managed (roles/encryption). Turns one encrypted folder back into a plain folder, files included:
 #   sudo {{ scripts_dir }}/remove-encrypted-folder.sh <folder>
 # Run it in a terminal (ssh -t). Stop the containers that use the folder first. If it stops half way, run the same command
-# again. It keeps the encrypted files (the .gocryptfs folder) until you delete them. See docs/encryption.md#turning-it-off.
+# again. It keeps the encrypted files (the .gocryptfs folder) until you delete them. See docs/encryption.md#turn-it-off.
 set -euo pipefail
 
 FOLDER="${1:?Usage: $0 <folder from encrypted_folders>}"

@@ -10,7 +10,7 @@
     fail_msg: >-
       {{ item.key }} imports tinyauth_forwarder, which Caddy only gets when the tinyauth stack runs here and
       caddy_private_domains has an entry. Turn both on for this host, or drop the import from that site
-      (docs/web-and-login.md#names-of-your-own).
+      (docs/web-access.md#add-a-name-of-your-own).
     quiet: true
   loop: "{{ caddy_sites | dict2items }}"
   loop_control:

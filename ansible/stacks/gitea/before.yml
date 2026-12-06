@@ -36,6 +36,6 @@
       - vault_gitea_oidc_secret is defined
     fail_msg: >-
       gitea_sso_enabled needs the tinyauth stack before gitea in `stacks` on {{ inventory_hostname }}, and
-      vault_gitea_oidc_secret in the vault (docs/web-and-login.md#sign-in-with-tinyauth-oidc).
+      vault_gitea_oidc_secret in the vault (docs/login.md#let-an-app-sign-in-through-tinyauth).
     quiet: true
   when: gitea_sso_enabled | bool

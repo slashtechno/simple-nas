@@ -27,7 +27,7 @@ caddy_enabled: "{{ 'caddy' in stacks }}"
 cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
 
 # Whether tinyauth_environment sets an OAuth login (GitHub, Google, ...). Then the email whitelist is made from
-# the emails in vault_tinyauth_users (docs/web-and-login.md#sign-in-with-github-google-or-another-openid-connect-provider).
+# the emails in vault_tinyauth_users (docs/login.md#add-a-provider-login).
 tinyauth_oauth_enabled: "{{ tinyauth_environment.keys() | select('match', '^TINYAUTH_OAUTH_PROVIDERS_') | list | length > 0 }}"
 
 # copyparty_folders with every dir, access and root filled in: {name: {dir, access, root}}. The folder's directory is what the container mounts.

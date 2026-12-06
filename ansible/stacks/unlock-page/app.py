@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A web page that shows, unlocks and locks the encrypted folders of this host (docs/encryption.md#unlock-page).
+"""A web page that shows, unlocks and locks the encrypted folders of this host (docs/encryption.md#add-the-unlock-page).
 
 The Ansible role puts Tinyauth in front of it, so whoever reaches the page is logged in. A button sends one word, unlock, lock or
 status, to a socket that only root on the host can use. A script there compares the word with those three and runs unlock.sh. For

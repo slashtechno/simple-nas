@@ -1,7 +1,7 @@
 ---
 # The host side of the unlock page (stacks/unlock-page): a socket only root can use, and the script systemd runs for each
 # request. The page's container mounts the socket's folder; the script compares one word with three fixed strings and runs
-# unlock.sh, so the page needs no SSH key and stores no passphrase (docs/encryption.md#unlock-page).
+# unlock.sh, so the page needs no SSH key and stores no passphrase (docs/encryption.md#add-the-unlock-page).
 - name: Install the unlock page's request script
   ansible.builtin.template:
     src: unlock-page-request.sh.j2

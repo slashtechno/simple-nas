@@ -21,7 +21,7 @@
       - item.fstype | default('ext4') in ['ext2', 'ext3', 'ext4']
       - item.reserved_percent | float >= 0
       - item.reserved_percent | float <= 50
-    fail_msg: "reserved_percent on {{ item.mount }} needs a uuid, an ext2/3/4 fstype and a value from 0 to 50 (docs/drives.md#reserved-space)."
+    fail_msg: "reserved_percent on {{ item.mount }} needs a uuid, an ext2/3/4 fstype and a value from 0 to 50 (docs/drives.md#set-an-ext4-drives-reserved-space)."
     quiet: true
   loop: "{{ drives | selectattr('reserved_percent', 'defined') | list }}"
   loop_control:
@@ -49,7 +49,7 @@
   vars:
     drive_options: "{{ item.options | default('defaults') }}"
     # After the kernel finds damage on an ext4 filesystem it keeps writing by default, which can spread the damage;
-    # errors=remount-ro makes it read-only instead (docs/drives.md#corruption). Added unless the options set errors=.
+    # errors=remount-ro makes it read-only instead (docs/drive-health.md#if-it-breaks). Added unless the options set errors=.
     drive_errors: "{{ ',errors=remount-ro' if item.fstype | default('ext4') in ['ext2', 'ext3', 'ext4'] and 'errors=' not in drive_options else '' }}"
   ansible.posix.mount:
     path: "{{ item.mount }}"
@@ -91,7 +91,7 @@
   changed_when: true   # it runs only when the value differs
 
 # btrfs checks each block against its checksum when it is read; the scrub reads every block, so a file nobody opens is
-# checked too (docs/drives.md#btrfs). Debian's btrfsmaintenance runs it monthly on the mounts listed in its config, and
+# checked too (docs/drive-health.md#choose-btrfs-or-ext4). Debian's btrfsmaintenance runs it monthly on the mounts listed in its config, and
 # applies a change to that file when its refresh service restarts. The scrub job reports success even when it finds
 # errors; the daily disk check reads them from the kernel log and the btrfs error counters.
 - name: Install the monthly btrfs scrub (removed when no drive is btrfs)

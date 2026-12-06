@@ -37,7 +37,7 @@
   loop: "{{ script_alert_senders }}"
   when: alert_targets[item].url | length == 0 or alert_targets[item].token | length == 0
 
-# The daily disk check (docs/drives.md#corruption): filesystem and disk errors, and damaged files on btrfs drives, which it
+# The daily disk check (docs/drive-health.md#if-it-breaks): filesystem and disk errors, and damaged files on btrfs drives, which it
 # restores from the local backup when the backup role wrote its profiles.yaml. Root, to read the kernel log and write
 # files of every owner. It alerts through system_alert_to.
 - name: Install the disk check

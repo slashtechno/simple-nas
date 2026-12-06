@@ -52,7 +52,7 @@ docker_log_opts:
 journal_storage: persistent
 
 # Where Docker and containerd keep images and layers. Empty keeps /var/lib/docker on the root drive; set it per host to a
-# directory on a mounted drive (docs/drives.md#dockers-own-storage).
+# directory on a mounted drive (docs/drives.md#move-dockers-storage).
 # CAUTION: changing it hides existing images and containers until they are pulled/created again.
 docker_data_root: ""
 
@@ -61,7 +61,7 @@ docker_data_root: ""
 # "http://pinas:8090/alerts" (the ntfy this repo runs, over the tailnet) or "https://ntfy.sh/<your-topic>". The token is the login;
 # leave it out for a topic with no login. A topic name on a public server works like a password: keep it in the vault and write
 # "{{ vault_<name> }}" as the url. Use https:// or a tailnet address, because the token travels in the request.
-# Every destination needs a url. A vault name used here must exist on the hosts that send to it (docs/operate.md#alerts).
+# Every destination needs a url. A vault name used here must exist on the hosts that send to it (docs/alerts.md).
 ntfy_destinations: {}
 
 # Which destination each alert goes to: a name from ntfy_destinations. "" sends nothing, which is the default for each. Write "", not
@@ -91,5 +91,5 @@ direct_link_peer_ip: 10.10.20.2
 direct_link_prefix: 30
 
 # Keep the Wi-Fi radio out of power saving, for a host that is managed or served over Wi-Fi and must not stall
-# (docs/setup.md#wi-fi-power-saving). Needs NetworkManager. Takes effect at the next Wi-Fi reconnect.
+# (docs/network.md#turn-off-wi-fi-power-saving). Needs NetworkManager. Takes effect at the next Wi-Fi reconnect.
 wifi_powersave_off_enabled: false

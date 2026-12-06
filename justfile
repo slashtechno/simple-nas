@@ -123,7 +123,7 @@ backups host:
     ssh "$(just _ssh_target {{ host }})" 'sudo /opt/services/scripts/backup-stale.py --status; systemctl list-timers "backup-*" --no-pager'
 
 # Each drive's recorded errors, the damaged files the daily check could not repair, and when the btrfs scrub runs next:
-# `just disks pinas` (docs/drives.md#corruption). It repairs nothing.
+# `just disks pinas` (docs/drive-health.md#if-it-breaks). It repairs nothing.
 disks host:
     ssh "$(just _ssh_target {{ host }})" 'sudo /opt/services/scripts/disk-check.sh --status /opt/services/scripts/alert.sh /opt/services/scripts/profiles.yaml; systemctl list-timers "btrfs-scrub*" --no-pager --no-legend'
 

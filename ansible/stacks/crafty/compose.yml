@@ -8,7 +8,7 @@ services:
     image: registry.gitlab.com/crafty-controller/crafty-4:4.11.0
     container_name: crafty
     restart: unless-stopped
-    # All servers together; leave room for the other services (docs/setup.md#memory-limits).
+    # All servers together; leave room for the other services (docs/host.md#cap-an-apps-memory).
     mem_limit: ${CRAFTY_MEMORY_LIMIT:-3g}
     environment:
       TZ: ${TZ:-UTC}

@@ -1,79 +1,64 @@
 # Copyparty
 
-File sharing in the browser, over WebDAV and in apps, with thumbnails for photos, video and RAW files.
+File sharing in the browser, over WebDAV and in apps, with thumbnails for photos, video and RAW files ([Copyparty](https://github.com/9001/copyparty)), at `https://copyparty.<each private domain>` and on a host port.
 
 ## Turn it on
 
-1. Add `copyparty` to the host's `stacks`. It needs `caddy` in `stacks` and a `caddy_private_domains` entry: its web address is `copyparty.<private domain>`.
+1. Add `copyparty` to the host's `stacks`, after `caddy`. The host needs a `caddy_private_domains` entry.
 2. Put at least one login with `admin: true` in `vault_copyparty_accounts` (shape: `config.example/host_vars/pi/vault.yml`).
-3. Deploy. The host port 3923 (`copyparty_port`) answers too, with Copyparty's own passwords.
+3. Deploy:
 
-```bash
-just deploy copyparty --limit pinas   # deploy this one stack to the host pinas
-```
+   ```bash
+   just deploy copyparty --limit pinas   # this one stack, on the host pinas
+   ```
 
-- **Public access:** a `cloudflared_ingress` entry with service `http://copyparty:3923`.
-- **Any other Copyparty option** (an FTP or SFTP listener, global options, more volumes) goes in `copyparty_extra_conf`. It is written to `extra.conf` beside the generated config ([config reference](https://github.com/9001/copyparty#global-options)). A port or mount it needs goes in `config/stacks/copyparty/compose.override.yml`.
+As deployed it serves one folder, `/files`, to the admins. A public name is a `cloudflared_ingress` entry with `service: http://copyparty:3923` ([web-access.md](../../../docs/web-access.md)).
 
 ## Folders and logins
 
-Copyparty serves each folder in `copyparty_folders` (the host's `vars.yml`) at `/<name>`. A login in `vault_copyparty_accounts` (the vault) opens the folders that name it. `/` lists only the folders a login may open, unless one folder has `root: true`. The default is one folder, `files`, in `<copyparty_shared_dir>/files`, for the admins.
-
-### Add a folder or a login
-
-1. Add the folder to `copyparty_folders`, with `access: {login: letters}`.
-2. Add each new login to `vault_copyparty_accounts`. Add `admin: true` for an admin.
-3. Deploy.
+Copyparty serves each entry of `copyparty_folders` (the host's `vars.yml`) at `/<name>`, to the logins its `access` names and to every admin. The logins and their passwords are `vault_copyparty_accounts`. `/` lists the folders a login may open. To add a folder or a login, edit the two and deploy.
 
 ```yaml
-copyparty_folders:
+copyparty_folders:                                                    # your list replaces the default, so keep `files`
   files: {}                                                           # /files, for the admins only
-  collab: {access: {friend1: rwmd, friend2: rwmd}}                    # /collab
-  team: {access: {friend2: A, friend1: r}}                            # friend1 can only read
-  services/myapp/photos: {dir: "{{ myapp_photos_dir }}", access: {myapp: rwm}}  # an app's own folder
+  collab: {access: {friend1: rwmd, friend2: r}}                       # friend2 can only read
+  services/myapp/photos: {dir: "{{ myapp_photos_dir }}", access: {myapp: rwm}}   # an app's own data folder
   public: {access: {"*": r, "@acct": w}}                              # anyone reads, any login uploads
 ```
 
-- **Letters:** `r` read, `w` write, `m` move, `d` delete. `A` is all four, plus `a` (Copyparty's folder admin) and dotfiles. `g` downloads a file only with its exact link and shows no listing. Copyparty's docs explain `G` and `h`.
-- **Admin** (`admin: true`): full access to every folder, so no `access` entry. With `usb_automount_enabled`, plugged-in drives show at `/drives` for the admins: read-only, or full with `usb_automount_writable` ([../../../docs/drives.md](../../../docs/drives.md#plugged-in-usb-drives)).
-- **`*` and `@acct`:** `*` is everyone, signed in or not. `@acct` is every login, Tinyauth sign-ins included. Neither needs a `vault_copyparty_accounts` entry.
-- **Public folders:** `*` is open wherever Copyparty is reachable without Tinyauth, including a tunnel hostname (it cannot be limited to a path). With `w`, `m`, `d` or `A`, strangers can change or remove files.
-- **Your own list replaces the default whole:** write `files: {}` in it to keep the admins' folder. `copyparty_folders: {}` serves no folder.
-- **Names in the vault:** write `access: "{{ vault_copyparty_collab_access }}"` and put the mapping in the vault, so the tracked file holds no user names.
+- The letters, the name rules, `dir` and `root` are in the setting's comment: `just settings copyparty_folders`.
+- `*` is everyone, signed in or not, wherever Copyparty is reachable without Tinyauth: the host port and a tunnel hostname. With `w`, `m`, `d` or `A`, strangers can change or remove files. `@acct` is every login.
+- To keep user names out of a tracked file, write `access: "{{ vault_copyparty_collab_access }}"` and put the mapping in the vault.
+- To give an app a folder, set `dir` to a folder of the app's data, add a login for the app, and point the app at `/<name>` through Copyparty. Leave out `d`: without it Copyparty also refuses to overwrite a file.
+- With `usb_automount_enabled`, plugged-in drives show at `/drives` for the admins ([drives.md](../../../docs/drives.md)).
+- A symlink that someone with shell access puts in a folder shares its target.
 
-<details>
-<summary>Names, <code>dir</code>, <code>root</code>, and a folder for an app</summary>
+### Sign in with Tinyauth
 
-- **Name:** letters, digits, `-` and `_`, with `/` between levels (`services/myapp/photos`). The first level is not `drives` or `shares`. A parent (`/services`, `/services/myapp`) opens read-only and lists its children, for the logins named in the children's `access` and the admins.
-- **`dir`:** an absolute path on the host, created by the deploy. Default `<copyparty_shared_dir>/<name>` on the primary drive (`shared/` holds your own files). The backup covers every folder's `dir`.
-- **`root: true`:** serves that folder at `/` instead of `/<name>`. Only one folder may have it. A folder inside it named like another folder, `shares` or `drives` is hidden.
-- **Give an app a folder:** add the folder with `dir` set to a folder of the app's own data, add the app's login with its password to `vault_copyparty_accounts`, then point the app at `/<folder>` through Copyparty. The app does not mount the folder. Leave out `d`: without it Copyparty also refuses to overwrite a file.
-- **Symlinks:** one that someone with shell access puts in a folder shares its target. Uploads and WebDAV create only regular files.
-
-</details>
-
-### Logins and Tinyauth
-
-Copyparty keeps its own passwords (Tinyauth stores only hashes). `copyparty_sso_enabled: true` puts the web address behind the Tinyauth login, on the first private domain only. It needs `tinyauth` in `stacks` and `vault_copyparty_idp_key` (`just setup` fills it). Which login applies depends on where you connect:
+Copyparty keeps its own passwords. `copyparty_sso_enabled: true` puts the Caddy name behind the Tinyauth login, on the first private domain only. It needs `tinyauth` in `stacks` and `vault_copyparty_idp_key` (`just setup pinas` fills it). Which login applies depends on where you connect:
 
 | You connect to | Login |
 |---|---|
-| The host port (`http://<host>:3923`), or a tunnel hostname | Copyparty password (an account with a `pass`) |
-| The Caddy name, SSO off | Copyparty password |
-| The Caddy name, SSO on, in a browser | Tinyauth login page. Copyparty then uses the Tinyauth user name |
-| The Caddy name, SSO on, from WebDAV, rclone or a script | The Tinyauth user name and password as HTTP Basic auth. It fails for a user with a `totp` secret, and Copyparty-only passwords are refused |
+| The host port, or a tunnel hostname | Copyparty password |
+| The Caddy name, in a browser | Tinyauth login page. Copyparty uses the Tinyauth user name |
+| The Caddy name, from WebDAV, rclone or a script | The Tinyauth name and password as HTTP Basic auth. It fails for a user with a `totp` secret, and Copyparty-only passwords are refused |
 
-- **Who is who:** the Tinyauth user name must equal the Copyparty `user`, character for character.
-- **No password:** leave out `pass` for a person who signs in only through Tinyauth. The deploy stops if that `user` is not a Tinyauth user name.
-- **Not in the list:** a Tinyauth user with no entry in `vault_copyparty_accounts` sees only the folders open to `*` or `@acct`.
-- **Two-factor or a Copyparty-only password:** use the host port ([two-factor limit](../../../docs/web-and-login.md#two-factor-codes-totp)).
+- The Tinyauth user name must equal the Copyparty `user`, character for character. A Tinyauth user with no entry sees only the folders open to `*` or `@acct`.
+- Leave out `pass` for a person who signs in only through Tinyauth.
+- A GitHub or Google sign-in carries the name at the provider, which must not equal a `user` here ([login.md](../../../docs/login.md)).
 
-<details>
-<summary>Share links, provider logins, an SFTP listener</summary>
+## Data
 
-- **Share links** on the web address ask for the Tinyauth login too: Copyparty expects `/shares` to be open ([shares](https://github.com/9001/copyparty#shares)). Give out links from the host port or the tunnel hostname instead.
-- **Provider logins:** Tinyauth names a GitHub or Google user by the name at the provider. That name must not equal a `user` in `vault_copyparty_accounts`.
-- **An SFTP listener** for a sync client (WebDAV lacks the modtimes rclone needs). The login and its folder come from `vault_copyparty_accounts` and `copyparty_folders`.
+- Each folder's `dir`, by default `<copyparty_shared_dir>/<name>` on the primary drive. The backup covers every one.
+- `copyparty_config_dir` (fast drive): the generated config. The backup covers it, without the salts and certificate Copyparty makes again.
+- `copyparty_hist_dir` (fast drive): thumbnails and indexes. The backup leaves it out; Copyparty rebuilds them.
+
+Restore: [recover.md](../../../docs/recover.md).
+
+## Settings worth knowing
+
+- `copyparty_port`: the host port, which always asks for a Copyparty password.
+- `copyparty_extra_conf`: text added to Copyparty's config for what the settings do not cover ([options](https://github.com/9001/copyparty#global-options)). A port or mount it needs goes in `config/stacks/copyparty/compose.override.yml`. An SFTP listener for a sync client:
 
   ```yaml
   copyparty_extra_conf: |   # in the host's vars.yml
@@ -83,47 +68,38 @@ Copyparty keeps its own passwords (Tinyauth stores only hashes). `copyparty_sso_
   ```
 
   ```yaml
-  # config/stacks/copyparty/compose.override.yml: publish the port ("host:container")
+  # config/stacks/copyparty/compose.override.yml
   services:
     copyparty:
-      ports: ["3922:3922"]
+      ports: ["3922:3922"]                        # "host:container"
+      volumes:
+        - /mnt/backup/service-dumps:/backup:ro    # a read-only host folder: "host path:path in the container:ro"
   ```
 
-</details>
+  To serve that mounted folder, add a volume for it. A volume of your own gives no admin access, so name each admin:
 
-### Show a read-only host folder
+  ```yaml
+  copyparty_extra_conf: |
+    [/backup]
+      /backup
+      accs:
+        r: yourusername
+  ```
 
-Mount the folder into the container with a `compose.override.yml`, then serve it with `copyparty_extra_conf`:
+  Mount one folder, never a whole drive: a drive root can hold `appdata` (passwords, tokens) and the backup repository.
 
-```yaml
-# config/stacks/copyparty/compose.override.yml
-services:
-  copyparty:
-    volumes:
-      - /mnt/backup/service-dumps:/backup:ro   # "host path:path in the container:ro"
-```
+The rest: `just settings copyparty`.
 
-```yaml
-# the host's vars.yml
-copyparty_extra_conf: |
-  [/backup]
-    /backup
-    accs:
-      A: yourusername   # a volume of your own gives no admin access: name each admin
-```
+## If it breaks
 
-- **One folder only:** mount the folder, not the whole drive. A drive root can hold `appdata` (database passwords, tokens) and the restic repository. Never give a volume write access to either.
-- **Locked folders:** a folder inside an [encrypted folder](../../../docs/encryption.md) looks empty until you unlock it; the unlock restarts Copyparty.
+### A share link asks for the Tinyauth login
 
-<details>
-<summary>Quick, without a deploy</summary>
+With `copyparty_sso_enabled`, the whole Caddy name is behind the login. Give out links made on the host port or the tunnel hostname.
 
-A symlink in a served folder dangles inside the container, so bind-mount the host folder onto an empty folder there. It lasts until a reboot or an unlock. With writes allowed, `rm -r` on the mount point deletes the host folder's files, so unmount first.
+### WebDAV or rclone is refused on the Caddy name
 
-```bash
-sudo mount --bind -o ro <host folder> <served folder>/<name>          # ro: Copyparty cannot write
-docker restart copyparty                                              # Copyparty sees the new mount
-sudo umount <served folder>/<name> && rmdir <served folder>/<name>   # undo
-```
+With `copyparty_sso_enabled`, that name takes only Tinyauth names and passwords, and none with two-factor codes. Use the host port with the Copyparty password.
 
-</details>
+### A folder is empty
+
+It is inside a locked encrypted folder. Unlock it ([encryption.md](../../../docs/encryption.md)); the unlock restarts Copyparty.

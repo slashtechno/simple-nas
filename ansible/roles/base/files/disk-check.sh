@@ -1,5 +1,5 @@
 #!/bin/bash
-# The daily drive check (docs/drives.md#corruption), run by cron as root. It alerts when a filesystem has recorded errors
+# The daily drive check (docs/drive-health.md#if-it-breaks), run by cron as root. It alerts when a filesystem has recorded errors
 # (ext4's error count, btrfs's error counters) or the kernel logged disk errors since yesterday. A file on a btrfs drive
 # that no longer matches its checksums is replaced with its copy from the newest local backup first, when this host has
 # one, so the alert says what was repaired and lists only what still needs you.
@@ -124,5 +124,5 @@ if [ -z "$problems" ]; then
   echo "No filesystem or disk errors."
   exit 0
 fi
-"$alert" system drives "Disk errors on $(hostname)" "$problems(docs/troubleshooting.md#a-filesystem-reported-errors)"
+"$alert" system drives "Disk errors on $(hostname)" "$problems(docs/drive-health.md#if-it-breaks)"
 exit 1

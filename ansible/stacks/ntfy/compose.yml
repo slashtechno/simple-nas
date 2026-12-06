@@ -1,4 +1,4 @@
-# ntfy: push notifications, which the backups and the other alerts send (docs/operate.md#alerts). Its users, access and
+# ntfy: push notifications, which the backups and the other alerts send (docs/alerts.md). Its users, access and
 # token come from .env at every start; it denies everyone else.
 services:
   ntfy:

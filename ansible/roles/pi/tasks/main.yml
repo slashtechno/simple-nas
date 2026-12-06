@@ -4,7 +4,7 @@
 - name: Check pi_enabled is auto or false
   ansible.builtin.assert:
     that: pi_enabled | string | lower in ['auto', 'false']
-    fail_msg: "pi_enabled is {{ pi_enabled }}; use auto, or false to skip the Pi tweaks (docs/setup.md#memory-limits)."
+    fail_msg: "pi_enabled is {{ pi_enabled }}; use auto, or false to skip the Pi tweaks (docs/host.md#cap-an-apps-memory)."
     quiet: true
 
 # No file means no board model: not a Pi, and that is fine. A file that cannot be read stops the deploy instead of being taken for
@@ -37,7 +37,7 @@
         that: pi_cmdline_stat.stat.exists
         fail_msg: >-
           {{ inventory_hostname }} is a Raspberry Pi without {{ pi_cmdline_file }}. Set pi_cmdline_file to where its image keeps
-          the file, or pi_enabled to false (docs/setup.md#memory-limits).
+          the file, or pi_enabled to false (docs/host.md#cap-an-apps-memory).
         quiet: true
 
     # Pi firmware passes cgroup_disable=memory to the kernel, so Docker cannot enforce mem_limit. Adding the arguments in

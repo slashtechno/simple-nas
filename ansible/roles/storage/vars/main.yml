@@ -17,7 +17,7 @@ drive_mounts: >-
 # The `drives` entries that have a `uuid`: the ones mounted through fstab. An entry without one is only a folder.
 mounted_drives: "{{ drives | selectattr('uuid', 'defined') | list }}"
 
-# The mount points of the btrfs drives, which the monthly scrub reads (docs/drives.md#btrfs).
+# The mount points of the btrfs drives, which the monthly scrub reads (docs/drive-health.md#choose-btrfs-or-ext4).
 btrfs_mounts: "{{ mounted_drives | selectattr('fstype', 'defined') | selectattr('fstype', '==', 'btrfs') | map(attribute='mount') | list }}"
 
 # The mount point of each drive that holds service data (role fast or primary) and is mounted by uuid.

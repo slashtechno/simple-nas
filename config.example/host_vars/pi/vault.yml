@@ -35,7 +35,7 @@ vault_gitea_oidc_secret: "change-me-generate-with-openssl-rand-hex-24"
 vault_immich_oidc_secret: "change-me-generate-with-openssl-rand-hex-24"
 # Only used if immich_sso_enabled is true or immich_job_concurrency is set (vars.yml): an API key of an Immich admin with
 # exactly the permissions systemConfig.read and systemConfig.update, which the deploy uses to set Immich's sign-in, job
-# concurrency and transcode policy (docs/web-and-login.md#sign-in-with-tinyauth-oidc). Create it in Immich after its first start.
+# concurrency and transcode policy (docs/login.md#let-an-app-sign-in-through-tinyauth). Create it in Immich after its first start.
 vault_immich_api_key: "change-me-create-in-immich"
 # Shared secret for Garage's node-to-node RPC.
 vault_garage_rpc_secret: "change-me-generate-with-openssl-rand-hex-32"
