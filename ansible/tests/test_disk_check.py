@@ -79,6 +79,11 @@ assert alerts[0].split("|")[:2] == ["system", "drives"], alerts
 code, alerts, _ = run("blk_update_request: I/O error, dev sda, sector 42\nBuffer I/O error on dev sda1\n")
 assert code == 1 and "2 disk errors" in alerts[0] and "sector 42" in alerts[0], alerts
 
+# The drive vanished (here: switched off) and the writes in flight failed: the alert names the disconnect as the likely cause.
+code, alerts, _ = run("usb 2-1: USB disconnect, device number 2\ndevice offline error, dev sdb, sector 0\n"
+                      "Buffer I/O error on dev sdb1, logical block 7, lost sync page write\n")
+assert code == 1 and "disconnected since yesterday (1 times)" in alerts[0] and "1 disk errors followed" in alerts[0], alerts
+
 code, alerts, _ = run("BTRFS warning (device sda1): space cache v1 is being deprecated\n")   # harmless
 assert code == 0 and alerts == [], alerts
 

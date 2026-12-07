@@ -34,7 +34,12 @@ else
   log=$(journalctl _TRANSPORT=kernel --since -25h -q -o cat)
 fi
 errors=$(printf '%s\n' "$log" | grep -E 'I/O error|EXT4-fs error|critical (medium|target) error' || true)
-if [ -n "$errors" ]; then
+# A USB drive that vanishes (unplugged, switched off, or a cable or power fault) fails the writes in flight, so the errors
+# are reported with the disconnect, which is their likely cause.
+disconnects=$(printf '%s\n' "$log" | grep -cE 'usb [0-9.-]+: USB disconnect' || true)
+if [ -n "$errors" ] && [ "$disconnects" -gt 0 ]; then
+  problems+="A USB device disconnected since yesterday ($disconnects times), and $(printf '%s\n' "$errors" | grep -c '') disk errors followed, first: $(printf '%s\n' "$errors" | head -n 1). If no one unplugged or switched off a drive, check its cable and power. "
+elif [ -n "$errors" ]; then
   problems+="$(printf '%s\n' "$errors" | grep -c '') disk errors in the kernel log since yesterday, first: $(printf '%s\n' "$errors" | head -n 1). "
 fi
 

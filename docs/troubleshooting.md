@@ -6,6 +6,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 
 | The alert says | Go to |
 |---|---|
+| `A USB device disconnected since yesterday` | [drive-health.md](drive-health.md#a-usb-device-disconnected-since-yesterday) |
 | `<N> disk errors in the kernel log since yesterday` | [drive-health.md](drive-health.md#n-disk-errors-in-the-kernel-log-since-yesterday) |
 | `Repaired <N> damaged files from the backup` | [drive-health.md](drive-health.md#repaired-n-damaged-files-from-the-backup) |
 | `<N> damaged files ... need you` | [drive-health.md](drive-health.md#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you) |

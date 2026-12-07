@@ -98,6 +98,10 @@ A drive with bad blocks or a failed test does not hold data here.
 
 The alert "Disk errors on `<host>`" repeats every morning until its cause is gone. Its text is one or more of these.
 
+### `A USB device disconnected since yesterday`
+
+A drive left while it was in use, and the writes in flight failed. Switching a drive off or unplugging it does this; a loose cable or a weak power supply does too. If no one did, see [A drive keeps dropping out](./drives.md#a-drive-keeps-dropping-out). Then [check the host's drives](#check-a-hosts-drives); if a backup was running, the next one finishes its work and the weekly check confirms the repository. Before switching a drive off, run `sudo umount <mount>`.
+
 ### `<N> disk errors in the kernel log since yesterday`
 
 With no filesystem named beside it, the drive, its cable, its USB bridge or its power misbehaved and no filesystem recorded damage. Nothing needs repair. Read the [SMART counters](#read-a-drives-smart-counters) and check the [power](./drives.md#a-drive-keeps-dropping-out). The alert stops a day after the errors do.
