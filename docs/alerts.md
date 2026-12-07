@@ -20,7 +20,7 @@ flowchart LR
 |---|---|---|---|
 | `system_alert_to` | A backup job failed | `backup failed` | `journalctl -t backup` |
 | | No backup succeeded for too long ([backups.md](./backups.md)) | `backup stale` | `journalctl -t backup` |
-| | The daily disk check found errors ([drive-health.md](./drive-health.md)) | `Disk errors on <host>` | `journalctl -t drives` |
+| | The daily disk check found a full drive or errors ([drive-health.md](./drive-health.md)) | `Drive problems on <host>` | `journalctl -t drives` |
 | | The connectivity watchdog is back online after an outage ([network.md](./network.md#turn-on-the-connectivity-watchdog)) | `connectivity restored` | `journalctl -t connectivity` |
 | `unlock_alert_to` | An encrypted folder is still locked two minutes after boot ([encryption.md](./encryption.md)) | `encrypted folders need attention` | `journalctl -t unlock` |
 | `scrutiny_alert_to` | A drive's SMART status fails ([Scrutiny](../ansible/stacks/scrutiny/README.md)) | Scrutiny's own | none |

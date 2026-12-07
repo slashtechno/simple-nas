@@ -84,7 +84,6 @@
   vars:
     allowed:
       backups: [cache]   # restic's index cache, rebuilt from the repository
-      beszel: [socket]   # only the socket the agent listens on, made again at its start
       immich: [model-cache]   # the machine-learning models, downloaded again when missing
     named: >-
       {{ (compose_config.stdout | from_json).services.values() | map(attribute='volumes', default=[]) | flatten

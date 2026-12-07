@@ -52,7 +52,7 @@ def damaged(path, backed_up, changed_since=False):
     path.chmod(0o000)
 
 
-def run(kernel_log, ext4=None, btrfs_errors=0, has_backup=True, status=False):
+def run(kernel_log, ext4=None, btrfs_errors=0, has_backup=True, status=False, used=50):
     for p in (sent, work / "sys"):
         shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
     for device, count in (ext4 or {}).items():
@@ -60,10 +60,11 @@ def run(kernel_log, ext4=None, btrfs_errors=0, has_backup=True, status=False):
         (work / "sys" / device / "errors_count").write_text(f"{count}\n")
     counters.write_text(f"{btrfs_errors}\n")
     log.write_text(kernel_log)
+    tool("df", f'echo Use%; echo " {used}%"\n')
     profiles.write_text("") if has_backup else profiles.unlink(missing_ok=True)
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "DISK_CHECK_SYS": str(work / "sys"), "DISK_CHECK_LOG": f"cat {log}",
            "DISK_CHECK_BTRFS_MOUNTS": str(mnt)}
-    args = ["bash", str(script)] + (["--status"] if status else []) + [str(bin_dir / "alert.sh"), str(profiles)]
+    args = ["bash", str(script)] + (["--status"] if status else []) + [str(bin_dir / "alert.sh"), str(profiles), "90", str(mnt)]
     result = subprocess.run(args, env=env, capture_output=True, text=True)
     alerts = sent.read_text().splitlines() if sent.exists() else []
     return result.returncode, alerts, result.stdout
@@ -71,6 +72,10 @@ def run(kernel_log, ext4=None, btrfs_errors=0, has_backup=True, status=False):
 
 code, alerts, _ = run("usb 2-1: new SuperSpeed USB device\n", ext4={"sda1": 0})
 assert code == 0 and alerts == [], (code, alerts)
+
+# A drive at the threshold alerts; one below it does not (the first case above is at 50%).
+code, alerts, _ = run("", used=90)
+assert code == 1 and f"{mnt} is 90% full" in alerts[0] and "Drive problems on" in alerts[0], alerts
 
 code, alerts, _ = run("", ext4={"sda1": 3})
 assert code == 1 and len(alerts) == 1 and "sda1 has recorded 3 filesystem errors" in alerts[0], alerts

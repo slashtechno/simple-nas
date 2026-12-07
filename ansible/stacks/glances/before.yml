@@ -1,0 +1,7 @@
+---
+# Glances mounts the folder that holds each drive (compose.yml.j2); for a drive at /data that folder is all of /.
+- name: Check every drive is in a folder below /
+  ansible.builtin.assert:
+    that: drives | selectattr('uuid', 'defined') | map(attribute='mount') | map('dirname') | select('equalto', '/') | list | length == 0
+    fail_msg: Glances shows a drive through the folder it is mounted in, so mount each drive one level down, as /mnt/<name>.
+    quiet: true

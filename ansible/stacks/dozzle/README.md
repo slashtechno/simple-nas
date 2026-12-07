@@ -2,7 +2,7 @@
 
 A read-only log viewer for every container on the host ([Dozzle](https://dozzle.dev)), at `https://dozzle.<first private domain>` behind the Tinyauth login. To run it, [turn the stack on](../README.md#turn-a-stack-on).
 
-Dozzle has no login of its own. It takes the user from the `Remote-User` header Tinyauth sets, so only Caddy shares its network and it publishes no port.
+Dozzle has no login of its own. It takes the user from the `Remote-User` header Tinyauth sets, so it is on the login network and publishes no port.
 
 Dozzle reads the Docker socket. The mount is read-only, but that does not limit the Docker API: everyone who may open Dozzle can read every container's logs, so name its users in `app_users` ([login.md](../../../docs/login.md#decide-who-may-open-an-app)) if that is not every Tinyauth user.
 

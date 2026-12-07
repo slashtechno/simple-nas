@@ -1,0 +1,35 @@
+# Glances: the host's CPU, memory, temperatures, processes, containers and how full each drive is, live in the browser.
+# It has no login and keeps no data: Caddy serves it only behind Tinyauth, and it publishes no port.
+services:
+  glances:
+    image: nicolargo/glances:4.5.10
+    container_name: glances
+    restart: unless-stopped
+    pid: host   # the host's processes
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      # Each container's use. `:ro` does not restrict the Docker API: the socket allows all of it.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+{% for parent in drives | selectattr('uuid', 'defined') | map(attribute='mount') | map('dirname') | unique %}
+      # The folder that holds the drives in `drives`, not each drive: a missing drive must not keep Glances from
+      # starting. rslave shows the drives' mounts as they come and go.
+      - {{ parent }}:{{ parent }}:ro,rslave
+{% endfor %}
+    environment:
+      TZ: ${TZ:?}
+      GLANCES_OPT: -w   # the web page, on port 61208
+    labels:
+      caddy: ${CADDY_HOST:?}
+      caddy.import: tinyauth_forwarder
+      caddy.reverse_proxy: glances:61208
+      homepage.group: ${HOST:?}
+      homepage.name: Glances
+      homepage.icon: glances
+      homepage.href: https://${CADDY_HOST}
+      homepage.description: CPU, memory, drives, containers
+
+networks:
+  default:
+    name: ${LOGIN_NETWORK:?}
+    external: true

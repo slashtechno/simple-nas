@@ -1,9 +1,10 @@
 #!/bin/bash
-# The daily drive check (docs/drive-health.md#if-it-breaks), run by cron as root. It alerts when a filesystem has recorded errors
-# (ext4's error count, btrfs's error counters) or the kernel logged disk errors since yesterday. A file on a btrfs drive
+# The daily drive check (docs/drive-health.md#if-it-breaks), run by cron as root. It alerts when a drive is fuller than
+# <percent>, a filesystem has recorded errors (ext4's error count, btrfs's error counters) or the kernel logged disk errors
+# since yesterday. A file on a btrfs drive
 # that no longer matches its checksums is replaced with its copy from the newest local backup first, when this host has
 # one, so the alert says what was repaired and lists only what still needs you.
-# Usage: disk-check.sh [--status] <alert.sh> <resticprofile profiles.yaml>
+# Usage: disk-check.sh [--status] <alert.sh> <resticprofile profiles.yaml> <percent> <mount>...
 #   --status: print each drive's state and the damaged files; alert and repair nothing (`just disks <host>`).
 # For tests: DISK_CHECK_SYS replaces /sys/fs/ext4, DISK_CHECK_LOG a command that prints the kernel log,
 # DISK_CHECK_BTRFS_MOUNTS the btrfs mount points (one per line).
@@ -13,6 +14,8 @@ status=false
 if [ "${1:-}" = --status ]; then status=true; shift; fi
 alert="$1"
 profiles="$2"
+full_percent="$3"
+shift 3   # the rest: the mount points to check for space
 sys="${DISK_CHECK_SYS:-/sys/fs/ext4}"
 problems=""
 
@@ -24,6 +27,17 @@ for file in "$sys"/*/errors_count; do
   $status && echo "ext4  $(basename "$(dirname "$file")"): $count recorded errors"
   if [ "$count" -gt 0 ]; then
     problems+="$(basename "$(dirname "$file")") has recorded $count filesystem errors. "
+  fi
+done
+
+# How full each drive is. A missing drive fails after its mount timeout and is skipped: the deploy and the kernel log
+# report it.
+for mount in "$@"; do
+  used=$(df --output=pcent "$mount/." 2> /dev/null | tail -n 1 | tr -dc 0-9)
+  [ -n "$used" ] || continue
+  $status && echo "space $mount: $used% used"
+  if [ "$used" -ge "$full_percent" ]; then
+    problems+="$mount is $used% full. "
   fi
 done
 
@@ -126,8 +140,8 @@ fi
 
 $status && exit 0
 if [ -z "$problems" ]; then
-  echo "No filesystem or disk errors."
+  echo "No full drive, filesystem or disk errors."
   exit 0
 fi
-"$alert" system drives "Disk errors on $(hostname)" "$problems(docs/drive-health.md#if-it-breaks)"
+"$alert" system drives "Drive problems on $(hostname)" "$problems(docs/drive-health.md#if-it-breaks)"
 exit 1

@@ -52,7 +52,7 @@ Most apps publish an example `docker-compose.yml`. Keep its services and change 
 | a host port the app must publish (a game server) | `ports:` with the number in `.env.j2`; `just settings port` lists the shipped stacks' ports |
 | `network_mode: host` (it reads the host's own network) | keep it, with no `networks:` block (`ansible/stacks/homebridge/compose.yml`) |
 | no web page (an agent, a worker) | no `caddy` or `homepage` labels |
-| a value you copy from the app after its first start (a key, a token) | the app's own way to set it before the start, when it has one: an environment variable, or a file `before.yml` writes into its data folder (`ansible/stacks/beszel/before.yml`). Otherwise the vault, after a first deploy. |
+| a value you copy from the app after its first start (a key, a token) | the app's own way to set it before the start, when it has one: an environment variable, or a config file `before.yml` renders (`ansible/stacks/garage/before.yml`). Otherwise the vault, after a first deploy. |
 
 ## Choose how people sign in
 
@@ -60,7 +60,7 @@ What the app does about logins decides its network, its labels and who may open 
 
 | The app | Do | Example |
 |---|---|---|
-| Has no login, or can trust the proxy's user (a header such as `Remote-User` or `Remote-Email`), or can sign everyone in as one account | Keep the template as it is: behind the login, on the login network, no port. Switch the app's own login off, or point it at the header. | Dozzle (`Remote-User`), Beszel (one account), Scrutiny (no login) |
+| Has no login, or can trust the proxy's user (a header such as `Remote-User` or `Remote-Email`), or can sign everyone in as one account | Keep the template as it is: behind the login, on the login network, no port. Switch the app's own login off, or point it at the header. | Dozzle (`Remote-User`), Dockge (one account), Glances (no login) |
 | Has accounts of its own | Its own login, on every private domain: the code below. Add "Sign in with Tinyauth" if it speaks OpenID Connect. | Gitea, Immich |
 | Has accounts of its own you cannot switch off, and must not be open to everyone on the tailnet | Keep the template; people sign in twice, at Tinyauth and then in the app. | Crafty |
 
@@ -150,7 +150,7 @@ Only the Compose file is required. A deploy handles them in this order (`ansible
 | `check.yml` | Not run by itself: `before.yml` imports it, so the tests can run the checks alone. |
 | `compose.yml`, other files | Copies them. A `*.j2` is never copied as it is. |
 | `.env.j2` | Renders it to `.env`, mode 0600; a preview never shows it. |
-| `compose.yml.j2` | Renders it in place of `compose.yml`, for mounts or labels that follow a setting (`ansible/stacks/beszel/compose.yml.j2` mounts each drive). |
+| `compose.yml.j2` | Renders it in place of `compose.yml`, for mounts or labels that follow a setting (`ansible/stacks/glances/compose.yml.j2` mounts the drives). |
 | `dump.sh` | Installs it as the dump run before every backup. |
 | (start) | `docker compose up -d`, building when the file has `build:`. |
 | `setup.yml` | Runs its tasks after the start, for an app configured through its API. |

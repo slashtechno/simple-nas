@@ -13,7 +13,7 @@ flowchart LR
   B["btrfs error counters"] --> C
   S["monthly scrub reads every btrfs file"] --> K
   C["daily check, 07:30"] --> R["damaged btrfs file: put back from the newest local backup"]
-  C --> A["alert: Disk errors on host"]
+  C --> A["alert: Drive problems on host"]
   M["SMART counters"] --> SC["Scrutiny"] --> A2["its own alert"]
 ```
 
@@ -96,7 +96,11 @@ A drive with bad blocks or a failed test does not hold data here.
 
 ## If it breaks
 
-The alert "Disk errors on `<host>`" repeats every morning until its cause is gone. Its text is one or more of these.
+The alert "Drive problems on `<host>`" repeats every morning until its cause is gone. Its text is one or more of these.
+
+### `<mount> is <N>% full`
+
+The drive is at least `drive_full_percent` full. Find what fills it with `sudo gdu <mount>`. On the backup drive, the backup's pruning frees space only as old snapshots expire ([backups.md](./backups.md)); on the root drive, look at `/var/lib/docker` (`docker system df`).
 
 ### `A USB device disconnected since yesterday`
 
