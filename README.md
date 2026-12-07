@@ -14,7 +14,7 @@ In learning order. Each page explains one part, then its tasks, then what goes w
 
 | Page | Part | Code it covers (`roles/` and `stacks/` are in `ansible/`) |
 |---|---|---|
-| [overview.md](./docs/overview.md) | The vocabulary, the system, every switch | `ansible/site.yml`, each role's `defaults/main.yml` |
+| [overview.md](./docs/overview.md) | The vocabulary, the system, every switch | `ansible/site.yml`, each role's `defaults/` |
 | [setup.md](./docs/setup.md) | A fresh clone to a working host | `ansible/tools/setup.py`, `config.example/` |
 | [config.md](./docs/config.md) | `config/` on your laptops: settings, secrets, sync, git | `ansible/tools/sync.py`, `ansible/tools/edit.py` |
 | [deploy.md](./docs/deploy.md) | Deploying, the `just` commands, updates, switching parts off | `justfile`, `ansible/roles/stacks/tasks/` |

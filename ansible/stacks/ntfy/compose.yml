@@ -11,7 +11,7 @@ services:
     volumes:
       - ${NTFY_DATA_DIR:?}:/var/lib/ntfy
     environment:
-      TZ: ${TZ:-UTC}
+      TZ: ${TZ:?}
       NTFY_BASE_URL: ${NTFY_BASE_URL:?}
       NTFY_LISTEN_HTTP: ":80"
       # Behind Caddy: the visitor is the rightmost X-Forwarded-For address, which Caddy sets, so rate limits are per client.
@@ -34,5 +34,5 @@ services:
 
 networks:
   default:
-    name: ${DOCKER_NETWORK:-services}
+    name: ${DOCKER_NETWORK:?}
     external: true

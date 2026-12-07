@@ -10,7 +10,7 @@ services:
     container_name: unlock-page
     restart: unless-stopped
     environment:
-      TZ: ${TZ:-UTC}
+      TZ: ${TZ:?}
     volumes:
       # The socket's folder, read-only: the page can ask the host for three things and nothing else.
       - ${UNLOCK_PAGE_SOCKET_DIR:?}:/run/unlock:ro

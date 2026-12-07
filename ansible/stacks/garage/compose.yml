@@ -49,7 +49,7 @@ services:
 
 networks:
   shared:
-    name: ${DOCKER_NETWORK:-services}
+    name: ${DOCKER_NETWORK:?}
     external: true
   login:
     name: ${LOGIN_NETWORK:?}

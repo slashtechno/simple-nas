@@ -666,7 +666,7 @@
           - "'idp-h-key' not in conf"
           - "'auth-ord' not in conf"
           - "'caddy: ${CADDY_HOSTS:?}' in compose"
-          - "'CADDY_HOSTS=copyparty.pi4.example.com, copyparty.second.example.com' in env"
+          - "'CADDY_HOSTS=copyparty.pi4.example.com copyparty.second.example.com' in env"
           - "'caddy.import' not in compose and 'header_up' not in compose and 'IDP_HEADER' not in env"
         quiet: true
 

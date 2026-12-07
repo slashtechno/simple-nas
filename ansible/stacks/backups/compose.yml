@@ -16,7 +16,7 @@ services:
       - ${RESTIC_PASSWORD_FILE:?}:/password:ro
       - cache:/cache   # restic's index cache, so a page does not re-read the whole index from the backup drive
     environment:
-      TZ: ${TZ:-UTC}
+      TZ: ${TZ:?}
       RESTIC_REPOSITORY: /repo
       RESTIC_PASSWORD_FILE: /password
       RESTIC_CACHE_DIR: /cache

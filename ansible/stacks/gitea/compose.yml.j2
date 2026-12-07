@@ -10,7 +10,7 @@ services:
     volumes:
       - ${GITEA_DATA_DIR:?}:/data
     environment:
-      TZ: ${TZ:-UTC}
+      TZ: ${TZ:?}
       # The uid and gid of the Ansible user, who owns GITEA_DATA_DIR; before.yml checks they are 1000.
       USER_UID: 1000
       USER_GID: 1000
@@ -61,5 +61,5 @@ services:
 
 networks:
   shared:
-    name: ${DOCKER_NETWORK:-services}
+    name: ${DOCKER_NETWORK:?}
     external: true

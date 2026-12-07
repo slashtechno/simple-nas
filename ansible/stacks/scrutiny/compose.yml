@@ -16,8 +16,8 @@ services:
       - ${SCRUTINY_CONFIG_DIR:?}:/opt/scrutiny/config
       - ${SCRUTINY_INFLUX_DIR:?}:/opt/scrutiny/influxdb
     environment:
-      TZ: ${TZ:-UTC}
-      COLLECTOR_CRON_SCHEDULE: ${SCRUTINY_COLLECT_SCHEDULE:-0 */6 * * *}
+      TZ: ${TZ:?}
+      COLLECTOR_CRON_SCHEDULE: ${SCRUTINY_COLLECT_SCHEDULE:?}
       COLLECTOR_HOST_ID: ${HOST:?}   # names this host in the dashboard
       SCRUTINY_NOTIFY_URLS: ${NOTIFY_URLS:-}
     labels:

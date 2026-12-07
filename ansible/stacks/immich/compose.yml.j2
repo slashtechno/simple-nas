@@ -13,7 +13,7 @@ services:
     volumes:
       - ${IMMICH_PHOTOS_DIR:?}:/data
     environment:
-      TZ: ${TZ:-UTC}
+      TZ: ${TZ:?}
       DB_HOSTNAME: immich_postgres
       # The same role name as POSTGRES_USER below, dump.sh and restore-services.sh.
       DB_USERNAME: immich
@@ -46,7 +46,7 @@ services:
     volumes:
       - model-cache:/cache   # the downloaded models: Immich fetches them again when the volume is gone
     environment:
-      TZ: ${TZ:-UTC}
+      TZ: ${TZ:?}
     networks:
       shared:
         # Immich looks up the machine-learning container by this name by default.
@@ -80,5 +80,5 @@ volumes:
 
 networks:
   shared:
-    name: ${DOCKER_NETWORK:-services}
+    name: ${DOCKER_NETWORK:?}
     external: true

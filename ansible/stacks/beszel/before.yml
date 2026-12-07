@@ -1,5 +1,12 @@
 ---
 # The hub reads its SSH key and config.yml from its data folder at its start, so both are written before it starts.
+# The agent mounts the folder that holds each drive (compose.yml.j2); for a drive at /data that folder is all of /.
+- name: Check every drive is in a folder below /
+  ansible.builtin.assert:
+    that: drives | selectattr('uuid', 'defined') | map(attribute='mount') | map('dirname') | select('equalto', '/') | list | length == 0
+    fail_msg: Beszel shows a drive through the folder it is mounted in, so mount each drive one level down, as /mnt/<name>.
+    quiet: true
+
 - name: Create the Beszel hub's data folder
   ansible.builtin.file:
     path: "{{ beszel_data_dir }}"

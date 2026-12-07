@@ -1,6 +1,6 @@
 ---
 # Settings every host shares: the ones with no default, or that nearly every owner changes.
-# Every setting and its default is in a role's defaults/main.yml (`just settings` lists them); override one by writing it here,
+# Every setting and its default is in a role's defaults (`just settings` lists them); override one by writing it here,
 # or for one host in host_vars/<host>/vars.yml.
 
 timezone: America/New_York

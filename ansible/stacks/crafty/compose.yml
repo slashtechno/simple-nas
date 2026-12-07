@@ -9,13 +9,13 @@ services:
     container_name: crafty
     restart: unless-stopped
     # All servers together; leave room for the other services (docs/host.md#cap-an-apps-memory).
-    mem_limit: ${CRAFTY_MEMORY_LIMIT:-3g}
+    mem_limit: ${CRAFTY_MEMORY_LIMIT:?}
     environment:
-      TZ: ${TZ:-UTC}
+      TZ: ${TZ:?}
     ports:
-      - "${CRAFTY_PORT:-28443}:8443"
+      - "${CRAFTY_PORT:?}:8443"
       # A range is one docker-proxy process per port, so keep it small.
-      - "${CRAFTY_MC_PORTS:-25565-25575}:${CRAFTY_MC_PORTS:-25565-25575}"
+      - "${CRAFTY_MC_PORTS:?}:${CRAFTY_MC_PORTS:?}"
     volumes:
       - ${CRAFTY_DATA_DIR:?}/servers:/crafty/servers
       - ${CRAFTY_DATA_DIR:?}/backups:/crafty/backups
@@ -36,5 +36,5 @@ services:
 
 networks:
   default:
-    name: ${DOCKER_NETWORK:-services}
+    name: ${DOCKER_NETWORK:?}
     external: true

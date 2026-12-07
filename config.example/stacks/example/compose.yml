@@ -25,5 +25,5 @@ services:
 
 networks:
   default:
-    name: ${LOGIN_NETWORK:?}   # shared only with Caddy, so nothing else reaches the app past the login
+    name: ${LOGIN_NETWORK:?}   # shared with Caddy and the other apps behind the login, so no other app reaches it
     external: true

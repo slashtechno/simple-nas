@@ -1,6 +1,6 @@
 # Extending
 
-Add an app as a stack (your own, or shipped in this repo), change a shipped stack, or add a host role. Switch: the stack's name in a host's `stacks`. Needs: `caddy` and `tinyauth` for an app behind the login.
+Add an app as a stack (your own, or shipped in this repo), change a shipped stack, or add a host role. Switch: the stack's name in a host's `stacks`; `just settings <stack>` prints a shipped stack's settings. Needs: `caddy` and `tinyauth` for an app behind the login.
 
 ## How it works
 
@@ -29,7 +29,7 @@ The template `config.example/stacks/example` is a working stack: a small web app
 2. Replace `example` with `myapp` in its files (`EXAMPLE` with `MYAPP`). A settings name takes `_` where the stack name has `-`.
 3. Put in the app's services, from its own Compose example: [Start from the app's own Compose file](#start-from-the-apps-own-compose-file).
 4. [Choose how people sign in](#choose-how-people-sign-in).
-5. Add `myapp` to the host's `stacks` in `config/host_vars/pinas/vars.yml`, after `caddy` and `tinyauth`, then preview and deploy:
+5. Add `myapp` to the host's `stacks` in `config/host_vars/pinas/vars.yml` (anywhere before `homepage`, which stays last), then preview and deploy:
 
    ```bash
    just preview tinyauth,myapp            # the files that would change; a preview starts no new container
@@ -49,6 +49,9 @@ Most apps publish an example `docker-compose.yml`. Keep its services and change 
 | `./data:/data`, or a named volume for data | `${MYAPP_DATA_DIR:?}:/data`, with `MYAPP_DATA_DIR` in `.env.j2` ([data](#keep-its-data-backed-up)) |
 | a setting in `environment:` | a line in `.env.j2` read as `${NAME}`, when you may want to change it |
 | a password or token | the vault ([settings and secrets](#add-settings-and-secrets)) |
+| a host port the app must publish (a game server) | `ports:` with the number in `.env.j2`; `just settings port` lists the shipped stacks' ports |
+| `network_mode: host` (it reads the host's own network) | keep it, with no `networks:` block (`ansible/stacks/homebridge/compose.yml`) |
+| no web page (an agent, a worker) | no `caddy` or `homepage` labels |
 | a value you copy from the app after its first start (a key, a token) | the app's own way to set it before the start, when it has one: an environment variable, or a file `before.yml` writes into its data folder (`ansible/stacks/beszel/before.yml`). Otherwise the vault, after a first deploy. |
 
 ## Choose how people sign in
@@ -59,6 +62,7 @@ What the app does about logins decides its network, its labels and who may open 
 |---|---|---|
 | Has no login, or can trust the proxy's user (a header such as `Remote-User` or `Remote-Email`), or can sign everyone in as one account | Keep the template as it is: behind the login, on the login network, no port. Switch the app's own login off, or point it at the header. | Dozzle (`Remote-User`), Beszel (one account), Scrutiny (no login) |
 | Has accounts of its own | Its own login, on every private domain: the code below. Add "Sign in with Tinyauth" if it speaks OpenID Connect. | Gitea, Immich |
+| Has accounts of its own you cannot switch off, and must not be open to everyone on the tailnet | Keep the template; people sign in twice, at Tinyauth and then in the app. | Crafty |
 
 **Behind the login:**
 
@@ -67,7 +71,7 @@ What the app does about logins decides its network, its labels and who may open 
 - Never publish a port. A port skips the login, and an app that trusts a header would believe anyone who sends one.
 - Tinyauth sends four headers: `Remote-User`, `Remote-Name`, `Remote-Email` (the user's `email`, or `<name>@<first private domain>`) and `Remote-Groups`.
 
-**Its own login**: in `compose.yml` drop the `caddy.import` line and use the network every app shares, and delete `before.yml` (it only checks that Tinyauth comes first):
+**Its own login**: in `compose.yml` drop the `caddy.import` line and use the network every app shares:
 
 ```yaml
 # compose.yml
@@ -87,8 +91,6 @@ CADDY_HOSTS={{ caddy_private_domains | map('regex_replace', '^', 'myapp.') | joi
 ```
 
 To add "Sign in with Tinyauth", copy `ansible/stacks/gitea/oidc-client.yml.j2` (`name`, `secret`, `redirect_uris`, which must match the app's exactly). The client id is the stack's name and the issuer `{{ tinyauth_url }}`. Tinyauth signs in every user to such an app, so to limit it, pass `app_access.myapp` (the users who may open it) to the app.
-
-A host port (`ports:`) is for an app with its own login only; `just settings port` lists the ports the shipped stacks use. An app with no web page (an agent) has no `caddy` or `homepage` labels; one that must see the host's own network takes `network_mode: host` and no `networks:` block.
 
 ## Add settings and secrets
 
@@ -145,9 +147,10 @@ Only the Compose file is required. A deploy handles them in this order (`ansible
 | File | What the deploy does with it |
 |---|---|
 | `before.yml` | Runs its tasks first: checks, data folders, a file the app reads at its start. `stack_dest` is the folder on the host. |
-| `compose.yml`, other files | Copies them. |
-| `compose.yml.j2` | Renders it in place of `compose.yml`, for mounts or labels that follow a setting (`ansible/stacks/beszel/compose.yml.j2` mounts each drive). |
+| `check.yml` | Not run by itself: `before.yml` imports it, so the tests can run the checks alone. |
+| `compose.yml`, other files | Copies them. A `*.j2` is never copied as it is. |
 | `.env.j2` | Renders it to `.env`, mode 0600; a preview never shows it. |
+| `compose.yml.j2` | Renders it in place of `compose.yml`, for mounts or labels that follow a setting (`ansible/stacks/beszel/compose.yml.j2` mounts each drive). |
 | `dump.sh` | Installs it as the dump run before every backup. |
 | (start) | `docker compose up -d`, building when the file has `build:`. |
 | `setup.yml` | Runs its tasks after the start, for an app configured through its API. |

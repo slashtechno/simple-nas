@@ -22,7 +22,7 @@ sequenceDiagram
   C->>A: request + Remote-User, Remote-Name, Remote-Email, Remote-Groups
 ```
 
-Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them, which is safe because only Caddy shares its network.
+Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them. That is safe because the app is on the login network, which it shares only with Caddy and the other apps behind the login, and it publishes no port.
 
 Tinyauth also decides which apps each user may open. Each deploy of `tinyauth` writes it one rule per app behind the login on the host, and a name with no rule is closed to everyone ([Decide who may open an app](#decide-who-may-open-an-app)).
 

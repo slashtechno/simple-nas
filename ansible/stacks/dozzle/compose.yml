@@ -10,7 +10,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ${DOZZLE_DATA_DIR:?}:/data   # per-user settings
     environment:
-      TZ: ${TZ:-UTC}
+      TZ: ${TZ:?}
       DOZZLE_AUTH_PROVIDER: forward-proxy   # the user comes from the Remote-User header Tinyauth sets
       DOZZLE_NO_ANALYTICS: "true"
     labels:

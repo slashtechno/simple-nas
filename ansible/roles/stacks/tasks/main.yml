@@ -1,13 +1,5 @@
 ---
-# Deploys each stack in `stacks` (docs/extending.md). A stack is a folder: compose.yml and any files it builds from, plus
-#   .env.j2      its settings, rendered to .env (mode 0600: it may hold secrets), which Compose reads for ${...}
-#   compose.yml.j2  in place of compose.yml, for a stack whose mounts follow a setting; secrets stay in .env
-#   before.yml   tasks run first: checks, folders the stack mounts, an app config file it renders
-#   setup.yml    tasks run after the stack starts, for an app configured through its API
-#   remove.yml   tasks run when the stack leaves `stacks`, before it stops: for what it keeps outside its folder (DNS records)
-#   *.j2         templates, never copied as they are: .env.j2 and compose.yml.j2 above, any other for before.yml or setup.yml
-#   dump.sh      a database dump the backup runs first (docs/backups.md)
-#   backup-exclude.j2  restic exclude lines for this stack's live or rebuildable data, added to the backup's lists
+# Deploys each stack in `stacks`. The files a stack can hold, and what a deploy does with each: docs/extending.md#the-files-a-stack-can-hold.
 # include_tasks, not import_tasks (AGENTS.md exception): import cannot loop. The loop carries `always` so --tags reaches it,
 # and `apply` tags the stack's tasks: --tags ntfy deploys one stack, --tags stacks all of them.
 # A folder in services_dir with a compose.yml is a stack a deploy put there (Dockge keeps its own stacks elsewhere).

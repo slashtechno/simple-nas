@@ -9,7 +9,7 @@ services:
     volumes:
       - ${HOMEBRIDGE_DATA_DIR:?}:/homebridge
     environment:
-      TZ: ${TZ:-UTC}
+      TZ: ${TZ:?}
     labels:
       homepage.group: ${HOST:?}
       homepage.name: Homebridge
