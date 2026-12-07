@@ -2,8 +2,6 @@
 
 The owner's list: work that needs their time or hardware, or that lives outside this repo. Each item ends with what it waits for. Delete an item when it is done; facts and decisions belong in the docs, not here. Open plans: [plans/](./plans/).
 
-- Add Beszel (system monitoring and a disk-full alert) as your own stack, from [extending.md](./docs/extending.md) alone, and note
-  where the docs fell short — waits for: an evening.
 - Restore a Garage metadata dump into a scratch Garage ([backups.md](./docs/recover.md#garage)) — waits for: a quiet hour.
 - Copyparty thumbnails for real NEF and HEIC files — waits for: opening a few in the web UI.
 - Drive unplug tests: boot with a drive unplugged, unplug one while running, run a backup with the backup drive unplugged ([docs/drives.md](./docs/drives.md#how-it-works)) — waits for: someone at the host.

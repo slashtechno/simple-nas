@@ -87,7 +87,7 @@ A provider accepts any of its accounts, so the deploy lets in only the emails of
 
 ## Let an app sign in through Tinyauth
 
-For Gitea and Immich. The app's password login stays, so a Tinyauth problem does not lock you out. An app of your own becomes a client as [extending.md](./extending.md#give-it-a-web-name-and-a-login) describes.
+For Gitea and Immich. The app's password login stays, so a Tinyauth problem does not lock you out. An app of your own becomes a client as [extending.md](./extending.md#choose-how-people-sign-in) describes.
 
 1. Set `gitea_sso_enabled: true` or `immich_sso_enabled: true` in the host's `vars.yml`.
 2. Check the vault has `vault_gitea_oidc_secret` or `vault_immich_oidc_secret` (`just setup pinas` fills in missing random secrets). Immich also needs `vault_immich_api_key`: [its README](../ansible/stacks/immich/README.md).
