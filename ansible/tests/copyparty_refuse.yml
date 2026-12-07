@@ -7,13 +7,14 @@
     merged: "{{ good | combine(case.vars | default({})) }}"
   block:
     - name: Run the Copyparty checks
-      ansible.builtin.include_tasks: ../stacks/copyparty/checks.yml
+      ansible.builtin.include_tasks: ../stacks/copyparty/check.yml
       vars:
         copyparty_sso_enabled: "{{ merged.copyparty_sso_enabled }}"
         tinyauth_enabled: "{{ merged.tinyauth_enabled }}"
         caddy_enabled: "{{ merged.caddy_enabled }}"
         vault_tinyauth_users: "{{ merged.vault_tinyauth_users }}"
         vault_copyparty_accounts: "{{ merged.vault_copyparty_accounts }}"
+        copyparty_admins: "{{ merged.copyparty_admins }}"
         copyparty_folders: "{{ merged.copyparty_folders }}"
         copyparty_shared_dir: /s   # the layout host may have no primary drive, which this setting resolves from
         vault_copyparty_idp_key: "{{ merged.vault_copyparty_idp_key | default(undef()) }}"

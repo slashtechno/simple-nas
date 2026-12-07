@@ -8,7 +8,7 @@
     mode: "0755"
 
 - name: Check the sites that import Tinyauth's snippet
-  ansible.builtin.import_tasks: checks.yml
+  ansible.builtin.import_tasks: check.yml
 
 # With no zones and no private domains there is nothing to manage. Private domains with no zones fail the first check.
 # With zones, this also deletes the records of a domain that was taken out of caddy_private_domains. Before Caddy starts,

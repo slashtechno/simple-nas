@@ -42,8 +42,10 @@ drives:
 # backup_cloud_enabled: true
 # restic_cloud_repository: "rclone:gdrive:/<host>-backups"
 
-# --- Copyparty extras ---
-# copyparty_folders and copyparty_extra_conf: ansible/stacks/copyparty/README.md#folders-and-logins
+# --- Copyparty ---
+# The logins with full access to every folder (ansible/stacks/copyparty/README.md#folders-and-logins).
+copyparty_admins: [yourusername]
+# copyparty_folders and copyparty_extra_conf: the same README.
 
 # --- Cloudflare Tunnel ---
 # Public hostnames this host's tunnel serves (the cloudflared stack; docs/web-access.md#publish-a-public-hostname).

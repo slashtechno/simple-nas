@@ -220,39 +220,49 @@
               tinyauth_enabled: true
               caddy_enabled: true
               vault_tinyauth_users: [{name: owner}]
-              vault_copyparty_accounts: [{user: adm, pass: p, admin: true}, {user: f1, pass: p}]
+              vault_copyparty_accounts: [{user: adm, pass: p}, {user: f1, pass: p}]
+              copyparty_admins: [adm]
               copyparty_folders: {c: {dir: /d, access: {f1: rw}}}
             cases:
               - {name: a good setup}
               - {name: no folders, vars: {copyparty_folders: {}}}
               - {name: one folder at /, vars: {copyparty_folders: {c: {dir: /d, root: true}, e: {dir: /e}}}}
               - {name: A for full access, vars: {copyparty_folders: {c: {dir: /d, access: {f1: A}}}}}
-              - name: a login with no pass, signed in through Tinyauth by a Tinyauth user
+              - name: a Tinyauth user as admin and in a folder, with no password logins
                 vars:
                   copyparty_sso_enabled: true
                   vault_copyparty_idp_key: k
-                  copyparty_folders: {}
-                  vault_copyparty_accounts: [{user: adm, pass: p, admin: true}, {user: owner}]
-              - {name: no admin, says: "admin: true", vars: {vault_copyparty_accounts: [{user: f1, pass: p}]}}
-              - {name: no logins at all, says: "admin: true", vars: {vault_copyparty_accounts: []}}
+                  vault_copyparty_accounts: []
+                  copyparty_admins: [owner]
+                  copyparty_folders: {c: {dir: /d, access: {owner: r}}}
+              - name: a name that is both a password login and a Tinyauth user
+                vars:
+                  copyparty_sso_enabled: true
+                  vault_copyparty_idp_key: k
+                  vault_copyparty_accounts: [{user: owner, pass: p}, {user: f1, pass: p}]
+                  copyparty_admins: [owner]
+              - {name: no admin, says: copyparty_admins, vars: {copyparty_admins: []}}
+              - {name: admins written as a string, says: copyparty_admins, vars: {copyparty_admins: adm}}
+              - {name: an admin that is no login, says: "['ghost']", vars: {copyparty_admins: [adm, ghost]}}
+              - name: a Tinyauth user as admin while sign-in through Tinyauth is off
+                says: "['owner']"
+                vars: {copyparty_admins: [owner]}
+              - {name: no logins list, says: vault_copyparty_accounts in the vault, vars: {vault_copyparty_accounts: null}}
               - name: pass left empty in the vault
-                says: needs user, and pass
-                vars: {vault_copyparty_accounts: [{user: adm, pass: null, admin: true}]}
+                says: is {user, pass}
+                vars: {vault_copyparty_accounts: [{user: adm, pass: null}]}
               - name: pass is an empty string
-                says: needs user, and pass
-                vars: {vault_copyparty_accounts: [{user: adm, pass: "", admin: true}]}
-              - name: admin written as a string
-                says: admin is true or false
-                vars: {vault_copyparty_accounts: [{user: adm, pass: p, admin: "yes"}]}
-              - name: no pass while sign-in through Tinyauth is off
-                says: Tinyauth user name
-                vars: {vault_copyparty_accounts: [{user: adm, pass: p, admin: true}, {user: owner}]}
-              - name: no pass for a name Tinyauth does not have
-                says: Tinyauth user name
-                vars:
-                  copyparty_sso_enabled: true
-                  vault_copyparty_idp_key: k
-                  vault_copyparty_accounts: [{user: adm, pass: p, admin: true}, {user: typo}]
+                says: is {user, pass}
+                vars: {vault_copyparty_accounts: [{user: adm, pass: ""}]}
+              - name: a login with no pass
+                says: is {user, pass}
+                vars: {vault_copyparty_accounts: [{user: adm, pass: p}, {user: owner}]}
+              - name: admin still written on a login
+                says: not with admin
+                vars: {vault_copyparty_accounts: [{user: adm, pass: p, admin: true}]}
+              - name: a folder names a Tinyauth user while sign-in through Tinyauth is off
+                says: "['owner']"
+                vars: {copyparty_folders: {c: {dir: /d, access: {owner: r}}}}
               - name: a folder names a login that does not exist
                 says: ghost
                 vars: {copyparty_folders: {c: {dir: /d, access: {ghost: r}}}}
@@ -270,14 +280,14 @@
               - {name: a group that is not @acct, says: "@staf", vars: {copyparty_folders: {c: {dir: /d, access: {"@staf": r}}}}}
               - name: a login named *
                 says: does not start with * or @
-                vars: {vault_copyparty_accounts: [{user: a, pass: p, admin: true}, {user: "*", pass: q}]}
+                vars: {vault_copyparty_accounts: [{user: adm, pass: p}, {user: "*", pass: q}]}
               - {name: a name inside drives, says: "entry 'drives/x'", vars: {copyparty_folders: {drives/x: {dir: /d}}}}
               - {name: an empty level in a name, says: "entry 'a//b'", vars: {copyparty_folders: {a//b: {dir: /d}}}}
               - {name: a name ending in a slash, says: "entry 'a/'", vars: {copyparty_folders: {a/: {dir: /d}}}}
               - {name: a name ending in a newline, says: "entry 'a/b", vars: {copyparty_folders: {"a/b\n": {dir: /d}}}}
               - {name: a name inside shares, says: "entry 'shares/x'", vars: {copyparty_folders: {shares/x: {dir: /d}}}}
               - {name: a name with a dot level, says: "entry 'a/..'", vars: {copyparty_folders: {a/..: {dir: /d}}}}
-              - {name: a login listed twice, says: appears once, vars: {vault_copyparty_accounts: [{user: a, pass: p, admin: true}, {user: a, pass: q}]}}
+              - {name: a login listed twice, says: listed once, vars: {vault_copyparty_accounts: [{user: adm, pass: p}, {user: adm, pass: q}]}}
               - name: two folders at /
                 says: Only one copyparty_folders entry may have root
                 vars: {copyparty_folders: {c: {dir: /d, root: true}, e: {dir: /e, root: true}}}

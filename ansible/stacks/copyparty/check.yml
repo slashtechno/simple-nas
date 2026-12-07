@@ -1,13 +1,17 @@
 ---
 # Run by main.yml, and by tests/copyparty_refuse.yml with bad input.
-- name: Check the Copyparty logins have an admin
+- name: Check Copyparty has its logins and an admin
   ansible.builtin.assert:
     that:
-      - vault_copyparty_accounts is defined
-      - vault_copyparty_accounts | selectattr('admin', 'defined') | selectattr('admin') | list | length > 0
+      - vault_copyparty_accounts is defined and vault_copyparty_accounts is sequence and vault_copyparty_accounts is not string
+      - copyparty_admins is sequence and copyparty_admins is not string and copyparty_admins | length > 0
+      - copyparty_admins | difference(copyparty_logins) | length == 0
     fail_msg: >-
       copyparty needs vault_copyparty_accounts in the vault that applies to {{ inventory_hostname }}
-      (config/host_vars/{{ inventory_hostname }}/vault.yml or config/group_vars/all/vault.yml), with at least one login that has admin: true
+      (config/host_vars/{{ inventory_hostname }}/vault.yml or config/group_vars/all/vault.yml; [] when everyone signs in
+      through Tinyauth), and copyparty_admins: a list of at least one login, from vault_copyparty_accounts or, with
+      copyparty_sso_enabled, a Tinyauth user. Admins that are no login: {{ copyparty_admins | difference(copyparty_logins)
+      if copyparty_admins is sequence and copyparty_admins is not string else copyparty_admins }}
       (config.example/host_vars/pi/vault.yml).
     quiet: true
 
@@ -50,19 +54,19 @@
       {{ copyparty_volumes | dict2items | selectattr('value.root') | map(attribute='key') | list }}.
     quiet: true
 
+# A password login only: a Tinyauth user needs no entry here. admin moved to copyparty_admins.
 - name: Check every login is complete
   ansible.builtin.assert:
     that:
       - item.user is defined and item.user | string | length > 0
       - item.user | string is not match('^[*@]')
       - vault_copyparty_accounts | map(attribute='user') | list | length == vault_copyparty_accounts | map(attribute='user') | unique | list | length
-      - item.pass is not defined or (item.pass is not none and item.pass | string | length > 0)
-      - item.admin | default(false) is boolean
-      - item.pass is defined or (copyparty_sso_enabled | bool and item.user in vault_tinyauth_users | map(attribute='name') | list)
+      - item.pass is defined and item.pass is not none and item.pass | string | length > 0
+      - item.admin is not defined
     fail_msg: >-
-      Each user in vault_copyparty_accounts appears once, and its name does not start with * or @ (Copyparty's names for everyone and for groups).
-      Each entry needs user, and pass (not empty) or no pass at all. A login with no pass signs in
-      through Tinyauth: it needs copyparty_sso_enabled and a user that is a Tinyauth user name. admin is true or false (config.example/host_vars/pi/vault.yml).
+      Each entry of vault_copyparty_accounts is {user, pass}: a login with a password, listed once, whose name does not start
+      with * or @ (Copyparty's names for everyone and for groups). A Tinyauth user needs no entry, and an admin is named in
+      copyparty_admins, not with admin: true (config.example/host_vars/pi/vault.yml).
     quiet: true
   loop: "{{ vault_copyparty_accounts }}"
   loop_control:
@@ -70,11 +74,10 @@
 
 - name: Check every login a folder names exists
   ansible.builtin.assert:
-    that: used | difference(vault_copyparty_accounts | map(attribute='user') | list) | length == 0
+    that: used | difference(copyparty_logins) | length == 0
     fail_msg: >-
-      copyparty_folders names logins that vault_copyparty_accounts does not have:
-      {{ used | difference(vault_copyparty_accounts | map(attribute='user') | list) }}.
-      The only names that need no account are * (everyone) and @acct (every login).
+      copyparty_folders names logins that are neither in vault_copyparty_accounts nor, with copyparty_sso_enabled, Tinyauth
+      users: {{ used | difference(copyparty_logins) }}. * (everyone) and @acct (every login) need no login.
     quiet: true
   vars:
     used: "{{ copyparty_volumes.values() | map(attribute='access') | map('list') | flatten | unique | reject('in', ['*', '@acct']) | list }}"

@@ -1,6 +1,6 @@
 ---
 - name: Check the Copyparty settings
-  ansible.builtin.import_tasks: checks.yml
+  ansible.builtin.import_tasks: check.yml
 
 # Docker would make a missing folder owned by root. No mode: an existing folder keeps its own (an encrypted folder's
 # mountpoint belongs to the encryption role, and is immutable while locked).

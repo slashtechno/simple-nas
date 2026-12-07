@@ -109,8 +109,9 @@
 
     - name: Turn on Copyparty's optional volumes and listeners
       ansible.builtin.set_fact:
-        # one list of logins: the admin and the people and the app have a password, owner signs in through Tinyauth only
-        vault_copyparty_accounts: "{{ vault_copyparty_accounts + [{'user': 'owner', 'admin': true}, {'user': 'myapp', 'pass': 'app-login-password'}] }}"
+        # the people and the app have a password; owner is a Tinyauth user with no entry, and admin beside yourusername
+        vault_copyparty_accounts: "{{ vault_copyparty_accounts + [{'user': 'myapp', 'pass': 'app-login-password'}] }}"
+        copyparty_admins: [yourusername, owner]
         # people and an app in one model: friend1 and friend2 write in collab, friend1 only reads team, and myapp has its two folders
         copyparty_folders:
           files: {root: true, access: {friend2: r}}
@@ -965,7 +966,7 @@
     - name: That site without Tinyauth fails the Caddy check
       block:
         - name: Run the Caddy check
-          ansible.builtin.import_tasks: "{{ playbook_dir }}/../stacks/caddy/checks.yml"
+          ansible.builtin.import_tasks: "{{ playbook_dir }}/../stacks/caddy/check.yml"
         - name: The check must have failed
           ansible.builtin.fail:
             msg: the Caddy check accepted a tinyauth_forwarder import without the tinyauth stack

@@ -1,7 +1,7 @@
 # Ansible-managed. Edit vars.yml or vault.yml and redeploy; changes made here are overwritten.
 
-{# Every admin has full access to every volume. An admin is a login with admin: true. #}
-{% set admins = vault_copyparty_accounts | selectattr('admin', 'defined') | selectattr('admin') | map(attribute='user') | list %}
+{# Every copyparty_admins login has full access to every volume. #}
+{% set admins = copyparty_admins %}
 [global]
   e2dsa
   e2ts
@@ -37,7 +37,7 @@
 {% endif %}
 
 [accounts]
-{% for u in vault_copyparty_accounts if u.pass is defined %}
+{% for u in vault_copyparty_accounts %}
   {{ u.user }}: {{ u.pass }}
 {% endfor %}
 

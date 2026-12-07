@@ -4,11 +4,18 @@ File sharing in the browser, over WebDAV and in apps, with thumbnails for photos
 
 ## Turn it on
 
-Put at least one login with `admin: true` in `vault_copyparty_accounts` (shape: `config.example/host_vars/pi/vault.yml`), then [turn the stack on](../README.md#turn-a-stack-on). As deployed it serves one folder, `/files`, to the admins. Tunnel service: `http://copyparty:3923`.
+Set `copyparty_admins` to the logins with full access, and put the password logins in `vault_copyparty_accounts` (shape: `config.example/host_vars/pi/vault.yml`; `[]` if everyone signs in through Tinyauth). Then [turn the stack on](../README.md#turn-a-stack-on). As deployed it serves one folder, `/files`, to the admins. Tunnel service: `http://copyparty:3923`.
 
 ## Folders and logins
 
-Copyparty serves each entry of `copyparty_folders` (the host's `vars.yml`) at `/<name>`, to the logins its `access` names and to every admin. The logins and their passwords are `vault_copyparty_accounts`. `/` lists the folders a login may open. To add a folder or a login, edit the two and deploy.
+Copyparty serves each entry of `copyparty_folders` (the host's `vars.yml`) at `/<name>`, to the logins its `access` names and to every `copyparty_admins` login. `/` lists the folders a login may open. To add a folder or a login, edit them and deploy.
+
+A login is either kind:
+
+- **A password login,** an entry `{user, pass}` in `vault_copyparty_accounts`: a person who uses WebDAV, an app or the host port, and every program (an app writing to its folder).
+- **A Tinyauth user,** with `copyparty_sso_enabled`: signed in by the login page, so it needs no entry and no second password.
+
+A name in both is one login: the same folders whichever way it signs in, which is how one person gets both the browser and WebDAV. So give a program, or a different person, a name no Tinyauth user has; the deploy cannot tell two people apart by name.
 
 ```yaml
 copyparty_folders:                                                    # your list replaces the default, so keep `files`
@@ -28,17 +35,16 @@ copyparty_folders:                                                    # your lis
 
 ### Sign in with Tinyauth
 
-Copyparty keeps its own passwords. `copyparty_sso_enabled: true` puts the Caddy name behind the Tinyauth login, on the first private domain only ([why](../../../docs/web-access.md)). It needs `tinyauth` in `stacks` and `vault_copyparty_idp_key` (`just setup pinas` fills it); deploy `tinyauth,copyparty`. `app_users` then limits who reaches the Caddy name ([login.md](../../../docs/login.md#decide-who-may-open-an-app)). Which login applies depends on where you connect:
+`copyparty_sso_enabled: true` puts the Caddy name behind the Tinyauth login, on the first private domain only ([why](../../../docs/web-access.md)). It needs `tinyauth` in `stacks` and `vault_copyparty_idp_key` (`just setup pinas` fills it); deploy `tinyauth,copyparty`. `app_users` then limits who reaches the Caddy name ([login.md](../../../docs/login.md#decide-who-may-open-an-app)). Which login applies depends on where you connect:
 
 | You connect to | Login |
 |---|---|
-| The host port, or a tunnel hostname | Copyparty password |
+| The host port, or a tunnel hostname | A password login |
 | The Caddy name, in a browser | Tinyauth login page. Copyparty uses the Tinyauth user name |
 | The Caddy name, from WebDAV, rclone or a script | The Tinyauth name and password as HTTP Basic auth. It fails for a user with a `totp` secret, and Copyparty-only passwords are refused |
 
-- The Tinyauth user name must equal the Copyparty `user`, character for character. A Tinyauth user with no entry sees only the folders open to `*` or `@acct`.
-- Leave out `pass` for a person who signs in only through Tinyauth.
-- A GitHub or Google sign-in carries the name at the provider, which must not equal a `user` here ([login.md](../../../docs/login.md)).
+- A Tinyauth user sees the folders that name it, the ones open to `*` or `@acct`, and everything if it is in `copyparty_admins`.
+- A GitHub or Google sign-in carries the name at the provider, which must not equal a password login's `user` ([login.md](../../../docs/login.md)).
 - A share link made on the Caddy name asks for the Tinyauth login. Give out links made on the host port or the tunnel hostname.
 
 ### Add an SFTP listener or a mounted folder

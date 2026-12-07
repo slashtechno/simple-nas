@@ -68,6 +68,12 @@ app_access: >-
 # the emails in vault_tinyauth_users (docs/login.md#add-a-provider-login).
 tinyauth_oauth_enabled: "{{ tinyauth_environment.keys() | select('match', '^TINYAUTH_OAUTH_PROVIDERS_') | list | length > 0 }}"
 
+# Copyparty's logins: each vault_copyparty_accounts user (a password), and with copyparty_sso_enabled each Tinyauth user
+# (signed in by Tinyauth's header). A name in both is one login, reached either way.
+copyparty_logins: >-
+  {{ (vault_copyparty_accounts | map(attribute='user') | list
+      + (vault_tinyauth_users | map(attribute='name') | list if copyparty_sso_enabled | bool else [])) | unique | list }}
+
 # copyparty_folders with every dir, access and root filled in: {name: {dir, access, root}}. The folder's directory is what the container mounts.
 copyparty_volumes: >-
   {%- set out = {} -%}

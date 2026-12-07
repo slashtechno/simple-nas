@@ -6,14 +6,13 @@ vault_ntfy_user: "alerts"
 vault_ntfy_password: "change-me-generate-with-openssl-rand-base64-24"
 # Immich's Postgres password.
 vault_immich_db_password: "change-me-generate-with-openssl-rand-base64-32"
-# Everyone who signs in to Copyparty, in the browser or over WebDAV: user, pass and admin. admin: true gives full access to every folder;
-# leave it out for a person or an app. Which folders a login can open is in copyparty_folders (vars.yml,
-# ansible/stacks/copyparty/README.md#folders-and-logins). Leave out pass for a login through Tinyauth only (copyparty_sso_enabled): then user is the
-# Tinyauth user name. At least one login needs admin: true.
+# Copyparty's password logins, {user, pass}: people who use WebDAV, an app or the host port, and programs (an app writing
+# to a folder). With copyparty_sso_enabled a Tinyauth user is a login already and needs no entry; a name in both is one
+# login. [] when everyone signs in through Tinyauth. Which folders a login opens: copyparty_folders and copyparty_admins
+# (vars.yml, ansible/stacks/copyparty/README.md#folders-and-logins).
 vault_copyparty_accounts:
   - user: "yourusername"
     pass: "change-me-generate-with-openssl-rand-base64-32"
-    admin: true
   - user: "friend1"
     pass: "change-me-generate-with-openssl-rand-base64-32"
   - user: "friend2"
