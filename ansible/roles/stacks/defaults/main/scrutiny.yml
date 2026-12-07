@@ -1,0 +1,14 @@
+---
+# Settings of the scrutiny stack (ansible/stacks/scrutiny). `just settings scrutiny` prints them with their values.
+
+# Scrutiny's collector and web UI configuration.
+scrutiny_config_dir: "{{ fast_appdata_dir }}/scrutiny/config"
+
+# Scrutiny's SMART history; left out of the backup because the collector writes it again.
+scrutiny_influx_dir: "{{ fast_appdata_dir }}/scrutiny/influxdb"
+
+# Scrutiny's drive alerts.
+scrutiny_alert_to: ""
+
+# How often Scrutiny reads every drive, as a cron expression.
+scrutiny_collect_schedule: "0 */6 * * *"

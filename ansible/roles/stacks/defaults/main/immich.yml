@@ -1,0 +1,51 @@
+---
+# Settings of the immich stack (ansible/stacks/immich). `just settings immich` prints them with their values.
+
+# Immich's photos.
+immich_photos_dir: "{{ primary_appdata_dir }}/immich/photos"
+
+# Immich's Postgres data directory.
+immich_postgres_dir: "{{ fast_appdata_dir }}/immich/postgres"
+
+# The host port of Immich's web UI and API, on every interface: http://<host-tailscale-name>:<port>. "" publishes none,
+# leaving only its Caddy name. The mobile app connects here. Keep it set when immich_sso_enabled or immich_job_concurrency
+# is used: the deploy calls the API on it.
+immich_port: 2283
+
+# Immich's name under each caddy_private_domains entry (docs/web-access.md#give-the-host-a-private-domain). "" gives it none.
+immich_subdomain: immich
+
+# Addresses besides the Caddy names that Immich is opened at, scheme included, e.g. a Cloudflare Tunnel hostname:
+# ["https://photos.example.com"], without a trailing slash. Immich sends the address it was opened on to Tinyauth, which must trust it.
+immich_extra_origins: []
+
+# Immich's login also accepts a Tinyauth login (docs/login.md#let-an-app-sign-in-through-tinyauth).
+immich_sso_enabled: false
+
+# Job concurrency to set in Immich on every deploy: queue name (as in Immich's settings: thumbnailGeneration, metadataExtraction,
+# smartSearch, faceDetection, videoConversion, ...) to the number of jobs that run at once. Only the queues named here are
+# set; every other queue stays as saved in Immich. Empty leaves job settings alone. Needs vault_immich_api_key
+# (ansible/stacks/immich/README.md#settings-worth-knowing). Example: {thumbnailGeneration: 1, smartSearch: 1}
+immich_job_concurrency: {}
+
+# Immich's transcode policy, set on every deploy (Immich's own default is required). Empty leaves it as saved.
+#   disabled  no second copy of any video; HDR phone video plays as it is (washed out outside Safari)
+#   required  a copy only for videos that will not play as they are: an unaccepted video or audio codec, or HDR
+#   optimal   required, plus a copy of anything above the target resolution
+#   bitrate   required, plus a copy of anything above the max bitrate
+#   all       a copy of every video
+# The next Transcode Videos job (Administration → Jobs) deletes the copies the new policy no longer needs.
+# Needs vault_immich_api_key (ansible/stacks/immich/README.md#settings-worth-knowing).
+immich_transcode_policy: ""
+
+# Video codecs Immich plays as they are, without making a transcoded copy (the "required" policy transcodes the rest;
+# "disabled" ignores this list).
+# Any codec the browsers and phones you use can play: h264 plays everywhere; hevc (iPhone and many Android videos) and av1
+# are smaller but need a recent browser or phone; vp9 plays in every current browser. Allowed: h264, hevc, vp9, av1.
+# Empty leaves the list as saved in Immich. Needs vault_immich_api_key (ansible/stacks/immich/README.md#settings-worth-knowing).
+immich_accepted_video_codecs: []
+
+# Memory limit for Immich's machine-learning container (smart search, face detection), such as 1g. Empty sets no limit.
+# On a Raspberry Pi it is enforced once the memory cgroup is on (docs/host.md#cap-an-apps-memory). Too low a limit kills the
+# container during a job, which Docker then restarts.
+immich_machine_learning_memory_limit: ""

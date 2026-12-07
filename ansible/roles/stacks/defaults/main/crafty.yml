@@ -1,0 +1,14 @@
+---
+# Settings of the crafty stack (ansible/stacks/crafty). `just settings crafty` prints them with their values.
+
+# Crafty's servers, worlds and configuration.
+crafty_data_dir: "{{ primary_appdata_dir }}/crafty"
+
+# The Crafty panel's port on the host.
+crafty_port: 28443
+
+# The Minecraft servers' ports on the host, as a Compose port range.
+crafty_mc_ports: "25565-25575"
+
+# The memory cap for all of Crafty's servers together, in Compose's syntax.
+crafty_memory_limit: 3g

@@ -1,0 +1,8 @@
+---
+# Settings of the dockge stack (ansible/stacks/dockge). `just settings dockge` prints them with their values.
+
+# The compose stacks you create in Dockge: one directory each, holding a compose.yaml and its data.
+dockge_stacks_dir: "{{ fast_drive }}/stacks"
+
+# Dockge's own database (users, settings).
+dockge_data_dir: "{{ fast_appdata_dir }}/dockge"

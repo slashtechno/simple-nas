@@ -13,7 +13,7 @@
     - name: Find every role's defaults and worked-out values
       ansible.builtin.find:
         paths: "{{ playbook_dir | dirname }}/roles"
-        patterns: [main.yml]
+        patterns: ['*.yml']
         recurse: true
       register: role_main_files
 
@@ -21,7 +21,7 @@
       ansible.builtin.include_vars:
         file: "{{ item }}"
       loop: >-
-        {{ role_main_files.files | map(attribute='path') | select('search', '/defaults/main.yml$') | sort | list
+        {{ role_main_files.files | map(attribute='path') | select('search', '/defaults/main(/[^/]+)?[.]yml$') | sort | list
            + role_main_files.files | map(attribute='path') | select('search', '/vars/main.yml$') | sort | list
            + [repo ~ '/../config.example/group_vars/all/vars.yml', repo ~ '/../config.example/group_vars/all/vault.yml'] }}
 

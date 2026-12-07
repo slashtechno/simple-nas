@@ -15,7 +15,7 @@
     - name: Find every role's defaults and worked-out values
       ansible.builtin.find:
         paths: "{{ playbook_dir | dirname }}/roles"
-        patterns: [main.yml]
+        patterns: ['*.yml']
         recurse: true
       register: role_main_files
 
@@ -23,7 +23,7 @@
       ansible.builtin.include_vars:
         file: "{{ item }}"
       loop: >-
-        {{ role_main_files.files | map(attribute='path') | select('search', '/defaults/main.yml$') | sort | list
+        {{ role_main_files.files | map(attribute='path') | select('search', '/defaults/main(/[^/]+)?[.]yml$') | sort | list
            + role_main_files.files | map(attribute='path') | select('search', '/vars/main.yml$') | sort | list }}
 
     - name: Turn on two services
@@ -67,13 +67,13 @@
     - name: Find every role's defaults and templates
       ansible.builtin.find:
         paths: ["{{ repo }}/roles"]
-        patterns: ["main.yml", "*.j2"]
+        patterns: ["*.yml", "*.j2"]
         recurse: true
       register: found
 
     - name: Split into defaults and constants files (roles/*/defaults and roles/*/vars) and templates
       ansible.builtin.set_fact:
-        defaults_files: "{{ found.files | map(attribute='path') | select('search', '/(defaults|vars)/main.yml$') | sort }}"
+        defaults_files: "{{ found.files | map(attribute='path') | select('search', '/(defaults/main(/[^/]+)?|vars/main)[.]yml$') | sort }}"
         template_files: "{{ found.files | map(attribute='path') | select('search', '/templates/[^/]*\\.j2$') | sort }}"
 
     # A glob that silently matches nothing would make this whole test pass while testing nothing.
@@ -234,7 +234,11 @@
     - name: Read the data folder settings of the stacks (raw, so a path is not resolved)
       ansible.builtin.set_fact:
         stack_data_dirs: >-
-          {{ lookup('ansible.builtin.file', repo ~ '/roles/stacks/defaults/main.yml') | from_yaml | dict2items
+          {%- set settings = {} -%}
+          {%- for file in query('ansible.builtin.fileglob', repo ~ '/roles/stacks/defaults/main/*.yml') -%}
+          {%-   set _ = settings.update(lookup('ansible.builtin.file', file) | from_yaml) -%}
+          {%- endfor -%}
+          {{ settings | dict2items
              | selectattr('key', 'match', '.*_dir$') | rejectattr('key', 'in', ['stacks_owner_dir', 'stacks_shipped_dir'])
              | items2dict }}
 

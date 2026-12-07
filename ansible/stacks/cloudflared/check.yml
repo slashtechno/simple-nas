@@ -3,7 +3,7 @@
 - name: Check cloudflared_ingress before calling Cloudflare
   ansible.builtin.assert:
     that: item.keys() | sort | list == ['hostname', 'service']
-    fail_msg: "{{ item }} must have only hostname and service (no path). See the comments on cloudflared_ingress in roles/stacks/defaults/main.yml."
+    fail_msg: "{{ item }} must have only hostname and service (no path). See the comments on cloudflared_ingress in roles/stacks/defaults/main/cloudflare.yml."
     quiet: true
   loop: "{{ cloudflared_ingress }}"
   loop_control:
@@ -44,7 +44,7 @@
     that: item.zone_ids | length == 1
     fail_msg: >-
       {{ item.hostname }} must equal, or be a subdomain of, exactly one domain in cloudflare_zones.
-      See cloudflare_zones in roles/stacks/defaults/main.yml.
+      See cloudflare_zones in roles/stacks/defaults/main/cloudflare.yml.
     quiet: true
   loop: "{{ cloudflared_hostnames }}"
   loop_control:

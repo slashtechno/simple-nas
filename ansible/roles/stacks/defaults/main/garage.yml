@@ -1,0 +1,15 @@
+---
+# Settings of the garage stack (ansible/stacks/garage). `just settings garage` prints them with their values.
+
+# Garage's metadata (which objects and buckets exist). A live database: left out of the backup, the dump carries it.
+garage_meta_dir: "{{ fast_appdata_dir }}/garage/meta"
+
+# Garage's object blocks, plain files.
+garage_blocks_dir: "{{ primary_appdata_dir }}/garage/data"
+
+# The S3 API's port on the host.
+garage_s3_port: 3900
+
+# Origins Garage's CORS proxy allows: ["*"] for any, or full origins (https://app.example.com) for browser requests
+# with credentials.
+garage_cors_allowed_origins: ["*"]

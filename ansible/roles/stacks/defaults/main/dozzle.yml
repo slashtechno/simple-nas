@@ -1,0 +1,5 @@
+---
+# Settings of the dozzle stack (ansible/stacks/dozzle). `just settings dozzle` prints them with their values.
+
+# Dozzle's per-user settings; little is lost without them.
+dozzle_data_dir: "{{ fast_appdata_dir }}/dozzle"

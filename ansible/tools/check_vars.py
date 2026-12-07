@@ -14,7 +14,8 @@ REPO = ANSIBLE.parent
 EXAMPLE = REPO / "config.example"
 VAULT_EXAMPLES = sorted(EXAMPLE.glob("**/vault.yml"))
 VARS_EXAMPLES = sorted(EXAMPLE.glob("**/vars.yml"))
-ROLE_FILES = sorted(ANSIBLE.glob("roles/*/defaults/main.yml")) + sorted(ANSIBLE.glob("roles/*/vars/main.yml"))
+ROLE_FILES = (sorted(ANSIBLE.glob("roles/*/defaults/main.yml")) + sorted(ANSIBLE.glob("roles/*/defaults/main/*.yml"))
+              + sorted(ANSIBLE.glob("roles/*/vars/main.yml")))
 
 problems = []
 

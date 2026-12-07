@@ -32,7 +32,8 @@ MAX_VALUE = 70
 # Paths are relative to the repository. A role's vars/main.yml holds computed values, not settings. A vault.yml is never read:
 # only the names of vault entries appear, as in a default of "{{ vault_x }}".
 REPO = ANSIBLE.parent
-DEFAULT_FILES = sorted(str(p.relative_to(REPO)) for p in ANSIBLE.glob("roles/*/defaults/main.yml"))
+# A role's defaults are its defaults/main.yml, or the files in defaults/main/ (the stacks role: one per stack).
+DEFAULT_FILES = sorted(str(p.relative_to(REPO)) for p in [*ANSIBLE.glob("roles/*/defaults/main.yml"), *ANSIBLE.glob("roles/*/defaults/main/*.yml")])
 OWNER_FILES = [f for f in ["config/group_vars/all/vars.yml"] if (REPO / f).exists()]
 OWNER_FILES += sorted(str(p.relative_to(REPO)) for p in REPO.glob("config/host_vars/*/vars.yml"))
 

@@ -1,0 +1,10 @@
+---
+# Settings of the caddy stack (ansible/stacks/caddy). `just settings caddy` prints them with their values.
+
+# Caddy's certificates and state. Losing it means certificates are issued again.
+caddy_data_dir: "{{ fast_appdata_dir }}/caddy"
+
+# Extra sites Caddy serves, as address: {Caddy directive: arguments} (examples: docs/web-access.md#give-the-host-a-private-domain).
+# A directive with no arguments takes "". A name under a caddy_private_domains entry gets a Let's Encrypt certificate.
+# An app you run yourself takes a name with labels instead (docs/web-access.md#give-the-host-a-private-domain).
+caddy_sites: {}

@@ -6,7 +6,7 @@
 
 The repo holds the code and every default; `config/` holds only your values, and the repo's git ignores it. `just setup <host>` creates it from `config.example/`.
 
-A setting's default and comment are in `ansible/roles/<role>/defaults/main.yml`; a shipped stack's are in its section of `ansible/roles/stacks/defaults/main.yml`. You never edit those files. A value in a host's `vars.yml` beats the shared `vars.yml`, which beats the default.
+A setting's default and comment are in `ansible/roles/<role>/defaults/main.yml`; a shipped stack's are in its own file, `ansible/roles/stacks/defaults/main/<stack>.yml`. You never edit those files. A value in a host's `vars.yml` beats the shared `vars.yml`, which beats the default.
 
 Secrets are in vault files: one shared, one per host, all encrypted with the password in `config/.vault-pass`. That file stays on your laptops and in your password manager: neither the sync nor git carries it.
 

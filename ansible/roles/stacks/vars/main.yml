@@ -16,6 +16,14 @@ immich_api_settings_set: >-
   {{ immich_sso_enabled | bool or immich_job_concurrency | length > 0 or immich_transcode_policy != ""
   or immich_accepted_video_codecs | length > 0 }}
 
+# The domain an app behind the Tinyauth login is named under: the first of caddy_private_domains, whose parent the login's
+# cookie covers. A stack's .env.j2 writes its name as CADDY_HOST=<stack>.{{ login_domain }}, the name Tinyauth's rule for
+# it expects (tinyauth_apps). Using it on a host without the caddy and tinyauth stacks or a private domain stops the deploy.
+login_domain: >-
+  {{ caddy_private_domains[0] if tinyauth_enabled | bool and caddy_enabled | bool and caddy_private_domains | length > 0
+     else undef(hint=(stack | default('This stack')) ~ ' is served behind the Tinyauth login: the host needs the caddy and tinyauth '
+                     ~ 'stacks in `stacks` and an entry in caddy_private_domains (docs/web-access.md).') }}
+
 # Whether this host runs Tinyauth: the tinyauth stack is in its `stacks`. Caddy writes its login snippet then, and the stacks
 # without a login of their own refuse to start without it.
 tinyauth_enabled: "{{ 'tinyauth' in stacks }}"

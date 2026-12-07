@@ -1,0 +1,35 @@
+---
+# Settings of the gitea stack (ansible/stacks/gitea). `just settings gitea` prints them with their values.
+
+# Gitea's repositories and database.
+gitea_data_dir: "{{ fast_appdata_dir }}/gitea/data"
+
+# The Gitea runner's registration (.runner); in appdata so it is backed up.
+gitea_runner_data_dir: "{{ fast_appdata_dir }}/gitea/runner"
+
+# The host port of Gitea's web UI.
+gitea_port: 3000
+
+# Gitea's name. Gitea builds its links from one address, gitea_root_url, which defaults to this name under the first
+# private domain; the other private domains also reach it.
+gitea_subdomain: git
+
+# The one address Gitea puts in links, clone URLs and its Tinyauth sign-in. Default: gitea_subdomain under the first
+# caddy_private_domains entry. Set it when Gitea's address is something else, for example a public name through a tunnel.
+gitea_root_url: >-
+  {{ ('https://' ~ gitea_subdomain ~ '.' ~ caddy_private_domains[0] ~ '/')
+     if gitea_subdomain != '' and caddy_private_domains | length > 0
+     else undef(hint='Set gitea_root_url (Gitea\'s address, e.g. https://git.example.com/) in config/group_vars/all/vars.yml, or set caddy_private_domains') }}
+
+# Host name Gitea serves its web pages for. Default: the host name in gitea_root_url.
+gitea_domain: "{{ gitea_root_url | urlsplit('hostname') }}"
+
+# Host name shown in SSH clone URLs. Set it when SSH clones use a different name than the web page
+# (a Cloudflare tunnel carries only HTTP, so SSH needs a name that points at the host itself).
+gitea_ssh_domain: "{{ gitea_domain }}"
+
+# SSH port for git clones, published on the host.
+gitea_ssh_port: "2222"
+
+# Gitea's login also accepts a Tinyauth login (docs/login.md#let-an-app-sign-in-through-tinyauth).
+gitea_sso_enabled: false

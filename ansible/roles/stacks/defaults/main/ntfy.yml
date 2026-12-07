@@ -1,0 +1,19 @@
+---
+# Settings of the ntfy stack (ansible/stacks/ntfy). `just settings ntfy` prints them with their values.
+
+# ntfy's message history and user database; little is lost without it.
+ntfy_data_dir: "{{ fast_appdata_dir }}/ntfy"
+
+# The topic the ntfy server this repo runs accepts alerts on (its access token is limited to it). A destination for this server ends its url with it.
+ntfy_topic: alerts
+
+# ntfy's port on the host. Alerts from every host use it: see ntfy_destinations.
+ntfy_port: 8090
+
+# The address phones subscribe at. iPhone push is relayed by this address plus the topic, so it must be the address the
+# phone uses (a Caddy name, say). Default: http://<host>:<ntfy_port>.
+ntfy_base_url: "http://{{ ansible_host | default(inventory_hostname) }}:{{ ntfy_port }}"
+
+# iPhones get push for a self-hosted server only through ntfy.sh: it sees a message ID and a hash of the topic, never
+# the message. false keeps everything on your server (no iPhone push).
+ntfy_ios_push: true

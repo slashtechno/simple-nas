@@ -18,10 +18,12 @@
     - name: Load the defaults and worked-out values the checks read
       ansible.builtin.include_vars:
         file: "{{ item }}"
-      loop:
-        - "{{ repo }}/roles/base/defaults/main.yml"
-        - "{{ repo }}/roles/stacks/defaults/main.yml"
-        - "{{ repo }}/roles/stacks/vars/main.yml"
+      # The stacks role's defaults are one file per stack.
+      loop: "{{ files + stack_defaults + [repo ~ '/roles/stacks/vars/main.yml'] }}"
+      vars:
+        stack_defaults: "{{ query('ansible.builtin.fileglob', repo ~ '/roles/stacks/defaults/main/*.yml') }}"
+        files:
+          - "{{ repo }}/roles/base/defaults/main.yml"
 
     - name: Good lists pass
       ansible.builtin.include_tasks: ../stacks/tinyauth/check.yml

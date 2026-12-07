@@ -30,7 +30,7 @@ just deploy immich --limit pinas            # this one stack, on the host pinas
 just deploy tinyauth,dozzle --limit pinas   # a stack that needs tinyauth: Tinyauth opens the new name only when it is deployed too
 ```
 
-- Settings: a section of [`ansible/roles/stacks/defaults/main.yml`](../roles/stacks/defaults/main.yml), printed by `just settings <name>`.
+- Settings: the stack's file in [`ansible/roles/stacks/defaults/main/`](../roles/stacks/defaults/main), printed by `just settings <name>`.
 - A public name: a `cloudflared_ingress` entry pointed at the tunnel service its README names ([web-access.md](../../docs/web-access.md#publish-a-public-hostname)).
 - Restore its data: [recover.md](../../docs/recover.md).
 - Who may open it: [login.md](../../docs/login.md#decide-who-may-open-an-app).

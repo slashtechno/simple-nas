@@ -1,0 +1,5 @@
+---
+# Settings of the homebridge stack (ansible/stacks/homebridge). `just settings homebridge` prints them with their values.
+
+# Homebridge's configuration and pairings.
+homebridge_data_dir: "{{ fast_appdata_dir }}/homebridge"
