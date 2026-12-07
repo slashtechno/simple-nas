@@ -1,0 +1,8 @@
+---
+# Settings of the beszel stack (ansible/stacks/beszel). `just settings beszel` prints them with their values.
+
+# The hub's database (its account, alert rules and history), config.yml and SSH key.
+beszel_data_dir: "{{ fast_appdata_dir }}/beszel/hub"
+
+# The agent's identity.
+beszel_agent_dir: "{{ fast_appdata_dir }}/beszel/agent"

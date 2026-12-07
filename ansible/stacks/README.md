@@ -5,6 +5,7 @@ A host runs the stacks named in its `stacks` setting, in that order ([deploy.md]
 | Stack | What it is | Needs | Notes |
 |---|---|---|---|
 | `backups` | Read-only web viewer of the backups | `caddy`, `tinyauth` | [backups.md](../../docs/backups.md#add-the-backup-viewer) |
+| `beszel` | Host monitoring: CPU, memory, temperatures, containers, how full each drive is, with alerts | `caddy`, `tinyauth` | [README](beszel/README.md) |
 | `caddy` | Reverse proxy: HTTPS names for apps, from container labels | | [web-access.md](../../docs/web-access.md#give-the-host-a-private-domain) |
 | `cloudflared` | Cloudflare Tunnel: public hostnames without port forwarding | | [web-access.md](../../docs/web-access.md#publish-a-public-hostname) |
 | `copyparty` | File sharing in the browser, over WebDAV and in apps | `caddy` | [README](copyparty/README.md) |
