@@ -4,7 +4,8 @@
 # ntfy's message history and user database; little is lost without it.
 ntfy_data_dir: "{{ fast_appdata_dir }}/ntfy"
 
-# The topic the ntfy server this repo runs accepts alerts on (its access token is limited to it). A destination for this server ends its url with it.
+# The topic the ntfy server this repo runs accepts alerts on: its one user, and so its token, may use only it.
+# A destination for this server ends its url with it.
 ntfy_topic: alerts
 
 # ntfy's port on the host. Alerts from every host use it: see ntfy_destinations.

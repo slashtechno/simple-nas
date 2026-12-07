@@ -5,18 +5,31 @@ Runs the script with a fake /sys/fs/ext4, kernel log, alert.sh (records its argu
 in a file) and resticprofile (restores from a folder). A damaged file is one that cannot be read. Standard library only.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-script = Path(sys.argv[1]).resolve()
+template = Path(sys.argv[1]).resolve()   # disk-check.sh.j2: its four settings are replaced below
 work = Path(tempfile.mkdtemp(dir="/tmp")).resolve()
 bin_dir, mnt, backup, sent, counters = work / "bin", work / "mnt", work / "backup", work / "sent", work / "counters"
 bin_dir.mkdir()
 log = work / "kernel.log"
 profiles = work / "profiles.yaml"
+
+
+# The template's four settings, pointed at the fakes; the rest of it is plain bash.
+settings = {"alert": str(bin_dir / "alert.sh"), "profiles": str(profiles), "full_percent": "90", "mounts": f"({mnt})"}
+source = template.read_text()
+for name, value in settings.items():
+    source, n = re.subn(rf"^{name}=.*$", lambda _, line=f"{name}={value}": line, source, flags=re.M)
+    assert n == 1, f"{name}= appears once in the template"
+source = source.replace("{% raw %}\n", "").replace("{% endraw %}\n", "")
+assert "{{" not in source and "{%" not in source, "the template has Jinja beyond its four settings"
+script = work / "disk-check.sh"
+script.write_text(source)
 
 
 def tool(name, body):
@@ -64,7 +77,7 @@ def run(kernel_log, ext4=None, btrfs_errors=0, has_backup=True, status=False, us
     profiles.write_text("") if has_backup else profiles.unlink(missing_ok=True)
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "DISK_CHECK_SYS": str(work / "sys"), "DISK_CHECK_LOG": f"cat {log}",
            "DISK_CHECK_BTRFS_MOUNTS": str(mnt)}
-    args = ["bash", str(script)] + (["--status"] if status else []) + [str(bin_dir / "alert.sh"), str(profiles), "90", str(mnt)]
+    args = ["bash", str(script)] + (["--status"] if status else [])
     result = subprocess.run(args, env=env, capture_output=True, text=True)
     alerts = sent.read_text().splitlines() if sent.exists() else []
     return result.returncode, alerts, result.stdout
@@ -75,7 +88,7 @@ assert code == 0 and alerts == [], (code, alerts)
 
 # A drive at the threshold alerts; one below it does not (the first case above is at 50%).
 code, alerts, _ = run("", used=90)
-assert code == 1 and f"{mnt} is 90% full" in alerts[0] and "Drive problems on" in alerts[0], alerts
+assert code == 1 and f"{mnt} is 90% full" in alerts[0] and "|drive problems|" in alerts[0], alerts
 
 code, alerts, _ = run("", ext4={"sda1": 3})
 assert code == 1 and len(alerts) == 1 and "sda1 has recorded 3 filesystem errors" in alerts[0], alerts

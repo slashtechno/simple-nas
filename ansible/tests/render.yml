@@ -487,8 +487,7 @@
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
             in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')
           - "cloudflared_token_file in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')"
-          # The restic copy reads root-only scripts, so they need no exclude.
-          - "alert_token_dir in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')"
+          - "(scripts_dir ~ '/alert.sh') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')"
           - >-
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
             in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')
@@ -784,11 +783,11 @@
             "NOTIFY_URLS='ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https'"
             in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-scrutiny.env')
           - "alert_targets.fixture.url == 'https://ntfy.sh/fixture-topic'"
-          # alert.sh has one branch per sender, with its own address and its own token file (only the unlock destination has a token).
+          # alert.sh has one branch per sender, with its own address and token (only the unlock destination has a token).
           - "'https://ntfy.sh/host-topic' in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
           - "'https://ntfy.sh/unlock-topic' in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
-          - "(alert_token_dir ~ '/unlock') in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
-          - "(alert_token_dir ~ '/system') not in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
+          - "\"unlock) url=https://ntfy.sh/unlock-topic; token=tk_unlock ;;\" in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
+          - "\"system) url=https://ntfy.sh/host-topic; token='' ;;\" in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
         quiet: true
 
     # With backup_read_all_files off the scripts run the packaged restic, not the copy that has the capability.

@@ -43,7 +43,7 @@ _test:
     python3 -I tests/test_unlock_alert.py "$out/encryption/unlock.sh"
     python3 -I tests/test_sync.py
     python3 -I tests/test_setup.py
-    python3 -I tests/test_disk_check.py roles/base/files/disk-check.sh
+    python3 -I tests/test_disk_check.py roles/base/templates/disk-check.sh.j2
     python3 -I tests/test_alert_sh.py "$out/sso-off/own-alert.sh" "$out/sso-off/own-alert-off.sh"
     ansible-playbook -i tests/inventory.yml tests/layouts.yml -e "out_dir=$out"
     ansible-playbook -i tests/inventory.yml tests/encryption.yml
@@ -127,7 +127,7 @@ backups host:
 # Each drive's recorded errors, the damaged files the daily check could not repair, and when the btrfs scrub runs next:
 # `just disks pinas` (docs/drive-health.md#if-it-breaks). It repairs nothing.
 disks host:
-    ssh "$(just _ssh_target {{ host }})" 'sudo /opt/services/scripts/disk-check.sh --status /opt/services/scripts/alert.sh /opt/services/scripts/profiles.yaml; systemctl list-timers "btrfs-scrub*" --no-pager --no-legend'
+    ssh "$(just _ssh_target {{ host }})" 'sudo /opt/services/scripts/disk-check.sh --status; systemctl list-timers "btrfs-scrub*" --no-pager --no-legend'
 
 # Show which encrypted folders are locked and which containers wait for them: `just encryption-status pinas`
 encryption-status host:

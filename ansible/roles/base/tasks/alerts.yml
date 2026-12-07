@@ -1,48 +1,22 @@
 ---
 # alert.sh is run by the backup jobs, the connectivity watchdog and unlock.sh (which runs as root), so it lives here: they work with
-# the other parts off. It is root's file because root runs it, though scripts_dir belongs to the Ansible user (docs/encryption.md#what-it-protects).
+# the other parts off. Root owns it because root runs it, though scripts_dir belongs to the Ansible user (docs/encryption.md#what-it-protects);
+# its group is the Ansible user, who runs the backup alerts, and no one else may read the tokens in it.
 - name: Render the alert script
   ansible.builtin.template:
     src: alert.sh.j2
     dest: "{{ scripts_dir }}/alert.sh"
     owner: root
-    group: root
-    mode: "0755"
-  diff: false
-
-- name: Create the alert token directory
-  ansible.builtin.file:
-    path: "{{ alert_token_dir }}"
-    state: directory
-    owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
-    mode: "0700"
-
-# alert.sh reads a sender's token from its file; a sender with no destination or no token has no file.
-- name: Write the alert token files
-  ansible.builtin.copy:
-    content: "{{ alert_targets[item].token }}"
-    dest: "{{ alert_token_dir }}/{{ item }}"
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0600"
-  no_log: true
-  loop: "{{ script_alert_senders }}"
-  when: alert_targets[item].url | length > 0 and alert_targets[item].token | length > 0
-
-- name: Remove the token file of a sender with no destination or no token
-  ansible.builtin.file:
-    path: "{{ alert_token_dir }}/{{ item }}"
-    state: absent
-  loop: "{{ script_alert_senders }}"
-  when: alert_targets[item].url | length == 0 or alert_targets[item].token | length == 0
+    mode: "0750"
+  diff: false   # it holds the tokens
 
 # The daily disk check (docs/drive-health.md#if-it-breaks): full drives, filesystem and disk errors, and damaged files on btrfs drives, which it
 # restores from the local backup when the backup role wrote its profiles.yaml. Root, to read the kernel log and write
 # files of every owner. It alerts through system_alert_to.
 - name: Install the disk check
-  ansible.builtin.copy:
-    src: disk-check.sh
+  ansible.builtin.template:
+    src: disk-check.sh.j2
     dest: "{{ scripts_dir }}/disk-check.sh"
     owner: root
     group: root
@@ -54,6 +28,4 @@
     user: root
     hour: "7"
     minute: "30"
-    job: >-
-      {{ (scripts_dir ~ '/disk-check.sh') | quote }} {{ (scripts_dir ~ '/alert.sh') | quote }} {{ (scripts_dir ~ '/profiles.yaml') | quote }}
-      {{ drive_full_percent }} {{ (['/'] + drives | selectattr('uuid', 'defined') | map(attribute='mount') | list) | map('quote') | join(' ') }}
+    job: "{{ (scripts_dir ~ '/disk-check.sh') | quote }}"

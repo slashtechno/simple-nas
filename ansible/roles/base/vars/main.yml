@@ -22,19 +22,13 @@ script_alert_senders: [system, unlock]
 # is not in ntfy_destinations, or a destination with no url, stops the deploy. The roles read alert_targets.<sender>.url and .token.
 # Never print it: it holds tokens.
 alert_targets: >-
-  {%- set senders = {} -%}
-  {%- for setting in query('ansible.builtin.varnames', '^[a-z0-9_]+_alert_to$') -%}
-  {%- set _ = senders.update({setting[:-9]: lookup('ansible.builtin.vars', setting)}) -%}
-  {%- endfor -%}
   {%- set out = {} -%}
-  {%- for sender, name in senders.items() -%}
-  {%- if name | length > 0 -%}
-  {%- set dest = ntfy_destinations[name]
-        | default(undef(hint=sender ~ '_alert_to names a destination that ntfy_destinations does not have')) -%}
-  {%- set url = dest['url'] if 'url' in dest else undef(hint=sender ~ '_alert_to names a destination with no url') -%}
-  {%- set _ = out.update({sender: {'url': url, 'token': dest.get('token', '')}}) -%}
-  {%- else -%}
-  {%- set _ = out.update({sender: {'url': '', 'token': ''}}) -%}
-  {%- endif -%}
+  {%- for setting in query('ansible.builtin.varnames', '^[a-z0-9_]+_alert_to$') -%}
+  {%-   set sender = setting[:-9] -%}
+  {%-   set name = lookup('ansible.builtin.vars', setting) -%}
+  {%-   set dest = {'url': ''} if name | length == 0 else ntfy_destinations[name]
+          | default(undef(hint=sender ~ '_alert_to names a destination that ntfy_destinations does not have')) -%}
+  {%-   set url = dest['url'] if 'url' in dest else undef(hint=sender ~ '_alert_to names a destination with no url') -%}
+  {%-   set _ = out.update({sender: {'url': url, 'token': dest.get('token', '')}}) -%}
   {%- endfor -%}
   {{ out }}

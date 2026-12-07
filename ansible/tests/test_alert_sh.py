@@ -2,9 +2,8 @@
 """alert.sh logs every alert and sends it only to the destination its sender names.
 
 Runs the rendered scripts (two paths as arguments: one with destinations, one with none) with a fake curl and a fake logger.
-The token files are pointed at temporary files. Standard library only.
+Standard library only.
 """
-import re
 import subprocess
 import sys
 import tempfile
@@ -22,13 +21,10 @@ logger_log = work / "logger"
 (bin_dir / "logger").write_text(f'#!/bin/bash\nprintf "%s|%s\\n" "$2" "$3" >> {logger_log}\n')
 (bin_dir / "logger").chmod(0o755)
 
-token = work / "unlock-token"
-token.write_text("tk_unlock")
 
 
 def script(path, name):
     text = Path(path).read_text()
-    text = re.sub(r"(?<=token_file=)\S*/alert-tokens/unlock", str(token), text)
     out = work / name
     out.write_text(text)
     return out
@@ -55,7 +51,7 @@ assert "https://ntfy.sh/host-topic" in curl and "--max-time 15" in curl and "--f
 assert "Title: " in curl and ": backup failed" in curl and "Priority: high" in curl and "--data-raw disk full" in curl, curl
 assert "Authorization" not in curl, curl
 
-# A sender with a token sends it as a Bearer login, read from its own file.
+# A sender with a token sends it as a Bearer login.
 done, curl, logged = run(on, "unlock", "unlock", "encrypted folders need attention", "Locked: /mnt/a")
 assert done.returncode == 0 and logged == "unlock|Locked: /mnt/a\n", (done, logged)
 assert "https://ntfy.sh/unlock-topic" in curl and "Authorization: Bearer tk_unlock" in curl, curl

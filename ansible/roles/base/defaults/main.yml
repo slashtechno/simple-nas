@@ -70,10 +70,6 @@ ntfy_destinations: {}
 # Failed backup jobs, the daily disk check and the connectivity watchdog (alert.sh).
 system_alert_to: ""
 
-# Folder on the host with one token file per alert that alert.sh sends (named after the sender). The backup
-# leaves it out.
-alert_token_dir: "{{ services_dir }}/alert-tokens"
-
 # A cable straight from this host to a laptop: a static address on the host, no gateway, and a dnsmasq that hands the
 # laptop its address on that port only. The port must be idle, not the one the host is managed over.
 direct_link_enabled: false

@@ -13,7 +13,7 @@ flowchart LR
   B["btrfs error counters"] --> C
   S["monthly scrub reads every btrfs file"] --> K
   C["daily check, 07:30"] --> R["damaged btrfs file: put back from the newest local backup"]
-  C --> A["alert: Drive problems on host"]
+  C --> A["alert: host: drive problems"]
   M["SMART counters"] --> SC["Scrutiny"] --> A2["its own alert"]
 ```
 
@@ -28,10 +28,10 @@ just disks pinas   # each filesystem's recorded errors, the damaged files not ye
 To run the daily check now, with its repair and alert, on the host:
 
 ```bash
-sudo /opt/services/scripts/disk-check.sh /opt/services/scripts/alert.sh /opt/services/scripts/profiles.yaml
+sudo /opt/services/scripts/disk-check.sh
 ```
 
-It prints `No filesystem or disk errors.` when all is well.
+It prints `No full drive, filesystem or disk errors.` when all is well.
 
 ## Choose btrfs or ext4
 
@@ -96,7 +96,7 @@ A drive with bad blocks or a failed test does not hold data here.
 
 ## If it breaks
 
-The alert "Drive problems on `<host>`" repeats every morning until its cause is gone. Its text is one or more of these.
+The alert "`<host>`: drive problems" repeats every morning until its cause is gone. Its text is one or more of these.
 
 ### `<mount> is <N>% full`
 
