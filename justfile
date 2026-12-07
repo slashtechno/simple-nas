@@ -47,6 +47,7 @@ _test:
     python3 -I tests/test_alert_sh.py "$out/sso-off/own-alert.sh" "$out/sso-off/own-alert-off.sh"
     ansible-playbook -i tests/inventory.yml tests/layouts.yml -e "out_dir=$out"
     ansible-playbook -i tests/inventory.yml tests/encryption.yml
+    ansible-playbook -i tests/inventory.yml tests/access.yml
     ansible-playbook -i ../config.example/inventory.yml tests/example.yml -e "out_dir=$out"
     find "$out" -name '*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
     echo "Rendered templates are in $out"

@@ -37,8 +37,8 @@ The template `config.example/stacks/example` is a working stack: a small web app
 5. Preview it, then deploy it:
 
    ```bash
-   just preview myapp   # shows the files that would change; a new stack's containers are not started in a preview
-   just deploy myapp    # copies the folder, renders .env, runs docker compose up -d
+   just preview tinyauth,myapp   # shows the files that would change; a new stack's containers are not started in a preview
+   just deploy tinyauth,myapp    # tinyauth: the rule that opens the new name behind the login
    ```
 
 To stop it, take it out of `stacks` and deploy ([deploy.md](./deploy.md#switch-a-part-off)).
@@ -84,7 +84,7 @@ An app behind Tinyauth that also has a login of its own asks you to sign in twic
 2. It trusts a proxy's user header: it reads the name from `Remote-User`, as Dozzle does.
 3. Its login can be switched off: every user then shares one account in the app, as in Dockge.
 
-Keep the template's name, `<stack>.<first private domain>`: the login knows an app behind it by that name, and closes a name it does not know. To let in only some users, see [login.md](./login.md#decide-who-may-open-an-app).
+Keep the template's name, `<stack>.<first private domain>`: the login knows an app behind it by that name, and closes a name it does not know. Who may open the app, and what an OIDC client must read to apply that: [login.md](./login.md#decide-who-may-open-an-app).
 
 ## Keep its data backed up
 
@@ -139,13 +139,7 @@ just platforms   # every pinned image has arm64 and x64 builds; needs Docker and
 
 ## What just check runs
 
-`just check` runs five private recipes in order; run one alone as `just _lint`.
-
-- `_lint`: ansible-lint, shellcheck, ruff.
-- `_syntax`: `site.yml` parses.
-- `_vars`: no setting has a default in two roles; every `vault_*` name in use is in a `config.example` vault; every setting with no default is in a `config.example` vars file.
-- `_links`: every `file.md#heading` reference in a doc, comment or message names a heading that exists.
-- `_test`: renders every template with the example values, runs the `tests/test_*.py` scripts, and has Compose check each shipped stack and the template (needs the Docker CLI). A stack fails when it mounts a writable folder with no `_DIR` line or keeps data in a named volume.
+`just check` runs five private recipes in order: `_lint`, `_syntax`, `_vars`, `_links` and `_test`. The comment above each in the `justfile` says what it checks; `just _lint` runs one alone. `_test` also has Compose check each shipped stack and the template (needs the Docker CLI), and fails a stack that mounts a writable folder with no `_DIR` line or keeps data in a named volume.
 
 ## If it breaks
 

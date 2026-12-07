@@ -104,15 +104,14 @@ just deploy stacks --limit pinas   # removes the stacks taken out of `stacks`, d
 - A deploy of other tags (`just deploy immich`) removes nothing. A preview shows the removal.
 - Stacks made in Dockge are never removed.
 
-Three stacks keep something outside their folder:
+Two stacks keep something outside their folder, which their `remove.yml` cleans up:
 
 | Stack | Also removed | Stays |
 |---|---|---|
 | `caddy` | this host's DNS records for its private domains | certificates in `caddy_data_dir` |
 | `cloudflared` | the tunnel's rules and its DNS records | the empty tunnel, in the Cloudflare dashboard until you delete it there |
-| `unlock-page` | its socket on the host, by the `encryption` role | |
 
-The unlock page's socket goes only when the `encryption` role runs, so remove that stack with a full deploy. A stack with a public hostname also has a rule in `cloudflared_ingress`: take the rule out in the same change, and a deploy of `cloudflared` deletes its DNS record ([web-access.md](./web-access.md)).
+The unlock page's socket on the host is removed by the `encryption` role, so remove that stack with a full deploy. A stack with a public hostname also has a rule in `cloudflared_ingress`: take the rule out in the same change, and a deploy of `cloudflared` deletes its DNS record ([web-access.md](./web-access.md)).
 
 ## Retire a host
 

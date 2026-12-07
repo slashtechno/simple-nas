@@ -1,6 +1,6 @@
 # Drives
 
-The `drives` list in `config/host_vars/<host>/vars.yml` names a host's data drives and what each holds; the `storage` role mounts them. Switch: `storage_enabled` (on; off skips the role on a host that mounts its drives another way, and removes nothing). Settings: `just settings dir` lists every path. Needs: nothing. Finding a failing drive is in [drive-health.md](./drive-health.md).
+The `drives` list in `config/host_vars/<host>/vars.yml` names a host's data drives and what each holds; the `storage` role mounts them. Switch: `storage_enabled`, off for a host that mounts its drives another way. Settings: `just settings dir` lists every path. Needs: nothing. Finding a failing drive is in [drive-health.md](./drive-health.md).
 
 ## How it works
 
@@ -230,6 +230,7 @@ sudo systemctl stop 'run-media-system-<label>.mount'
 - Keep `usb_automount_enabled` off on a desktop OS: the desktop's own automounter mounts the drives too.
 - Docker's storage cannot be in an [encrypted folder](./encryption.md): its storage driver does not run on FUSE, and the deploy refuses it.
 - The automount is armed at boot, so reboot once after the first deploy that adds a drive.
+- Never run `docker volume prune -a`: it deletes the named volumes of stopped containers too.
 
 ## If it breaks
 

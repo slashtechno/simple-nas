@@ -28,7 +28,7 @@ copyparty_folders:                                                    # your lis
 
 ### Sign in with Tinyauth
 
-Copyparty keeps its own passwords. `copyparty_sso_enabled: true` puts the Caddy name behind the Tinyauth login, on the first private domain only ([why](../../../docs/web-access.md)). It needs `tinyauth` in `stacks` and `vault_copyparty_idp_key` (`just setup pinas` fills it). Which login applies depends on where you connect:
+Copyparty keeps its own passwords. `copyparty_sso_enabled: true` puts the Caddy name behind the Tinyauth login, on the first private domain only ([why](../../../docs/web-access.md)). It needs `tinyauth` in `stacks` and `vault_copyparty_idp_key` (`just setup pinas` fills it); deploy `tinyauth,copyparty`. `app_users` then limits who reaches the Caddy name ([login.md](../../../docs/login.md#decide-who-may-open-an-app)). Which login applies depends on where you connect:
 
 | You connect to | Login |
 |---|---|

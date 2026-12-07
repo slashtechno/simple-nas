@@ -15,7 +15,7 @@ S3-compatible object storage ([Garage](https://garagehq.deuxfleurs.fr)) with a w
 
 3. Create buckets and access keys in the web page. Apps connect with a key pair and the region `garage`, at `http://<host>:<garage_s3_port>`. Tunnel service: `http://garage-cors-proxy:3900`.
 
-The web page holds the admin token and has no login of its own: never give it a tunnel hostname or a host port.
+The web page holds the admin token and has no login of its own: never give it a tunnel hostname or a host port, and name its users in `app_users` ([login.md](../../../docs/login.md#decide-who-may-open-an-app)).
 
 The proxy in front of the S3 API allows every origin. For browser requests with credentials, list the full origins in `garage_cors_allowed_origins`, such as `["https://app.example.com"]`.
 

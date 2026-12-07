@@ -8,7 +8,7 @@
     fail_msg: >-
       copyparty needs vault_copyparty_accounts in the vault that applies to {{ inventory_hostname }}
       (config/host_vars/{{ inventory_hostname }}/vault.yml or config/group_vars/all/vault.yml), with at least one login that has admin: true
-      (vault.yml.example).
+      (config.example/host_vars/pi/vault.yml).
     quiet: true
 
 - name: Check Copyparty's single sign-on is set up
@@ -19,7 +19,7 @@
       - vault_copyparty_idp_key is defined
     fail_msg: >-
       copyparty_sso_enabled needs tinyauth_enabled, caddy_enabled and vault_copyparty_idp_key in the vault that applies to
-      {{ inventory_hostname }} (vault.yml.example says how to make it).
+      {{ inventory_hostname }} (config.example/host_vars/pi/vault.yml shows its shape).
     quiet: true
   when: copyparty_sso_enabled | bool
 
@@ -62,7 +62,7 @@
     fail_msg: >-
       Each user in vault_copyparty_accounts appears once, and its name does not start with * or @ (Copyparty's names for everyone and for groups).
       Each entry needs user, and pass (not empty) or no pass at all. A login with no pass signs in
-      through Tinyauth: it needs copyparty_sso_enabled and a user that is a Tinyauth user name. admin is true or false (vault.yml.example).
+      through Tinyauth: it needs copyparty_sso_enabled and a user that is a Tinyauth user name. admin is true or false (config.example/host_vars/pi/vault.yml).
     quiet: true
   loop: "{{ vault_copyparty_accounts }}"
   loop_control:

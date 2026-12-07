@@ -1,0 +1,62 @@
+---
+# Each way app_users and a user's own apps can be wrong must fail the deploy with a message naming it, and good lists must
+# pass (stacks/tinyauth/check.yml). Run by `just _test`.
+- name: Check the access asserts
+  hosts: render-full
+  become: false
+  gather_facts: false
+  vars:
+    repo: "{{ playbook_dir }}/.."
+    ansible_user: pi
+    # garage and dozzle are behind the login; immich keeps its own accounts.
+    test_stacks: [caddy, tinyauth, garage, dozzle, immich, backups]
+    people:
+      - {name: alice, password: a}
+      - {name: bob, password: b}
+  tasks:
+    # The include_tasks below pass their values as include parameters, which outrank include_vars.
+    - name: Load the defaults and worked-out values the checks read
+      ansible.builtin.include_vars:
+        file: "{{ item }}"
+      loop:
+        - "{{ repo }}/roles/base/defaults/main.yml"
+        - "{{ repo }}/roles/stacks/defaults/main.yml"
+        - "{{ repo }}/roles/stacks/vars/main.yml"
+
+    - name: Good lists pass
+      ansible.builtin.include_tasks: ../stacks/tinyauth/check.yml
+      vars:
+        stacks_shipped_dir: "{{ repo }}/stacks"   # its default is relative to the playbook, which is in tests/
+        stacks: "{{ test_stacks }}"
+        caddy_private_domains: [pinas.example.com]
+        vault_tinyauth_users: "{{ people[:1] + [people[1] | combine({'apps': case.bob_apps})] if case.bob_apps else people }}"
+        app_users: "{{ case.app_users }}"
+      loop:
+        # Everyone everywhere, except the backup viewer.
+        - {app_users: {backups: [alice]}, bob_apps: []}
+        # Bob may open Dozzle only: the stacks he does not name (caddy, immich) are no error.
+        - {app_users: {backups: [alice]}, bob_apps: [dozzle]}
+        # Garage only for Alice, and Bob's own list agrees with it.
+        - {app_users: {backups: [alice], garage: [alice]}, bob_apps: [dozzle]}
+      loop_control: {loop_var: case}
+
+    - name: Bad lists are refused, and the message names the problem
+      ansible.builtin.include_tasks: expect_access_failure.yml
+      vars:
+        stacks_shipped_dir: "{{ repo }}/stacks"   # its default is relative to the playbook, which is in tests/
+        stacks: "{{ test_stacks }}"
+        caddy_private_domains: [pinas.example.com]
+        vault_tinyauth_users: "{{ people[:1] + [people[1] | combine({'apps': case.bob_apps})] if case.bob_apps is defined else people }}"
+        app_users: "{{ case.app_users }}"
+        expect: "{{ case.expect }}"
+      loop:
+        - {app_users: {backups: [alice], garage: [carol]}, expect: "Not users in vault_tinyauth_users: ['carol']"}
+        - {app_users: {backups: [alice], garage: []}, expect: "must be a non-empty list: ['garage']"}
+        - {app_users: {backups: [alice]}, bob_apps: [], expect: "must be a non-empty list: ['bob.apps']"}
+        - {app_users: {backups: [alice], nosuchapp: [alice]}, expect: "Not a stack or a caddy_sites address: ['nosuchapp']"}
+        - {app_users: {garage: [alice]}, expect: "must name who may open the backup viewer"}
+        - {app_users: {backups: [alice], immich: [alice]}, expect: "the limit would not apply: ['immich']"}
+        - {app_users: {backups: [alice], garage: [alice]}, bob_apps: [garage], expect: "keeps them out of: ['bob -> garage']"}
+        # Alice may not open Dozzle, and Bob's own list leaves it out too: nobody may open it.
+        - {app_users: {backups: [alice], dozzle: [bob]}, bob_apps: [garage], expect: "No user may open: ['dozzle']"}
+      loop_control: {loop_var: case}

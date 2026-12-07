@@ -86,7 +86,7 @@ just encryption-status pinas   # each folder: unlocked, LOCKED or "no files"; an
 just lock pinas                # stops the containers that use the folders, then unmounts them
 ```
 
-On the host, the same three are `sudo /opt/services/scripts/unlock.sh`, with `--status` or `--lock`.
+On the host, the same three are `sudo /opt/services/scripts/unlock.sh`, with `--status` or `--lock`. The `just` commands assume the default `scripts_dir`.
 
 A folder that cannot be unlocked is reported and the others are unlocked. What each container does:
 
@@ -104,13 +104,13 @@ Set `unlock_alert_to` to an `ntfy_destinations` name ([alerts.md](./alerts.md)) 
 
 ## Add the unlock page
 
-A web page that shows, unlocks and locks the host's folders, at `https://unlock-page.<first caddy_private_domains entry>` behind Tinyauth. Unlock asks for the passphrase, which nothing stores.
+A web page that shows, unlocks and locks the host's folders, at `https://unlock-page.<first caddy_private_domains entry>` behind Tinyauth. Unlock asks for the passphrase, which nothing stores. Every Tinyauth user may open it, and so lock the folders, unless `app_users` names its users ([login.md](./login.md#decide-who-may-open-an-app)).
 
 1. Keep `caddy_data_dir` and `tinyauth_data_dir` outside every listed folder. The deploy refuses otherwise.
 2. Add `unlock-page` to the host's `stacks` and deploy.
 
    ```bash
-   just deploy encryption,unlock-page --limit pinas   # encryption: the host's socket; unlock-page: the page
+   just deploy encryption,tinyauth,unlock-page --limit pinas   # encryption: the host's socket; tinyauth: the rule that opens the page's name; unlock-page: the page
    ```
 
 3. Check it from the host.
@@ -210,7 +210,8 @@ With no folder listed, the deploy removes what the role wrote; gocryptfs stays i
 - The deploy refuses a folder listed twice, one inside another, and one that is or holds what logging in and unlocking need: `scripts_dir`, the ansible user's home, `/root`, `/etc`, `/usr`, `/boot`, `/var/lib` or Docker's storage ([why](./drives.md#limits)).
 - Root runs scripts from `scripts_dir`, which the ansible user can write. Where that user has passwordless sudo, the two are one boundary.
 - Change a folder's owner while it is unlocked; a change while locked is lost.
-- The immutable flag on a locked folder is a safety net, not a security boundary: root can remove it.
+- The immutable flag on a locked folder is a safety net, not a security boundary: root can remove it. It needs ext4, xfs or btrfs; elsewhere the unlock warns and nothing stops writes into a locked folder.
+- `gocryptfs.conf` records the cipher, so the encrypted folder opens on any machine with gocryptfs (2.2 or later for XChaCha20).
 
 ## If it breaks
 

@@ -26,14 +26,17 @@ caddy_enabled: "{{ 'caddy' in stacks }}"
 # Whether this host runs a Cloudflare Tunnel: the cloudflared stack is in `stacks`.
 cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
 
-# The apps behind the login on this host, {app: its web name}: each stack in `stacks` whose compose file imports Caddy's
-# tinyauth_forwarder snippet, at <stack>.<first private domain>, and each caddy_sites address that imports it.
+# The apps behind the login on this host, {app: its web name}: each stack in `stacks` whose compose file, as rendered (so a
+# label under an {% if %} counts only when it is on), imports Caddy's tinyauth_forwarder snippet, at
+# <stack>.<first private domain>; and each caddy_sites address that imports it.
 tinyauth_apps: >-
   {%- set out = {} -%}
   {%- for stack in stacks if caddy_private_domains | length > 0 -%}
   {%-   set files = [stacks_shipped_dir, stacks_owner_dir] | product(['/' ~ stack ~ '/compose.yml', '/' ~ stack ~ '/compose.yml.j2'])
                    | map('join') | select('file') | list -%}
-  {%-   if files and lookup('ansible.builtin.file', files | first) is search('(?m)^\\s*caddy[.0-9_a-z]*\\.import:\\s*tinyauth_forwarder') -%}
+  {%-   set compose = (lookup('ansible.builtin.template', files | first) if (files | first).endswith('.j2')
+                       else lookup('ansible.builtin.file', files | first)) if files else '' -%}
+  {%-   if compose is search('(?m)^\\s*caddy[.0-9_a-z]*\\.import:\\s*tinyauth_forwarder') -%}
   {%-     set _ = out.update({stack: stack ~ '.' ~ caddy_private_domains[0]}) -%}
   {%-   endif -%}
   {%- endfor -%}

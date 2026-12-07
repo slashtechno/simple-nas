@@ -7,7 +7,7 @@ A web page to make and run Compose stacks of your own ([Dockge](https://github.c
 1. [Turn the stack on](../README.md#turn-a-stack-on), open Dockge and create the first account.
 2. Deploy `dockge` again. That switches Dockge's own login off, so Tinyauth is its only login.
 
-Dockge has the Docker socket, so it controls every container on the host. Only Caddy shares its network and it publishes no port: do not publish one in a `compose.override.yml`.
+Dockge has the Docker socket, so whoever opens it controls every container on the host: name its users in `app_users` ([login.md](../../../docs/login.md#decide-who-may-open-an-app)). Only Caddy shares its network and it publishes no port: do not publish one in a `compose.override.yml`.
 
 ## Give a stack made in Dockge a name or a tile
 

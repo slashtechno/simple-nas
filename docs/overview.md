@@ -14,6 +14,7 @@
 - **Tailnet**: your Tailscale network, how you reach a host and its apps ([network.md](./network.md)).
 - **Private domain**: the name Caddy serves a host's apps under, on the tailnet ([web-access.md](./web-access.md)).
 - **Public hostname**: a name the internet reaches through a Cloudflare Tunnel.
+- **Behind the login**: said of an app that Caddy serves only to users Tinyauth has signed in and allowed ([login.md](./login.md)).
 
 ## The system
 
@@ -58,6 +59,7 @@ Switches go in `config/host_vars/<host>/vars.yml`. What off removes: [deploy.md]
 | Backups | `backup_local_enabled`, `backup_cloud_enabled` | `false` | [backups.md](./backups.md) |
 | Apps | `stacks` (a list) | `[]` | [ansible/stacks/README.md](../ansible/stacks/README.md) |
 | App sign-in through Tinyauth | `copyparty_sso_enabled`, `gitea_sso_enabled`, `immich_sso_enabled` | `false` | [login.md](./login.md) |
+| Who may open each app | `app_users`, and `apps` on a user | every user, every app; the backup viewer its first user | [login.md](./login.md#decide-who-may-open-an-app) |
 
 ## Pick what you use
 

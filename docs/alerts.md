@@ -64,7 +64,7 @@ scrutiny_alert_to: home
 just deploy base,encryption,scrutiny,ntfy   # base writes alert.sh, encryption the after-boot job, scrutiny its own setting, ntfy its token
 ```
 
-Run the same deploy after changing a destination, a sender's setting or `vault_ntfy_token`. A tag for a part a host does not run does nothing.
+Run the same deploy after changing a destination, a sender's setting or `vault_ntfy_token`.
 
 - A host's own `ntfy_destinations` replaces the shared one whole: list every name that host uses.
 - Use `https://` or a tailnet address (`http://pinas:8090/alerts`, ntfy's host port), because the token travels in the request.
@@ -86,7 +86,6 @@ Scrutiny's test is in [its README](../ansible/stacks/scrutiny/README.md).
 
 - Nothing reports a host that is down or off the network: every sender runs on the host itself.
 - A send gives up after 15 seconds and is not retried.
-- An ntfy server whose data is in an encrypted folder cannot deliver the locked-folder alert ([encryption.md](./encryption.md)).
 - iPhone push for a self-hosted server passes through ntfy.sh, which sees a message ID and a hash of the topic, never the message. `ntfy_ios_push: false` stops that; the iPhone then shows messages only when the app refreshes.
 
 ## If it breaks

@@ -27,8 +27,9 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `Missing sudo password` | [deploy.md](deploy.md#missing-sudo-password) |
 | A task fails on `password_hash` | [deploy.md](deploy.md#a-task-fails-on-password_hash) |
 | An assert names a setting | [deploy.md](deploy.md#if-it-breaks) |
+| `Who may open what ...` | [login.md](login.md#decide-who-may-open-an-app) |
 | `required variable ... is missing a value` | [extending.md](extending.md#required-variable-myapp_-is-missing-a-value) |
-| `These data directories are outside every path in restic_local_rules` | [extending.md](backups.md#choose-what-is-backed-up) |
+| `These data directories are outside every path in restic_local_rules` | [backups.md](backups.md#choose-what-is-backed-up) |
 | SSH: the host's key changed | [network.md](network.md#ssh-says-the-hosts-key-changed) |
 | The encryption scripts: `is not empty`, `A backup is running`, a checksum mismatch | [encryption.md](encryption.md#if-it-breaks) |
 | A stack's own deploy check (Garage, Gitea, Immich) | its README in [ansible/stacks/](../ansible/stacks/README.md) |
@@ -39,6 +40,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 |---|---|
 | A name does not open, or answers 404 | [web-access.md](web-access.md#a-name-does-not-open-or-answers-404) |
 | Every app behind the login fails | [login.md](login.md#the-names-behind-the-login-do-not-open) |
+| Tinyauth refuses you an app after you signed in, or a new app is closed to everyone | [login.md](login.md#a-signed-in-user-is-refused-an-app) |
 | The host does not answer at all | [network.md](network.md#the-host-is-off-the-network) |
 | A Pi does not boot after a deploy | [host.md](host.md#a-pi-does-not-boot-after-a-deploy-changed-its-command-line) |
 | The unlock page cannot reach the host | [encryption.md](encryption.md#the-unlock-page-cannot-reach-the-host) |
@@ -52,6 +54,6 @@ An index: find what you see, follow the link to the page that explains it. If no
 | Paths on a drive hang, then `No such device` | [drives.md](drives.md#paths-on-a-drive-hang-for-30-seconds-then-fail-with-no-such-device) |
 | Every access to a drive is an I/O error | [drives.md](drives.md#every-access-to-a-drive-returns-an-io-error) |
 | The backup drive `is not a mounted filesystem` | [drives.md](drives.md#a-backup-jobs-log-says-the-backup-drive-is-not-a-mounted-filesystem) |
-| An app's folder is empty, or a stack fails on a locked folder | [deploy.md](encryption.md#unlock-after-a-boot) |
+| An app's folder is empty, or a stack fails on a locked folder | [encryption.md](encryption.md#unlock-after-a-boot) |
 | The host is slow or apps are killed | [host.md](host.md#memory-is-running-out) |
 | A file, a database, a drive or a host is lost | [recover.md](recover.md) |

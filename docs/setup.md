@@ -88,7 +88,7 @@ The drives' automount ([drives.md](./drives.md)) and a Pi's memory cgroup ([host
 ```bash
 ssh <user>@pinas.<tailnet>.ts.net sudo reboot
 just unlock pinas                                          # only with encrypted folders; asks for the passphrase, after every boot
-just deploy '' --limit pinas -e docker_recreate=always     # only on a Pi: recreate the containers so their memory limits apply
+just deploy '' --limit pinas -e docker_recreate=always     # only on a Pi
 ```
 
 ## 9. Check it

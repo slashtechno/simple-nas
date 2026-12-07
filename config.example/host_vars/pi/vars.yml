@@ -2,7 +2,8 @@
 # Secrets for one host (a wifi password) go in vault.yml beside this file.
 
 # The stacks this host runs, in order (ansible/stacks/ holds the shipped ones; your own go in config/stacks/).
-# Caddy first, homepage last. One taken out is removed at the next deploy; its data stays.
+# Caddy first, tinyauth before the apps behind it, homepage last. One taken out is removed at the next full deploy or
+# `just deploy stacks`; its data stays (docs/deploy.md#switch-a-part-off).
 stacks: [caddy, tinyauth, ntfy, dozzle, homepage]
 # The domain Caddy serves this host's stacks under (dozzle.pi.example.com, ...): a domain or subdomain of one in
 # cloudflare_zones, which gets DNS records pointing at this host and Let's Encrypt certificates (docs/web-access.md#give-the-host-a-private-domain).
@@ -23,8 +24,7 @@ caddy_private_domains: [pi.example.com]
 # Drives are listed per host. Each entry is mounted through fstab and says which roles it fills with
 # `roles:` (a list: one drive can fill several roles, or none). A host with no drives leaves the
 # list out; its default is [] (roles/storage/defaults/main.yml).
-# The roles (fast, primary, backup), what an unclaimed one does, UUIDs and the one-, two- and three-drive examples:
-# docs/drives.md.
+# The roles (fast, primary, backup), UUIDs and example layouts: docs/drives.md#write-the-drives-list.
 # This example keeps everything in a folder on the root drive (an entry without uuid is only a folder). For a real drive,
 # give its uuid and mount point instead: - { uuid: "...", mount: /mnt/data, roles: [fast, primary] }
 drives:

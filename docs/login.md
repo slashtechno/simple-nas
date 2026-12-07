@@ -24,7 +24,7 @@ sequenceDiagram
 
 Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them, which is safe because only Caddy shares its network.
 
-Tinyauth also decides which apps each user may open: the deploy writes it one rule per app behind the login, and a name with no rule is closed ([Decide who may open an app](#decide-who-may-open-an-app)).
+Tinyauth also decides which apps each user may open. Each deploy of `tinyauth` writes it one rule per app behind the login on the host, and a name with no rule is closed to everyone ([Decide who may open an app](#decide-who-may-open-an-app)).
 
 Gitea and Immich work the other way round: they keep their own accounts and add a "Sign in with Tinyauth" button (OpenID Connect, OIDC).
 
@@ -110,14 +110,7 @@ Two lists decide it, and a user gets into an app only when both allow it:
 - **The app's list,** `app_users` in `vars.yml`: an app listed there is open only to the users it names. An app not listed is open to everyone.
 - **The user's list,** `apps` on the user in `vault_tinyauth_users`: a user with one may open only those apps. A user without one may open every app.
 
-An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forwarder`.
-
-| You want | Write |
-|---|---|
-| An app open to every user | nothing |
-| An app only Alice may open | `app_users: {pics: [alice]}` |
-| Alice may open three apps and nothing else | `apps: [immich, copyparty, pics]` on Alice in the vault |
-| Bob may open everything | no `apps` on Bob |
+An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forwarder`, written as it is there.
 
 ```yaml
 # config/group_vars/all/vars.yml, or a host's vars.yml
@@ -130,18 +123,24 @@ app_users:
 # just edit vault --all
 vault_tinyauth_users:
   - {name: alice, password: "...", email: alice@example.com}
-  - {name: carol, password: "...", apps: [immich, copyparty]}
+  - {name: carol, password: "...", apps: [dozzle, pics]}   # carol opens these two and nothing else
 ```
 
-Then deploy Tinyauth, and any app that reads its list: `just deploy tinyauth,backups`.
+Then deploy Tinyauth, and any app that reads its list:
+
+```bash
+just deploy tinyauth,backups --limit pinas   # tinyauth: the rules; backups: the viewer checks its list a second time
+```
 
 **Where the rule is applied:**
 
 - **Apps behind the login** (Dozzle, Scrutiny, the backup viewer, the unlock page, your own with `tinyauth_forwarder`): Tinyauth refuses anyone the lists leave out, before the app sees the request. A GitHub or Google login counts as the user with that email.
 - **Apps that sign in through Tinyauth's OIDC** (pics): Tinyauth signs in any user, so the app must apply the list itself. Its `.env.j2` passes `app_access.<stack>`, the worked-out list of users who may open it, to the app. The deploy stops if such an app is limited but its `.env.j2` does not read it.
-- **Apps with their own accounts** (Gitea, Immich, Copyparty's folder rules): whoever has an account there gets in; the two lists do not reach them.
+- **Apps with their own accounts** (Gitea, Immich, Copyparty's folder rules): whoever has an account there gets in. Neither list can limit them, so the deploy stops when `app_users` names one.
 
-The deploy also stops for a name that is no user, no stack and no `caddy_sites` address; for an empty list; for an app here that no user may open; and when `app_users` leaves out `backups` on a host that runs it.
+The deploy also stops for a name that is no user, no stack and no `caddy_sites` address; for an empty list; for an app here that no user may open; and when `app_users` leaves out `backups` on a host that runs it. Its message starts `Who may open what`.
+
+Tinyauth learns an app only when `tinyauth` itself is deployed: with a new stack or site behind the login, deploy everything or add the tag (`just deploy tinyauth,dozzle`).
 
 ## Change how long a session lasts
 
@@ -163,7 +162,6 @@ docker start tinyauth
 - **No recovery codes.** For a lost phone, delete the user's `totp` line, deploy, and enrol with a new secret. Keep the vault password somewhere other than the phone.
 - **One person, several names.** A password login and a provider login give apps different names unless the user is named after the provider login. To Immich and Gitea another name, or a renamed user, is another person until you link the account by hand. Never give an `email` to someone whose provider login name equals another user's name: they would be that user in every app.
 - **Provider emails are not checked.** A provider where anyone may register any address lets anyone in.
-- **Switching `immich_sso_enabled` off** leaves the sign-in block in Immich: clear it under Administration, Settings, Authentication.
 
 ## If it breaks
 
@@ -178,3 +176,11 @@ just deploy tinyauth --limit pinas     # on the laptop
 ```
 
 Meanwhile, an app with a host port opens at `http://pinas:<port>` with its own login ([which apps](./web-access.md#choose-how-to-expose-an-app)), and `just unlock pinas` stands in for the unlock page.
+
+### A signed-in user is refused an app
+
+Tinyauth has no rule that lets the user into that name.
+
+- The lists leave the user out ([Decide who may open an app](#decide-who-may-open-an-app)).
+- The app is new and `tinyauth` was not deployed since: deploy `tinyauth`.
+- The app's name is not `<stack>.<first private domain>`, the only name a stack behind the login is known by.

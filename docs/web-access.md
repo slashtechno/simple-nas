@@ -54,7 +54,11 @@ caddy_sites:
 homepage_host: pinas.example.com   # Homepage answers only on its own name and this one
 ```
 
-Then `just deploy caddy --limit pinas` (and the app, when one of its settings changed).
+Then deploy `caddy`, with `tinyauth` when a site imports `tinyauth_forwarder` and with the app when one of its settings changed:
+
+```bash
+just deploy caddy,tinyauth --limit pinas   # caddy: the sites; tinyauth: the rule that opens a new name behind the login
+```
 
 - A value is one string. `{uri}` takes single braces; write `$` as `$$`.
 - `import: tinyauth_forwarder` puts the name behind the login. It needs the `tinyauth` stack and a private domain on the host; the deploy stops without them, because Caddy would reject its whole config.
@@ -112,10 +116,10 @@ A private name does not open on such a device: its DNS record points at a Tailsc
    ```
 
    ```bash
-   just deploy caddy,cloudflared --limit pinas   # Caddy gets the two sites, Cloudflare the two hostnames
+   just deploy caddy,tinyauth,cloudflared --limit pinas   # Caddy gets the two sites, Tinyauth the new name's rule, Cloudflare the two hostnames
    ```
 
-   The two hostnames' own DNS records win over the wildcard, so tailnet devices reach them through Cloudflare too. This puts the login page on the internet: give every user a `totp` secret first ([login.md](./login.md#add-two-factor-codes)).
+   The two hostnames' own DNS records win over the wildcard, so tailnet devices reach them through Cloudflare too. A `caddy_sites` address is an app of its own: if `app_users` limits Dockge, list the address there too ([login.md](./login.md#decide-who-may-open-an-app)). This puts the login page on the internet: give every user a `totp` secret first ([login.md](./login.md#add-two-factor-codes)).
 
 ## Change or replace a tunnel
 
@@ -143,9 +147,11 @@ A missing site means the container is not running, has no `caddy` label, or is o
 `tailscale serve` holds the port, and Tailscale keeps that across reboots. Run `sudo tailscale serve reset` on the host and deploy `caddy` again.
 
 <details>
-<summary>Certificates, the two tokens and label syntax</summary>
+<summary>DNS records, certificates, the two tokens and label syntax</summary>
 
 - **Certificates:** one wildcard certificate per private domain, through the DNS challenge (a DNS record proves you own the domain, so no port is opened). Public certificate logs show only `*.pinas.example.com`.
+- **DNS records:** each record the deploy makes carries a comment that starts `managed by simple-nas`. A later deploy knows its own records by it, and stops at a name that holds a record it does not own: nothing foreign is overwritten.
+- **Tunnel:** its rules live at Cloudflare; the host holds only the tunnel's own token.
 - **Two tokens:** every Cloudflare API call runs on your laptop with `vault_cloudflared_api_token`, which never reaches a host. `vault_caddy_dns_api_token` is on the host, in Caddy's `.env`, for the DNS challenge. Give it only `Zone:DNS:Edit` on the private domain's zone, so a stolen host cannot edit other zones or tunnels.
 - **Labels:** Caddy's config comes from [caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy#labels-to-caddyfile-conversion): dots nest directives, and `caddy_0`, `caddy_1` give one container several sites.
 

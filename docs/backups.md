@@ -29,7 +29,7 @@ Every job first checks that each data drive is mounted and each [encrypted folde
    ```
 
 2. For Google Drive, [set up the cloud repository](#set-up-the-cloud-repository) first.
-3. Deploy. It creates each repository that is new.
+3. Deploy. It creates each repository that is new; when the cloud does not answer it only warns.
 
    ```bash
    just deploy '' --limit pinas
@@ -42,7 +42,7 @@ Every job first checks that each data drive is mounted and each [encrypted folde
    journalctl -u backup-local -f                  # -f: follow its output; Ctrl-C stops following, not the backup
    ```
 
-Every repository's password is `vault_restic_password`, which `just setup` makes. To get a phone alert when a job fails, set `system_alert_to` ([alerts.md](./alerts.md)). Switching both off and deploying removes the jobs and keeps the repositories and dumps ([deploy.md](./deploy.md)).
+To get a phone alert when a job fails, set `system_alert_to` ([alerts.md](./alerts.md)). What switching both off removes: [deploy.md](./deploy.md#switch-a-part-off).
 
 ## Check backup status
 
@@ -94,7 +94,7 @@ restic_cloud_extra_rules:
 
 The local backup must cover every stack's data folders, the lines of its `.env.j2` whose name ends in `_DIR`. The deploy fails when one of them, or an encrypted folder, lies outside every local path, so data moved to a drive without a role cannot drop out unnoticed. To leave a folder out on purpose, add `"- /that/folder"` to `restic_local_extra_rules`. Each deploy prints the stack data the cloud leaves out.
 
-A stack leaves out what a restore rebuilds with its `backup-exclude.j2`, one path per line, and dumps a live database with its `dump.sh` ([extending.md](./extending.md)). Each shipped stack's README lists what it leaves out.
+A stack leaves out what a restore rebuilds with its `backup-exclude.j2`, one path per line, and dumps a live database with its `dump.sh` ([extending.md](./extending.md)). Each shipped stack's README lists what it leaves out; Caddy's certificates and Tinyauth's OIDC keys are left out too, and both are made again.
 
 ### Root-only files
 
@@ -124,10 +124,10 @@ rp cloud-1.check --read-data-subset=5%    # the structure, plus a 5% sample of t
 
 ## Add the backup viewer
 
-Add `backups` to the host's `stacks` and deploy for a read-only page at `https://backups.<first caddy_private_domains entry>`: job results, snapshots, diffs, file search and downloads. Beside each file it shows the command that restores it, to run on the host.
+Add `backups` to the host's `stacks` and deploy `tinyauth,backups` for a read-only page at `https://backups.<first caddy_private_domains entry>`: job results, snapshots, diffs, file search and downloads. Beside each file it shows the command that restores it, to run on the host.
 
 - It needs `backup_local_enabled` and the `caddy` and `tinyauth` stacks: it has no login of its own.
-- Only the users `app_users.backups` names get in ([login.md](./login.md#decide-who-may-open-an-app)), and they can download any backed-up file.
+- Only the users `app_users.backups` names get in, by default the first Tinyauth user ([login.md](./login.md#decide-who-may-open-an-app)). They can download any backed-up file.
 - It mounts the repository read-only and never locks it, so it cannot change or block a backup.
 
 ## Keep an offline copy
@@ -156,7 +156,7 @@ restic -r /mnt/offline/restic-repo copy \
 - A run missed while the host was off is not made up; `backup-stale` reports it. Times are in the host's `timezone`.
 - A cloud-only host keeps its dumps and logs in `/var/lib/backup-work` on the root drive, and nothing checks its repository.
 - A job is stopped after `restic_command_timeout`, so a stalled drive or network cannot hold the repository lock past the next run.
-- Job times are not settings: they are the `when` fields of `backup_jobs` in `ansible/roles/backup/vars/main.yml`, in systemd's calendar format.
+- Job times are not settings: they are the `when` fields of `backup_jobs` in `ansible/roles/backup/vars/main.yml`, in systemd's calendar format (`systemd-analyze calendar "Sat 05:00"` checks one).
 
 ## If it breaks
 

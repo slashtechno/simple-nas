@@ -1,0 +1,71 @@
+---
+# Who may open what is checked before Tinyauth's .env is written (before.yml); tests/access.yml runs it with good and bad lists.
+# app_users and the users' own `apps` decide who may open each app (roles/stacks/vars/main.yml: app_access). A wrong name
+# would restrict nothing, and an app nobody may open would be shut by mistake, so both stop the deploy here.
+- name: Check app_users and the users' apps
+  ansible.builtin.assert:
+    that:
+      - app_users is mapping
+      - not_lists | length == 0
+      - unknown_users | length == 0
+      - unknown_apps | length == 0
+      - closed | length == 0
+      - "'backups' not in stacks or 'backups' in app_users"
+      - unenforced | length == 0
+      - contradictions | length == 0
+    fail_msg: >-
+      Who may open what (docs/login.md#decide-who-may-open-an-app):
+      {{ ("Each app_users value and each user's apps must be a non-empty list: " ~ not_lists ~ '. ') if not_lists else '' -}}
+      {{ ('Not users in vault_tinyauth_users: ' ~ unknown_users ~ '. ') if unknown_users else '' -}}
+      {{ ('Not a stack or a caddy_sites address: ' ~ unknown_apps ~ '. ') if unknown_apps else '' -}}
+      {{ ('No user may open: ' ~ closed ~ '. ') if closed else '' -}}
+      {{ 'app_users must name who may open the backup viewer (backups: [you]): it can download any backed-up file. '
+         if 'backups' in stacks and 'backups' not in app_users else '' -}}
+      {{ ('Named, but neither behind the login nor reading app_access.<stack> in its .env.j2 (an app with its own accounts '
+          ~ 'keeps them), so the limit would not apply: ' ~ unenforced ~ '. ') if unenforced else '' -}}
+      {{ ("A user's apps name an app app_users keeps them out of: " ~ contradictions ~ '.') if contradictions else '' }}
+    quiet: true
+  vars:
+    user_names: "{{ vault_tinyauth_users | map(attribute='name') | list }}"
+    named_apps: "{{ app_users.keys() | list + vault_tinyauth_users | map(attribute='apps', default=[]) | flatten }}"
+    not_lists: >-
+      {%- set bad = [] -%}
+      {%- for name, users in app_users.items() if users is string or users is not sequence or users | length == 0 -%}
+      {%-   set _ = bad.append(name) -%}
+      {%- endfor -%}
+      {%- for user in vault_tinyauth_users if user.apps is defined and (user.apps is string or user.apps is not sequence or user.apps | length == 0) -%}
+      {%-   set _ = bad.append(user.name ~ '.apps') -%}
+      {%- endfor -%}
+      {{ bad }}
+    unknown_users: "{{ app_users.values() | select('sequence') | reject('string') | flatten | unique | difference(user_names) }}"
+    # An app may be on another host: a stack in either stacks folder, or a caddy_sites address of any host.
+    sites: "{{ groups['servers'] | map('extract', hostvars) | map(attribute='caddy_sites', default={}) | map('list') | flatten + caddy_sites.keys() | list }}"
+    unknown_apps: >-
+      {%- set out = [] -%}
+      {%- for app in named_apps | unique if app not in sites -%}
+      {%-   if not ([stacks_shipped_dir, stacks_owner_dir] | map('regex_replace', '$', '/' ~ app) | select('directory') | list) -%}
+      {%-     set _ = out.append(app) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ out }}
+    closed: "{{ tinyauth_apps.keys() | reject('in', app_access | dict2items | selectattr('value') | map(attribute='key') | list) | list }}"
+    # A named stack here that is not behind the login must apply the list itself (pics reads app_access.pics); one with its
+    # own accounts (Gitea, Immich) cannot, so naming it is an error rather than a limit that does nothing.
+    unenforced: >-
+      {%- set out = [] -%}
+      {%- for app in named_apps | unique if app in stacks and app not in tinyauth_apps -%}
+      {%-   set env = [stacks_shipped_dir, stacks_owner_dir] | map('regex_replace', '$', '/' ~ app ~ '/.env.j2') | select('file') | first | default('') -%}
+      {%-   if not env or ('app_access.' ~ app) not in lookup('ansible.builtin.file', env) -%}
+      {%-     set _ = out.append(app) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ out }}
+    # A user whose own apps name an app that app_users keeps them out of: the two lists disagree.
+    contradictions: >-
+      {%- set out = [] -%}
+      {%- for user in vault_tinyauth_users if user.apps is defined and user.apps is sequence and user.apps is not string -%}
+      {%-   for app in user.apps if app in app_users and app_users[app] is sequence and user.name not in app_users[app] -%}
+      {%-     set _ = out.append(user.name ~ ' -> ' ~ app) -%}
+      {%-   endfor -%}
+      {%- endfor -%}
+      {{ out }}

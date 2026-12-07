@@ -26,10 +26,12 @@ A host runs the stacks named in its `stacks` setting, in that order ([deploy.md]
 Add its name to the host's `stacks`, after the stacks in its Needs column. A stack that needs `caddy` also needs a `caddy_private_domains` entry on the host. Add the vault names its README or page lists (`just setup pinas` fills the random ones), then deploy:
 
 ```bash
-just deploy immich --limit pinas   # this one stack, on the host pinas
+just deploy immich --limit pinas            # this one stack, on the host pinas
+just deploy tinyauth,dozzle --limit pinas   # a stack that needs tinyauth: Tinyauth opens the new name only when it is deployed too
 ```
 
 - Settings: a section of [`ansible/roles/stacks/defaults/main.yml`](../roles/stacks/defaults/main.yml), printed by `just settings <name>`.
 - A public name: a `cloudflared_ingress` entry pointed at the tunnel service its README names ([web-access.md](../../docs/web-access.md#publish-a-public-hostname)).
 - Restore its data: [recover.md](../../docs/recover.md).
+- Who may open it: [login.md](../../docs/login.md#decide-who-may-open-an-app).
 - Turn it off: [deploy.md](../../docs/deploy.md#switch-a-part-off).
