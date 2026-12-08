@@ -75,9 +75,10 @@ case "$TARGET" in
           cp -a data/. /data/gitea/
         fi
         # The zip'"'"'s data/gitea.db is a raw copy taken while Gitea ran; gitea-db.sql is the consistent export, so the
-        # database is rebuilt from it (Gitea'"'"'s documented restore). The gitea image has sqlite3.
-        rm -f /data/gitea/gitea.db /data/gitea/gitea.db-wal /data/gitea/gitea.db-shm
-        sqlite3 /data/gitea/gitea.db < gitea-db.sql
+        # database is rebuilt from it (Gitea'"'"'s documented restore), next to the raw copy, which it replaces only once it is built.
+        sqlite3 /data/gitea/gitea.db.new < gitea-db.sql
+        rm -f /data/gitea/gitea.db-wal /data/gitea/gitea.db-shm
+        mv /data/gitea/gitea.db.new /data/gitea/gitea.db
         # repos -> /data/git/repositories
         if [ -d repos ]; then
           mkdir -p /data/git/repositories

@@ -112,11 +112,12 @@ A lost data drive:
    ```
 
 3. With encrypted folders on the drive, [set each up again](./encryption.md#set-up-a-folder) (a new key: save it) and unlock.
-4. Restore the drive from the newest snapshot that held it (`rp local.snapshots`).
+4. Restore the drive from the newest snapshot that held it (`rp local.snapshots`). The restore also writes back each encrypted folder's old `gocryptfs.conf`, which cannot open files written under step 3's new key, so set the new ones aside and put them back after.
 
    ```bash
-   # --exclude: keep the gocryptfs.conf step 3 made; the old one would not open the files restored under the new key
-   sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include /mnt/primary --exclude gocryptfs.conf --target /
+   sudo cp /mnt/primary/.<name>.gocryptfs/gocryptfs.conf /root/<name>.gocryptfs.conf   # each encrypted folder: the conf step 3 made
+   sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include /mnt/primary --target /
+   sudo cp /root/<name>.gocryptfs.conf /mnt/primary/.<name>.gocryptfs/gocryptfs.conf   # each encrypted folder: the new conf back
    ```
 
 5. Start everything, then restore the databases the backup holds only as dumps (section 2).
