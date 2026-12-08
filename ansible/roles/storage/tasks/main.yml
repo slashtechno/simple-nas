@@ -1,18 +1,4 @@
 ---
-# Every host: a role is claimed at most once and only known roles are used.
-- name: Validate the drive roles
-  vars:
-    claimed_roles: "{{ drives | map(attribute='roles', default=[]) | flatten }}"
-  ansible.builtin.assert:
-    that:
-      - claimed_roles | length == claimed_roles | unique | length
-      - claimed_roles | difference(['fast', 'primary', 'backup']) | length == 0
-    fail_msg: >-
-      Invalid drive roles in `drives`: a role (fast, primary, backup) can be claimed by only one drive,
-      and no other role names exist. Any one drive may hold several roles.
-      Current `drives`: {{ drives }}
-    quiet: true
-
 # reserved_percent (tune2fs -m) works only on an ext2/3/4 drive that is in fstab, so a `uuid` is required, and tune2fs allows 0 to 50.
 - name: Validate reserved_percent on the drives that set it
   ansible.builtin.assert:
@@ -96,10 +82,26 @@
 # checked too (docs/drive-health.md#choose-btrfs-or-ext4). Debian's btrfsmaintenance runs it monthly on the mounts listed in its config, and
 # applies a change to that file when its refresh service restarts. The scrub job reports success even when it finds
 # errors; the daily disk check reads them from the kernel log and the btrfs error counters.
-- name: Install the monthly btrfs scrub (removed when no drive is btrfs)
+- name: Install the monthly btrfs scrub
   ansible.builtin.apt:
     name: btrfsmaintenance
-    state: "{{ 'present' if btrfs_mounts else 'absent' }}"
+    state: present
+  when: btrfs_mounts | length > 0
+
+# With no btrfs drive the package stays (a deploy removes no package) and scrubs nothing.
+- name: Check for the scrub's settings
+  ansible.builtin.stat:
+    path: /etc/default/btrfsmaintenance
+  register: storage_btrfsmaintenance
+  when: btrfs_mounts | length == 0
+
+- name: Scrub no drive
+  ansible.builtin.lineinfile:
+    path: /etc/default/btrfsmaintenance
+    regexp: '^BTRFS_SCRUB_MOUNTPOINTS='
+    line: 'BTRFS_SCRUB_MOUNTPOINTS=""'
+  when: btrfs_mounts | length == 0 and storage_btrfsmaintenance.stat.exists
+  notify: Apply the btrfs scrub schedule
 
 - name: Scrub every btrfs drive
   ansible.builtin.lineinfile:

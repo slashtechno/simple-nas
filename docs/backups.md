@@ -157,7 +157,7 @@ restic -r /mnt/offline/restic-repo copy \
 - A run missed while the host was off is not made up; `backup-stale` reports it. Times are in the host's `timezone`.
 - A cloud-only host keeps its dumps and logs in `/var/lib/backup-work` on the root drive, and nothing checks its repository.
 - A job is stopped after `restic_command_timeout`, so a stalled drive or network cannot hold the repository lock past the next run.
-- Job times are not settings: they are the `when` fields of `backup_jobs` in `ansible/roles/backup/vars/main.yml`, in systemd's calendar format (`systemd-analyze calendar "Sat 05:00"` checks one).
+- Job times are not settings: they are the `when` fields of `backup_all_jobs` in `ansible/roles/backup/vars/main.yml`, in systemd's calendar format (`systemd-analyze calendar "Sat 05:00"` checks one).
 
 ## If it breaks
 

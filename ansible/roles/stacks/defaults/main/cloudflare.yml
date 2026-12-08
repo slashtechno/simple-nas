@@ -15,9 +15,6 @@ cloudflare_account_id: "{{ vault_cloudflared_account_id }}"
 # Domain -> zone ID. Zone IDs aren't secret. Set them in config/group_vars/all/vars.yml (shape in config.example).
 cloudflare_zones: {}
 
-# Cloudflare's API. Not a setting to change.
-cloudflare_api_url: https://api.cloudflare.com/client/v4
-
 # Public hostnames this host's tunnel serves, as {hostname, service} entries; a host that runs the tunnel lists its own
 # (docs/web-access.md#publish-a-public-hostname).
 cloudflared_ingress: []

@@ -2,18 +2,11 @@
 # One stack, `stack`. Its folder on the host is {{ services_dir }}/<stack>, so its Compose project name is the stack's name.
 - name: Find the {{ stack }} stack
   ansible.builtin.set_fact:
-    stack_src: "{{ shipped if shipped is directory else stacks_owner_dir ~ '/' ~ stack }}"
+    stack_src: "{{ stack_dirs[stack] }}"
     stack_override: "{{ stacks_owner_dir ~ '/' ~ stack ~ '/compose.override.yml' if shipped is directory else '' }}"
     stack_dest: "{{ services_dir }}/{{ stack }}"
   vars:
     shipped: "{{ stacks_shipped_dir }}/{{ stack }}"
-
-- name: Check the {{ stack }} stack exists
-  ansible.builtin.assert:
-    that: (stack_src ~ '/compose.yml') is file or (stack_src ~ '/compose.yml.j2') is file
-    fail_msg: >-
-      `stacks` names {{ stack }}, but neither ansible/stacks/{{ stack }}/compose.yml nor {{ stack_src }}/compose.yml exists.
-    quiet: true
 
 - name: Create the {{ stack }} folder
   ansible.builtin.file:
@@ -104,4 +97,5 @@
 
 - name: Configure {{ stack }}
   ansible.builtin.include_tasks: "{{ stack_src }}/setup.yml"
-  when: (stack_src ~ '/setup.yml') is file
+  # As for the start above: a preview of a new stack has no container for setup.yml to configure.
+  when: (stack_src ~ '/setup.yml') is file and not (ansible_check_mode and stack_folder is changed)

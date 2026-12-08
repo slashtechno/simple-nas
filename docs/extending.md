@@ -67,7 +67,7 @@ What the app does about logins decides its network, its labels and who may open 
 **Behind the login:**
 
 - Tinyauth decides who may open it, from `app_users` and each user's `apps` ([login.md](./login.md#decide-who-may-open-an-app)).
-- Its name must be `<stack>.{{ login_domain }}`, as in the template's `.env.j2`. The login opens only the names it knows, and learns a new one when `tinyauth` is deployed.
+- Its name must be `<stack>.{{ login_domain }}`, as in the template's `.env.j2`, and its label written exactly `caddy.import: tinyauth_forwarder` (unquoted, map form). The login opens only the names it knows, and learns a new one when `tinyauth` is deployed; the deploy prints them with who may open each.
 - Never publish a port. A port skips the login, and an app that trusts a header would believe anyone who sends one.
 - Tinyauth sends four headers: `Remote-User`, `Remote-Name`, `Remote-Email` (the user's `email`, or `<name>@<first private domain>`) and `Remote-Groups`.
 
@@ -149,13 +149,15 @@ Only the Compose file is required. A deploy handles them in this order (`ansible
 | `before.yml` | Runs its tasks first: checks, data folders, a file the app reads at its start. `stack_dest` is the folder on the host. |
 | `check.yml` | Not run by itself: `before.yml` imports it, so the tests can run the checks alone. |
 | `compose.yml`, other files | Copies them. A `*.j2` is never copied as it is. |
-| `.env.j2` | Renders it to `.env`, mode 0600; a preview never shows it. |
-| `compose.yml.j2` | Renders it in place of `compose.yml`, for mounts or labels that follow a setting (`ansible/stacks/glances/compose.yml.j2` mounts the drives). |
+| `.env.j2` | Renders it to `.env`, mode 0600; a preview never shows it. It reads settings only: the backup check renders it before `before.yml` runs. |
+| `compose.yml.j2` | Renders it in place of `compose.yml`, for mounts or labels that follow a setting (`ansible/stacks/glances/compose.yml.j2` mounts the drives). Like `.env.j2`, it reads settings only. |
 | `dump.sh` | Installs it as the dump run before every backup. |
 | (start) | `docker compose up -d`, building when the file has `build:`. |
 | `setup.yml` | Runs its tasks after the start, for an app configured through its API. |
 | `backup-exclude.j2`, `oidc-client.yml.j2` | Read by the backup and by Tinyauth. |
 | `remove.yml` | Runs when the stack leaves `stacks`, before it stops, to clean up what it keeps outside its folder. |
+
+A deploy copies and never prunes: a file you delete or rename in the stack's folder stays in `/opt/services/<name>` (a renamed `.env.j2` leaves its old `.env`, secrets included). Delete it there, or take the stack out of `stacks` and put it back.
 
 ## What just check runs
 

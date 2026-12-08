@@ -97,7 +97,9 @@
     state: stopped
     enabled: false
   loop: "{{ backup_all_job_names | difference(backup_jobs | map(attribute='name')) }}"
-  failed_when: false   # a timer that was never installed
+  register: backup_timer_stop
+  # A timer that was never installed is fine; any other failure stops here, before its unit file is deleted.
+  failed_when: backup_timer_stop is failed and 'Could not find the requested service' not in backup_timer_stop.msg | default('')
 
 - name: Remove the jobs and the exclude list of a backup that is switched off
   ansible.builtin.file:

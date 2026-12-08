@@ -1,5 +1,5 @@
 ---
-# Removes what the backup role installs, when both backups are off. The repositories, the dumps, the logs and the password file stay.
+# Removes what the backup role installs, when both backups are off. The repositories, the dumps, the logs, the password file and the rclone login stay.
 # The dump scripts in dump.d belong to the stacks: the stacks role removes each with its stack.
 - name: Stop the backup timers
   ansible.builtin.systemd_service:
@@ -7,7 +7,9 @@
     state: stopped
     enabled: false
   loop: "{{ backup_all_job_names }}"
-  failed_when: false   # a timer that was never installed
+  register: backup_timer_stop
+  # A timer that was never installed is fine; any other failure stops here, before its unit file is deleted.
+  failed_when: backup_timer_stop is failed and 'Could not find the requested service' not in backup_timer_stop.msg | default('')
 
 - name: Remove the backup jobs
   ansible.builtin.file:

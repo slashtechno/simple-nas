@@ -1,13 +1,18 @@
 ---
 # Removes the unlock page's socket and request script (unlock_page.yml): run by the role when the page is not in `stacks` or
 # no folder is encrypted.
+- name: Check whether the unlock page's socket is installed
+  ansible.builtin.stat:
+    path: /etc/systemd/system/unlock-page.socket
+  register: unlock_page_socket
+
 - name: Stop listening on the unlock page's socket
   ansible.builtin.systemd:
     name: unlock-page.socket
     enabled: false
     state: stopped
     daemon_reload: true
-  failed_when: false   # a host that never had the socket has no such unit
+  when: unlock_page_socket.stat.exists
 
 - name: Remove the socket, its service and the request script
   ansible.builtin.file:

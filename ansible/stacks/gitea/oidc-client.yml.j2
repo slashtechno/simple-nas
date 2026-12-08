@@ -3,5 +3,5 @@
 {% if gitea_sso_enabled | bool %}
 name: Gitea
 secret: {{ vault_gitea_oidc_secret | to_json }}
-redirect_uris: ["https://{{ gitea_root_url | urlsplit('hostname') }}/user/oauth2/tinyauth/callback"]
+redirect_uris: ["{{ gitea_root_url | regex_replace('/+$', '') }}/user/oauth2/tinyauth/callback"]
 {% endif %}

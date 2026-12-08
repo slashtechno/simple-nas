@@ -4,6 +4,16 @@
 # and `apply` tags the stack's tasks: --tags ntfy deploys one stack, --tags stacks all of them.
 # A folder in services_dir with a compose.yml is a stack a deploy put there (Dockge keeps its own stacks elsewhere).
 # One whose name is not in `stacks` is removed, before the others deploy so a replacement can take its names and ports.
+# Before the removal below: with a misspelt name (`imich`), the real stack would be removed before its deploy failed.
+- name: Check each stack in `stacks` exists
+  ansible.builtin.assert:
+    that: (stack_dirs[item] ~ '/compose.yml') is file or (stack_dirs[item] ~ '/compose.yml.j2') is file
+    fail_msg: >-
+      `stacks` names {{ item }}, but neither ansible/stacks/{{ item }}/compose.yml nor {{ stack_dirs[item] }}/compose.yml exists.
+    quiet: true
+  loop: "{{ stacks }}"
+  tags: [always]
+
 - name: Find the stacks on the host
   ansible.builtin.find:
     paths: "{{ services_dir }}"
@@ -52,8 +62,7 @@
     wanted: >-
       {%- set out = [] -%}
       {%- for stack in stacks -%}
-      {%-   set src = stacks_shipped_dir ~ '/' ~ stack if (stacks_shipped_dir ~ '/' ~ stack) is directory else stacks_owner_dir ~ '/' ~ stack -%}
-      {%-   if (src ~ '/dump.sh') is file -%}
+      {%-   if (stack_dirs[stack] ~ '/dump.sh') is file -%}
       {%-     set _ = out.append(service_dump_scripts_dir ~ '/' ~ stack ~ '.sh') -%}
       {%-   endif -%}
       {%- endfor -%}

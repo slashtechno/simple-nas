@@ -1,24 +1,25 @@
 ---
-# The backup jobs this host runs, from backup_local_enabled and backup_cloud_enabled; each is a systemd service and timer.
+# Every backup job; each is a systemd service and timer. `enabled`: whether this host runs it; a job that is off is removed.
 # `when` is a systemd calendar time (man systemd.time): `systemd-analyze calendar "Sat 05:00"` shows the next runs.
 # lock: the job waits for the lock on scripts_dir that unlock.sh --lock and the encrypted-folder scripts hold.
-backup_jobs: >-
-  {{ ([{'name': 'backup-local', 'description': 'Daily backup to the backup drive', 'when': '*-*-* 02:00',
-        'command': resticprofile_command ~ ' local.backup', 'lock': true},
-       {'name': 'backup-check', 'description': 'Weekly check of the local backup', 'when': 'Sat 05:00',
-        'command': resticprofile_command ~ ' local.check', 'lock': true}] if backup_local_enabled | bool else [])
-     + ([{'name': 'backup-cloud', 'description': 'Weekly offsite backup', 'when': 'Sun 04:00',
-          'command': resticprofile_command ~ ' --name cloud backup', 'lock': true}] if backup_cloud_enabled | bool else [])
-     + [{'name': 'backup-stale', 'description': 'Alert when a backup has not run', 'when': '*-*-* 09:00',
-         'command': scripts_dir ~ '/backup-stale.py', 'lock': false}] }}
-# Every job name above, so a job switched off is removed.
-backup_all_job_names: [backup-local, backup-check, backup-cloud, backup-stale]
+backup_all_jobs:
+  - {name: backup-local, description: Daily backup to the backup drive, when: "*-*-* 02:00", lock: true,
+     enabled: "{{ backup_local_enabled | bool }}", command: "{{ resticprofile_command }} local.backup"}
+  - {name: backup-check, description: Weekly check of the local backup, when: "Sat 05:00", lock: true,
+     enabled: "{{ backup_local_enabled | bool }}", command: "{{ resticprofile_command }} local.check"}
+  - {name: backup-cloud, description: Weekly offsite backup, when: "Sun 04:00", lock: true,
+     enabled: "{{ backup_cloud_enabled | bool }}", command: "{{ resticprofile_command }} --name cloud backup"}
+  - {name: backup-stale, description: Alert when a backup has not run, when: "*-*-* 09:00", lock: false,
+     enabled: true, command: "{{ scripts_dir }}/backup-stale.py"}
+# The jobs this host runs, and the names of all of them (to remove the ones that are off).
+backup_jobs: "{{ backup_all_jobs | selectattr('enabled') | list }}"
+backup_all_job_names: "{{ backup_all_jobs | map(attribute='name') | list }}"
 resticprofile_command: "/usr/local/bin/resticprofile --no-ansi -c {{ (scripts_dir ~ '/profiles.yaml') | quote }}"
 # The hours each profile may go without a backup before backup-stale alerts: a day and a few hours for the daily one,
 # a week and a day for the weekly ones.
 backup_stale_limits: >-
   {{ ({'local': 30} if backup_local_enabled | bool else {})
-     | combine(dict(cloud_profile_names | zip([192] * cloud_profile_names | length))) }}
+     | combine(dict(cloud_profile_names | product([192]))) }}
 # One cloud profile per path, in order (profiles.yaml.j2): the dumps first, then each path of restic_cloud_rules.
 backup_cloud_paths: "{{ [service_dumps_dir] + restic_cloud_rules | reject('match', '^- ') | list }}"
 cloud_profile_names: >-

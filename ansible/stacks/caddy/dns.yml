@@ -6,9 +6,10 @@
 #
 # Every API call runs on your computer (delegate_to: localhost), so the token never reaches a server.
 # Tasks marked `check_mode: false` only read, so they run with --check; the plan is shown either way.
-- name: Start the name list (it stays empty when caddy_private_domains is empty)
+- name: Start the name and record lists (they stay empty when caddy_private_domains is empty)
   ansible.builtin.set_fact:
     caddy_names: []
+    caddy_wanted: []
 
 # zone_ids: the cloudflare_zones domains the name belongs to (cloudflare_zone_ids_of_name, roles/stacks/vars/main.yml).
 - name: Pair each name with its zone (the domains and their wildcards)
@@ -62,7 +63,7 @@
       block:
         - name: Pair each name with its record
           ansible.builtin.set_fact:
-            caddy_wanted: "{{ caddy_wanted | default([]) + [wanted] }}"
+            caddy_wanted: "{{ caddy_wanted + [wanted] }}"
           vars:
             record: "{{ records | selectattr('name', 'equalto', item.name) | first | default({}) }}"
             change: >-
@@ -83,7 +84,7 @@
               {{ item.name }} has a record that this role did not create, or more than one record. If they are unused,
               delete them in the Cloudflare dashboard (DNS) and deploy again.
             quiet: true
-          loop: "{{ caddy_wanted | default([]) }}"
+          loop: "{{ caddy_wanted }}"
           loop_control:
             label: "{{ item.name }}"
 
@@ -91,13 +92,13 @@
           ansible.builtin.set_fact:
             caddy_unwanted: >-
               {{ records | selectattr('comment', 'defined') | selectattr('comment', 'equalto', caddy_dns_comment)
-                 | rejectattr('name', 'in', caddy_wanted | default([]) | map(attribute='name') | list) | list }}
+                 | rejectattr('name', 'in', caddy_wanted | map(attribute='name') | list) | list }}
 
     - name: Show the DNS plan
       ansible.builtin.debug:
         msg:
-          - "create: {{ caddy_wanted | default([]) | selectattr('change', 'equalto', 'create') | map(attribute='name') | list }}"
-          - "update: {{ caddy_wanted | default([]) | selectattr('change', 'equalto', 'update') | map(attribute='name') | list }}"
+          - "create: {{ caddy_wanted | selectattr('change', 'equalto', 'create') | map(attribute='name') | list }}"
+          - "update: {{ caddy_wanted | selectattr('change', 'equalto', 'update') | map(attribute='name') | list }}"
           - "delete: {{ caddy_unwanted | map(attribute='name') | list }}"
 
     # DNS only (proxied: false): Cloudflare cannot proxy traffic to a Tailscale address, and the name must not
@@ -114,7 +115,7 @@
           ttl: 1   # 1 means automatic
           proxied: false
           comment: "{{ caddy_dns_comment }}"
-      loop: "{{ caddy_wanted | default([]) | selectattr('change', 'equalto', 'create') | list }}"
+      loop: "{{ caddy_wanted | selectattr('change', 'equalto', 'create') | list }}"
       loop_control:
         label: "{{ item.name }}"
 
@@ -126,7 +127,7 @@
         body:
           content: "{{ caddy_tailscale_ip.stdout | trim }}"
           proxied: false
-      loop: "{{ caddy_wanted | default([]) | selectattr('change', 'equalto', 'update') | list }}"
+      loop: "{{ caddy_wanted | selectattr('change', 'equalto', 'update') | list }}"
       loop_control:
         label: "{{ item.name }}"
 

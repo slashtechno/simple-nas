@@ -54,8 +54,8 @@
     unenforced: >-
       {%- set out = [] -%}
       {%- for app in named_apps | unique if app in stacks and app not in tinyauth_apps -%}
-      {%-   set env = [stacks_shipped_dir, stacks_owner_dir] | map('regex_replace', '$', '/' ~ app ~ '/.env.j2') | select('file') | first | default('') -%}
-      {%-   if not env or ('app_access.' ~ app) not in lookup('ansible.builtin.file', env) -%}
+      {%-   set env = stack_dirs[app] ~ '/.env.j2' -%}
+      {%-   if env is not file or ('app_access.' ~ app) not in lookup('ansible.builtin.file', env) -%}
       {%-     set _ = out.append(app) -%}
       {%-   endif -%}
       {%- endfor -%}

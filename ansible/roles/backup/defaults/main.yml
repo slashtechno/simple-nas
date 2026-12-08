@@ -40,11 +40,12 @@ rclone_config_dir: "/home/{{ ansible_user }}/.config/rclone"
 backup_stack_dirs: >-
   {%- set dirs = [] -%}
   {%- for stack in stacks -%}
-  {%- set src = [stacks_shipped_dir ~ '/' ~ stack, stacks_owner_dir ~ '/' ~ stack] | select('directory') | first | default('') -%}
-  {%- set skip = (lookup('ansible.builtin.template', src ~ '/backup-exclude.j2') if (src ~ '/backup-exclude.j2') is file else '')
+  {%- set src = stack_dirs[stack] -%}
+  {%- set skip = (lookup('ansible.builtin.template', src ~ '/backup-exclude.j2', template_vars={'stack': stack})
+                  if (src ~ '/backup-exclude.j2') is file else '')
                  .splitlines() | map('trim') | map('regex_replace', '/$', '') | list -%}
   {%- if (src ~ '/.env.j2') is file -%}
-  {%- for line in lookup('ansible.builtin.template', src ~ '/.env.j2').splitlines() if line is match('[A-Z0-9_]+_DIR=') -%}
+  {%- for line in lookup('ansible.builtin.template', src ~ '/.env.j2', template_vars={'stack': stack}).splitlines() if line is match('[A-Z0-9_]+_DIR=') -%}
   {%- set dir = line.split('=', 1)[1] | trim | trim('\'"') | regex_replace('/$', '') -%}
   {%- if dir not in skip -%}
   {%- set _ = dirs.append(dir) -%}

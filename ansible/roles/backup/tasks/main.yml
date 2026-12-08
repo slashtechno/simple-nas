@@ -1,6 +1,6 @@
 ---
 # On when backup_local_enabled or backup_cloud_enabled is true; off removes the jobs and scripts (remove.yml). The repositories,
-# dumps, logs and password file stay either way.
+# dumps, logs, password file and rclone login (rclone.conf) stay either way.
 - name: Set up the backups
   ansible.builtin.import_tasks: install.yml
   when: backup_local_enabled | bool or backup_cloud_enabled | bool

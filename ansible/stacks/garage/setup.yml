@@ -5,11 +5,11 @@
     project_src: "{{ stack_dest }}"
     services: [garage, garage-webui]
     state: restarted
-  when: garage_config.results[0] is changed
+  when: garage_toml is changed
 
 - name: Restart the CORS proxy for its new Caddyfile
   community.docker.docker_compose_v2:
     project_src: "{{ stack_dest }}"
     services: [garage-cors-proxy]
     state: restarted
-  when: garage_config.results[1] is changed
+  when: garage_caddyfile is changed

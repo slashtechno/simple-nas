@@ -44,9 +44,8 @@ cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
 tinyauth_apps: >-
   {%- set out = {} -%}
   {%- for stack in stacks if caddy_private_domains | length > 0 -%}
-  {%-   set files = [stacks_shipped_dir, stacks_owner_dir] | product(['/' ~ stack ~ '/compose.yml', '/' ~ stack ~ '/compose.yml.j2'])
-                   | map('join') | select('file') | list -%}
-  {%-   set compose = (lookup('ansible.builtin.template', files | first) if (files | first).endswith('.j2')
+  {%-   set files = [stack_dirs[stack] ~ '/compose.yml', stack_dirs[stack] ~ '/compose.yml.j2'] | select('file') | list -%}
+  {%-   set compose = (lookup('ansible.builtin.template', files | first, template_vars={'stack': stack}) if (files | first).endswith('.j2')
                        else lookup('ansible.builtin.file', files | first)) if files else '' -%}
   {%-   set override = stacks_owner_dir ~ '/' ~ stack ~ '/compose.override.yml' -%}
   {%-   set compose = compose ~ '\n' ~ lookup('ansible.builtin.file', override) if override is file else compose -%}
@@ -54,7 +53,7 @@ tinyauth_apps: >-
   {%-     set _ = out.update({stack: stack ~ '.' ~ caddy_private_domains[0]}) -%}
   {%-   endif -%}
   {%- endfor -%}
-  {%- for address, site in caddy_sites.items() if 'tinyauth_forwarder' in ([site.import | default([])] | flatten) -%}
+  {%- for address, site in caddy_sites.items() if site.import | default('') == 'tinyauth_forwarder' -%}
   {%-   set _ = out.update({address: address | regex_replace('^https?://', '')}) -%}
   {%- endfor -%}
   {{ out }}
@@ -122,3 +121,6 @@ copyparty_parents: >-
 
 # The address of the Tinyauth login page; Tinyauth and every app that signs in through it read it.
 tinyauth_url: "https://{{ tinyauth_subdomain }}.{{ caddy_private_domains[0] }}"
+
+# Cloudflare's API.
+cloudflare_api_url: https://api.cloudflare.com/client/v4

@@ -24,11 +24,22 @@ script_alert_senders: [system, unlock]
 alert_targets: >-
   {%- set out = {} -%}
   {%- for setting in query('ansible.builtin.varnames', '^[a-z0-9_]+_alert_to$') -%}
-  {%-   set sender = setting[:-9] -%}
+  {%-   set sender = setting | regex_replace('_alert_to$', '') -%}
   {%-   set name = lookup('ansible.builtin.vars', setting) -%}
   {%-   set dest = {'url': ''} if name | length == 0 else ntfy_destinations[name]
           | default(undef(hint=sender ~ '_alert_to names a destination that ntfy_destinations does not have')) -%}
   {%-   set url = dest['url'] if 'url' in dest else undef(hint=sender ~ '_alert_to names a destination with no url') -%}
   {%-   set _ = out.update({sender: {'url': url, 'token': dest.get('token', '')}}) -%}
+  {%- endfor -%}
+  {{ out }}
+
+# Where each stack in `stacks` is read from: ansible/stacks/<name> when a shipped stack has that name, else
+# config/stacks/<name>. A shipped stack wins over a folder of yours with the same name, which then holds only its
+# compose.override.yml (docs/extending.md). Every role and stack that reads a stack's files goes through this.
+stack_dirs: >-
+  {%- set out = {} -%}
+  {%- for stack in stacks -%}
+  {%-   set shipped = stacks_shipped_dir ~ '/' ~ stack -%}
+  {%-   set _ = out.update({stack: shipped if shipped is directory else stacks_owner_dir ~ '/' ~ stack}) -%}
   {%- endfor -%}
   {{ out }}

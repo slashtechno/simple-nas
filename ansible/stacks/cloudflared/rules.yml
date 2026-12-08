@@ -19,7 +19,16 @@
       {{ rules_now | map(attribute='hostname') | list != cloudflared_ingress | map(attribute='hostname') | list
          or rules_now | map(attribute='service') | list != cloudflared_ingress | map(attribute='service') | list }}
 
-# The PUT replaces the whole list. The final rule answers 404 for any hostname not listed.
+# Shown also in a preview, where the PUT below is skipped.
+- name: Show the rules plan
+  ansible.builtin.debug:
+    msg:
+      - "now: {{ cloudflared_rules_now.json.result.config.ingress | default([], true) | selectattr('hostname', 'defined') | map(attribute='hostname') | list }}"
+      - "wanted: {{ cloudflared_ingress | map(attribute='hostname') | list }}"
+  when: cloudflared_rules_differ | bool
+
+# The PUT replaces the whole list, so an option set on a rule in the Zero Trust dashboard is lost at the next change.
+# The final rule answers 404 for any hostname not listed.
 - name: Set the tunnel's rules
   ansible.builtin.uri:
     url: "{{ cloudflare_api_url }}/accounts/{{ cloudflare_account_id }}/cfd_tunnel/{{ cloudflared_tunnel_id }}/configurations"
