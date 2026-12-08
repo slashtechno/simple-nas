@@ -38,6 +38,22 @@
         quiet: true
       tags: [always]
 
+    # Every host, storage on or off, before any role: the drive roles decide where every *_drive path and the backup
+    # point. A role is claimed at most once and only known roles are used.
+    - name: Validate the drive roles
+      vars:
+        claimed_roles: "{{ drives | map(attribute='roles', default=[]) | flatten }}"
+      ansible.builtin.assert:
+        that:
+          - claimed_roles | length == claimed_roles | unique | length
+          - claimed_roles | difference(['fast', 'primary', 'backup']) | length == 0
+        fail_msg: >-
+          Invalid drive roles in `drives`: a role (fast, primary, backup) can be claimed by only one drive,
+          and no other role names exist. Any one drive may hold several roles.
+          Current `drives`: {{ drives }}
+        quiet: true
+      tags: [always]
+
   tasks:
     # Drives first: docker_data_root (base) may sit on one.
     - name: Mount the drives

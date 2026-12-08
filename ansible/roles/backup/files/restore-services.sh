@@ -34,7 +34,8 @@ case "$TARGET" in
     docker stop "$IMMICH_SERVER_CONTAINER" >/dev/null
     trap 'echo "Restore FAILED. Immich is left stopped; fix the error above and rerun." >&2' ERR
     docker start "$IMMICH_DB_CONTAINER" >/dev/null
-    until docker exec "$IMMICH_DB_CONTAINER" pg_isready -q; do sleep 1; done
+    timeout 120 bash -c "until docker exec $IMMICH_DB_CONTAINER pg_isready -q; do sleep 1; done" \
+      || { echo "Postgres ($IMMICH_DB_CONTAINER) did not start within 2 minutes." >&2; exit 1; }
     # --single-transaction: a replay that stops half way changes nothing.
     gunzip -c "$DUMPFILE" | docker exec -i "$IMMICH_DB_CONTAINER" \
       psql -v ON_ERROR_STOP=1 --single-transaction --username="$IMMICH_DB_USER" immich
@@ -87,6 +88,7 @@ HELPER
 
     echo "Starting Gitea..."
     docker start "$GITEA_CONTAINER" >/dev/null
+    trap - ERR   # Gitea runs from here on; a failure below is reported as it is
     # The repositories' hooks hold paths of the host the dump came from. Gitea refuses to run as root, hence --user git.
     docker exec --user git "$GITEA_CONTAINER" gitea --config /data/gitea/conf/app.ini admin regenerate hooks
     echo "Gitea restore complete."

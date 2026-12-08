@@ -89,9 +89,9 @@
   when: btrfs_mounts | length > 0
 
 # With no btrfs drive the package stays (a deploy removes no package) and scrubs nothing.
-- name: Check for the scrub's settings
+- name: Check for the scrub's service
   ansible.builtin.stat:
-    path: /etc/default/btrfsmaintenance
+    path: /lib/systemd/system/btrfsmaintenance-refresh.service
   register: storage_btrfsmaintenance
   when: btrfs_mounts | length == 0
 

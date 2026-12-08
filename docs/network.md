@@ -70,8 +70,7 @@ Wi-Fi power saving can stall a busy host. `wifi_powersave_off_enabled: true`, th
 
 ```bash
 nmcli con show                                # the profiles
-sudo nmcli connection down "<wifi profile>"   # drops Wi-Fi: do not run this over Wi-Fi
-sudo nmcli connection up "<wifi profile>"
+sudo nmcli connection up "<wifi profile>"     # reconnects it: Wi-Fi drops for a moment, so not over Wi-Fi
 ```
 
 ## Turn on the connectivity watchdog

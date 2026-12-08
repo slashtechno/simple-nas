@@ -141,6 +141,6 @@ disks host:
 encryption-status host:
     target="$(just _ssh_target {{ host }})" && ssh "$target" sudo {{ scripts_dir }}/unlock.sh --status
 
-# Prints user@address for a host, from the inventory (the same ones `deploy` uses), or says the host is not there.
+# Prints user@address for a host, from the inventory (the same ones `deploy` uses).
 _ssh_target host:
-    @ansible-inventory --host {{ host }} --vault-password-file ../config/.vault-pass 2>/dev/null | python3 -c 'import json, sys; h = json.loads(sys.stdin.read() or "{}"); sys.exit("No host {{ host }} in config/inventory.yml.") if not h else print((h["ansible_user"] + "@" if "ansible_user" in h else "") + h.get("ansible_host", "{{ host }}"))'
+    @ansible-inventory --host {{ host }} --vault-password-file ../config/.vault-pass | python3 -c 'import json, sys; h = json.loads(sys.stdin.read() or "{}"); sys.exit("ansible-inventory gave no host {{ host }} (its error, if any, is above).") if not h else print((h["ansible_user"] + "@" if "ansible_user" in h else "") + h.get("ansible_host", "{{ host }}"))'

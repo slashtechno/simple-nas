@@ -20,7 +20,7 @@ fi
 # The dump holds the node key, so only the backup user may read it. The scratch directory is
 # removed on exit.
 umask 077
-WORK="$(mktemp -d -p "$DUMP_DIR")"   # beside the dumps, not in /tmp, which can be a small RAM disk
+WORK="$(mktemp -d -p /var/tmp)"   # on disk, not /tmp (it can be a small RAM disk), and outside the backed-up dumps folder
 trap 'rm -rf "$WORK"' EXIT
 
 echo "Creating Garage metadata snapshot..."
