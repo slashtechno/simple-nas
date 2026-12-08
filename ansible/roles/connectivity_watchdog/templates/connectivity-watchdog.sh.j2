@@ -66,5 +66,6 @@ gateway=$(ip route show default dev "$interface" | awk '{print $3; exit}')
 echo "$((reconnects + 1))" > "$state/reconnects"
 echo "$now" > "$state/last_reconnect"
 logger -t connectivity "Reconnecting $connection on $interface"
-nmcli connection down "$connection"
-nmcli connection up "$connection"
+# One `up` on the active profile takes it down and up again. Not `down` then `up`: a profile taken down by nmcli is
+# blocked from connecting by itself until a reboot (man nmcli), so a failed `up` would leave the host offline for good.
+nmcli connection up "$connection" || logger -t connectivity "Could not reconnect $connection; NetworkManager keeps retrying it"

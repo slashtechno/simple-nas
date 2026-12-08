@@ -11,7 +11,7 @@ The host picks its network through NetworkManager:
 - `autoconnect-priority` chooses among the saved networks in range. Nothing tests for internet: with the ISP down, the host stays on home Wi-Fi.
 - An active profile is not replaced, so a host on a hotspot stays there when home Wi-Fi returns, until you switch it back with `nmcli con up`.
 - The direct link is a static profile with no gateway: it is up whenever the cable is in, beside Wi-Fi.
-- The watchdog tests real TCP connections and, when they fail, takes the default route's connection down and up again.
+- The watchdog tests real TCP connections and, when they fail, reconnects the connection that carries the default route.
 
 ## Join the tailnet
 

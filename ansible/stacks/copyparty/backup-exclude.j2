@@ -1,4 +1,7 @@
 # Copyparty's thumbnails and indexes: rebuilt from the files.
 {{ copyparty_hist_dir }}
-# Its salts and self-signed certificate, root-only (mode 700): both regenerate after a restore.
+{% if not backup_read_all_files | bool %}
+# Its root-only folder (mode 700), which the backup cannot read without backup_read_all_files: share links (shares.db)
+# and the salts of file-key links. A restore without it regenerates the salts, and every link sent out stops working.
 {{ copyparty_config_dir }}/copyparty
+{% endif %}
