@@ -23,7 +23,8 @@ case "$word" in
   status) {{ (scripts_dir ~ '/unlock.sh') | quote }} --status </dev/null ;;
   *) echo "unknown request" >&2; false ;;
 esac
-echo "exit $?"
+status=$?   # must stay the first line after esac: it is the exit code of the request
+echo "exit $status"
 # Read and discard the rest of the input before the script ends. Closing a connection that still holds unread data makes Linux
 # reset it, and the reset can destroy the reply above. The page closes its side after sending, so this ends at once. A client
 # that never closes, or sends without end, is cut off by the 5 second wait and the cap of 256 reads (1 MiB).

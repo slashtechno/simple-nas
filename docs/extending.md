@@ -105,7 +105,7 @@ To add "Sign in with Tinyauth", copy `ansible/stacks/gitea/oidc-client.yml.j2` (
 - Every folder the app writes to is a `.env.j2` line ending in `_DIR`, mounted in the Compose file. Small, busy data goes under `fast_appdata_dir`, bulk data under `primary_appdata_dir` ([drives.md](./drives.md)). The deploy stops for a `_DIR` folder the backup does not cover ([backups.md](./backups.md)).
 - Never keep data in `./something` (inside `/opt/services/<name>`, deleted with the stack) or a named volume (outside every backup). A named volume is only for what the app makes again, listed with its reason in `ansible/tests/stack_render.yml`.
 - Docker creates a missing folder owned by root. For an app that runs as another user, create it in `before.yml` with its owner.
-- A database is backed up by a dump, not its files: a `dump.sh` writes `<stack>-<date>...` into the folder it gets as `$1` (`ansible/stacks/gitea/dump.sh`). List the live files in `backup-exclude.j2`, one per line, with a `#` line saying why.
+- A database is backed up by a dump, not its files: a `dump.sh` writes one kind of file, `<stack>-<date>...`, into the folder it gets as `$1` (`ansible/stacks/gitea/dump.sh`); the newest 3 files whose names start with `<stack>-` are kept, so no other stack with a dump may be named `<stack>-<word>`. List the live files in `backup-exclude.j2`, one per line, with a `#` line saying why.
 
 ## Give it a Homepage tile
 

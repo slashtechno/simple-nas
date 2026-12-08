@@ -85,7 +85,8 @@ fi
 mountpoint -q "$FOLDER/." || { echo "ERROR: $FOLDER is not mounted." >&2; exit 1; }
 
 # A backup during the move could see a file in neither folder and save a snapshot without it. The backup jobs hold the
-# same lock on this folder (roles/backup); it ends with this script.
+# same lock (roles/backup/templates/backup-job.service.j2); it ends with this script. Taken after the unlock: gocryptfs
+# keeps the descriptors it starts with, so a lock taken before it would be held for as long as the folder is mounted.
 exec 9<{{ scripts_dir | quote }}
 flock -n 9 || { echo "A backup is running. Run this again when it finishes." >&2; exit 1; }
 
@@ -103,7 +104,7 @@ if [ -d "$PLAIN" ]; then
   # Only empty folders are left in $PLAIN. Anything else (a file rsync could not move) stays for you to look at.
   find "$PLAIN" -depth -type d -empty -delete
   if [ -d "$PLAIN" ]; then
-    echo "WARNING: $PLAIN still holds files the move did not take. Look at them, then delete them yourself." >&2
+    echo "WARNING: $PLAIN still holds files the move did not take. Look at them, then delete them and $SUMS yourself." >&2
   else
     rm -f "$SUMS"
   fi

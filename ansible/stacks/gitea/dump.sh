@@ -21,6 +21,8 @@ if ! docker exec --user git "$CONTAINER" test -r "$APP_INI"; then
   exit 1
 fi
 
+# The dump is made inside the container; it is removed there however this script ends, so failed runs do not pile up.
+trap 'docker exec "$CONTAINER" rm -f "$TARGET" || true' EXIT
 echo "Creating Gitea dump..."
 if ! docker exec --user git "$CONTAINER" gitea dump \
      --config "$APP_INI" --tempdir /tmp --file "$TARGET" --skip-log; then
@@ -36,6 +38,5 @@ if ! docker cp "$CONTAINER:$TARGET" "$OUT.tmp"; then
   echo "ERROR: could not copy the Gitea dump out of the container" >&2
   exit 1
 fi
-docker exec "$CONTAINER" rm -f "$TARGET"
 mv "$OUT.tmp" "$OUT"
 echo "Gitea dump written to $OUT"

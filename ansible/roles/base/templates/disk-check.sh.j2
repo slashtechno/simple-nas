@@ -107,8 +107,8 @@ while read -r file; do
   fi
 done <<< "$(damaged_files)"
 
-# How many of the files given are on $mount (a mount at / included).
-under() { printf '%s\n' "$@" | awk -v p="${mount%/}/" 'index($0, p) == 1 { n++ } END { print n + 0 }'; }
+# under <mount> <file>...: how many of the files are under the mount (a mount at / counts every file).
+under() { local mount=$1; shift; printf '%s\n' "$@" | awk -v p="${mount%/}/" 'index($0, p) == 1 { n++ } END { print n + 0 }'; }
 
 # btrfs keeps a count of each drive's read, write and checksum errors until `btrfs device stats -z` clears it. Once every
 # damaged file on a drive is repaired its count is cleared, so a count stands for damage that still needs someone.
@@ -120,8 +120,9 @@ while read -r mount; do
   fi
   counts=$(printf '%s\n' "$stats" | grep -v ' 0$' | tr '\n' ' ')
   $status && echo "btrfs $mount: $counts"
-  left=$(under ${unrepaired[@]+"${unrepaired[@]}"})
-  fixed=$(under ${repaired[@]+"${repaired[@]}"})
+  # ${a[@]+...}: an empty array is "unset" to bash before 4.4 (macOS runs the tests with 3.2).
+  left=$(under "$mount" ${unrepaired[@]+"${unrepaired[@]}"})
+  fixed=$(under "$mount" ${repaired[@]+"${repaired[@]}"})
   if [ "$left" -eq 0 ] && [ "$fixed" -gt 0 ]; then
     btrfs device stats -z "$mount" > /dev/null
   elif [ "$left" -eq 0 ]; then

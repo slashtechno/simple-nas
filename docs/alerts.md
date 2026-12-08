@@ -19,7 +19,7 @@ flowchart LR
 | Setting | Alerts when | Title | System log |
 |---|---|---|---|
 | `system_alert_to` | A backup job failed | `backup failed` | `journalctl -t backup` |
-| | No backup succeeded for too long ([backups.md](./backups.md)) | `backup stale` | `journalctl -t backup` |
+| | No backup ran for too long ([backups.md](./backups.md)) | `backup stale` | `journalctl -t backup` |
 | | The daily disk check found a full drive or errors ([drive-health.md](./drive-health.md)) | `drive problems` | `journalctl -t drives` |
 | | The connectivity watchdog is back online after an outage ([network.md](./network.md#turn-on-the-connectivity-watchdog)) | `connectivity restored` | `journalctl -t connectivity` |
 | `unlock_alert_to` | An encrypted folder is still locked two minutes after boot ([encryption.md](./encryption.md)) | `encrypted folders need attention` | `journalctl -t unlock` |

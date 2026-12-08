@@ -1,15 +1,16 @@
 ---
 # The backup jobs this host runs, from backup_local_enabled and backup_cloud_enabled; each is a systemd service and timer.
 # `when` is a systemd calendar time (man systemd.time): `systemd-analyze calendar "Sat 05:00"` shows the next runs.
+# lock: the job waits for the lock on scripts_dir that unlock.sh --lock and the encrypted-folder scripts hold.
 backup_jobs: >-
   {{ ([{'name': 'backup-local', 'description': 'Daily backup to the backup drive', 'when': '*-*-* 02:00',
-        'command': resticprofile_command ~ ' local.backup'},
+        'command': resticprofile_command ~ ' local.backup', 'lock': true},
        {'name': 'backup-check', 'description': 'Weekly check of the local backup', 'when': 'Sat 05:00',
-        'command': resticprofile_command ~ ' local.check'}] if backup_local_enabled | bool else [])
+        'command': resticprofile_command ~ ' local.check', 'lock': true}] if backup_local_enabled | bool else [])
      + ([{'name': 'backup-cloud', 'description': 'Weekly offsite backup', 'when': 'Sun 04:00',
-          'command': resticprofile_command ~ ' --name cloud backup'}] if backup_cloud_enabled | bool else [])
+          'command': resticprofile_command ~ ' --name cloud backup', 'lock': true}] if backup_cloud_enabled | bool else [])
      + [{'name': 'backup-stale', 'description': 'Alert when a backup has not run', 'when': '*-*-* 09:00',
-         'command': scripts_dir ~ '/backup-stale.py'}] }}
+         'command': scripts_dir ~ '/backup-stale.py', 'lock': false}] }}
 # Every job name above, so a job switched off is removed.
 backup_all_job_names: [backup-local, backup-check, backup-cloud, backup-stale]
 resticprofile_command: "/usr/local/bin/resticprofile --no-ansi -c {{ (scripts_dir ~ '/profiles.yaml') | quote }}"

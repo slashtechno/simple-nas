@@ -7,7 +7,7 @@ OnFailure=backup-alert@%N.service
 Type=oneshot
 User={{ ansible_user }}
 # flock: the lock unlock.sh --lock holds on the scripts folder, so a backup never runs while encrypted folders are being locked.
-# The stale check only reads a file, and must not wait behind a hung backup.
-ExecStart={{ '' if job.name == 'backup-stale' else '/usr/bin/flock ' ~ (scripts_dir | quote) ~ ' ' }}{{ job.command }}
+# A job with lock: false (the stale check, which only reads a file) must not wait behind a hung backup.
+ExecStart={{ ('/usr/bin/flock ' ~ (scripts_dir | quote) ~ ' ') if job.lock else '' }}{{ job.command }}
 # A hung restic (a stalled drive or network) must end as a failed run: while it hangs it holds the repository lock.
 TimeoutStartSec={{ restic_command_timeout }}

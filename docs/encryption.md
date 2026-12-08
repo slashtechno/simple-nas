@@ -59,7 +59,7 @@ Run a backup first if the folder holds data. The folder must exist: the `storage
    ```
 
 2. Stop the containers that use the folder (`docker stop <name>`; the script lists any still running).
-3. Run the script in a terminal on the host. It asks for a passphrase, moves the existing files in and compares checksums.
+3. Run the script in a terminal on the host. It asks for a passphrase, moves the existing files in and compares checksums. It also unlocks every other listed folder with that passphrase.
 
    ```bash
    ssh -t pinas                                                          # -t: a terminal for the passphrase prompt
@@ -190,8 +190,8 @@ Without the conf or the master key nothing opens the folder. Per folder, easiest
 
 ## Turn it off
 
-1. Stop the containers that use the folder.
-2. Run the script in a terminal on the host. It turns the folder back into plain files, compares checksums, and keeps the encrypted files.
+1. Run a backup and stop the containers that use the folder.
+2. Run the script in a terminal on the host. It moves the files out into a plain folder and compares checksums. Moving them deletes each encrypted copy, so only `gocryptfs.conf` and empty folders stay behind.
 
    ```bash
    ssh -t pinas                                                           # -t: a terminal for the passphrase prompt
@@ -199,7 +199,7 @@ Without the conf or the master key nothing opens the folder. Per folder, easiest
    ```
 
 3. Remove the path from `encrypted_folders`, run `just deploy encryption,backup --limit pinas`, and start the containers.
-4. When everything works: `sudo rm -r /mnt/data/.appdata.gocryptfs`.
+4. When everything works, delete what is left: `sudo rm -r /mnt/data/.appdata.gocryptfs`.
 
 With no folder listed, the deploy removes what the role wrote; gocryptfs stays installed ([deploy.md](./deploy.md)).
 
@@ -223,9 +223,9 @@ The hidden `.gocryptfs` folder is missing: the folder was never set up, or its d
 
 Files were written into the folder while it was not mounted. Move them away, then unlock again.
 
-### The lock says `A backup is running`, or it cannot unmount a folder
+### The lock, setup or remove script says `A backup is running`, or the lock cannot unmount a folder
 
-A lock refuses while a backup runs: lock again when it finishes. For a busy folder, `sudo fuser -vm <folder>` lists what holds it. The containers the lock stopped stay stopped until you lock again or unlock.
+These refuse while a backup runs: run the same command again when it finishes. For a busy folder, `sudo fuser -vm <folder>` lists what holds it. The containers the lock stopped stay stopped until you lock again or unlock.
 
 ### The setup or remove script reports a checksum mismatch
 

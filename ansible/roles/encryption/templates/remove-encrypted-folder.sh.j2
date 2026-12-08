@@ -2,7 +2,8 @@
 # Ansible-managed (roles/encryption). Turns one encrypted folder back into a plain folder, files included:
 #   sudo {{ scripts_dir }}/remove-encrypted-folder.sh <folder>
 # Run it in a terminal (ssh -t). Stop the containers that use the folder first. If it stops half way, run the same command
-# again. It keeps the encrypted files (the .gocryptfs folder) until you delete them. See docs/encryption.md#turn-it-off.
+# again. The files move out through the unlocked folder, which deletes each encrypted copy: what stays of the .gocryptfs
+# folder is its gocryptfs.conf and empty folders, for you to delete. See docs/encryption.md#turn-it-off.
 set -euo pipefail
 
 FOLDER="${1:?Usage: $0 <folder from encrypted_folders>}"
@@ -34,11 +35,18 @@ if ! mountpoint -q "$FOLDER/."; then
 fi
 mountpoint -q "$FOLDER/." || { echo "ERROR: $FOLDER is not mounted." >&2; exit 1; }
 
+# A backup during the move could see a file in neither folder and save a snapshot without it. The backup jobs hold the
+# same lock (roles/backup/templates/backup-job.service.j2); it ends with this script. Taken after the unlock: gocryptfs
+# keeps the descriptors it starts with, so a lock taken before it would be held for as long as the folder is mounted.
+exec 9<{{ scripts_dir | quote }}
+flock -n 9 || { echo "A backup is running. Run this again when it finishes." >&2; exit 1; }
+
 # 2. Move the files out into $PLAIN, then compare checksums. --remove-source-files deletes each source after it copied, but
 # late (observed: gigabytes behind the copy), so both copies can exist at once. A full drive stops the move half way, and
 # Docker and the logs on that drive fail with it. The free-space check and the checksums run only on a fresh start: on a
 # rerun the half-moved folder would count files that are already copied. The same command finishes an interrupted move.
-if [ ! -e "$SUMS" ]; then
+# $PLAIN is made only once the checksums are complete, so it marks a move that started; a sums file without it is retaken.
+if [ ! -d "$PLAIN" ]; then
   NEED=$(du -sb "$FOLDER" | cut -f1)
   NEED=$((NEED + NEED / 50))
   HAVE=$(df -B1 --output=avail "$FOLDER" | tail -n 1)
@@ -72,4 +80,4 @@ rm -f "$SUMS"
 echo "$FOLDER is a plain folder again. Next:"
 echo "  1. Remove it from encrypted_folders and run: just deploy encryption,backup --limit <host>"
 echo "  2. Start the containers that use it."
-echo "  3. When everything works, delete the encrypted files: sudo rm -r $CIPHER"
+echo "  3. When everything works, delete what is left of the encrypted folder (its gocryptfs.conf): sudo rm -r $CIPHER"

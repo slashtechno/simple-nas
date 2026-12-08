@@ -61,9 +61,7 @@ The dump replays into the database Postgres creates on first start, so it also w
 
 ```bash
 ls -lh /mnt/backup/service-dumps/immich-db-*.sql.gz        # pick a dump
-docker stop immich_server
-/opt/services/scripts/restore-services.sh immich /mnt/backup/service-dumps/immich-db-<timestamp>.sql.gz
-docker start immich_server
+/opt/services/scripts/restore-services.sh immich /mnt/backup/service-dumps/immich-db-<timestamp>.sql.gz   # stops and starts Immich itself
 ```
 
 ### Gitea

@@ -5,8 +5,9 @@ set -euo pipefail
 # Usage: ./restore-services.sh immich /path/to/immich-db-*.sql.gz
 #        ./restore-services.sh gitea /path/to/gitea-dump-*.zip
 #
+# Immich: immich_server is stopped, the dump is replayed in one transaction, then it starts again.
 # Gitea: the container is stopped, a one-off helper container (--volumes-from gitea)
-# replaces the data and repositories from the dump, hooks are regenerated, then it restarts.
+# replaces the data and repositories from the dump, then Gitea starts and its hooks are regenerated.
 
 if [ $# -lt 2 ]; then
   echo "Usage: $0 <immich|gitea> <dump-file>"
@@ -23,27 +24,28 @@ fi
 
 case "$TARGET" in
   immich)
+    IMMICH_SERVER_CONTAINER="${IMMICH_SERVER_CONTAINER:-immich_server}"
     IMMICH_DB_CONTAINER="${IMMICH_DB_CONTAINER:-immich_postgres}"
     # Must match POSTGRES_USER in ansible/stacks/immich/compose.yml.j2 (and its dump.sh).
     IMMICH_DB_USER="${IMMICH_DB_USER:-immich}"
-    
+
     echo "Restoring Immich DB from: $DUMPFILE"
-    if [ -z "$(docker ps -q -f name="^${IMMICH_DB_CONTAINER}$")" ]; then
-      docker start "$IMMICH_DB_CONTAINER" && sleep 3
-    fi
-    
-    gunzip -c "$DUMPFILE" | docker exec -i "$IMMICH_DB_CONTAINER" psql -v ON_ERROR_STOP=1 --username="$IMMICH_DB_USER" immich
+    # Immich must not write while the database is replaced. On failure it is left stopped, as Gitea is below.
+    docker stop "$IMMICH_SERVER_CONTAINER" >/dev/null
+    trap 'echo "Restore FAILED. Immich is left stopped; fix the error above and rerun." >&2' ERR
+    docker start "$IMMICH_DB_CONTAINER" >/dev/null
+    until docker exec "$IMMICH_DB_CONTAINER" pg_isready -q; do sleep 1; done
+    # --single-transaction: a replay that stops half way changes nothing.
+    gunzip -c "$DUMPFILE" | docker exec -i "$IMMICH_DB_CONTAINER" \
+      psql -v ON_ERROR_STOP=1 --single-transaction --username="$IMMICH_DB_USER" immich
+    docker start "$IMMICH_SERVER_CONTAINER" >/dev/null
     echo "Immich DB restored"
     ;;
 
   gitea)
     GITEA_CONTAINER="${GITEA_CONTAINER:-gitea}"
     echo "Restoring Gitea from: $DUMPFILE"
-
-    if [ -z "$(docker ps -q -f name=^${GITEA_CONTAINER}$)" ] && [ -z "$(docker ps -aq -f name=^${GITEA_CONTAINER}$)" ]; then
-      echo "Error: Gitea container '$GITEA_CONTAINER' not found" >&2
-      exit 1
-    fi
+    docker inspect "$GITEA_CONTAINER" >/dev/null || { echo "Error: Gitea container '$GITEA_CONTAINER' not found" >&2; exit 1; }
 
     # The helper uses the image Gitea is already running, so no version is guessed.
     GITEA_IMAGE_HELPER="${GITEA_IMAGE_HELPER:-$(docker inspect -f '{{.Config.Image}}' "$GITEA_CONTAINER")}"
@@ -54,45 +56,39 @@ case "$TARGET" in
     trap 'echo "Restore FAILED. Gitea is left stopped; fix the error above and rerun." >&2' ERR
 
     echo "Running helper container to wipe and restore files into Gitea volumes..."
-    docker run --rm \
+    # The helper's script comes on standard input (a quoted heredoc), so nothing in it needs escaping.
+    docker run --rm -i \
       --name gitea-restore-helper \
       --volumes-from "$GITEA_CONTAINER" \
       -v "$(readlink -f "$DUMPFILE")":/tmp/dump.zip:ro \
-      "$GITEA_IMAGE_HELPER" bash -lc '
-        set -euo pipefail
-        unzip -o /tmp/dump.zip -d /tmp/restore
-        cd /tmp/restore
-        # Wipe the current data so the restore is clean
-        rm -rf /data/gitea/* /data/git/repositories/*
-        # app.ini (rootful: data/conf/app.ini -> /data/gitea/conf/app.ini)
-        if [ -f data/conf/app.ini ]; then
-          mkdir -p /data/gitea/conf
-          cp -a data/conf/app.ini /data/gitea/conf/app.ini
-        fi
-        # data -> /data/gitea (APP_DATA_PATH)
-        if [ -d data ]; then
-          mkdir -p /data/gitea
-          cp -a data/. /data/gitea/
-        fi
-        # The zip'"'"'s data/gitea.db is a raw copy taken while Gitea ran; gitea-db.sql is the consistent export, so the
-        # database is rebuilt from it (Gitea'"'"'s documented restore), next to the raw copy, which it replaces only once it is built.
-        sqlite3 /data/gitea/gitea.db.new < gitea-db.sql
-        rm -f /data/gitea/gitea.db-wal /data/gitea/gitea.db-shm
-        mv /data/gitea/gitea.db.new /data/gitea/gitea.db
-        # repos -> /data/git/repositories
-        if [ -d repos ]; then
-          mkdir -p /data/git/repositories
-          cp -a repos/. /data/git/repositories/
-        fi
-        chown -R git:git /data || true
-        # Regenerate hooks to ensure paths are correct
-        if command -v gitea >/dev/null 2>&1; then
-          /usr/local/bin/gitea -c "/data/gitea/conf/app.ini" admin regenerate hooks || true
-        fi
-      '
+      "$GITEA_IMAGE_HELPER" bash -s <<'HELPER'
+set -euo pipefail
+unzip -o /tmp/dump.zip -d /tmp/restore
+cd /tmp/restore
+# The zip's data/gitea.db is a raw copy taken while Gitea ran; gitea-db.sql is the consistent export, so the database
+# is rebuilt from it (Gitea's documented restore). Built before anything is wiped, so a bad dump stops here.
+sqlite3 /tmp/restore/gitea.db.new < gitea-db.sql
+rm -rf /data/gitea/* /data/git/repositories/*
+if [ -d data ]; then
+  mkdir -p /data/gitea
+  cp -a data/. /data/gitea/
+fi
+# The dump keeps app.ini at its top level; the wipe above removed the one in /data/gitea/conf.
+mkdir -p /data/gitea/conf
+cp app.ini /data/gitea/conf/app.ini
+rm -f /data/gitea/gitea.db-wal /data/gitea/gitea.db-shm
+mv /tmp/restore/gitea.db.new /data/gitea/gitea.db
+if [ -d repos ]; then
+  mkdir -p /data/git/repositories
+  cp -a repos/. /data/git/repositories/
+fi
+chown -R git:git /data
+HELPER
 
     echo "Starting Gitea..."
     docker start "$GITEA_CONTAINER" >/dev/null
+    # The repositories' hooks hold paths of the host the dump came from. Gitea refuses to run as root, hence --user git.
+    docker exec --user git "$GITEA_CONTAINER" gitea --config /data/gitea/conf/app.ini admin regenerate hooks
     echo "Gitea restore complete."
     ;;
 

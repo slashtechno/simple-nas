@@ -92,6 +92,7 @@ A drive with bad blocks or a failed test does not hold data here.
 
 - On ext4 and the root drive nothing finds changed bytes. Immich re-checks its original photos and videos each night and lists a mismatch under Administration, Maintenance; it sends no alert.
 - A damaged file that is new since the last backup, or outside it, cannot be repaired.
+- A damaged file inside an encrypted folder is reported under its encrypted name, which no backup holds, so it is never repaired automatically.
 - Some USB enclosures pass no SMART data at all.
 
 ## If it breaks
