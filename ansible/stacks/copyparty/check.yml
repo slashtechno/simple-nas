@@ -32,3 +32,24 @@
       Two copyparty_folders names differ only in - , _ or / (such as my-app and my_app), so both would mount the
       same host folder. Each name and its variable: {{ copyparty_folder_vars }}. Rename one.
     quiet: true
+
+# Copyparty is behind Tinyauth only with copyparty_sso_enabled; without it, naming it in app_users or a user's apps
+# limits nothing, and Copyparty's own accounts decide.
+- name: Check Copyparty is limited by Tinyauth only with single sign-on
+  ansible.builtin.assert:
+    that: >-
+      copyparty_sso_enabled | bool or ('copyparty' not in app_users
+      and 'copyparty' not in vault_tinyauth_users | default([]) | map(attribute='apps', default=[]) | flatten)
+    fail_msg: >-
+      copyparty is named in app_users or a Tinyauth user's apps, which limits it only with copyparty_sso_enabled: true.
+      Without it, give access with copyparty_folders instead.
+    quiet: true
+
+# An account with an empty password is written as `name:` in Copyparty's config.
+- name: Check every Copyparty account has a password
+  ansible.builtin.assert:
+    that: item.pass | default('', true) | string | length > 0
+    fail_msg: "The Copyparty account {{ item.user }} has no password (vault_copyparty_accounts)."
+    quiet: true
+  loop: "{{ vault_copyparty_accounts }}"
+  loop_control: {label: "{{ item.user }}"}
