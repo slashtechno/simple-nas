@@ -12,7 +12,7 @@
 - name: Delete the tunnel's DNS records
   community.general.cloudflare_dns:
     api_token: "{{ cloudflare_api_token }}"
-    zone: "{{ cloudflare_zones_of_name | first }}"
+    zone: "{{ cloudflare_zones_of_name[0] | default(undef(hint=zone_name ~ ' matches no domain in cloudflare_zones (config/group_vars/all/vars.yml).')) }}"
     record: "{{ item.hostname }}"
     type: CNAME
     value: "{{ cloudflared_tunnel_id }}.cfargotunnel.com"
