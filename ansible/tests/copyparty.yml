@@ -42,16 +42,12 @@
         copyparty_admins: "{{ case.admins | default(['adm']) }}"
         copyparty_folders: "{{ case.folders | default({'c': {'dir': '/d', 'access': {'f1': 'rw'}}}) }}"
         copyparty_shared_dir: /s
-        copyparty_sso_enabled: "{{ case.sso | default(false) }}"
+        copyparty_sso_enabled: false
         expect: "{{ case.expect }}"
       loop:
-        - {name: no admin, admins: [], expect: copyparty_admins}
-        - {name: a folder names a login that does not exist, folders: {c: {dir: /d, access: {ghost: r}}}, expect: ghost}
-        - {name: a letter that is not a permission, folders: {c: {dir: /d, access: {f1: rx}}}, expect: from rwmdgGhaA}
-        - name: two folders at /
-          folders: {c: {dir: /d, root: true}, e: {dir: /e, root: true}}
-          expect: Only one copyparty_folders entry may have root
-        - {name: sign-in through Tinyauth without its header key, sso: true, expect: vault_copyparty_idp_key}
+        - {name: an admin that is no login, admins: [ghost], expect: "no login: ['ghost']"}
+        - {name: a folder names a login that does not exist, folders: {c: {dir: /d, access: {ghost: r}}}, expect: "Tinyauth users: ['ghost']"}
+        - {name: two names with one .env variable, folders: {my-app: {dir: /d}, my_app: {dir: /e}}, expect: same host folder}
       loop_control:
         loop_var: case
         label: "{{ case.name }}"

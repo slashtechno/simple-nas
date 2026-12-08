@@ -12,7 +12,17 @@ Dockge has the Docker socket, so whoever opens it controls every container on th
 ## Give a stack made in Dockge a name or a tile
 
 - A web name: join the `services` network and add `caddy` labels ([web-access.md](../../../docs/web-access.md)). Anyone who can make a stack can give it one.
-- A web name behind the login: put it in `caddy_sites` with `import: tinyauth_forwarder`, not in labels. The login refuses every name it has no rule for, and it makes rules only from `stacks` and `caddy_sites`, which a deploy reads; a Dockge stack is in neither.
+- A web name behind the login: join the login network (`login_network`, `tinyauth-apps` unless you changed it) instead, name it under the first private domain, and add two labels to the `caddy` ones. Tinyauth reads the second from the container, so no deploy is needed:
+
+  ```yaml
+  labels:
+    caddy: myapp.pinas.example.com
+    caddy.reverse_proxy: myapp:8080
+    caddy.import: tinyauth_forwarder               # Caddy asks Tinyauth first
+    tinyauth.apps.myapp.users.allow: alice,bob     # who may open it; myapp is the first part of the name
+  ```
+
+  A name with no such label is closed to everyone. A name the deploy already has a rule for (a stack's name, or one in `app_users`) keeps that rule, and the label is ignored. More labels, such as `oauth.whitelist` for a provider login: [Tinyauth's access controls](https://tinyauth.app/docs/guides/access-controls/).
 - A [Homepage](../homepage/README.md) tile: add `homepage.*` labels.
 
 ## Data

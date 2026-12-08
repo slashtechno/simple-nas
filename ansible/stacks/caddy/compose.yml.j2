@@ -1,6 +1,7 @@
-# Caddy: the https names of this host's apps. caddy-docker-proxy builds its config from the labels of containers on the
-# networks in CADDY_INGRESS_NETWORKS (label syntax: docs/web-access.md#give-the-host-a-private-domain); it has the Docker socket, like Dockge.
-# A template for the labels that follow settings (the private domains, Tinyauth, caddy_sites); the token stays in .env.
+# Caddy: the https names of this host's apps. caddy-docker-proxy builds its config from the base Caddyfile in base/
+# (Caddyfile.j2: the private domains, Tinyauth's snippet, caddy_sites) plus the labels of containers on the networks in
+# CADDY_INGRESS_NETWORKS (label syntax: docs/web-access.md#give-the-host-a-private-domain); it has the Docker socket, like Dockge.
+# A template for the login page's network aliases, which follow the private domains; the token stays in .env.
 # Built on the host (Dockerfile): Caddy (https://github.com/caddyserver/caddy/releases), caddy-docker-proxy
 # (https://github.com/lucaslorentz/caddy-docker-proxy/releases) and the Cloudflare DNS plugin
 # (https://github.com/caddy-dns/cloudflare/releases). The first build compiles Caddy: 20+ minutes on a small host.
@@ -20,47 +21,15 @@ services:
       - "443:443/udp"
     environment:
       CADDY_INGRESS_NETWORKS: ${DOCKER_NETWORK:?},${LOGIN_NETWORK:?},${ADMIN_NETWORK:?}
+      CADDY_DOCKER_CADDYFILE_PATH: /etc/caddy/base/Caddyfile
 {% if caddy_private_domains | length > 0 %}
       CLOUDFLARE_API_TOKEN: ${CADDY_DNS_API_TOKEN:?}
 {% endif %}
-{% if caddy_private_domains | length > 0 or caddy_sites | length > 0 %}
-    labels:
-{% set site = namespace(n=0) %}
-{% if caddy_private_domains | length > 0 %}
-      # A global option: every site Caddy serves gets its certificate through the Cloudflare DNS challenge.
-      caddy.acme_dns: cloudflare {env.CLOUDFLARE_API_TOKEN}
-{% if tinyauth_enabled | bool %}
-      # A snippet: a site that imports it sends each request to Tinyauth first and passes the user on as headers.
-      # An app opts in with one label: caddy.import: tinyauth_forwarder
-      caddy_{{ site.n }}: (tinyauth_forwarder)
-      caddy_{{ site.n }}.forward_auth: tinyauth:3000
-      caddy_{{ site.n }}.forward_auth.uri: /api/auth/caddy
-      caddy_{{ site.n }}.forward_auth.copy_headers: Remote-User Remote-Name Remote-Email Remote-Groups
-{% set site.n = site.n + 1 %}
-{% endif %}
-      # One wildcard site per private domain, so a name no app has gets a 404 (docs/web-access.md#give-the-host-a-private-domain).
-{% for domain in caddy_private_domains %}
-      caddy_{{ site.n }}: "*.{{ domain }}"
-      caddy_{{ site.n }}.respond: "404"
-{% set site.n = site.n + 1 %}
-{% endfor %}
-{% endif %}
-      # Your own sites (caddy_sites).
-{% for address, directives in caddy_sites.items() %}
-      caddy_{{ site.n }}: "{{ address }}"
-{% for directive, value in directives.items() %}
-      caddy_{{ site.n }}.{{ directive }}: {{ value | to_json }}
-{% endfor %}
-{% set site.n = site.n + 1 %}
-{% endfor %}
-{% if caddy_private_domains | length > 0 %}
-      # Short name: http://{{ inventory_hostname }}, which MagicDNS resolves here, redirects to the first private domain.
-      caddy_{{ site.n }}: "http://{{ inventory_hostname }}"
-      caddy_{{ site.n }}.redir: "https://{{ caddy_private_domains[0] }}{uri}"
-{% endif %}
-{% endif %}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      # The folder, not the file: a deploy replaces the file, and a mounted file would stay the old one until a restart.
+      # caddy-docker-proxy reads the base Caddyfile again at each Docker event and every 30 seconds.
+      - ./base:/etc/caddy/base:ro
       - ${CADDY_DATA_DIR:?}:/data
     networks:
       shared:

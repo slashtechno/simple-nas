@@ -1,8 +1,15 @@
 ---
-# Run when caddy leaves `stacks`, before its container stops: this host's DNS records for its private domains are deleted
-# (dns.yml with no domains listed deletes every record it owns).
-- name: Delete Caddy's DNS records
-  ansible.builtin.import_tasks: dns.yml
-  when: cloudflare_zones | length > 0
+# Run when caddy leaves `stacks`, before its container stops: the A records of the domains in caddy_private_domains are
+# deleted (every A record of each name; on your computer, as in dns.yml).
+- name: Delete the DNS records of the private domains
+  community.general.cloudflare_dns:
+    api_token: "{{ cloudflare_api_token }}"
+    zone: "{{ cloudflare_zones_of_name[0] | default(undef(hint=zone_name ~ ' matches no domain in cloudflare_zones (config/group_vars/all/vars.yml).')) }}"
+    record: "{{ item }}"
+    type: A
+    state: absent
   vars:
-    caddy_private_domains: []
+    zone_name: "{{ item }}"
+  delegate_to: localhost
+  become: false
+  loop: "{{ caddy_dns_names }}"

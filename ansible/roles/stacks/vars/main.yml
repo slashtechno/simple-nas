@@ -1,15 +1,15 @@
 ---
-# The zone IDs of the cloudflare_zones domains that zone_name equals or ends with after a dot (not any domain that merely
-# appears inside it: example.com must not match ample.com). Set zone_name where you read this; exactly one ID is a match.
-# Example: cloudflare_zones {example.com: abc123} and zone_name git.example.com give [abc123]; zone_name notexample.com gives [].
-cloudflare_zone_ids_of_name: >-
-  {%- set ids = [] -%}
-  {%- for zone in cloudflare_zones | dict2items -%}
-  {%- if zone_name == zone.key or zone_name.endswith('.' ~ zone.key) -%}
-  {%- set _ = ids.append(zone.value) -%}
+# The cloudflare_zones domains that zone_name equals or ends with after a dot (not any domain that merely appears inside
+# it: example.com must not match ample.com). Set zone_name where you read this; exactly one domain is a match.
+# Example: cloudflare_zones [example.com] and zone_name git.example.com give [example.com]; zone_name notexample.com gives [].
+cloudflare_zones_of_name: >-
+  {%- set names = [] -%}
+  {%- for zone in cloudflare_zones -%}
+  {%- if zone_name == zone or zone_name.endswith('.' ~ zone) -%}
+  {%- set _ = names.append(zone) -%}
   {%- endif -%}
   {%- endfor -%}
-  {{ ids }}
+  {{ names }}
 
 # True when the deploy sets something through Immich's API (stacks/immich/setup.yml), which needs vault_immich_api_key and a port.
 immich_api_settings_set: >-
@@ -18,7 +18,7 @@ immich_api_settings_set: >-
 
 # The domain an app behind the Tinyauth login is named under: the first of caddy_private_domains, whose parent the login's
 # cookie covers. A stack's .env.j2 writes its name as CADDY_HOST=<stack>.{{ login_domain }}, the name Tinyauth's rule for
-# it expects (tinyauth_apps). Using it on a host without the caddy and tinyauth stacks or a private domain stops the deploy.
+# it is written for (stacks/tinyauth/.env.j2). Using it on a host without the caddy and tinyauth stacks or a private domain stops the deploy.
 login_domain: >-
   {{ caddy_private_domains[0] if tinyauth_enabled | bool and caddy_enabled | bool and caddy_private_domains | length > 0
      else undef(hint=(stack | default('This stack')) ~ ' is served behind the Tinyauth login: the host needs the caddy and tinyauth '
@@ -31,39 +31,25 @@ tinyauth_enabled: "{{ 'tinyauth' in stacks }}"
 # Whether this host runs Caddy: the caddy stack is in `stacks`.
 caddy_enabled: "{{ 'caddy' in stacks }}"
 
-# Marks the DNS records this host's Caddy owns (stacks/caddy/dns.yml). Changing it orphans the records: the next deploy
-# refuses to touch them.
-caddy_dns_comment: "managed by simple-nas, caddy {{ inventory_hostname }}"
+# The names Caddy's A records are written for (stacks/caddy/dns.yml): each private domain and its wildcard.
+caddy_dns_names: "{{ caddy_private_domains + caddy_private_domains | map('regex_replace', '^', '*.') | list }}"
 
 # Whether this host runs a Cloudflare Tunnel: the cloudflared stack is in `stacks`.
 cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
 
-# The apps behind the login on this host, {app: its web name}: each stack in `stacks` whose compose file, as rendered (so a
-# label under an {% if %} counts only when it is on), or the owner's compose.override.yml for it, imports Caddy's tinyauth_forwarder snippet, at
-# <stack>.<first private domain>; and each caddy_sites address that imports it.
-tinyauth_apps: >-
-  {%- set out = {} -%}
-  {%- for stack in stacks if caddy_private_domains | length > 0 -%}
-  {%-   set files = [stack_dirs[stack] ~ '/compose.yml', stack_dirs[stack] ~ '/compose.yml.j2'] | select('file') | list -%}
-  {%-   set compose = (lookup('ansible.builtin.template', files | first, template_vars={'stack': stack}) if (files | first).endswith('.j2')
-                       else lookup('ansible.builtin.file', files | first)) if files else '' -%}
-  {%-   set override = stacks_owner_dir ~ '/' ~ stack ~ '/compose.override.yml' -%}
-  {%-   set compose = compose ~ '\n' ~ lookup('ansible.builtin.file', override) if override is file else compose -%}
-  {%-   if compose is search('(?m)^\\s*caddy[.0-9_a-z]*\\.import:\\s*tinyauth_forwarder') -%}
-  {%-     set _ = out.update({stack: stack ~ '.' ~ caddy_private_domains[0]}) -%}
+# Who may open each app, {app: [user names]}, from app_users and each user's own `apps` (docs/login.md): every stack this
+# host runs, every app named in app_users or in a user's `apps`, and every caddy_sites address that imports Caddy's
+# tinyauth_forwarder snippet. A user may open an app when its own `apps` (none: every app) includes it and app_users lists
+# either no one for it or that user. Tinyauth gets one rule for each app here (stacks/tinyauth/.env.j2). A caddy_sites
+# address that is an app's own name (http://dockge.<first private domain>) is that app, so one domain never gets two rules.
+app_access: >-
+  {%- set names = stacks + app_users.keys() | list + vault_tinyauth_users | map(attribute='apps', default=[]) | flatten -%}
+  {%- set own_names = names | map('regex_replace', '$', '.' ~ (caddy_private_domains + [''])[0]) | list -%}
+  {%- for address, site in caddy_sites.items() -%}
+  {%-   if site.import | default('') == 'tinyauth_forwarder' and address | regex_replace('^https?://', '') not in own_names -%}
+  {%-     set _ = names.append(address) -%}
   {%-   endif -%}
   {%- endfor -%}
-  {%- for address, site in caddy_sites.items() if site.import | default('') == 'tinyauth_forwarder' -%}
-  {%-   set _ = out.update({address: address | regex_replace('^https?://', '')}) -%}
-  {%- endfor -%}
-  {{ out }}
-
-# Who may open each app, {app: [user names]}, from app_users and each user's own `apps` (docs/login.md): every stack this
-# host runs, every app named in app_users or in a user's `apps`, and every app behind the login here. A user may open an
-# app when its own `apps` (none: every app) includes it and app_users lists either no one for it or that user.
-app_access: >-
-  {%- set names = stacks + app_users.keys() | list + vault_tinyauth_users | map(attribute='apps', default=[]) | flatten
-                  + tinyauth_apps.keys() | list -%}
   {%- set out = {} -%}
   {%- for app in names | unique -%}
   {%-   set allowed = [] -%}

@@ -1,13 +1,27 @@
 ---
-# Run when cloudflared leaves `stacks`, before its container stops: the tunnel's rules are emptied and its DNS records
-# deleted. The empty tunnel stays in the dashboard (Zero Trust, Networks, Tunnels) until you delete it there.
-- name: Delete the tunnel's rules and DNS records
+# Run when cloudflared leaves `stacks`, before its container stops: the tunnel's rules are emptied, and the DNS records of
+# the hostnames in cloudflared_ingress that point at this tunnel are deleted. The empty tunnel stays in the dashboard
+# (Zero Trust, Networks, Tunnels) until you delete it there.
+- name: Empty the tunnel's rules
+  ansible.builtin.import_tasks: cloudflare.yml
   vars:
     cloudflared_ingress: []
     cloudflared_create_tunnel: false
-  block:
-    - name: Check the settings
-      ansible.builtin.import_tasks: check.yml
 
-    - name: Empty the tunnel
-      ansible.builtin.import_tasks: cloudflare.yml
+# `value` limits the delete to a CNAME pointing at this tunnel. On your computer, as in cloudflare.yml.
+- name: Delete the tunnel's DNS records
+  community.general.cloudflare_dns:
+    api_token: "{{ cloudflare_api_token }}"
+    zone: "{{ cloudflare_zones_of_name[0] | default(undef(hint=zone_name ~ ' matches no domain in cloudflare_zones (config/group_vars/all/vars.yml).')) }}"
+    record: "{{ item.hostname }}"
+    type: CNAME
+    value: "{{ cloudflared_tunnel_id }}.cfargotunnel.com"
+    state: absent
+  vars:
+    zone_name: "{{ item.hostname }}"
+  delegate_to: localhost
+  become: false
+  loop: "{{ cloudflared_ingress }}"
+  loop_control:
+    label: "{{ item.hostname }}"
+  when: cloudflared_tunnel_id | length > 0

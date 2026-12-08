@@ -67,7 +67,7 @@ What the app does about logins decides its network, its labels and who may open 
 **Behind the login:**
 
 - Tinyauth decides who may open it, from `app_users` and each user's `apps` ([login.md](./login.md#decide-who-may-open-an-app)).
-- Its name must be `<stack>.{{ login_domain }}`, as in the template's `.env.j2`, and its label written exactly `caddy.import: tinyauth_forwarder` (unquoted, map form). The login opens only the names it knows, and learns a new one when `tinyauth` is deployed; the deploy prints them with who may open each.
+- Its name must be `<stack>.{{ login_domain }}`, as in the template's `.env.j2`: the name its rule is written for when `tinyauth` is deployed.
 - Never publish a port. A port skips the login, and an app that trusts a header would believe anyone who sends one.
 - Tinyauth sends four headers: `Remote-User`, `Remote-Name`, `Remote-Email` (the user's `email`, or `<name>@<first private domain>`) and `Remote-Groups`.
 
@@ -134,6 +134,20 @@ Put a `compose.override.yml` in `config/stacks/<shipped name>/`: Compose merges 
 ## Keep stacks elsewhere
 
 - **Code in a git repository:** `build: https://github.com/you/app.git#<commit>` in `compose.yml`, so a deploy changes nothing until you change the commit.
+- **Code in a private repository:** Compose cannot pass a token, so the stack's `before.yml` clones it with the token from the vault, and `compose.yml` builds `./src`. The token goes in git's environment as a header, so it is written to no file and no command line:
+
+  ```yaml
+  - name: Fetch myapp's code
+    ansible.builtin.git:
+      repo: https://github.com/you/myapp
+      dest: "{{ stack_dest }}/src"
+      version: <commit>                      # change it to update; a changed commit rebuilds at the next deploy
+    environment:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: http.https://github.com/.extraHeader
+      GIT_CONFIG_VALUE_0: "Authorization: Basic {{ ('x-access-token:' ~ vault_myapp_repo_token) | b64encode }}"
+    no_log: true   # a failure would print the token; run the clone by hand to see git's error
+  ```
 - **Your stacks in a repository of their own:** set `stacks_owner_dir` in `config/group_vars/all/vars.yml` to its checkout.
 
 ## Add an Ansible role

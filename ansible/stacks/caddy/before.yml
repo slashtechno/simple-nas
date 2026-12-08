@@ -10,9 +10,24 @@
 - name: Check the sites that import Tinyauth's snippet
   ansible.builtin.import_tasks: check.yml
 
-# With no zones and no private domains there is nothing to manage. Private domains with no zones fail the first check.
-# With zones, this also deletes the records of a domain that was taken out of caddy_private_domains. Before Caddy starts,
-# so a DNS failure stops the deploy first.
-- name: Make Cloudflare DNS match caddy_private_domains
+# The base config that the labels of the apps are added to; compose.yml.j2 mounts its folder.
+- name: Create the folder of Caddy's base Caddyfile
+  ansible.builtin.file:
+    path: "{{ stack_dest }}/base"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+
+- name: Render Caddy's base Caddyfile
+  ansible.builtin.template:
+    src: "{{ stack_src }}/Caddyfile.j2"
+    dest: "{{ stack_dest }}/base/Caddyfile"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
+# Before Caddy starts, so a DNS failure stops the deploy first.
+- name: Point the private domains at this host in Cloudflare DNS
   ansible.builtin.import_tasks: dns.yml
-  when: cloudflare_zones | length > 0 or caddy_private_domains | length > 0
+  when: caddy_private_domains | length > 0

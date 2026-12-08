@@ -111,7 +111,7 @@ Two stacks keep something outside their folder, which their `remove.yml` cleans 
 | `caddy` | this host's DNS records for its private domains | certificates in `caddy_data_dir` |
 | `cloudflared` | the tunnel's rules and its DNS records | the empty tunnel, in the Cloudflare dashboard until you delete it there |
 
-The unlock page's socket on the host is removed by the `encryption` role, so remove that stack with a full deploy. A stack with a public hostname also has a rule in `cloudflared_ingress`: take the rule out in the same change, and a deploy of `cloudflared` deletes its DNS record ([web-access.md](./web-access.md)).
+The unlock page's socket on the host is removed by the `encryption` role, so remove that stack with a full deploy. A stack with a public hostname also has a rule in `cloudflared_ingress`: take the rule out in the same change; its DNS record stays ([web-access.md](./web-access.md#limits)).
 
 ## Retire a host
 

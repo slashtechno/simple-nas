@@ -26,17 +26,6 @@
 - name: Check who may open what
   ansible.builtin.import_tasks: check.yml
 
-# Worked out from app_users, each user's `apps` and the compose labels, so it is printed: an app missing here gets no
-# rule, and Tinyauth refuses everyone at it. User names are not secrets.
-- name: Show who may open each app behind the login
-  ansible.builtin.debug:
-    msg: >-
-      {%- set out = {} -%}
-      {%- for app, name in tinyauth_apps.items() -%}
-      {%-   set _ = out.update({name: app_access[app] | default([])}) -%}
-      {%- endfor -%}
-      {{ out }}
-
 # An OAuth login accepts every account at the provider unless a whitelist names the allowed emails (an empty one allows
 # all), and Tinyauth then lets it into every name behind the login. The whitelists are made from the users' emails.
 - name: Check an OAuth login can only be used by the people with an email
