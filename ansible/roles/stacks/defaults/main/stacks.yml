@@ -28,5 +28,5 @@ caddy_private_domains: []
 # open only to those users; an app not listed is open to every user, within each user's own `apps` in vault_tinyauth_users.
 # The backup viewer can download any backed-up file, so it is listed: setting app_users yourself replaces this whole
 # value, and the deploy stops until it names who may open `backups` again (docs/login.md#decide-who-may-open-an-app).
-# Example: {backups: [alice], pics: [alice, bob]}
+# Example: {backups: [alice], myapp: [alice, bob]}
 app_users: {backups: "{{ vault_tinyauth_users[:1] | map(attribute='name') | list }}"}

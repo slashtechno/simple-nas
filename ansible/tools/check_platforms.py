@@ -3,7 +3,7 @@
 
 The images are the `image:` lines and `*_IMAGE:` build args of each stack's compose.yml (or compose.yml.j2), and the
 `FROM` lines of its Dockerfile, in ansible/stacks and config/stacks. A name with no tag (an image a stack builds, such
-as pics-hub) and a reference made of variables are skipped.
+as myapp-hub) and a reference made of variables are skipped.
 
 Needs the docker CLI and network access, so it is not part of `just check`: run `just platforms`
 after changing a version. Standard library only.

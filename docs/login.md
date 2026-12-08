@@ -116,14 +116,14 @@ An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forw
 # config/group_vars/all/vars.yml, or a host's vars.yml
 app_users:
   backups: [alice]        # the backup viewer can download any backed-up file; setting app_users replaces its default
-  pics: [alice, bob]
+  myapp: [alice, bob]
 ```
 
 ```yaml
 # just edit vault --all
 vault_tinyauth_users:
   - {name: alice, password: "...", email: alice@example.com}
-  - {name: carol, password: "...", apps: [dozzle, pics]}   # carol opens these two and nothing else
+  - {name: carol, password: "...", apps: [dozzle, myapp]}   # carol opens these two and nothing else
 ```
 
 Then deploy Tinyauth, and any app that reads its list:
@@ -135,7 +135,7 @@ just deploy tinyauth,backups --limit pinas   # tinyauth: the rules; backups: the
 **Where the rule is applied:**
 
 - **Apps behind the login** (Dozzle, Scrutiny, the backup viewer, the unlock page, your own with `tinyauth_forwarder`): Tinyauth refuses anyone the lists leave out, before the app sees the request. A GitHub or Google login counts as the user with that email.
-- **Apps that sign in through Tinyauth's OIDC** (pics): Tinyauth signs in any user, so the app must apply the list itself. Its `.env.j2` passes `app_access.<stack>`, the worked-out list of users who may open it, to the app. The deploy stops if such an app is limited but its `.env.j2` does not read it.
+- **Apps that sign in through Tinyauth's OIDC** (your own stack, say): Tinyauth signs in any user, so the app must apply the list itself. Its `.env.j2` passes `app_access.<stack>`, the worked-out list of users who may open it, to the app. The deploy stops if such an app is limited but its `.env.j2` does not read it.
 - **Apps with their own accounts** (Gitea, Immich, Copyparty's folder rules): whoever has an account there gets in. Neither list can limit them.
 
 The deploy stops for an app here whose files neither import `tinyauth_forwarder` nor read `app_access.<stack>`. It also stops for a name that is no user, no stack and no `caddy_sites` address; for an empty list; for a named app that no user may open; and when `app_users` leaves out `backups` on a host that runs it. Its message starts `Who may open what`.

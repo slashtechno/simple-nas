@@ -50,8 +50,8 @@
       {{ out }}
     # A named app the two lists leave to nobody.
     closed: "{{ named_apps | unique | reject('in', app_access | dict2items | selectattr('value') | map(attribute='key') | list) | list }}"
-    # A named stack here is limited by Tinyauth when it is behind the login, or must apply the list itself (pics reads
-    # app_access.pics). One with its own accounts (Gitea, Immich) does neither, so naming it is an error rather than a limit
+    # A named stack here is limited by Tinyauth when it is behind the login, or must apply the list itself (an own stack's
+    # .env.j2 reads app_access.<stack>). One with its own accounts (Gitea, Immich) does neither, so naming it is an error rather than a limit
     # that does nothing. The stack's files are searched as written, not rendered: a label under an {% if %} counts.
     unenforced: >-
       {%- set out = [] -%}

@@ -134,6 +134,20 @@ Put a `compose.override.yml` in `config/stacks/<shipped name>/`: Compose merges 
 ## Keep stacks elsewhere
 
 - **Code in a git repository:** `build: https://github.com/you/app.git#<commit>` in `compose.yml`, so a deploy changes nothing until you change the commit.
+- **Code in a private repository:** Compose cannot pass a token, so the stack's `before.yml` clones it with the token from the vault, and `compose.yml` builds `./src`. The token goes in git's environment as a header, so it is written to no file and no command line:
+
+  ```yaml
+  - name: Fetch myapp's code
+    ansible.builtin.git:
+      repo: https://github.com/you/myapp
+      dest: "{{ stack_dest }}/src"
+      version: <commit>                      # change it to update; a changed commit rebuilds at the next deploy
+    environment:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: http.https://github.com/.extraHeader
+      GIT_CONFIG_VALUE_0: "Authorization: Basic {{ ('x-access-token:' ~ vault_myapp_repo_token) | b64encode }}"
+    no_log: true   # a failure would print the token; run the clone by hand to see git's error
+  ```
 - **Your stacks in a repository of their own:** set `stacks_owner_dir` in `config/group_vars/all/vars.yml` to its checkout.
 
 ## Add an Ansible role
