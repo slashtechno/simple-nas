@@ -24,7 +24,7 @@ sequenceDiagram
 
 Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them. That is safe because the app is on the login network, which it shares only with Caddy and the other apps behind the login, and it publishes no port.
 
-Tinyauth also decides which apps each user may open. Each deploy of `tinyauth` writes it one rule for every stack and `caddy_sites` address of the host ([Decide who may open an app](#decide-who-may-open-an-app)). For any other name, such as a stack made in Dockge, it reads the rule from the container's `tinyauth.apps.*` labels, through a socket proxy that lets it read containers and nothing else. A name with no rule is closed to everyone.
+Tinyauth also decides which apps each user may open. Each deploy of `tinyauth` writes it one rule for every stack and `caddy_sites` address of the host ([Decide who may open an app](#decide-who-may-open-an-app)). On a host that runs Dockge, any other name (a stack made in Dockge) takes its rule from the container's `tinyauth.apps.*` labels, which Tinyauth reads through a socket proxy: it can read every container, secrets in their settings included, and change none. A name with no rule is closed to everyone.
 
 Gitea and Immich work the other way round: they keep their own accounts and add a "Sign in with Tinyauth" button (OpenID Connect, OIDC).
 

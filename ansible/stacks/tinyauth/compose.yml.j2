@@ -9,15 +9,17 @@ services:
     container_name: tinyauth
     restart: unless-stopped
     env_file: .env
+{% if 'dockge' in stacks %}
     environment:
       # Where Tinyauth reads container labels: the rule of a name that has none in .env (a stack made in Dockge).
       DOCKER_HOST: tcp://tinyauth-socket-proxy:2375
     # Tinyauth tries Docker three times in its first seconds and then runs without labels until it restarts.
     depends_on: [socket-proxy]
+{% endif %}
     volumes:
       # The session database and the OIDC signing keys. Without it every container recreate logs everyone out.
       - ${DATA_DIR:?}:/data
-    networks: [shared, socket]
+    networks: [shared{{ ', socket' if 'dockge' in stacks }}]
     labels:
       caddy: ${CADDY_HOSTS:?}
       caddy.reverse_proxy: tinyauth:3000
@@ -27,8 +29,10 @@ services:
       homepage.href: ${TINYAUTH_APPURL:?}
       homepage.description: Login
 
-  # Lets Tinyauth list and inspect containers and nothing else: no writes, no other part of the Docker API. An inspect
-  # shows a container's environment, so only Tinyauth is on its network.
+{% if 'dockge' in stacks %}
+  # Only with Dockge, whose stacks are the names no deploy knows. Read-only access to the containers part of the Docker
+  # API: no writes, but every read under /containers, which includes each container's environment (its secrets), logs
+  # and files. So only Tinyauth is on its network.
   socket-proxy:
     image: tecnativa/docker-socket-proxy:v0.5.0
     container_name: tinyauth-socket-proxy
@@ -43,11 +47,14 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks: [socket]
+{% endif %}
 
 networks:
   shared:
     name: ${DOCKER_NETWORK:?}
     external: true
+{% if 'dockge' in stacks %}
   # Tinyauth and its socket proxy only; no way out to the host's network.
   socket:
     internal: true
+{% endif %}

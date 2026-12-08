@@ -22,7 +22,7 @@ Dockge has the Docker socket, so whoever opens it controls every container on th
     tinyauth.apps.myapp.users.allow: alice,bob     # who may open it; myapp is the first part of the name
   ```
 
-  A name with no such label is closed to everyone. More labels, such as `oauth.whitelist` for a provider login: [Tinyauth's access controls](https://tinyauth.app/docs/guides/access-controls/).
+  A name with no such label is closed to everyone. A name the deploy already has a rule for (a stack's name, or one in `app_users`) keeps that rule, and the label is ignored. More labels, such as `oauth.whitelist` for a provider login: [Tinyauth's access controls](https://tinyauth.app/docs/guides/access-controls/).
 - A [Homepage](../homepage/README.md) tile: add `homepage.*` labels.
 
 ## Data
