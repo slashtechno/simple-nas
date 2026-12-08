@@ -10,6 +10,16 @@
 - name: Check the sites that import Tinyauth's snippet
   ansible.builtin.import_tasks: check.yml
 
+# The base config that the labels of the apps are added to; compose.yml.j2 mounts it.
+- name: Render Caddy's base Caddyfile
+  ansible.builtin.template:
+    src: "{{ stack_src }}/Caddyfile.j2"
+    dest: "{{ stack_dest }}/Caddyfile"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  register: caddy_caddyfile
+
 # With no zones and no private domains there is nothing to manage. Private domains with no zones fail the first check.
 # With zones, this also deletes the records of a domain that was taken out of caddy_private_domains. Before Caddy starts,
 # so a DNS failure stops the deploy first.

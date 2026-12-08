@@ -1,0 +1,44 @@
+# Ansible-managed. Edit vars.yml and redeploy; changes made here are overwritten.
+# Caddy's base config (https://caddyserver.com/docs/caddyfile). caddy-docker-proxy adds one site per app to it, from the
+# `caddy` labels of the running containers.
+{% if caddy_private_domains | length > 0 %}
+
+# Global options: every site gets its certificate through the Cloudflare DNS challenge.
+{
+	acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+}
+{% if tinyauth_enabled | bool %}
+
+# A snippet: a site that imports it sends each request to Tinyauth first and passes the user on as headers.
+# An app opts in with one label: caddy.import: tinyauth_forwarder
+(tinyauth_forwarder) {
+	forward_auth tinyauth:3000 {
+		uri /api/auth/caddy
+		copy_headers Remote-User Remote-Name Remote-Email Remote-Groups
+	}
+}
+{% endif %}
+
+# One wildcard site per private domain, so a name no app has gets a 404 (docs/web-access.md#give-the-host-a-private-domain).
+{% for domain in caddy_private_domains %}
+*.{{ domain }} {
+	respond 404
+}
+{% endfor %}
+
+# Short name: http://{{ inventory_hostname }}, which MagicDNS resolves here, redirects to the first private domain.
+http://{{ inventory_hostname }} {
+	redir https://{{ caddy_private_domains[0] }}{uri}
+}
+{% endif %}
+{% if caddy_sites | length > 0 %}
+
+# Your own sites (caddy_sites).
+{% for address, directives in caddy_sites.items() %}
+{{ address }} {
+{% for directive, arguments in directives.items() %}
+	{{ directive }} {{ arguments }}
+{% endfor %}
+}
+{% endfor %}
+{% endif %}

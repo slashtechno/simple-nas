@@ -15,7 +15,7 @@ flowchart LR
   cfd --> svc
 ```
 
-A private name resolves, for everyone, to the host's Tailscale address, which only tailnet devices can reach. Caddy answers there and passes each name to its container. It builds that list from container labels, and sees a container only on the three Docker networks it joins: `services`, `tinyauth-apps` (apps whose only login is Tinyauth, [login.md](./login.md)) and `tinyauth-admin` (Dockge alone).
+A private name resolves, for everyone, to the host's Tailscale address, which only tailnet devices can reach. Caddy answers there and passes each name to its container. It builds that list from container labels, added to a base Caddyfile the deploy writes from your settings, and sees a container only on the three Docker networks it joins: `services`, `tinyauth-apps` (apps whose only login is Tinyauth, [login.md](./login.md)) and `tinyauth-admin` (Dockge alone).
 
 The tunnel is an outbound connection from the `cloudflared` container to Cloudflare, so no router port is opened. That container joins `services` only: it reaches apps with their own login, and Caddy, and nothing else.
 
@@ -45,7 +45,7 @@ Each stack is named after its folder (`dozzle.pinas.example.com`); `gitea_subdom
 
 ## Add a name of your own
 
-`caddy_sites` adds sites to Caddy, as address: {Caddy directive: arguments}. It puts an app at the bare domain, or makes a redirect:
+`caddy_sites` adds sites to Caddy's base Caddyfile, as address: {Caddy directive: arguments}. It puts an app at the bare domain, or makes a redirect:
 
 ```yaml
 caddy_sites:
@@ -60,7 +60,7 @@ Then deploy `caddy`, with `tinyauth` when a site imports `tinyauth_forwarder` an
 just deploy caddy,tinyauth --limit pinas   # caddy: the sites; tinyauth: the rule that opens a new name behind the login
 ```
 
-- A value is one string. `{uri}` takes single braces; write `$` as `$$`.
+- A value is one string, the directive's arguments as a Caddyfile has them. `{uri}` takes single braces.
 - `import: tinyauth_forwarder` puts the name behind the login. It needs the `tinyauth` stack and a private domain on the host; the deploy stops without them, because Caddy would reject its whole config.
 - Gitea and ntfy build their links from a base URL: change `gitea_root_url` or `ntfy_base_url` too.
 
@@ -137,7 +137,7 @@ The deploy finds the host's tunnel by name, `cloudflared_tunnel_name`. After a n
 Caddy has no site for it. Read the config Caddy built, on the host:
 
 ```bash
-docker exec caddy cat /config/caddy/Caddyfile.autosave   # every site, as Caddy reads the labels
+docker exec caddy cat /config/caddy/Caddyfile.autosave   # every site: the base Caddyfile plus the labels
 ```
 
 A missing site means the container is not running, has no `caddy` label, or is on none of Caddy's three networks. If the names behind the login fail and the others open, see [login.md](./login.md#the-names-behind-the-login-do-not-open).
@@ -153,6 +153,6 @@ A missing site means the container is not running, has no `caddy` label, or is o
 - **DNS records:** each record the deploy makes carries a comment that starts `managed by simple-nas`. A later deploy knows its own records by it, and stops at a name that holds a record it does not own: nothing foreign is overwritten.
 - **Tunnel:** its rules live at Cloudflare; the host holds only the tunnel's own token.
 - **Two tokens:** every Cloudflare API call runs on your laptop with `vault_cloudflared_api_token`, which never reaches a host. `vault_caddy_dns_api_token` is on the host, in Caddy's `.env`, for the DNS challenge. Give it only `Zone:DNS:Edit` on the private domain's zone, so a stolen host cannot edit other zones or tunnels.
-- **Labels:** Caddy's config comes from [caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy#labels-to-caddyfile-conversion): dots nest directives, and `caddy_0`, `caddy_1` give one container several sites.
+- **Labels:** Caddy's config comes from [caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy#labels-to-caddyfile-conversion): dots nest directives, and `caddy_0`, `caddy_1` give one container several sites. The sites that follow settings (the 404 for an unknown name, the login snippet, `caddy_sites`) are in `/opt/services/caddy/Caddyfile`, rendered from `ansible/stacks/caddy/Caddyfile.j2`; a deploy that changes it restarts Caddy.
 
 </details>
