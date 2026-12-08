@@ -66,7 +66,7 @@ docker_data_root: ""
 ntfy_destinations: {}
 
 # Which destination each alert goes to: a name from ntfy_destinations. "" sends nothing, which is the default for each. Write "", not
-# an empty value. The system log (`journalctl -t backup`, `-t drives`, `-t connectivity`, `-t unlock`) gets the alerts of the scripts in any case.
+# an empty value. The system log (`journalctl -t backup`, `-t drives`, `-t connectivity`) gets the alerts of the scripts in any case.
 # Failed backup jobs, the daily disk check and the connectivity watchdog (alert.sh).
 system_alert_to: ""
 

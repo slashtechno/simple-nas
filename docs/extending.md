@@ -170,7 +170,3 @@ The Compose file reads a `${NAME:?}` that `.env.j2` does not set. Add the line.
 ### `<stack> is served behind the Tinyauth login: the host needs the caddy and tinyauth stacks`
 
 `.env.j2` uses `login_domain` on a host without `caddy`, `tinyauth` or a `caddy_private_domains` entry. Add them, or give the app [its own login](#choose-how-people-sign-in).
-
-### A signed-in user is refused the new app
-
-Tinyauth has no rule for its name yet: deploy `tinyauth`. Otherwise see [login.md](./login.md#a-signed-in-user-is-refused-an-app).

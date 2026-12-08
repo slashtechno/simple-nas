@@ -104,7 +104,7 @@ The drive is at least `drive_full_percent` full. Find what fills it with `sudo g
 
 ### `A USB device disconnected since yesterday`
 
-A drive left while it was in use, and the writes in flight failed. Switching a drive off or unplugging it does this; a loose cable or a weak power supply does too. If no one did, see [A drive keeps dropping out](./drives.md#a-drive-keeps-dropping-out). Then [check the host's drives](#check-a-hosts-drives); if a backup was running, the next one finishes its work and the weekly check confirms the repository. Before switching a drive off, run `sudo umount <mount>`.
+A drive left while it was in use, and the writes in flight failed. Switching a drive off or unplugging it does this; a loose cable or a weak power supply does too. If no one did, see [A drive keeps dropping out](./drives.md#a-drive-keeps-dropping-out). Then [check the host's drives](#check-a-hosts-drives); if a backup was running, the next one finishes its work and the weekly check confirms the repository. Before switching a drive off, [detach it](./drives.md#detach-a-drive).
 
 ### `<N> disk errors in the kernel log since yesterday`
 
@@ -160,7 +160,7 @@ grep ' / ' /etc/fstab; cat /proc/cmdline
    ls <mount>
    ```
 
-4. Start the stacks with `just deploy '' --limit pinas`. Files they wrote to the root drive meanwhile sit under the mount point: remove them after `sudo umount <mount>`.
+4. Start the stacks with `just deploy '' --limit pinas`. Files they wrote to the root drive meanwhile sit under the mount point: [detach the drive](./drives.md#detach-a-drive) to see and remove them, then start its automount again (`sudo systemctl start mnt-<name>.automount`).
 
 A btrfs drive that logs `parent transid verify failed`, or will not mount, lost writes it had confirmed, usually in a power cut. Mount it read-only, copy off anything newer than the last backup (the checksums are skipped, so those copies are unverified), then reformat and restore as in [move an ext4 drive to btrfs](./drives.md#move-an-ext4-drive-to-btrfs), steps 4 and 5.
 

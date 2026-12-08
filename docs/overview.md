@@ -57,6 +57,7 @@ Switches go in `config/host_vars/<host>/vars.yml`. What off removes: [deploy.md]
 | Connectivity watchdog | `connectivity_watchdog_enabled` | `false` | [network.md](./network.md) |
 | Encrypted folders | `encrypted_folders` (a list) | `[]` | [encryption.md](./encryption.md) |
 | Backups | `backup_local_enabled`, `backup_cloud_enabled` | `false` | [backups.md](./backups.md) |
+| Phone alerts | `system_alert_to`, `unlock_alert_to`, `scrutiny_alert_to` | `""` (off) | [alerts.md](./alerts.md) |
 | Apps | `stacks` (a list) | `[]` | [ansible/stacks/README.md](../ansible/stacks/README.md) |
 | App sign-in through Tinyauth | `copyparty_sso_enabled`, `gitea_sso_enabled`, `immich_sso_enabled` | `false` | [login.md](./login.md) |
 | Who may open each app | `app_users`, and `apps` on a user | every user, every app; the backup viewer its first user | [login.md](./login.md#decide-who-may-open-an-app) |

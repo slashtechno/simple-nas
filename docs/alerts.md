@@ -14,7 +14,7 @@ flowchart LR
   dest --> phone[ntfy app on the phone]
 ```
 
-`ntfy_destinations` names the topics alerts can go to, and each sender has one setting, `<sender>_alert_to`, naming one of them. The host's scripts send through `alert.sh`, which writes the message to the system log first, so a sender with no destination still leaves a record. A stack with its own `_alert_to` sends from its container.
+`ntfy_destinations` names the topics alerts can go to, and each sender has one setting, `<sender>_alert_to`, naming one of them. The host's scripts send through `alert.sh`, which writes the message to the system log first, so a sender with no destination still leaves a record; the after-boot unlock check runs only when `unlock_alert_to` is set. A stack with its own `_alert_to` sends from its container.
 
 | Setting | Alerts when | Title | System log |
 |---|---|---|---|

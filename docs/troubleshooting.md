@@ -15,7 +15,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `<partition> has recorded <N> filesystem errors` | [drive-health.md](drive-health.md#partition-has-recorded-n-filesystem-errors) |
 | `backup stale` | [backups.md](backups.md#check-backup-status) |
 | `the drive holding <repository> is <N>% full` | [backups.md](backups.md#the-drive-holding-repository-is-n-full) |
-| A backup job failed | [backups.md](backups.md#if-it-breaks) |
+| `backup failed` | [backups.md](backups.md#if-it-breaks) |
 | `encrypted folders need attention` | [encryption.md](encryption.md#unlock-after-a-boot) |
 | Scrutiny: a drive failed | [scrutiny README](../ansible/stacks/scrutiny/README.md) |
 | An alert you expected never came | [alerts.md](alerts.md#an-alert-did-not-arrive) |
