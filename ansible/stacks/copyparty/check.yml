@@ -1,86 +1,19 @@
 ---
-# Run by before.yml, and by tests/copyparty.yml with good and bad input.
-- name: Check Copyparty has its logins and an admin
+# Run by before.yml, and by tests/copyparty.yml with good and bad input. Only what Copyparty would not report itself:
+# it refuses a bad config at its start and says why in `docker logs copyparty`.
+# With no admin, or one that is no login, nobody has the full access the folders are set up around.
+- name: Check every Copyparty admin is a login
   ansible.builtin.assert:
     that:
-      - vault_copyparty_accounts is defined and vault_copyparty_accounts is sequence and vault_copyparty_accounts is not string
-      - copyparty_admins is sequence and copyparty_admins is not string and copyparty_admins | length > 0
+      - copyparty_admins | length > 0
       - copyparty_admins | difference(copyparty_logins) | length == 0
     fail_msg: >-
-      copyparty needs vault_copyparty_accounts in the vault that applies to {{ inventory_hostname }}
-      (config/host_vars/{{ inventory_hostname }}/vault.yml or config/group_vars/all/vault.yml; [] when everyone signs in
-      through Tinyauth), and copyparty_admins: a list of at least one login, from vault_copyparty_accounts or, with
-      copyparty_sso_enabled, a Tinyauth user. Admins that are no login: {{ copyparty_admins | difference(copyparty_logins)
-      if copyparty_admins is sequence and copyparty_admins is not string else copyparty_admins }}
+      copyparty_admins is a list of at least one login, from vault_copyparty_accounts or, with copyparty_sso_enabled, a
+      Tinyauth user. Admins that are no login: {{ copyparty_admins | difference(copyparty_logins) }}
       (config.example/host_vars/pi/vault.yml).
     quiet: true
 
-- name: Check Copyparty's single sign-on is set up
-  ansible.builtin.assert:
-    that:
-      - tinyauth_enabled | bool
-      - caddy_enabled | bool
-      - vault_copyparty_idp_key is defined
-    fail_msg: >-
-      copyparty_sso_enabled needs tinyauth_enabled, caddy_enabled and vault_copyparty_idp_key in the vault that applies to
-      {{ inventory_hostname }} (config.example/host_vars/pi/vault.yml shows its shape).
-    quiet: true
-  when: copyparty_sso_enabled | bool
-
-- name: Check the folder names and permissions
-  ansible.builtin.assert:
-    that:
-      - item.value is mapping
-      - item.key | string is match('^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\\Z') and (item.key | string).split('/')[0] not in ['drives', 'shares']
-      - item.value.access | default({}) is mapping
-      - item.value.access | default({}) | dict2items | rejectattr('value', 'match', '^[rwmdgGhaA]+\\Z') | list | length == 0
-      - item.value.dir is not defined or (item.value.dir is string and item.value.dir is match('^/'))
-      - item.value.root is not defined or item.value.root is boolean
-    fail_msg: >-
-      copyparty_folders entry '{{ item.key }}' must be {dir: /absolute/path, access: {login: letters}, root: true or false}.
-      The name is letters, digits, - and _, with / between levels (myapp/photos). No level may be empty,
-      and the first level is not drives or shares (Copyparty's own addresses).
-      The letters are from rwmdgGhaA, such as {friend1: rwmd} or {friend1: A} for full access.
-    quiet: true
-  loop: "{{ copyparty_folders | dict2items }}"
-  loop_control:
-    label: "{{ item.key }}"
-
-- name: Check that at most one folder is served at /
-  ansible.builtin.assert:
-    that: copyparty_volumes | dict2items | selectattr('value.root') | list | length <= 1
-    fail_msg: >-
-      Only one copyparty_folders entry may have root: true, because / is one folder. These have it:
-      {{ copyparty_volumes | dict2items | selectattr('value.root') | map(attribute='key') | list }}.
-    quiet: true
-
-# Each folder's host path reaches the container as one .env variable, named from the folder (copyparty_folder_vars).
-- name: Check no two folders share an .env variable
-  ansible.builtin.assert:
-    that: copyparty_folder_vars.values() | unique | list | length == copyparty_folder_vars | length
-    fail_msg: >-
-      Two copyparty_folders names differ only in - , _ or / (such as my-app and my_app), so both would mount the
-      same host folder. Each name and its variable: {{ copyparty_folder_vars }}. Rename one.
-    quiet: true
-
-# A password login only: a Tinyauth user needs no entry here.
-- name: Check every login is complete
-  ansible.builtin.assert:
-    that:
-      - item.user is defined and item.user | string | length > 0
-      - item.user | string is not match('^[*@]')
-      - vault_copyparty_accounts | map(attribute='user') | list | length == vault_copyparty_accounts | map(attribute='user') | unique | list | length
-      - item.pass is defined and item.pass is not none and item.pass | string | length > 0
-      - item.admin is not defined
-    fail_msg: >-
-      Each entry of vault_copyparty_accounts is {user, pass}: a login with a password, listed once, whose name does not start
-      with * or @ (Copyparty's names for everyone and for groups). A Tinyauth user needs no entry, and an admin is named in
-      copyparty_admins, not with admin: true (config.example/host_vars/pi/vault.yml).
-    quiet: true
-  loop: "{{ vault_copyparty_accounts }}"
-  loop_control:
-    label: "{{ item.user | default('?') }}"
-
+# A Tinyauth user is a login only with copyparty_sso_enabled, and a misspelt name would leave a person out with no error.
 - name: Check every login a folder names exists
   ansible.builtin.assert:
     that: used | difference(copyparty_logins) | length == 0
@@ -90,3 +23,12 @@
     quiet: true
   vars:
     used: "{{ copyparty_volumes.values() | map(attribute='access') | map('list') | flatten | unique | reject('in', ['*', '@acct']) | list }}"
+
+# Each folder's host path reaches the container as one .env variable, named from the folder (copyparty_folder_vars).
+- name: Check no two folders share an .env variable
+  ansible.builtin.assert:
+    that: copyparty_folder_vars.values() | unique | list | length == copyparty_folder_vars | length
+    fail_msg: >-
+      Two copyparty_folders names differ only in - , _ or / (such as my-app and my_app), so both would mount the
+      same host folder. Each name and its variable: {{ copyparty_folder_vars }}. Rename one.
+    quiet: true
