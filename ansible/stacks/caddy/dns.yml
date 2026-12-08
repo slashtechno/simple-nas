@@ -1,6 +1,6 @@
 ---
 # For each caddy_private_domains entry: DNS-only A records <domain> and *.<domain> pointing at this host's Tailscale address.
-# Every record carries the comment caddy_dns_comment, which is how a later deploy knows it is its own (set in before.yml).
+# Every record carries the comment caddy_dns_comment, which is how a later deploy knows it is its own (roles/stacks/vars/main.yml).
 # A name that already has a record without that comment stops the deploy; nothing foreign is overwritten.
 # Records with the comment whose domain is not in the list are deleted.
 #
@@ -57,7 +57,7 @@
 
     - name: Work out what to change
       vars:
-        records: "{{ cloudflare_zone_lists.results | map(attribute='json.result') | flatten }}"
+        records: "{{ cloudflare_dns_records }}"
         ip: "{{ caddy_tailscale_ip.stdout | default('') | trim }}"
       block:
         - name: Pair each name with its record

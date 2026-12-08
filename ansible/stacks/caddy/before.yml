@@ -16,6 +16,3 @@
 - name: Make Cloudflare DNS match caddy_private_domains
   ansible.builtin.import_tasks: dns.yml
   when: cloudflare_zones | length > 0 or caddy_private_domains | length > 0
-  vars:
-    # Marks the DNS records this host's Caddy owns. Changing it orphans the records: the next deploy refuses to touch them.
-    caddy_dns_comment: "managed by simple-nas, caddy {{ inventory_hostname }}"

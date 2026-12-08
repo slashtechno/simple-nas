@@ -1,7 +1,7 @@
 ---
-# Reads every DNS record of cloudflare_zones into cloudflare_zone_lists, one result per zone with the records in
-# `json.result`. Shared by the roles that plan DNS changes (caddy, cloudflared); call it inside a block whose
-# module_defaults set the Authorization header:
+# Reads every DNS record of cloudflare_zones into cloudflare_dns_records, one list with each record's zone_id. Shared by
+# the stacks that plan DNS changes (caddy, cloudflared); call it inside a block whose module_defaults set the
+# Authorization header:
 #   - ansible.builtin.import_role: {name: cloudflare_zone_records}
 - name: Read every DNS record of the zones
   ansible.builtin.uri:
@@ -17,3 +17,15 @@
     that: cloudflare_zone_lists.results | map(attribute='json.result_info.total_pages') | select('gt', 1) | list | length == 0
     fail_msg: A zone has more than 5000 DNS records. This reads one page only.
     quiet: true
+
+# The listing does not carry each record's zone id; a delete needs it.
+- name: Give each record its zone's id
+  ansible.builtin.set_fact:
+    cloudflare_dns_records: >-
+      {%- set records = [] -%}
+      {%- for zone in cloudflare_zone_lists.results -%}
+      {%- for record in zone.json.result -%}
+      {%- set _ = records.append(record | combine({'zone_id': zone.item})) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ records }}

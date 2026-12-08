@@ -6,4 +6,3 @@
   when: cloudflare_zones | length > 0
   vars:
     caddy_private_domains: []
-    caddy_dns_comment: "managed by simple-nas, caddy {{ inventory_hostname }}"

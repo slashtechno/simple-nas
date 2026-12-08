@@ -9,7 +9,7 @@
       - vault_tinyauth_users is defined
       - vault_tinyauth_users | length > 0
     fail_msg: >-
-      Tinyauth needs an https name: set caddy_enabled, a caddy_private_domains entry and a tinyauth_subdomain on this
+      Tinyauth needs an https name: add the caddy stack to `stacks`, a caddy_private_domains entry and a tinyauth_subdomain on this
       host, and vault_tinyauth_users in config/group_vars/all/vault.yml (or this host's vault.yml, for users of its own;
       config.example/group_vars/all/vault.yml says how to make it).
     quiet: true

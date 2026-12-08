@@ -74,7 +74,11 @@ def status_page(_):
             "<table><tr><th>Profile</th><th>Job</th><th>Last run</th><th>Result</th><th>Took</th><th>Added</th></tr>",
             *rows, "</table><h2>Snapshots in the local repository</h2><table>",
             "<tr><th>Taken</th><th>Paths</th><th>Files</th><th></th></tr>"]
-    snaps = snapshots()
+    # A restic error (drive not mounted, wrong password file) replaces only this table: the job results above explain it.
+    try:
+        snaps = snapshots()
+    except (RuntimeError, subprocess.TimeoutExpired) as error:
+        return "".join(body) + f"</table><p><mark>{esc(error)}</mark></p>"
     for i, snap in enumerate(snaps):
         older = next((s for s in snaps[i + 1:] if s["paths"] == snap["paths"]), None)
         changes = f' · <a href="/diff?a={older["short_id"]}&b={snap["short_id"]}">what changed</a>' if older else ""

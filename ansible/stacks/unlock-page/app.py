@@ -22,7 +22,7 @@ import urllib.parse
 SOCKET = os.environ.get("UNLOCK_SOCKET", "/run/unlock/unlock.sock")
 PORT = int(os.environ.get("PORT", "8080"))
 
-# Simple.css 2.3.7 (MIT, files/simple.LICENSE): a classless stylesheet that follows the browser's light or dark setting.
+# Simple.css 2.3.7 (MIT, simple.LICENSE): a classless stylesheet that follows the browser's light or dark setting.
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "simple.min.css")) as css_file:
     CSS = css_file.read()
 

@@ -28,9 +28,8 @@
   ansible.builtin.include_tasks: "{{ stack_src }}/before.yml"
   when: (stack_src ~ '/before.yml') is file
 
-# Every file but the ones this role reads itself, the templates (*.j2: this role renders .env.j2, a stack's setup.yml
-# any other) and Python's cache (a local test run leaves one); folders are kept (a Dockerfile's context, an app's config
-# folder).
+# Every file except the ones this role reads itself, templates (*.j2, rendered by this role or the stack's setup.yml) and
+# Python's cache; subfolders are copied too (a Dockerfile's context, an app's config folder).
 - name: Copy the {{ stack }} files
   ansible.builtin.copy:
     src: "{{ file.src }}"
@@ -45,7 +44,7 @@
     loop_var: file
     label: "{{ file.path }}"
 
-- name: Copy your compose.override.yml for {{ stack }}, or remove one you took away
+- name: Copy your compose.override.yml for {{ stack }}
   ansible.builtin.copy:
     src: "{{ stack_override }}"
     dest: "{{ stack_dest }}/compose.override.yml"

@@ -41,21 +41,12 @@
   ansible.builtin.set_fact:
     cloudflared_our_target: "{{ cloudflared_tunnel_id ~ cloudflared_tunnel_suffix }}"
     cloudflared_live_targets: "{{ cloudflared_live_tunnels.json.result | map(attribute='id') | product([cloudflared_tunnel_suffix]) | map('join') | list }}"
-    # Each record gets its zone's id, which the listing does not carry; the delete task needs it.
-    cloudflared_dns_records: >-
-      {%- set records = [] -%}
-      {%- for zone in cloudflare_zone_lists.results -%}
-      {%- for record in zone.json.result -%}
-      {%- set _ = records.append(record | combine({'zone_id': zone.item})) -%}
-      {%- endfor -%}
-      {%- endfor -%}
-      {{ records }}
 
 # A second record next to ours also stops the deploy: a name with an A record beside the tunnel's CNAME resolves
 # unpredictably.
 - name: Stop if a hostname has a record that belongs to something else
   vars:
-    records: "{{ cloudflared_dns_records | selectattr('name', 'equalto', item.hostname) | list }}"
+    records: "{{ cloudflare_dns_records | selectattr('name', 'equalto', item.hostname) | list }}"
     record: "{{ records | first | default({}) }}"
   ansible.builtin.assert:
     that:
@@ -77,7 +68,7 @@
 
 - name: Work out what each hostname needs
   vars:
-    record: "{{ cloudflared_dns_records | selectattr('name', 'equalto', item.hostname) | first | default({}) }}"
+    record: "{{ cloudflare_dns_records | selectattr('name', 'equalto', item.hostname) | first | default({}) }}"
     change: >-
       {{ 'create' if record | length == 0
          else 'keep' if record.content == cloudflared_our_target and record.comment | default('', true) == cloudflared_dns_comment
@@ -95,13 +86,13 @@
   vars:
     declared: "{{ cloudflared_hostnames | map(attribute='hostname') | list }}"
     ours: >-
-      {{ cloudflared_dns_records | selectattr('comment', 'defined') | selectattr('comment', 'equalto', cloudflared_dns_comment) | list
-         + cloudflared_dns_records | selectattr('type', 'equalto', 'CNAME') | selectattr('content', 'equalto', cloudflared_our_target) | list }}
+      {{ cloudflare_dns_records | selectattr('comment', 'defined') | selectattr('comment', 'equalto', cloudflared_dns_comment) | list
+         + cloudflare_dns_records | selectattr('type', 'equalto', 'CNAME') | selectattr('content', 'equalto', cloudflared_our_target) | list }}
     to_delete: "{{ ours | unique(attribute='id') | rejectattr('name', 'in', declared) | list }}"
   ansible.builtin.set_fact:
     cloudflared_dns_deletes: "{{ to_delete }}"
     cloudflared_dns_dangling: >-
-      {{ cloudflared_dns_records | selectattr('type', 'equalto', 'CNAME') | selectattr('content', 'search', (cloudflared_tunnel_suffix | regex_escape) ~ '$')
+      {{ cloudflare_dns_records | selectattr('type', 'equalto', 'CNAME') | selectattr('content', 'search', (cloudflared_tunnel_suffix | regex_escape) ~ '$')
          | rejectattr('content', 'in', cloudflared_live_targets) | rejectattr('name', 'in', declared)
          | rejectattr('id', 'in', to_delete | map(attribute='id') | list) | list }}
 

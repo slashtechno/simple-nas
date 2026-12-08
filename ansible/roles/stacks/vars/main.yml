@@ -31,11 +31,15 @@ tinyauth_enabled: "{{ 'tinyauth' in stacks }}"
 # Whether this host runs Caddy: the caddy stack is in `stacks`.
 caddy_enabled: "{{ 'caddy' in stacks }}"
 
+# Marks the DNS records this host's Caddy owns (stacks/caddy/dns.yml). Changing it orphans the records: the next deploy
+# refuses to touch them.
+caddy_dns_comment: "managed by simple-nas, caddy {{ inventory_hostname }}"
+
 # Whether this host runs a Cloudflare Tunnel: the cloudflared stack is in `stacks`.
 cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
 
 # The apps behind the login on this host, {app: its web name}: each stack in `stacks` whose compose file, as rendered (so a
-# label under an {% if %} counts only when it is on), imports Caddy's tinyauth_forwarder snippet, at
+# label under an {% if %} counts only when it is on), or the owner's compose.override.yml for it, imports Caddy's tinyauth_forwarder snippet, at
 # <stack>.<first private domain>; and each caddy_sites address that imports it.
 tinyauth_apps: >-
   {%- set out = {} -%}
@@ -44,6 +48,8 @@ tinyauth_apps: >-
                    | map('join') | select('file') | list -%}
   {%-   set compose = (lookup('ansible.builtin.template', files | first) if (files | first).endswith('.j2')
                        else lookup('ansible.builtin.file', files | first)) if files else '' -%}
+  {%-   set override = stacks_owner_dir ~ '/' ~ stack ~ '/compose.override.yml' -%}
+  {%-   set compose = compose ~ '\n' ~ lookup('ansible.builtin.file', override) if override is file else compose -%}
   {%-   if compose is search('(?m)^\\s*caddy[.0-9_a-z]*\\.import:\\s*tinyauth_forwarder') -%}
   {%-     set _ = out.update({stack: stack ~ '.' ~ caddy_private_domains[0]}) -%}
   {%-   endif -%}
