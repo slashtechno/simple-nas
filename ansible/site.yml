@@ -2,9 +2,9 @@
 # Full deployment playbook.
 # Run with: just deploy, or ansible-playbook site.yml.
 #
-# One play over every server. Each host role runs on every host and does what its switch says: on installs its part, off
-# removes the files it wrote (never data, drives or packages). The switches are `<name>_enabled` settings in each role's
-# defaults/main.yml; set them per host in config/host_vars/<host>/vars.yml. Last, each stack in the host's `stacks`.
+# One play over every server. Each host role except `base` has a switch (docs/overview.md lists them): on installs its
+# part, off removes the files it wrote (never data, drives or packages); `storage` off is skipped and keeps its mounts.
+# Set the switches per host in config/host_vars/<host>/vars.yml. Last, each stack in the host's `stacks`.
 # To deploy one host only:     --limit pi4
 # To deploy one stack only:    --tags immich
 # To stop running a stack:     take it out of `stacks` and deploy (`just deploy stacks` is enough); its data stays.

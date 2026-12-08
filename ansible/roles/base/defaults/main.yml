@@ -20,8 +20,8 @@ timezone: UTC
 # Where compose projects are deployed on the host.
 services_dir: /opt/services
 
-# Where the helper and backup scripts are deployed. The recovery commands in the docs and `just unlock`, `lock` and `encryption-status`
-# assume the default.
+# Where the helper and backup scripts are deployed. The recovery commands in the docs and `just unlock`, `lock`, `encryption-status`,
+# `backups` and `disks` assume the default.
 scripts_dir: "{{ services_dir }}/scripts"
 
 # Where the dump scripts live, one per service with a live database. (The dumps they write go to service_dumps_dir.)

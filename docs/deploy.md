@@ -87,7 +87,7 @@ Two tools are pinned in role defaults instead: `zellij_version` (deploy `base`) 
 |---|---|---|---|
 | `backup_local_enabled` and `backup_cloud_enabled`, both off | the backup jobs and scripts | repositories, dumps, logs, the password file | |
 | `encrypted_folders: []` | the unlock scripts and the unlock page's socket | the encrypted data | Decrypt each folder with its script first: [encryption.md](./encryption.md) |
-| `tailscale_enabled` | Tailscale's apt source and key | the package, its login and the connection | |
+| `tailscale_enabled` | Tailscale's apt source and key, the exit node's forwarding file | the package, its login and the connection | |
 | `pi_enabled: false` | the memory cgroup arguments | | Reboot |
 | `zram_enabled` | the zram size drop-ins | | Reboot |
 | `storage_enabled` | nothing: the role is skipped | every fstab line and mount | [drives.md](./drives.md) |

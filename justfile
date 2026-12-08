@@ -25,7 +25,7 @@ deps:
 # Style and bug checks: ansible-lint, shellcheck on shipped scripts, ruff on the shipped Python
 _lint:
     uvx {{ ansible_lint }}
-    find roles -path '*/files/*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
+    find roles stacks -name '*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
     uvx {{ ruff }} check --isolated --select F,B stacks/backups stacks/dockge stacks/unlock-page tools tests
 
 # The playbooks parse
@@ -74,17 +74,17 @@ deploy tags='' *flags: (_tags tags)
     ansible-playbook site.yml --vault-password-file ../config/.vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} {{ flags }}
 
 # Stops a deploy or preview whose tag matches no role: ansible runs nothing for an unknown tag and exits 0.
-_tags tags playbook='site.yml':
+_tags tags:
     #!/usr/bin/env bash
     set -euo pipefail
     [ -n "{{ tags }}" ] || exit 0
-    known=$(ansible-playbook {{ playbook }} --list-tags | sed -n 's/.*TASK TAGS: \[\(.*\)\]/\1/p' | tr -d ',')
+    known=$(ansible-playbook site.yml --list-tags | sed -n 's/.*TASK TAGS: \[\(.*\)\]/\1/p' | tr -d ',')
     [ -n "$known" ] || { echo "Could not read the tags from 'ansible-playbook --list-tags' (its output format changed?)." >&2; exit 1; }
     # A looped include shows only `always` here: a stack's tag is its name, valid when some host lists it in `stacks`.
     known="$known stacks $(ansible-inventory --list --vault-password-file ../config/.vault-pass \
       | python3 -c 'import json, sys; print(*sorted({s for v in json.load(sys.stdin)["_meta"]["hostvars"].values() for s in v.get("stacks", [])}))')"
     for tag in $(echo "{{ tags }}" | tr ',' ' '); do
-      echo "$known" | tr ' ' '\n' | grep -qx -- "$tag" || { echo "No tag '$tag' in {{ playbook }}. Tags: $known" >&2; exit 1; }
+      echo "$known" | tr ' ' '\n' | grep -qx -- "$tag" || { echo "No tag '$tag' in site.yml. Tags: $known" >&2; exit 1; }
     done
 
 # apt upgrade on every server, or one: `just os-upgrade pinas`. Reboot afterwards if the kernel or firmware changed.

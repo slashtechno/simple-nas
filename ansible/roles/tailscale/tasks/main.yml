@@ -8,9 +8,9 @@
   when: tailscale_enabled | bool
 
 # The package and the login stay; without the source, apt no longer updates Tailscale.
-- name: Remove the Tailscale apt source and key when Tailscale is off
+- name: Remove the Tailscale apt source and key, and the exit node's forwarding file, when Tailscale is off
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
-  loop: [/etc/apt/sources.list.d/tailscale.sources, /etc/apt/keyrings/tailscale.gpg]
+  loop: [/etc/apt/sources.list.d/tailscale.sources, /etc/apt/keyrings/tailscale.gpg, /etc/sysctl.d/99-tailscale-exit-node.conf]
   when: not tailscale_enabled | bool
