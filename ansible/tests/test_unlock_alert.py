@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """unlock.sh --alert sends one alert naming the locked folders, and nothing when none is locked.
 
-Runs the rendered script (the path is the argument) with a fake mountpoint and a fake alert.sh, which records its arguments. The folders' ciphertext paths in
+Runs the rendered script (the argument is the folder tests/render.yml rendered into) with a fake mountpoint and a fake alert.sh, which records its arguments. The folders' ciphertext paths in
 the script are pointed at temporary folders so the "files exist" check passes. Standard library only.
 """
 import re
@@ -22,7 +22,7 @@ sent = work / "sent"
 (bin_dir / "alert.sh").write_text(f'#!/bin/bash\nprintf "%s|%s|%s|%s\\n" "$4" "$2" "$3" "$1" >> {sent}\n')
 (bin_dir / "alert.sh").chmod(0o755)
 
-script = Path(sys.argv[1]).read_text()
+script = (Path(sys.argv[1]) / "encryption/unlock.sh").read_text()
 folder_line = re.compile(r"^(\s*show_state )(\S+) (\S+)( >/dev/null)$", re.M)
 mounts = [m.group(2).strip("'") for m in folder_line.finditer(script)]
 assert mounts, "the --alert branch lists the folders"

@@ -32,7 +32,12 @@
       register: example_own_stacks
 
     - name: Render and check each stack
-      ansible.builtin.include_tasks: example_stack.yml
-      loop: "{{ stacks + example_own_stacks.files | map(attribute='path') | map('basename') | sort }}"
+      ansible.builtin.include_tasks: stack_render.yml
+      vars:
+        stack_out: "{{ out_dir }}/example/{{ stack_dir | basename }}"
+      loop: >-
+        {{ stacks | map('regex_replace', '^', stacks_shipped_dir ~ '/') | select('directory') | list
+           + example_own_stacks.files | map(attribute='path') | sort }}
       loop_control:
-        loop_var: stack
+        loop_var: stack_dir
+        label: "{{ stack_dir | basename }}"

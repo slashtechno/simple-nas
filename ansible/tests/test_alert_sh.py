@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """alert.sh logs every alert and sends it only to the destination its sender names.
 
-Runs the rendered scripts (two paths as arguments: one with destinations, one with none) with a fake curl and a fake logger.
+Runs the rendered scripts (the argument is the folder tests/render.yml rendered into: one with destinations, one with none) with a fake curl and a fake logger.
 Standard library only.
 """
 import subprocess
@@ -40,8 +40,9 @@ def run(path, *args, fail=False):
     return done, (curl_log.read_text() if curl_log.exists() else ""), (logger_log.read_text() if logger_log.exists() else "")
 
 
-on = script(sys.argv[1], "on.sh")
-off = script(sys.argv[2], "off.sh")
+rendered = Path(sys.argv[1]) / "sso-off"
+on = script(rendered / "own-alert.sh", "on.sh")
+off = script(rendered / "own-alert-off.sh", "off.sh")
 
 # A sender with a destination and no token: logged, then sent with the timeout, --fail, the host's title and no login.
 done, curl, logged = run(on, "system", "backup", "backup failed", "disk full")

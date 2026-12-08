@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """backup-stale.py alerts on a profile with no backup within its limit, and on one that never ran, and on nothing else.
 
-Runs the rendered script (its path is the argument) against status files written here, with a fake alert.sh.
+Runs the rendered script (the argument is the folder tests/render.yml rendered into) against status files written here, with a fake alert.sh.
 Standard library only.
 """
 import datetime
@@ -18,7 +18,7 @@ alerts = work / "alerts"
 fake_alert = work / "alert.sh"
 fake_alert.write_text(f'printf "%s|%s|%s|%s\\n" "$@" >> {alerts}\n')
 
-text = Path(sys.argv[1]).read_text()
+text = (Path(sys.argv[1]) / "backup/backup-stale.py").read_text()
 limits = json.loads(re.search(r"^LIMITS_HOURS = (.*)$", text, re.M).group(1))
 assert limits, "the rendered script checks no profile"
 text = re.sub(r"^STATUS_FILE = .*$", f"STATUS_FILE = {json.dumps(str(status))}", text, flags=re.M)

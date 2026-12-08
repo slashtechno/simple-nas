@@ -8,11 +8,10 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
-template = Path(sys.argv[1]).resolve()   # disk-check.sh.j2: its four settings are replaced below
+template = Path(__file__).resolve().parent.parent / "roles/base/templates/disk-check.sh.j2"   # disk-check.sh.j2: its four settings are replaced below
 work = Path(tempfile.mkdtemp(dir="/tmp")).resolve()
 bin_dir, mnt, backup, sent, counters = work / "bin", work / "mnt", work / "backup", work / "sent", work / "counters"
 bin_dir.mkdir()

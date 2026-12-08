@@ -1,5 +1,5 @@
 ---
-# Run by before.yml, and by tests/copyparty_refuse.yml with bad input.
+# Run by before.yml, and by tests/copyparty.yml with good and bad input.
 - name: Check Copyparty has its logins and an admin
   ansible.builtin.assert:
     that:

@@ -1,0 +1,57 @@
+---
+# A good Copyparty setup must pass the deploy's checks, and a bad one must fail with a message naming the problem
+# (stacks/copyparty/check.yml). Run by `just _test`.
+- name: Check the Copyparty asserts
+  hosts: render-full
+  become: false
+  gather_facts: false
+  vars:
+    repo: "{{ playbook_dir }}/.."
+    ansible_user: pi
+  tasks:
+    # The include_tasks below pass their values as include parameters, which outrank include_vars.
+    - name: Load the defaults and worked-out values the checks read
+      ansible.builtin.include_vars:
+        file: "{{ item }}"
+      # The stacks role's defaults are one file per stack.
+      loop: "{{ files + stack_defaults + [repo ~ '/roles/stacks/vars/main.yml'] }}"
+      vars:
+        stack_defaults: "{{ query('ansible.builtin.fileglob', repo ~ '/roles/stacks/defaults/main/*.yml') }}"
+        files:
+          - "{{ repo }}/roles/base/defaults/main.yml"
+
+    - name: A good setup passes
+      ansible.builtin.include_tasks: ../stacks/copyparty/check.yml
+      vars:
+        stacks: [caddy, tinyauth, copyparty]
+        vault_tinyauth_users: [{name: owner}]
+        vault_copyparty_accounts: [{user: adm, pass: p}, {user: f1, pass: p}]
+        copyparty_admins: [adm]
+        copyparty_folders: {c: {dir: /d, access: {f1: rw}}}
+        copyparty_shared_dir: /s   # its default needs a primary drive, which this host does not have
+        copyparty_sso_enabled: false
+
+    # Each case changes one setting of the good setup above.
+    - name: A bad setup is refused, and the message names the problem
+      ansible.builtin.include_tasks: expect_failure.yml
+      vars:
+        check: ../stacks/copyparty/check.yml
+        stacks: [caddy, tinyauth, copyparty]
+        vault_tinyauth_users: [{name: owner}]
+        vault_copyparty_accounts: [{user: adm, pass: p}, {user: f1, pass: p}]
+        copyparty_admins: "{{ case.admins | default(['adm']) }}"
+        copyparty_folders: "{{ case.folders | default({'c': {'dir': '/d', 'access': {'f1': 'rw'}}}) }}"
+        copyparty_shared_dir: /s
+        copyparty_sso_enabled: "{{ case.sso | default(false) }}"
+        expect: "{{ case.expect }}"
+      loop:
+        - {name: no admin, admins: [], expect: copyparty_admins}
+        - {name: a folder names a login that does not exist, folders: {c: {dir: /d, access: {ghost: r}}}, expect: ghost}
+        - {name: a letter that is not a permission, folders: {c: {dir: /d, access: {f1: rx}}}, expect: from rwmdgGhaA}
+        - name: two folders at /
+          folders: {c: {dir: /d, root: true}, e: {dir: /e, root: true}}
+          expect: Only one copyparty_folders entry may have root
+        - {name: sign-in through Tinyauth without its header key, sso: true, expect: vault_copyparty_idp_key}
+      loop_control:
+        loop_var: case
+        label: "{{ case.name }}"

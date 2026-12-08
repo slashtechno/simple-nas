@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The unlock page's request script runs only unlock, lock and status, whatever it is sent, and the page works with it.
 
-Runs the rendered script (the path is the argument) with a fake unlock.sh that records what it was given. Each of the three words
+Runs the rendered script (the argument is the folder tests/render.yml rendered into) with a fake unlock.sh that records what it was given. Each of the three words
 runs the one fixed command, and every other input, including shell syntax, long input and extra lines, runs nothing. The
 passphrase typed for unlock reaches unlock.sh as exactly its bytes on standard input, and is in no argument, reply or page. Then it
 starts the page (app.py) against a socket served the way systemd serves it (one copy of the script per connection, the connection as
@@ -21,7 +21,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-script = Path(sys.argv[1]).read_text()
+script = (Path(sys.argv[1]) / "encryption/unlock-page-request.sh").read_text()
 work = Path(tempfile.mkdtemp(dir="/tmp"))  # short: a socket path is limited to about 100 characters
 log = work / "log"
 marker = work / "INJECTED"

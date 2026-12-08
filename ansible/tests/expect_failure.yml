@@ -1,0 +1,23 @@
+---
+# Runs the checks in `check` (a tasks file) and passes only if they stop the play with `expect` in the message. The case's
+# settings reach the checks as the vars of the include that runs this file. Used by tests/access.yml, tests/copyparty.yml
+# and tests/encryption.yml.
+- name: Run the checks
+  block:
+    - name: Run the checks with the case's settings
+      ansible.builtin.include_tasks: "{{ check }}"
+    # The message repeats no setting, so a case whose expected text is part of its own input cannot pass on it.
+    - name: The checks must have failed
+      ansible.builtin.fail:
+        msg: The checks accepted this case.
+  rescue:
+    - name: Only the checks may fail here, naming the problem
+      vars:
+        # A looped task reports "One or more items failed" in msg and each item's message in `results`.
+        said: >-
+          {{ ([ansible_failed_result] + ansible_failed_result.results | default([])) | selectattr('msg', 'defined')
+             | map(attribute='msg') | join(' ') }}
+      ansible.builtin.assert:
+        that: expect in said
+        fail_msg: "Expected a refusal holding '{{ expect }}', got: {{ said }}"
+        quiet: true

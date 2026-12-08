@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The after-unlock hook (00-containers.sh) starts the containers that a lock stopped, in an order that works.
 
-Runs the rendered hook (the path is the argument) with a fake docker. The fake refuses to start a container that joins another
+Runs the rendered hook (the argument is the folder tests/render.yml rendered into) with a fake docker. The fake refuses to start a container that joins another
 container's network (network_mode: container:<name>) until that one is running, as Docker does. Standard library only.
 """
 import os
@@ -36,7 +36,7 @@ esac
 (bin_dir / "docker").chmod(0o755)
 
 stopped = work / "stopped"
-script = Path(sys.argv[1]).read_text()
+script = (Path(sys.argv[1]) / "encryption/00-containers.sh").read_text()
 script = re.sub(r"STOPPED_FILE=\S+", f"STOPPED_FILE={stopped}", script)
 (work / "hook.sh").write_text(script)
 

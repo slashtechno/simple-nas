@@ -33,32 +33,28 @@ deps:
 _lint:
     uvx {{ ansible_lint }}
     find roles stacks -name '*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
-    uvx {{ ruff }} check --isolated --select F,B stacks/backups stacks/dockge stacks/unlock-page tools tests
+    uvx {{ ruff }} check --isolated --select F,B stacks roles tools tests
 
 # The playbooks parse
 _syntax:
     ansible-playbook --syntax-check site.yml
 
-# Render every template and stack with the example vars and check the output, run the scripts' behaviour tests, the settings
-# checks' good and bad cases and the example config, then shellcheck the rendered scripts
+# Render every template and stack with the example vars and check the output, run every tests/test_*.py (the scripts'
+# behaviour tests; each gets the rendered folder), the drive layouts, the settings checks' good and bad cases and the
+# example config, then shellcheck and ruff the rendered scripts
 _test:
     #!/usr/bin/env bash
     set -euo pipefail
     out="$(mktemp -d)"
     ansible-playbook -i tests/inventory.yml tests/render.yml -e "out_dir=$out"
-    python3 -I tests/test_unlock_page.py "$out/encryption/unlock-page-request.sh"
-    python3 -I tests/test_containers_hook.py "$out/encryption/00-containers.sh"
-    python3 -I tests/test_unlock_alert.py "$out/encryption/unlock.sh"
-    python3 -I tests/test_sync.py
-    python3 -I tests/test_setup.py
-    python3 -I tests/test_disk_check.py roles/base/templates/disk-check.sh.j2
-    python3 -I tests/test_alert_sh.py "$out/sso-off/own-alert.sh" "$out/sso-off/own-alert-off.sh"
-    python3 -I tests/test_backup_stale.py "$out/backup/backup-stale.py"
+    for t in tests/test_*.py; do python3 -I "$t" "$out"; done
     ansible-playbook -i tests/inventory.yml tests/layouts.yml -e "out_dir=$out"
+    ansible-playbook -i tests/inventory.yml tests/copyparty.yml
     ansible-playbook -i tests/inventory.yml tests/encryption.yml
     ansible-playbook -i tests/inventory.yml tests/access.yml
     ansible-playbook -i ../config.example/inventory.yml tests/example.yml -e "out_dir=$out"
     find "$out" -name '*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
+    uvx {{ ruff }} check --isolated --select F,B "$out"
     echo "Rendered templates are in $out"
 
 # Fail if a setting has a default in two roles, or a vault name or a setting with no default is missing from config.example

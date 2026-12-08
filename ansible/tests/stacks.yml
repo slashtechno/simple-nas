@@ -2,27 +2,25 @@
 # Imported by render.yml for the fully configured example host: renders each shipped stack's .env.j2 and asks Compose
 # itself to check the result (`docker compose config`), which catches a missing ${VAR:?}, bad YAML or a wrong key.
 # Needs the docker CLI with Compose; no daemon.
-# The checks above use a token with a `$` to test escaping (ntfy's stack refuses any token but "tk_" and 29 letters or
-# digits), and switch Tinyauth and single sign-on off, which the stacks behind it refuse and which hide the branches with
-# a secret most likely to leak into compose.yml.
-- name: Use a well-formed ntfy token, with Tinyauth, Caddy and single sign-on on
+# The checks before this use an ntfy token with a `$` to test escaping (ntfy's stack refuses any token but "tk_" and 29
+# letters or digits), and switch Copyparty's single sign-on off, which hides a branch with a secret that could leak into
+# compose.yml.
+- name: Use a well-formed ntfy token, with Copyparty's single sign-on on
   ansible.builtin.set_fact:
     vault_ntfy_token: tk_abcdefghijklmnopqrstuvwxyz012
-    tinyauth_enabled: true
-    caddy_enabled: true
     copyparty_sso_enabled: true
-    gitea_sso_enabled: true
-    immich_sso_enabled: true
 
 - name: Find the stacks
   ansible.builtin.find:
     paths: "{{ repo }}/stacks"
     file_type: directory
-  register: stack_dirs
+  register: shipped_stacks
 
 - name: Render each stack into {{ out_dir }}/stacks
   ansible.builtin.include_tasks: stack_render.yml
-  loop: "{{ stack_dirs.files | map(attribute='path') | sort }}"
+  vars:
+    stack_out: "{{ out_dir }}/stacks/{{ stack_dir | basename }}"
+  loop: "{{ shipped_stacks.files | map(attribute='path') | sort }}"
   loop_control:
     loop_var: stack_dir
     label: "{{ stack_dir | basename }}"

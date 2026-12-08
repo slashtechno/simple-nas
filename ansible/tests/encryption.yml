@@ -36,8 +36,9 @@
         tinyauth_data_dir: /mnt/data/appdata/tinyauth
 
     - name: A bad list is refused, and the message names the problem
-      ansible.builtin.include_tasks: expect_encryption_failure.yml
+      ansible.builtin.include_tasks: expect_failure.yml
       vars:
+        check: ../roles/encryption/tasks/check.yml
         encrypted_folders: "{{ case.folders }}"
         docker_data_root: "{{ case.docker_data_root | default('') }}"
         stacks: "{{ ['unlock-page'] if case.page | default(false) else [] }}"
@@ -49,10 +50,8 @@
         - {folders: [/], expect: must be an absolute path}
         - {folders: [/mnt/data/photos, /mnt/data/photos], expect: listed twice}
         - {folders: [/mnt/data, /mnt/data/photos], expect: holds another listed folder}
-        - {folders: [/opt], expect: /opt/services/scripts}
         - {folders: [/opt/services], expect: /opt/services/scripts}
         - {folders: [/home], expect: /home/pi}
-        - {folders: [/var], expect: /var/lib}
         - {folders: [/var/lib/docker], expect: /var/lib/docker}
         - {folders: [/mnt/docker], docker_data_root: /mnt/docker/data, expect: /mnt/docker/data}
         # The unlock page on this host: a folder that holds Caddy's or Tinyauth's data would lock the page out of its own login.

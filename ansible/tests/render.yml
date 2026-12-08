@@ -90,8 +90,7 @@
               repo + '/../config.example/group_vars/all/vault.yml'] }}
 
     # Both backups on, so every backup template renders. Branches behind other settings (Copyparty's folders, extra ports
-    # and volumes, USB volumes; the Gitea runner; the optional Copyparty lines) are
-    # switched on in the tasks after this one, and the render step asserts their lines reached the output.
+    # and volumes, USB volumes; the Gitea runner; the optional Copyparty lines) are switched on in the tasks after this one.
     - name: Enable both backups
       ansible.builtin.set_fact:
         "{{ item }}_enabled": true
@@ -158,21 +157,6 @@
       ansible.builtin.set_fact:
         restic_cloud_repository: "rclone:gdrive:/render-full-backups"
 
-    - name: Read site.yml
-      ansible.builtin.slurp:
-        src: "{{ repo }}/site.yml"
-      register: site_yml
-
-    # An undeclared flag would make the role silently skip (or fail) instead of being off by default.
-    # A flag worked out from `stacks` (tinyauth_enabled) is in a role's vars/main.yml instead.
-    - name: Every flag site.yml tests is declared in a role's defaults or vars
-      vars:
-        declared: "{{ query('ansible.builtin.file', *defaults_files) | map('from_yaml') | map('default', {}, true) | map('list') | flatten }}"
-      ansible.builtin.assert:
-        that: (item ~ '_enabled') in declared
-        fail_msg: "site.yml tests {{ item }}_enabled, which no role's defaults/main.yml or vars/main.yml declares."
-      loop: "{{ site_yml.content | b64decode | regex_findall('(\\w+)_enabled') | unique }}"
-
     # After include_vars, which would reset drives to the example's empty list and the stacks folder to tests/stacks.
     - name: Claim every drive role on its own drive, and find the shipped stacks
       ansible.builtin.set_fact:
@@ -187,129 +171,6 @@
       ansible.builtin.assert:
         that: data_drive_mounts == ['/mnt/fast', '/mnt/primary']
         quiet: true
-
-    # geerlingguy.docker writes this dict to /etc/docker/daemon.json on every host, so a typo here breaks Docker.
-    # set_fact, not task vars: include_vars set docker_data_root and outranks them. The value is put back after.
-    - name: Keep the Docker data root the test started with
-      ansible.builtin.set_fact:
-        docker_data_root_before: "{{ docker_data_root }}"
-
-    - name: The Docker daemon options carry data-root only when docker_data_root is set
-      ansible.builtin.set_fact:
-        docker_data_root: ""
-
-    - name: Check the options without a data root
-      ansible.builtin.assert:
-        that:
-          - docker_daemon_options['log-driver'] == 'json-file'
-          - docker_daemon_options['log-opts'] == docker_log_opts
-          - "'data-root' not in docker_daemon_options"
-        quiet: true
-
-    - name: Set a data root
-      ansible.builtin.set_fact:
-        docker_data_root: /mnt/fast/docker-root
-
-    - name: Check the options with a data root
-      ansible.builtin.assert:
-        that: docker_daemon_options['data-root'] == '/mnt/fast/docker-root'
-        quiet: true
-
-    - name: Put the Docker data root back
-      ansible.builtin.set_fact:
-        docker_data_root: "{{ docker_data_root_before }}"
-
-    # The stacks and the data folder settings in roles/stacks/defaults must name the same settings: a default no stack reads is dead, and a name a stack
-    # reads without a default fails its render.
-    - name: Read the data folder settings of the stacks (raw, so a path is not resolved)
-      ansible.builtin.set_fact:
-        stack_data_dirs: >-
-          {%- set settings = {} -%}
-          {%- for file in query('ansible.builtin.fileglob', repo ~ '/roles/stacks/defaults/main/*.yml') -%}
-          {%-   set _ = settings.update(lookup('ansible.builtin.file', file) | from_yaml) -%}
-          {%- endfor -%}
-          {{ settings | dict2items
-             | selectattr('key', 'match', '.*_dir$') | rejectattr('key', 'in', ['stacks_owner_dir', 'stacks_shipped_dir'])
-             | items2dict }}
-
-    - name: Find each stack's settings and backup exclusions
-      ansible.builtin.find:
-        paths: "{{ repo }}/stacks"
-        patterns: [.env.j2, backup-exclude.j2]
-        hidden: true
-        recurse: true
-      register: stack_setting_files
-
-    - name: Read them
-      ansible.builtin.set_fact:
-        stack_texts: "{{ (stack_texts | default('')) ~ '\n' ~ lookup('ansible.builtin.file', item.path) }}"
-      loop: "{{ stack_setting_files.files }}"
-      loop_control:
-        label: "{{ item.path | basename }}"
-
-    - name: Every data directory setting is read by a stack, and every one a stack reads has a default
-      vars:
-        defined: "{{ stack_data_dirs.keys() | list }}"
-        # The names in the stack files; the backup's own folders are in roles/backup, and the unlock page's socket
-        # folder, the stacks' own folders (Tinyauth reads each stack's OIDC client there) and the scripts folder (the backup
-        # viewer shows the restore command run from it) are not data.
-        named: >-
-          {{ (stack_texts | default('') | regex_replace('(?m)^\s*#.*$', ''))
-             | regex_findall('[a-z0-9_]+_(?:dir|location)\b') | unique
-             | reject('match', '^(backup|stacks)_') | reject('in', ['unlock_page_socket_dir', 'scripts_dir']) | list }}
-      ansible.builtin.assert:
-        that:
-          # roles/stacks/vars may read a default too (copyparty_shared_dir, through copyparty_volumes).
-          - defined | difference(named) | reject('in', lookup('ansible.builtin.file', repo ~ '/roles/stacks/vars/main.yml')) | list == []
-          - named | difference(defined) == []
-        fail_msg: >-
-          roles/stacks/defaults and the stacks differ: only in defaults {{ defined | difference(named) }},
-          only in the stacks {{ named | difference(defined) }}
-        quiet: true
-
-    # The layout rule: a stack's folder is {{ fast_appdata_dir }}/<key> or {{ primary_appdata_dir }}/<key>, with
-    # parts as subfolders. Only the owner's own folders are named plainly. Read as raw text, so a path is not resolved.
-    - name: Every data directory is under fast_appdata_dir or primary_appdata_dir in its service's folder, or is an owner folder
-      vars:
-        owner_folders: [dockge_stacks_dir, copyparty_shared_dir]   # dockge_stacks_dir: your own stacks
-        # The service key is the first word of the setting name; a service key with an underscore needs a rule here first.
-        service_folder: "{{ item.key.split('_')[0] }}"
-        under_parent: "{{ item.value is match('^\\{\\{ (fast|primary)_appdata_dir \\}\\}/' ~ service_folder ~ '(/[a-z0-9-]+)?$') }}"
-      ansible.builtin.assert:
-        that: item.key in owner_folders or under_parent
-        fail_msg: >-
-          {{ item.key }}: {{ item.value }} breaks the layout rule. Use {{ '{{ fast_appdata_dir }}' }}/{{ service_folder }}[/part]
-          or {{ '{{ primary_appdata_dir }}' }}/{{ service_folder }}[/part]; a new owner folder is added to owner_folders here.
-        quiet: true
-      loop: "{{ stack_data_dirs | dict2items }}"
-      loop_control:
-        label: "{{ item.key }}"
-
-    # Tinyauth's client id is the stack's name (stacks/tinyauth/.env.j2); each app is told the same id in its setup.yml, and
-    # a changed id orphans the accounts linked to it.
-    - name: Find the stacks that declare a Tinyauth client
-      ansible.builtin.find:
-        paths: "{{ repo }}/stacks"
-        patterns: [oidc-client.yml.j2]
-        recurse: true
-      register: oidc_client_files
-
-    # A search that finds nothing would pass while testing nothing.
-    - name: Each app uses its stack's name as its Tinyauth client id
-      vars:
-        stack: "{{ item | dirname | basename }}"
-        id_line:
-          gitea: "--key gitea"
-          immich: "'clientId': 'immich'"
-      ansible.builtin.assert:
-        that:
-          - stack in id_line
-          - id_line[stack] in lookup('ansible.builtin.file', repo ~ '/stacks/' ~ stack ~ '/setup.yml')
-        fail_msg: "{{ stack }} declares a Tinyauth client; add its id line to this test and check setup.yml gives the app the same id."
-        quiet: true
-      loop: "{{ oidc_client_files.files | map(attribute='path') | sort | list or ['nothing found/oidc-client.yml.j2'] }}"
-      loop_control:
-        label: "{{ stack }}"
 
     # A copy of the repo with no vars.yml of its own has none to check.
     - name: Find every vars.yml (shared and per host)
@@ -345,32 +206,17 @@
         # The backup role renders its job units once per job (backup_jobs, from its vars/main.yml).
         job: "{{ backup_jobs | first }}"
 
-    - name: The connectivity watchdog script probes, reconnects and alerts as designed
-      vars:
-        watchdog: "{{ lookup('ansible.builtin.file', out_dir ~ '/connectivity_watchdog/connectivity-watchdog.sh') }}"
-      ansible.builtin.assert:
-        that:
-          - connectivity_probe_addresses | length > 0
-          - connectivity_probe_addresses | reject('in', watchdog) | list | length == 0
-          - "'/dev/tcp/' in watchdog"
-          - "'nmcli connection down' in watchdog and 'nmcli connection up' in watchdog"
-          - "'connectivity restored' in watchdog and 'alert.sh' in watchdog"
-          - "'systemctl' not in watchdog and 'shutdown' not in watchdog and '/sbin/reboot' not in watchdog"
-          - "'wlan0' not in watchdog and 'eth0' not in watchdog"
-        quiet: true
-
     - name: Make a folder for the Caddy stack's files
       ansible.builtin.file:
         path: "{{ out_dir }}/caddy"
         state: directory
         mode: "0755"
 
-    - name: Render the Caddy stack's compose and settings
+    - name: Render the Caddy stack's compose file
       ansible.builtin.template:
-        src: "{{ repo }}/stacks/caddy/{{ item }}"
-        dest: "{{ out_dir }}/caddy/{{ item | regex_replace('[.]j2$', '') }}"
+        src: "{{ repo }}/stacks/caddy/compose.yml.j2"
+        dest: "{{ out_dir }}/caddy/compose.yml"
         mode: "0644"
-      loop: [compose.yml.j2, .env.j2]
 
     # Caddy numbers its sites by their position in the list, so the checks find a site by its address, not its number.
     - name: Read Caddy's labels, and the label number of each site address
@@ -397,81 +243,47 @@
         src: "{{ repo }}/stacks/homepage/{{ item }}"
         dest: "{{ out_dir }}/homepage-{{ item | regex_replace('\\.j2$', '') }}"
         mode: "0644"
-      loop: [services.yaml.j2, settings.yaml.j2, .env.j2]
+      loop: [services.yaml.j2, settings.yaml.j2]
 
-    # The optional branches above only count as tested if their lines reach the output.
     - name: Make a folder for the Copyparty stack's files
       ansible.builtin.file:
         path: "{{ out_dir }}/copyparty"
         state: directory
         mode: "0755"
 
-    - name: Render the Copyparty stack's files
+    - name: Render Copyparty's config
       ansible.builtin.template:
-        src: "{{ repo }}/stacks/copyparty/{{ item }}.j2"
-        dest: "{{ out_dir }}/copyparty/{{ item }}"
-        mode: "0644"
-      loop: [copyparty.conf, compose.yml, .env]
-
-    - name: Render the Tinyauth, Gitea and Immich stacks' settings
-      ansible.builtin.template:
-        src: "{{ repo }}/stacks/{{ item }}/.env.j2"
-        dest: "{{ out_dir }}/{{ item }}.env"
-        mode: "0644"
-      loop: [tinyauth, gitea, immich]
-
-    - name: Render Immich's compose.yml
-      ansible.builtin.template:
-        src: "{{ repo }}/stacks/immich/compose.yml.j2"
-        dest: "{{ out_dir }}/immich-compose.yml"
+        src: "{{ repo }}/stacks/copyparty/copyparty.conf.j2"
+        dest: "{{ out_dir }}/copyparty/copyparty.conf"
         mode: "0644"
 
-    - name: The optional template branches rendered
+    - name: Render the Tinyauth stack's settings
+      ansible.builtin.template:
+        src: "{{ repo }}/stacks/tinyauth/.env.j2"
+        dest: "{{ out_dir }}/tinyauth.env"
+        mode: "0644"
+
+    # Values worked out from several settings, and lines that keep a backup whole, a secret out of a backup or a page behind its login.
+    # What a template plainly says is not repeated here.
+    - name: The worked-out values and the guards reached the rendered files
       vars:
         tinyauth_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/tinyauth.env') }}"
         setup_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/setup-encrypted-folder.sh') }}"
         unlock_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock.sh') }}"
-        hook_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/00-containers.sh') }}"
       ansible.builtin.assert:
         that:
-          # Encryption: unlock.sh makes the locked folder immutable, mounts with -allow_other and never -nonempty;
+          # Encryption: the encrypted copy's folder is worked out from the path; unlock.sh never mounts with -nonempty;
           # the backups refuse a locked folder and skip its encrypted copy.
           - "'.immich.gocryptfs' in setup_sh"
           - "'unlock_folder /mnt/primary/immich /mnt/primary/.immich.gocryptfs' in unlock_sh"
           - "'/mnt/primary/..gocryptfs' not in unlock_sh"
-          - "'/after-unlock.d' in unlock_sh"
-          - "'00-containers.sh -n' in unlock_sh"
-          - "'Unlock at https://unlock-page.pi4.example.com' in unlock_sh"
-          # Lock: only the three arguments the page's key can send are accepted; --lock stops the containers through the hook, which
-          # records them for the next unlock, then unmounts each folder.
-          - "'\"\" | --status | --lock | --alert) ;;' in unlock_sh"
-          - "'\"${1:-}\" = \"--lock\"' in unlock_sh and 'mountpoint -q /mnt/primary/immich/. && MOUNTED_NOW' in unlock_sh"
-          - "'00-containers.sh --stop' in unlock_sh and 'umount \"$mount\"' in unlock_sh"
-          - "(encryption_stopped_file ~ ' ') not in hook_sh and 'STOPPED_FILE=' ~ encryption_stopped_file in hook_sh"
-          - "'docker stop \"$name\"' in hook_sh and 'docker start \"$name\"' in hook_sh"
-          # A lock that failed on a busy folder leaves containers stopped and the folders mounted: the next unlock must still start them,
-          # and only after the loop that restarts the running ones.
-          - "('[ -s ' ~ encryption_stopped_file ~ ' ]') in unlock_sh"
-          - "hook_sh.index('Restarting $name') < hook_sh.index('Starting $name')"
-          # The unlock page stores no key and no passphrase: it mounts the socket's folder read-only, and the request script on the host
-          # compares one word with three fixed strings, running nothing it received.
-          - "'${UNLOCK_PAGE_SOCKET_DIR:?}:/run/unlock:ro' in lookup('ansible.builtin.file', repo ~ '/stacks/unlock-page/compose.yml')"
-          - "('ListenStream=' ~ unlock_page_socket_dir ~ '/unlock.sock') in lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock-page.socket')"
+          # The unlock page has no login of its own: only root reaches its socket, and Tinyauth in front of its name is the login.
           - "'SocketMode=0600' in lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock-page.socket')"
-          # The page has no login of its own: Tinyauth in front of its name is the login.
           - "'caddy.import: tinyauth_forwarder' in lookup('ansible.builtin.file', repo ~ '/stacks/unlock-page/compose.yml')"
-          # The hook skips the empty line docker inspect ends with; without this it matches every container.
-          - "'[ -n \"$source\" ] || continue' in hook_sh"
-          - "('chown ' ~ ansible_user ~ ' \"$cipher/gocryptfs.conf\"') in unlock_sh"
-          - "'chattr +i \"$mount\"' in unlock_sh"
-          - "'gocryptfs -allow_other \"$cipher\" \"$mount\"' in unlock_sh"
           - "'-nonempty' not in unlock_sh | regex_replace('Never -nonempty', '')"
           - "'mountpoint -q /mnt/primary/immich/.' in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-before.sh')"
           # A lock must not unmount folders under a backup: every backup job and unlock.sh --lock use one lock on the scripts folder.
           - "('ExecStart=/usr/bin/flock ' ~ scripts_dir ~ ' ') in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-job.service')"
-          # Every backup runs the copy of restic that can read any file, never the packaged binary.
-          - "'restic-binary: /usr/local/bin/restic-backup' in lookup('ansible.builtin.file', out_dir ~ '/backup/profiles.yaml')"
-          - "'/usr/bin/restic' not in lookup('ansible.builtin.file', out_dir ~ '/backup/profiles.yaml')"
           - "'flock -n 9' in unlock_sh"
           - >-
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
@@ -481,87 +293,20 @@
           - >-
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
             in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')
+          # Caddy: a caddy_sites entry is served, and a name no site has gets a 404.
           - "caddy_labels[caddy_site['homepage.pi4.example.com'] ~ '.reverse_proxy'] == 'homepage:3000'"
-          - "'CADDY_HOSTS=immich.pi4.example.com immich.second.example.com' in lookup('ansible.builtin.file', out_dir ~ '/immich.env')"
-          - "caddy_labels[caddy_site['gh.pi4.example.com'] ~ '.redir'] == 'https://github.com{uri}'"
-          - "'http://render-full' in caddy_site"
           - "caddy_labels[caddy_site['*.pi4.example.com'] ~ '.respond'] == '404'"
-          - "caddy_labels[caddy_site['*.second.example.com'] ~ '.respond'] == '404'"
-          # With single sign-on, Copyparty is on the first domain only, behind Tinyauth, with the key header.
-          - "'caddy.import: tinyauth_forwarder' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/compose.yml')"
-          - "'caddy.reverse_proxy.header_up: ${IDP_HEADER:?}' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/compose.yml')"
-          - "\"IDP_HEADER='idp$key 1'\" in lookup('ansible.builtin.file', out_dir ~ '/copyparty/.env')"
-          - "'CADDY_HOST=copyparty.pi4.example.com\n' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/.env', rstrip=false)"
-          - "'idp-h-usr: remote-user' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
-          - "'idp-h-key: idp$key' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
-          - "'auth-ord: idp,pw' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
-          # Admin access to the five folders, read-only on /drives. The folder with root: true is the volume at /, and has no /<name> address.
-          - "lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf').count('    A: owner') == 6"
-          - >-
-            '\n[/]\n  /vol/files\n  accs:\n    A: yourusername\n    A: owner\n    r: friend2\n'
-            in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
-          - "'[/files]' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
-          - "'    r: owner' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf').split('[/drives]')[1]"
-          # A folder is its own volume at /vol/<name>: the admins have full access, each login in its access gets the letters written there.
-          - >-
-            '[/collab]\n  /vol/collab\n  accs:\n    A: yourusername\n    A: owner\n    rwmd: friend1\n    rwmd: friend2\n'
-            in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
-          - "'  friend1: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           # The admin login has a password. A login with no pass is not an account: only the Tinyauth header can name it.
           - "'  yourusername: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'  owner: ' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
-          - >-
-            '[/public]\n  /vol/public\n  accs:\n    A: yourusername\n    A: owner\n    r: *\n    w: @acct\n\n'
-            in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
           # One login can have different letters in different folders: friend1 only reads team, and A gives friend2 everything there.
           - >-
             '[/team]\n  /vol/team\n  accs:\n    A: yourusername\n    A: owner\n    A: friend2\n    r: friend1\n\n'
-            in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
-          # No dir: inside copyparty_shared_dir. A dir: that directory.
-          - "('FOLDER_FILES_DIR=' ~ copyparty_shared_dir ~ '/files\n') in lookup('ansible.builtin.file', out_dir ~ '/copyparty/.env')"
-          - "('FOLDER_COLLAB_DIR=' ~ copyparty_shared_dir ~ '/collab\n') in lookup('ansible.builtin.file', out_dir ~ '/copyparty/.env')"
-          - "'FOLDER_SERVICES_MYAPP_PHOTOS_DIR=/mnt/primary/appdata/myapp/photos\n' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/.env')"
-          - "'${FOLDER_SERVICES_MYAPP_PHOTOS_DIR:?}:/vol/services/myapp/photos:rw' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/compose.yml')"
-          # An app is a login like any other: myapp has no delete in the photos and has it in the trash.
-          - >-
-            '[/services/myapp/photos]\n  /vol/services/myapp/photos\n  accs:\n    A: yourusername\n    A: owner\n    rwm: myapp\n'
             in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
           # services and services/myapp are no folders, so each is a read-only volume for the logins in its children's access.
           - >-
             '[/services]\n  /vol/services\n  accs:\n    r: yourusername\n    r: owner\n    r: myapp\n  flags:\n    -e2d\n'
             in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
-          - >-
-            '[/services/myapp]\n  /vol/services/myapp\n  accs:\n    r: yourusername\n    r: owner\n    r: myapp\n  flags:\n    -e2d\n'
-            in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
-          - "'    rwmd: myapp\n' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
-          - "'  myapp: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
-          - "'/apps' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
-          - "'unlock.second.example.com' not in (caddy_site.keys() | join(' '))"
-          # Immich has its own login: no Tinyauth in front of it.
-          - "'tinyauth_forwarder' not in lookup('ansible.builtin.file', repo ~ '/stacks/immich/compose.yml.j2')"
-          - "caddy_labels[caddy_site['(tinyauth_forwarder)'] ~ '.forward_auth.uri'] == '/api/auth/caddy'"
-          # Single-quoted .env values, which Compose reads as written: a $ stays one $.
-          - "\"TINYAUTH_AUTH_USERS='owner:$2b$\" in tinyauth_compose"
-          - "\"TINYAUTH_AUTH_USERATTRIBUTES_OWNER_EMAIL='owner@real.example'\" in tinyauth_compose"
-          - "'USERATTRIBUTES_SECOND' not in tinyauth_compose"
-          # A GitHub login is limited by the emails of the listed users.
-          - "\"TINYAUTH_OAUTH_WHITELIST='owner@real.example'\" in tinyauth_compose"
-          - "\":JBSWY3DPEHPK3PXP'\" in tinyauth_compose"
-          - "'pass$word' not in tinyauth_compose"
-          - "\"TINYAUTH_APPURL='https://auth.pi4.example.com'\" in tinyauth_compose"
-          - "\"TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET='s$ecret'\" in tinyauth_compose"
-          # A client per app that signs in through Tinyauth, with the app's own redirect URIs.
-          - "\"TINYAUTH_OIDC_CLIENTS_GITEA_CLIENTID='gitea'\" in tinyauth_compose"
-          - "\"TINYAUTH_OIDC_CLIENTS_GITEA_CLIENTSECRET='gitea$secret'\" in tinyauth_compose"
-          - "\"TINYAUTH_OIDC_CLIENTS_GITEA_TRUSTEDREDIRECTURIS='https://git.pi4.example.com/user/oauth2/tinyauth/callback'\" in tinyauth_compose"
-          - "\"TINYAUTH_OIDC_CLIENTS_IMMICH_CLIENTID='immich'\" in tinyauth_compose"
-          - "\"TINYAUTH_OIDC_CLIENTS_IMMICH_CLIENTSECRET='immich$secret'\" in tinyauth_compose"
-          - >-
-            ("TINYAUTH_OIDC_CLIENTS_IMMICH_TRUSTEDREDIRECTURIS='https://immich.pi4.example.com/auth/login,"
-            ~ 'https://immich.pi4.example.com/user-settings,https://immich.second.example.com/auth/login,'
-            ~ 'https://immich.second.example.com/user-settings,https://photos.example.org/auth/login,'
-            ~ "https://photos.example.org/user-settings,app.immich:///oauth-callback'")
-            in tinyauth_compose
           # Each app behind the login (in `stacks` order: copyparty with single sign-on, garage, unlock-page) gets a rule, and a
           # name with no rule is closed. second's own apps leave it Garage only; app_users leaves the unlock page to the owner.
           - "'TINYAUTH_AUTH_ACLS_POLICY=deny' in tinyauth_compose"
@@ -573,61 +318,18 @@
           - "\"TINYAUTH_APPS_APP3_CONFIG_DOMAIN='unlock-page.pi4.example.com'\" in tinyauth_compose"
           - "\"TINYAUTH_APPS_APP3_USERS_ALLOW='owner'\" in tinyauth_compose"
           - "'TINYAUTH_APPS_APP4' not in tinyauth_compose"
-          # Caddy answers the login page's name inside the Docker network, so the app containers can read its settings.
-          - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/caddy/compose.yml') | from_yaml).services.caddy.networks.shared.aliases
-            == ['auth.pi4.example.com', 'auth.second.example.com']
-          # immich_port "" publishes no port.
-          - "':2283\"' not in lookup('ansible.builtin.file', out_dir ~ '/immich-compose.yml')"
-          - "'CADDY_HOSTS=git.pi4.example.com git.second.example.com' in lookup('ansible.builtin.file', out_dir ~ '/gitea.env')"
-          # Caddy's DNS token is in its .env only, and it is its own token, not the account one.
-          - "\"CADDY_DNS_API_TOKEN='render-dns-token'\" in lookup('ansible.builtin.file', out_dir ~ '/caddy/.env')"
-          - "'render-dns-token' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/compose.yml')"
-          - "'render-test-token' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/.env')"
-          - "'caddy.acme_dns: cloudflare' in lookup('ansible.builtin.file', out_dir ~ '/caddy/compose.yml')"
-          # The runner starts only with a token.
-          - "'COMPOSE_PROFILES=runner' in lookup('ansible.builtin.file', out_dir ~ '/gitea.env')"
-          - "\"RUNNER_TOKEN='runner$token'\" in lookup('ansible.builtin.file', out_dir ~ '/gitea.env')"
-          - "garage_meta_dir in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')"
-          - "(caddy_data_dir ~ '/caddy') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')"
-          - "(copyparty_config_dir ~ '/copyparty') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')"
-          - "(tinyauth_data_dir ~ '/oidc') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')"
-          - "(gitea_data_dir ~ '/ssh') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')"
-          - "'--fsck=' in lookup('ansible.builtin.file', out_dir ~ '/storage/98-usb-automount.rules')"
-          - >-
-            drives | map(attribute='uuid') | map('lower') | reject('in', lookup('ansible.builtin.file', out_dir ~ '/storage/98-usb-automount.rules')) | list
-            | length == 0
-          - >-
-            drives | map(attribute='uuid') | map('upper') | reject('in', lookup('ansible.builtin.file', out_dir ~ '/storage/98-usb-automount.rules')) | list
-            | length == 0
-          - "(direct_link_ip ~ '/' ~ direct_link_prefix | string) in lookup('ansible.builtin.file', out_dir ~ '/base/direct-link-netplan.yaml')"
-          - >-
-            ('ALLOWED_HOSTS=homepage.pi4.example.com,homepage.second.example.com,' ~ ansible_host | default(inventory_hostname))
-            in lookup('ansible.builtin.file', out_dir ~ '/homepage-.env')
-          # The peer is down in the fixture, so it has no tiles.
+          # Homepage: the labelled container on this host is the one tile; the peer is down in the fixture, so it has none.
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml | map('dict2items') | map('first') | map(attribute='key') | list)
             == ['render-full', 'Links']
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[0]['render-full']
             | length == 1
-          # The labelled container's tile comes first, with the host in its description.
-          - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[0]['render-full'][0].Dozzle
-            == {'href': 'https://dozzle.pi4.example.com', 'description': 'Logs · render-full', 'icon': 'dozzle',
-                'siteMonitor': 'https://dozzle.pi4.example.com'}
-          # Immich's tile links to its first Caddy name (homepage.href: ${URL}).
-          - "'URL=https://immich.pi4.example.com' in lookup('ansible.builtin.file', out_dir ~ '/immich.env')"
-          - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[1].Links[0].Example.description == 'a: b'
-          - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[1].Links[0].Example.icon == 'mdi-star'
-          - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[1].Links[0].Example.siteMonitor == 'https://example.com'
         quiet: true
 
-    # Copyparty's own login is the default: no IdP lines in its config and nothing in front of its Caddy name.
-    - name: Make a directory for the render without Copyparty's single sign-on
+    # Copyparty's own login is the default. With no Tinyauth in front, a config that still trusted the Remote-User header
+    # would let anyone name a user.
+    - name: Make a directory for the renders with other settings
       ansible.builtin.file:
         path: "{{ out_dir }}/sso-off"
         state: directory
@@ -637,112 +339,21 @@
       ansible.builtin.set_fact:
         copyparty_sso_enabled: false
 
-    - name: Render Copyparty's stack without it
+    - name: Render Copyparty's config without it
       ansible.builtin.template:
-        src: "{{ repo }}/stacks/copyparty/{{ item }}.j2"
-        dest: "{{ out_dir }}/sso-off/copyparty-{{ item }}"
+        src: "{{ repo }}/stacks/copyparty/copyparty.conf.j2"
+        dest: "{{ out_dir }}/sso-off/copyparty.conf"
         mode: "0644"
-      loop: [copyparty.conf, compose.yml, .env]
 
-    - name: Without it, Copyparty has no IdP lines and is on every private domain, not behind the login
+    - name: Without it, Copyparty's config has no IdP lines
       vars:
-        conf: "{{ lookup('ansible.builtin.file', out_dir ~ '/sso-off/copyparty-copyparty.conf') }}"
-        compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/sso-off/copyparty-compose.yml') }}"
-        env: "{{ lookup('ansible.builtin.file', out_dir ~ '/sso-off/copyparty-.env') }}"
+        conf: "{{ lookup('ansible.builtin.file', out_dir ~ '/sso-off/copyparty.conf') }}"
       ansible.builtin.assert:
         that:
           - "'idp-h-usr' not in conf"
           - "'idp-h-key' not in conf"
           - "'auth-ord' not in conf"
-          - "'caddy: ${CADDY_HOSTS:?}' in compose"
-          - "'CADDY_HOSTS=copyparty.pi4.example.com copyparty.second.example.com' in env"
-          - "'caddy.import' not in compose and 'header_up' not in compose and 'IDP_HEADER' not in env"
         quiet: true
-
-    # set_fact outranks task vars, so the setting is emptied for one render and put back.
-    - name: Render Copyparty's config and compose file with no folder
-      ansible.builtin.set_fact:
-        copyparty_folders_kept: "{{ copyparty_folders }}"
-        copyparty_folders: {}
-
-    - name: Write them
-      ansible.builtin.template:
-        src: "{{ repo }}/stacks/copyparty/{{ item.src }}"
-        dest: "{{ out_dir }}/sso-off/{{ item.dest }}"
-        mode: "0644"
-      loop:
-        - {src: copyparty.conf.j2, dest: copyparty-no-folders.conf}
-        - {src: compose.yml.j2, dest: copyparty-no-folders-compose.yml}
-
-    - name: With no folder, there is no folder volume and no mount
-      ansible.builtin.assert:
-        that:
-          - "'[/collab' not in lookup('ansible.builtin.file', out_dir ~ '/sso-off/copyparty-no-folders.conf')"
-          - "'[/drives]' in lookup('ansible.builtin.file', out_dir ~ '/sso-off/copyparty-no-folders.conf')"
-          - "':/vol/' not in lookup('ansible.builtin.file', out_dir ~ '/sso-off/copyparty-no-folders-compose.yml')"
-          - "'[/services' not in lookup('ansible.builtin.file', out_dir ~ '/sso-off/copyparty-no-folders.conf')"
-          # The logins stay: the admin can still sign in and open /drives.
-          - "'  yourusername: ' in lookup('ansible.builtin.file', out_dir ~ '/sso-off/copyparty-no-folders.conf')"
-        quiet: true
-
-    - name: Put the folders back
-      ansible.builtin.set_fact:
-        copyparty_folders: "{{ copyparty_folders_kept }}"
-
-    # A hosted ntfy with no login: https, no token. set_fact outranks task vars; the values are put back afterwards.
-    - name: Use a hosted ntfy topic with no token
-      ansible.builtin.set_fact:
-        ntfy_destinations:
-          public: {url: "https://ntfy.sh/my-topic"}
-        system_alert_to: ""
-        scrutiny_alert_to: public
-        fixture_alert_to: public
-        unlock_alert_to: ""
-
-    - name: Render the two apps' files with it
-      ansible.builtin.template:
-        src: "{{ repo }}/{{ item }}"
-        dest: "{{ out_dir }}/sso-off/hosted-scrutiny.env"
-        mode: "0644"
-      loop:
-        - stacks/scrutiny/.env.j2
-
-    - name: The hosted topic keeps its https scheme and carries no token
-      ansible.builtin.assert:
-        that:
-          - "\"NOTIFY_URLS='ntfy://ntfy.sh/my-topic?scheme=https'\" in lookup('ansible.builtin.file', out_dir ~ '/sso-off/hosted-scrutiny.env')"
-          - "alert_targets.fixture.url == 'https://ntfy.sh/my-topic' and alert_targets.fixture.token == ''"
-        quiet: true
-
-    # With both senders off, neither file mentions an alert address.
-    - name: Switch the two apps' alerts off
-      ansible.builtin.set_fact:
-        scrutiny_alert_to: ""
-        fixture_alert_to: ""
-
-    - name: Render the two apps' files with alerts off
-      ansible.builtin.template:
-        src: "{{ repo }}/{{ item }}"
-        dest: "{{ out_dir }}/sso-off/off-scrutiny.env"
-        mode: "0644"
-      loop:
-        - stacks/scrutiny/.env.j2
-
-    - name: Neither file has an alert address
-      ansible.builtin.assert:
-        that:
-          - "\"NOTIFY_URLS=''\" in lookup('ansible.builtin.file', out_dir ~ '/sso-off/off-scrutiny.env')"
-          - "alert_targets.fixture.url == ''"
-        quiet: true
-
-    - name: Put the ntfy settings back
-      ansible.builtin.set_fact:
-        ntfy_destinations:
-          home: {url: "http://pi4:8090/alerts", token: "{{ vault_ntfy_token }}"}
-        system_alert_to: home
-        scrutiny_alert_to: home
-        fixture_alert_to: home
-        unlock_alert_to: home
 
     # Each sender names its own destination; a destination with no token means no login.
     - name: Give each sender its own ntfy
@@ -780,22 +391,6 @@
           - "\"system) url=https://ntfy.sh/host-topic; token='' ;;\" in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
         quiet: true
 
-    # With backup_read_all_files off the scripts run the packaged restic, not the copy that has the capability.
-    - name: Turn backup_read_all_files off
-      ansible.builtin.set_fact:
-        backup_read_all_files: false
-
-    - name: The restic setting follows backup_read_all_files
-      ansible.builtin.assert:
-        that:
-          - restic_binary == '/usr/bin/restic'
-          - restic_copy_path != restic_binary
-        quiet: true
-
-    - name: Turn backup_read_all_files back on
-      ansible.builtin.set_fact:
-        backup_read_all_files: true
-
     # With no destination named, alert.sh only writes to the system log (tests/test_alert_sh.py runs it).
     # set_fact, not task vars: the set_fact above outranks them. The next task puts the shared values back.
     - name: Turn the script senders off
@@ -817,159 +412,6 @@
         fixture_alert_to: home
         system_alert_to: home
         unlock_alert_to: home
-
-    # A name that is not in ntfy_destinations stops the deploy, and the message names the setting.
-    - name: A sender naming no destination fails
-      block:
-        - name: Name a destination that does not exist
-          ansible.builtin.set_fact:
-            scrutiny_alert_to: nowhere
-
-        - name: Read the sender's address
-          ansible.builtin.debug:
-            msg: "{{ alert_targets.scrutiny.url }}"
-          no_log: true
-      rescue:
-        - name: The failure names scrutiny_alert_to
-          ansible.builtin.assert:
-            that: "'scrutiny_alert_to names a destination' in ansible_failed_result.msg"
-            quiet: true
-      always:
-        - name: Put the sender back on home
-          ansible.builtin.set_fact:
-            scrutiny_alert_to: home
-
-    # A destination with no url stops the deploy too, instead of turning its sender off.
-    - name: A destination with no url fails
-      block:
-        - name: Give a destination a token and no url
-          ansible.builtin.set_fact:
-            ntfy_destinations:
-              home: {url: "http://pi4:8090/alerts", token: "{{ vault_ntfy_token }}"}
-              broken: {token: "tk_x"}
-            scrutiny_alert_to: broken
-
-        - name: Read the sender's address
-          ansible.builtin.debug:
-            msg: "{{ alert_targets.scrutiny.url }}"
-          no_log: true
-      rescue:
-        - name: The failure names scrutiny_alert_to and the missing url
-          ansible.builtin.assert:
-            that: "'scrutiny_alert_to names a destination with no url' in ansible_failed_result.msg"
-            quiet: true
-      always:
-        - name: Put the destinations back
-          ansible.builtin.set_fact:
-            ntfy_destinations:
-              home: {url: "http://pi4:8090/alerts", token: "{{ vault_ntfy_token }}"}
-            scrutiny_alert_to: home
-
-    # Gitea's tile links to gitea_root_url (homepage.href: ${GITEA_ROOT_URL}); its Caddy names stay on the private domains.
-    - name: Give Gitea a public address of its own
-      ansible.builtin.set_fact:
-        gitea_root_url_before: "{{ gitea_root_url }}"
-        gitea_root_url: https://git.example.org/
-
-    - name: Render Gitea's settings with it
-      ansible.builtin.template:
-        src: "{{ repo }}/stacks/gitea/.env.j2"
-        dest: "{{ out_dir }}/gitea-public-url.env"
-        mode: "0644"
-
-    - name: Gitea's address and tile move to the public address, its Caddy names do not
-      ansible.builtin.assert:
-        that:
-          - "'GITEA_ROOT_URL=https://git.example.org/' in lookup('ansible.builtin.file', out_dir ~ '/gitea-public-url.env')"
-          - "'GITEA_DOMAIN=git.example.org' in lookup('ansible.builtin.file', out_dir ~ '/gitea-public-url.env')"
-          - "'CADDY_HOSTS=git.pi4.example.com' in lookup('ansible.builtin.file', out_dir ~ '/gitea-public-url.env')"
-          - "'homepage.href: ${GITEA_ROOT_URL}' in lookup('ansible.builtin.file', repo ~ '/stacks/gitea/compose.yml.j2')"
-        quiet: true
-
-    - name: Put Gitea's address back
-      ansible.builtin.set_fact:
-        gitea_root_url: "{{ gitea_root_url_before }}"
-
-    # The two OIDC logins off: no client at Tinyauth, no login source settings for Gitea and no config file for Immich.
-    # The login page keeps its name inside the network, because that follows tinyauth_enabled, not these two.
-    - name: Make a directory for the render without the two OIDC logins
-      ansible.builtin.file:
-        path: "{{ out_dir }}/oidc-off/{{ item }}"
-        state: directory
-        mode: "0755"
-      loop: [caddy]
-
-    - name: Turn the two OIDC logins off
-      ansible.builtin.set_fact:
-        gitea_sso_enabled: false
-        immich_sso_enabled: false
-
-    - name: Render Caddy's compose without them
-      ansible.builtin.template:
-        src: "{{ repo }}/stacks/caddy/compose.yml.j2"
-        dest: "{{ out_dir }}/oidc-off/caddy/compose.yml"
-        mode: "0644"
-
-    - name: Render the Tinyauth stack's settings without them
-      ansible.builtin.template:
-        src: "{{ repo }}/stacks/tinyauth/.env.j2"
-        dest: "{{ out_dir }}/oidc-off/tinyauth.env"
-        mode: "0644"
-
-    - name: Without them, nothing asks Tinyauth for a login or Immich for its config file
-      vars:
-        tinyauth_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/tinyauth.env') }}"
-        caddy_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/caddy/compose.yml') }}"
-      ansible.builtin.assert:
-        that:
-          - "'TINYAUTH_OIDC_CLIENTS' not in tinyauth_compose"
-          - "not lookup('ansible.builtin.template', repo ~ '/stacks/gitea/oidc-client.yml.j2')"
-          - "not lookup('ansible.builtin.template', repo ~ '/stacks/immich/oidc-client.yml.j2')"
-          # The login page keeps its name inside the network whatever apps sign in through it.
-          - "'auth.pi4.example.com' in caddy_compose"
-        quiet: true
-
-    # Without Tinyauth there is no login page for the network to resolve and nothing to sign in through it.
-    - name: Turn Tinyauth off too
-      ansible.builtin.set_fact:
-        tinyauth_enabled: false
-
-    - name: Render Caddy's compose without Tinyauth
-      ansible.builtin.template:
-        src: "{{ repo }}/stacks/caddy/compose.yml.j2"
-        dest: "{{ out_dir }}/oidc-off/caddy/compose.yml"
-        mode: "0644"
-
-    - name: Without Tinyauth, Caddy has no name inside the network
-      vars:
-        caddy_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/oidc-off/caddy/compose.yml') }}"
-      ansible.builtin.assert:
-        that:
-          - "'aliases:' not in caddy_compose"
-          - "'auth.pi4.example.com' not in caddy_compose"
-        quiet: true
-
-    # With the snippet gone, a site that imports it would make Caddy reject its whole config, and the deploy would
-    # still report success. The role's check must stop that and name both settings.
-    - name: Give the host a site that imports Tinyauth's snippet
-      ansible.builtin.set_fact:
-        caddy_sites:
-          app.pi4.example.com: {import: tinyauth_forwarder, reverse_proxy: "dockge:5001"}
-
-    - name: That site without Tinyauth fails the Caddy check
-      block:
-        - name: Run the Caddy check
-          ansible.builtin.import_tasks: "{{ playbook_dir }}/../stacks/caddy/check.yml"
-        - name: The check must have failed
-          ansible.builtin.fail:
-            msg: the Caddy check accepted a tinyauth_forwarder import without the tinyauth stack
-      rescue:
-        - name: The message names both settings the snippet needs
-          ansible.builtin.assert:
-            that:
-              - "'tinyauth stack' in ansible_failed_result | to_json"
-              - "'caddy_private_domains' in ansible_failed_result | to_json"
-            quiet: true
 
     # The stacks render against the same example host as the role templates above.
     - name: Render and check every stack

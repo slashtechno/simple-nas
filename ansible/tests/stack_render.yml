@@ -1,29 +1,32 @@
 ---
-# One stack, for tests/stacks.yml.
+# One stack, for tests/stacks.yml and tests/example.yml: `stack_dir` is its folder, `stack_out` where its files are rendered.
 - name: Make {{ stack_dir | basename }}'s folder
   ansible.builtin.file:
-    path: "{{ out_dir }}/stacks/{{ stack_dir | basename }}"
+    path: "{{ stack_out }}"
     state: directory
     mode: "0755"
 
 - name: Copy or render {{ stack_dir | basename }}'s compose.yml
   ansible.builtin.template:
     src: "{{ stack_dir }}/{{ 'compose.yml' if (stack_dir ~ '/compose.yml') is file else 'compose.yml.j2' }}"
-    dest: "{{ out_dir }}/stacks/{{ stack_dir | basename }}/compose.yml"
+    dest: "{{ stack_out }}/compose.yml"
     mode: "0644"
 
 # compose.yml is readable and shows in a preview's diff; secrets belong in .env. User names are not secrets.
 - name: "{{ stack_dir | basename }}'s compose.yml holds no vault value"
   vars:
-    compose_text: "{{ lookup('ansible.builtin.file', out_dir ~ '/stacks/' ~ stack_dir | basename ~ '/compose.yml') }}"
+    compose_text: "{{ lookup('ansible.builtin.file', stack_out ~ '/compose.yml') }}"
+    # Every vault value, and Caddy's DNS token, which a host may set without the vault.
     secrets: >-
-      {{ query('ansible.builtin.vars', *query('ansible.builtin.varnames', '^vault_') | reject('search', '_users?$'))
-         | select('string') | select('match', '.{6}') | list }}
+      {{ (query('ansible.builtin.vars', *query('ansible.builtin.varnames', '^vault_') | reject('search', '_users?$'))
+          + [caddy_dns_api_token]) | select('string') | select('match', '.{6}') | list }}
     # The users' emails are not secrets but are personal, and a password hash is made here, not stored in the vault.
     emails: "{{ vault_tinyauth_users | selectattr('email', 'defined') | map(attribute='email') | list }}"
   ansible.builtin.assert:
     that:
       - secrets | select('in', compose_text) | list | length == 0
+      # A $ in a secret is written $$ in a compose file.
+      - secrets | select('in', compose_text | replace('$$', '$')) | list | length == 0
       - emails | select('in', compose_text) | list | length == 0
       - "'$2b$' not in compose_text"
     fail_msg: "{{ stack_dir | basename }}'s compose.yml holds a vault value, an email or a password hash; pass it through .env.j2 instead."
@@ -32,14 +35,14 @@
 - name: Render {{ stack_dir | basename }}'s settings
   ansible.builtin.template:
     src: "{{ stack_dir }}/.env.j2"
-    dest: "{{ out_dir }}/stacks/{{ stack_dir | basename }}/.env"
+    dest: "{{ stack_out }}/.env"
     mode: "0600"
   when: (stack_dir ~ '/.env.j2') is file
 
 # A `$` in a value (a password hash, a token) that Compose reads as a variable gives this warning and a wrong value.
 - name: Compose accepts {{ stack_dir | basename }}
   ansible.builtin.command:
-    cmd: docker compose --project-directory {{ (out_dir ~ '/stacks/' ~ stack_dir | basename) | quote }} config --format json
+    cmd: docker compose --project-directory {{ stack_out | quote }} config --format json
   register: compose_config
   changed_when: false
   failed_when: compose_config.rc != 0 or 'variable is not set' in compose_config.stderr
@@ -48,7 +51,8 @@
 # prints its result as a compose file, where a literal $ is written $$.
 - name: Tinyauth gets its users' hashes whole
   ansible.builtin.assert:
-    that: (compose_config.stdout | from_json).services.tinyauth.environment.TINYAUTH_AUTH_USERS is match('^owner:[$][$]2b[$][$]')
+    that: (compose_config.stdout | from_json).services.tinyauth.environment.TINYAUTH_AUTH_USERS
+      is match('^' ~ (vault_tinyauth_users[0].name | regex_escape) ~ ':[$][$]2b[$][$]')
     quiet: true
   when: stack_dir | basename == 'tinyauth'
 
@@ -57,7 +61,7 @@
 # or a file the stack ships.
 - name: Every writable folder {{ stack_dir | basename }} mounts is a *_DIR setting
   vars:
-    project: "{{ out_dir }}/stacks/{{ stack_dir | basename }}"
+    project: "{{ stack_out }}"
     data_dirs: >-
       {{ (lookup('ansible.builtin.file', project ~ '/.env') if (project ~ '/.env') is file else '').splitlines()
          | select('match', '[A-Z0-9_]+_DIR=') | map('regex_replace', '^[^=]*=', '') | map('trim', '\'"')
@@ -95,3 +99,7 @@
       {{ stack_dir | basename }} keeps {{ unlisted }} in a named volume, which no backup covers. Mount a *_DIR folder
       instead, or list the volume in tests/stack_render.yml with the reason it can be rebuilt.
     quiet: true
+
+- name: The deploy's checks accept {{ stack_dir | basename }}
+  ansible.builtin.include_tasks: "{{ stack_dir }}/check.yml"
+  when: (stack_dir ~ '/check.yml') is file

@@ -24,6 +24,7 @@
         stack_defaults: "{{ query('ansible.builtin.fileglob', repo ~ '/roles/stacks/defaults/main/*.yml') }}"
         files:
           - "{{ repo }}/roles/base/defaults/main.yml"
+          - "{{ repo }}/roles/base/vars/main.yml"
 
     - name: Good lists pass
       ansible.builtin.include_tasks: ../stacks/tinyauth/check.yml
@@ -43,8 +44,9 @@
       loop_control: {loop_var: case}
 
     - name: Bad lists are refused, and the message names the problem
-      ansible.builtin.include_tasks: expect_access_failure.yml
+      ansible.builtin.include_tasks: expect_failure.yml
       vars:
+        check: ../stacks/tinyauth/check.yml
         stacks_shipped_dir: "{{ repo }}/stacks"   # its default is relative to the playbook, which is in tests/
         stacks: "{{ test_stacks }}"
         caddy_private_domains: [pinas.example.com]
@@ -52,7 +54,7 @@
         app_users: "{{ case.app_users }}"
         expect: "{{ case.expect }}"
       loop:
-        - {app_users: {backups: [alice], garage: [carol]}, expect: "Not users in vault_tinyauth_users: ['carol']"}
+        - {app_users: {backups: [alice], garage: [alice, carol]}, expect: "Not users in vault_tinyauth_users: ['carol']"}
         - {app_users: {backups: [alice], garage: []}, expect: "must be a non-empty list: ['garage']"}
         - {app_users: {backups: [alice]}, bob_apps: [], expect: "must be a non-empty list: ['bob.apps']"}
         - {app_users: {backups: [alice], nosuchapp: [alice]}, expect: "Not a stack or a caddy_sites address: ['nosuchapp']"}

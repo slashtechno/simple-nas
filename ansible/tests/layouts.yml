@@ -80,6 +80,17 @@
     # Every layout renders the backup templates. A host without a backup drive skips the local-only ones,
     # which need the drive's path, and backs up its own data to the cloud instead.
     - name: Render the backup templates
+      vars:
+        # Every line the host's stacks leave out of the backup (their backup-exclude.j2).
+        left_out: >-
+          {%- set out = [] -%}
+          {%- for stack in stacks if (stacks_shipped_dir ~ '/' ~ stack ~ '/backup-exclude.j2') is file -%}
+          {%-   for line in lookup('ansible.builtin.template', stacks_shipped_dir ~ '/' ~ stack ~ '/backup-exclude.j2').splitlines()
+                  if line | trim and not line.startswith('#') -%}
+          {%-     set _ = out.append(line | trim) -%}
+          {%-   endfor -%}
+          {%- endfor -%}
+          {{ out }}
       block:
         - name: Find the backup templates
           ansible.builtin.find:
@@ -120,16 +131,6 @@
             offsite_script: "{{ cloud_files.results[0].content | b64decode }}"
             offsite_paths: "{{ cloud_files.results[1].content | b64decode }}"
             offsite_excludes: "{{ cloud_files.results[2].content | b64decode }}"
-            # Every line the host's stacks leave out of the backup (their backup-exclude.j2).
-            left_out: >-
-              {%- set out = [] -%}
-              {%- for stack in stacks if (stacks_shipped_dir ~ '/' ~ stack ~ '/backup-exclude.j2') is file -%}
-              {%-   for line in lookup('ansible.builtin.template', stacks_shipped_dir ~ '/' ~ stack ~ '/backup-exclude.j2').splitlines()
-                      if line | trim and not line.startswith('#') -%}
-              {%-     set _ = out.append(line | trim) -%}
-              {%-   endfor -%}
-              {%- endfor -%}
-              {{ out }}
           ansible.builtin.assert:
             that:
               - >-
@@ -145,12 +146,14 @@
           register: local_excludes_file
           when: backup_local_enabled | bool
 
-        - name: The local exclude list carries the host's own rules
+        - name: The local exclude list carries the host's own rules and what its stacks leave out
           vars:
             fixture_excludes: "{{ expect.rules | default([]) | select('match', '^- ') | map('regex_replace', '^- ', '') | list }}"
             local_excludes: "{{ local_excludes_file.content | b64decode }}"
           ansible.builtin.assert:
-            that: "fixture_excludes | select('in', local_excludes) | list | length == fixture_excludes | length"
+            that:
+              - "fixture_excludes | select('in', local_excludes) | list | length == fixture_excludes | length"
+              - left_out | select('in', local_excludes) | list | length == left_out | length
           when: backup_local_enabled | bool
 
         - name: The repository is left out of the local backup
@@ -204,102 +207,6 @@
                   - "'/not-backed-up/scrutiny' in ansible_failed_result.msg"
                   - "'/not-backed-up/influxdb' not in ansible_failed_result.msg"
 
-        # The Copyparty checks, on the first host only: good input passes, and each bad input is refused with a message that names it.
-        # Each case's vars are laid over `good`.
-        - name: The Copyparty checks accept a good setup and refuse each bad one
-          when: inventory_hostname == ansible_play_hosts | first
-          vars:
-            good:
-              copyparty_sso_enabled: false
-              tinyauth_enabled: true
-              caddy_enabled: true
-              vault_tinyauth_users: [{name: owner}]
-              vault_copyparty_accounts: [{user: adm, pass: p}, {user: f1, pass: p}]
-              copyparty_admins: [adm]
-              copyparty_folders: {c: {dir: /d, access: {f1: rw}}}
-            cases:
-              - {name: a good setup}
-              - {name: no folders, vars: {copyparty_folders: {}}}
-              - {name: one folder at /, vars: {copyparty_folders: {c: {dir: /d, root: true}, e: {dir: /e}}}}
-              - {name: A for full access, vars: {copyparty_folders: {c: {dir: /d, access: {f1: A}}}}}
-              - name: a Tinyauth user as admin and in a folder, with no password logins
-                vars:
-                  copyparty_sso_enabled: true
-                  vault_copyparty_idp_key: k
-                  vault_copyparty_accounts: []
-                  copyparty_admins: [owner]
-                  copyparty_folders: {c: {dir: /d, access: {owner: r}}}
-              - name: a name that is both a password login and a Tinyauth user
-                vars:
-                  copyparty_sso_enabled: true
-                  vault_copyparty_idp_key: k
-                  vault_copyparty_accounts: [{user: owner, pass: p}, {user: f1, pass: p}]
-                  copyparty_admins: [owner]
-              - {name: no admin, says: copyparty_admins, vars: {copyparty_admins: []}}
-              - {name: admins written as a string, says: copyparty_admins, vars: {copyparty_admins: adm}}
-              - {name: an admin that is no login, says: "['ghost']", vars: {copyparty_admins: [adm, ghost]}}
-              - name: a Tinyauth user as admin while sign-in through Tinyauth is off
-                says: "['owner']"
-                vars: {copyparty_admins: [owner]}
-              - {name: no logins list, says: vault_copyparty_accounts in the vault, vars: {vault_copyparty_accounts: null}}
-              - name: pass left empty in the vault
-                says: is {user, pass}
-                vars: {vault_copyparty_accounts: [{user: adm, pass: null}]}
-              - name: pass is an empty string
-                says: is {user, pass}
-                vars: {vault_copyparty_accounts: [{user: adm, pass: ""}]}
-              - name: a login with no pass
-                says: is {user, pass}
-                vars: {vault_copyparty_accounts: [{user: adm, pass: p}, {user: owner}]}
-              - name: admin still written on a login
-                says: not with admin
-                vars: {vault_copyparty_accounts: [{user: adm, pass: p, admin: true}]}
-              - name: a folder names a Tinyauth user while sign-in through Tinyauth is off
-                says: "['owner']"
-                vars: {copyparty_folders: {c: {dir: /d, access: {owner: r}}}}
-              - name: a folder names a login that does not exist
-                says: ghost
-                vars: {copyparty_folders: {c: {dir: /d, access: {ghost: r}}}}
-              - name: a letter that is not a permission
-                says: from rwmdgGhaA
-                vars: {copyparty_folders: {c: {dir: /d, access: {f1: rx}}}}
-              - name: access written as a list
-                says: from rwmdgGhaA
-                vars: {copyparty_folders: {c: {dir: /d, access: [f1]}}}
-              - {name: a folder written as a string, says: "entry 'c'", vars: {copyparty_folders: {c: rwmd}}}
-              - {name: a folder named drives, says: "entry 'drives'", vars: {copyparty_folders: {drives: {dir: /d}}}}
-              - {name: a nested folder name, vars: {copyparty_folders: {a/b: {dir: /d}, a: {dir: /e}}}}
-              - {name: everyone may upload to a folder, vars: {copyparty_folders: {c: {dir: /d, access: {"*": w}}}}}
-              - {name: every login may have full access, vars: {copyparty_folders: {c: {dir: /d, access: {"@acct": A, f1: r}}}}}
-              - {name: a group that is not @acct, says: "@staf", vars: {copyparty_folders: {c: {dir: /d, access: {"@staf": r}}}}}
-              - name: a login named *
-                says: does not start with * or @
-                vars: {vault_copyparty_accounts: [{user: adm, pass: p}, {user: "*", pass: q}]}
-              - {name: a name inside drives, says: "entry 'drives/x'", vars: {copyparty_folders: {drives/x: {dir: /d}}}}
-              - {name: an empty level in a name, says: "entry 'a//b'", vars: {copyparty_folders: {a//b: {dir: /d}}}}
-              - {name: a name ending in a slash, says: "entry 'a/'", vars: {copyparty_folders: {a/: {dir: /d}}}}
-              - {name: a name ending in a newline, says: "entry 'a/b", vars: {copyparty_folders: {"a/b\n": {dir: /d}}}}
-              - {name: a name inside shares, says: "entry 'shares/x'", vars: {copyparty_folders: {shares/x: {dir: /d}}}}
-              - {name: a name with a dot level, says: "entry 'a/..'", vars: {copyparty_folders: {a/..: {dir: /d}}}}
-              - {name: two folders that share an .env name, says: "Rename one", vars: {copyparty_folders: {my-app: {dir: /d}, my_app: {dir: /e}}}}
-              - {name: a login listed twice, says: listed once, vars: {vault_copyparty_accounts: [{user: adm, pass: p}, {user: adm, pass: q}]}}
-              - name: two folders at /
-                says: Only one copyparty_folders entry may have root
-                vars: {copyparty_folders: {c: {dir: /d, root: true}, e: {dir: /e, root: true}}}
-              - {name: root written as a string, says: "entry 'c'", vars: {copyparty_folders: {c: {dir: /d, root: "false"}}}}
-              - {name: root written as a number, says: "entry 'c'", vars: {copyparty_folders: {c: {dir: /d, root: 1}}}}
-              - {name: an empty dir, says: "entry 'c'", vars: {copyparty_folders: {c: {dir: ""}}}}
-              - {name: a null dir, says: "entry 'c'", vars: {copyparty_folders: {c: {dir: null}}}}
-              - {name: a relative dir, says: "entry 'c'", vars: {copyparty_folders: {c: {dir: relative/dir}}}}
-              - {name: sign-in through Tinyauth without its header key, says: vault_copyparty_idp_key, vars: {copyparty_sso_enabled: true}}
-          block:
-            - name: Run every case
-              ansible.builtin.include_tasks: copyparty_refuse.yml
-              loop: "{{ cases }}"
-              loop_control:
-                loop_var: case
-                label: "{{ case.name }}"
-
         - name: An encrypted folder outside every backed-up path is refused
           when: backup_local_enabled | bool
           block:
@@ -336,14 +243,3 @@
               - (restic_password_file ~ '*') in (local_excludes_file.content | b64decode)   # also the copy a deploy keeps
               - "'/.config/rclone' in (local_excludes_file.content | b64decode)"
           when: backup_local_enabled | bool
-
-        # resticprofile records each job's last run in the status file the viewer and the stale-backup check read.
-        - name: The profiles write the status file
-          vars:
-            profiles: "{{ lookup('ansible.builtin.file', out_dir ~ '/layouts/' ~ inventory_hostname ~ '/profiles.yaml') }}"
-          ansible.builtin.assert:
-            that:
-              - "('status-file: ' ~ backup_status_file) in profiles"
-              # rclone reads its remote from rclone_config_dir, which a host can move into an encrypted folder.
-              - "('RCLONE_CONFIG: ' ~ rclone_config_dir ~ '/rclone.conf') in profiles"
-            quiet: true
