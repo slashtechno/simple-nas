@@ -501,7 +501,7 @@
           - "'caddy.import: tinyauth_forwarder' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/compose.yml')"
           - "'caddy.reverse_proxy.header_up: ${IDP_HEADER:?}' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/compose.yml')"
           - "\"IDP_HEADER='idp$key 1'\" in lookup('ansible.builtin.file', out_dir ~ '/copyparty/.env')"
-          - "'CADDY_HOST=copyparty.pi4.example.com\n' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/.env')"
+          - "'CADDY_HOST=copyparty.pi4.example.com\n' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/.env', rstrip=false)"
           - "'idp-h-usr: remote-user' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'idp-h-key: idp$key' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'auth-ord: idp,pw' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"

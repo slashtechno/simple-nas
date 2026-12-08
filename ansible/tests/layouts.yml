@@ -287,6 +287,7 @@
               - {name: a name ending in a newline, says: "entry 'a/b", vars: {copyparty_folders: {"a/b\n": {dir: /d}}}}
               - {name: a name inside shares, says: "entry 'shares/x'", vars: {copyparty_folders: {shares/x: {dir: /d}}}}
               - {name: a name with a dot level, says: "entry 'a/..'", vars: {copyparty_folders: {a/..: {dir: /d}}}}
+              - {name: two folders that share an .env name, says: "Rename one", vars: {copyparty_folders: {my-app: {dir: /d}, my_app: {dir: /e}}}}
               - {name: a login listed twice, says: listed once, vars: {vault_copyparty_accounts: [{user: adm, pass: p}, {user: adm, pass: q}]}}
               - name: two folders at /
                 says: Only one copyparty_folders entry may have root

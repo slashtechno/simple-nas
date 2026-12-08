@@ -22,7 +22,7 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
-      - "${GARAGE_S3_PORT:-3900}:3900"
+      - "${GARAGE_S3_PORT:?}:3900"
     networks: [default, shared]
 
   garage-webui:

@@ -1,5 +1,5 @@
 ---
-# Run by main.yml, and by tests/copyparty_refuse.yml with bad input.
+# Run by before.yml, and by tests/copyparty_refuse.yml with bad input.
 - name: Check Copyparty has its logins and an admin
   ansible.builtin.assert:
     that:
@@ -54,7 +54,16 @@
       {{ copyparty_volumes | dict2items | selectattr('value.root') | map(attribute='key') | list }}.
     quiet: true
 
-# A password login only: a Tinyauth user needs no entry here. admin moved to copyparty_admins.
+# Each folder's host path reaches the container as one .env variable, named from the folder (copyparty_folder_vars).
+- name: Check no two folders share an .env variable
+  ansible.builtin.assert:
+    that: copyparty_folder_vars.values() | unique | list | length == copyparty_folder_vars | length
+    fail_msg: >-
+      Two copyparty_folders names differ only in - , _ or / (such as my-app and my_app), so both would mount the
+      same host folder. Each name and its variable: {{ copyparty_folder_vars }}. Rename one.
+    quiet: true
+
+# A password login only: a Tinyauth user needs no entry here.
 - name: Check every login is complete
   ansible.builtin.assert:
     that:

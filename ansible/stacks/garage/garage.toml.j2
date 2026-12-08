@@ -5,7 +5,8 @@ data_dir = "/var/lib/garage/data"
 
 # Engine for the metadata database. lmdb is the recommended embedded option.
 db_engine = "lmdb"
-# 1 GiB is enough for one node's metadata; a larger map ran out of memory on a 4 GB host
+# The most metadata Garage can hold: past 1 GiB it refuses writes and logs MDB_MAP_FULL. A larger map ran out of
+# memory on a 4 GB host.
 lmdb_map_size = "1G"
 
 # One node, no replication.
@@ -14,7 +15,7 @@ replication_factor = 1
 # RPC is for node-to-node traffic; on one node it is unused but required. Not published on the host.
 rpc_bind_addr = "0.0.0.0:3901"
 
-# Shared secret for RPC authentication between nodes. Generate with: openssl rand -hex 32
+# Shared secret for RPC authentication between nodes.
 rpc_secret = "{{ vault_garage_rpc_secret }}"
 
 [s3_api]
@@ -31,6 +32,5 @@ root_domain = ".s3.garage"
 api_bind_addr = "0.0.0.0:3903"
 
 # Required by Garage v2 — the admin API requires an auth token.
-# Generate with: openssl rand -hex 32
 # The web UI uses it as its API_ADMIN_KEY.
 admin_token = "{{ vault_garage_admin_token }}"

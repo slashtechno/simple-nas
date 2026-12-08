@@ -4,7 +4,7 @@
 # Garage's metadata database and node key are owned by root and unreadable to the backup user, and a raw
 # copy of a live database can be inconsistent. So Garage writes its own snapshot of the database, and
 # docker cp (which needs no shell in the container) copies it out together with the node key and layout.
-# The output is a .tar.gz named garage-meta-*; restoring it is described in docs/backups.md.
+# The output is a .tar.gz named garage-meta-*; restoring it is described in docs/recover.md.
 set -euo pipefail
 
 DUMP_DIR="$1"

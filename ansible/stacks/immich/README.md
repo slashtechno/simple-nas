@@ -4,7 +4,7 @@ A photo and video library with smart search and face recognition ([Immich](https
 
 ## Turn it on
 
-Check the vault has `vault_immich_db_password` (`just setup pinas` fills it), [turn the stack on](../README.md#turn-a-stack-on), open Immich and create the admin account. The phone app connects to `http://<host>:2283` or to the Caddy name.
+Check the vault has `vault_immich_db_password` (`just setup pinas` fills it), [turn the stack on](../README.md#turn-a-stack-on), open Immich and create the admin account. The phone app connects to `http://<host>:<immich_port>` or to the Caddy name.
 
 Optional:
 
