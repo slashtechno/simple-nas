@@ -212,21 +212,11 @@
         state: directory
         mode: "0755"
 
-    - name: Render the Caddy stack's compose file
+    - name: Render Caddy's base Caddyfile
       ansible.builtin.template:
-        src: "{{ repo }}/stacks/caddy/compose.yml.j2"
-        dest: "{{ out_dir }}/caddy/compose.yml"
+        src: "{{ repo }}/stacks/caddy/Caddyfile.j2"
+        dest: "{{ out_dir }}/caddy/Caddyfile"
         mode: "0644"
-
-    # Caddy numbers its sites by their position in the list, so the checks find a site by its address, not its number.
-    - name: Read Caddy's labels, and the label number of each site address
-      ansible.builtin.set_fact:
-        caddy_labels: "{{ (lookup('ansible.builtin.file', out_dir ~ '/caddy/compose.yml') | from_yaml).services.caddy.labels }}"
-    - name: Look up each site address
-      vars:
-        sites: "{{ caddy_labels | dict2items | selectattr('key', 'match', '^caddy_[0-9]+$') | list }}"
-      ansible.builtin.set_fact:
-        caddy_site: "{{ dict(sites | map(attribute='value') | zip(sites | map(attribute='key'))) }}"
 
     # What stacks/homepage/setup.yml reads from each host: one labelled container here, and the peer is down.
     - name: Give Homepage one labelled container on this host and none from the peer
@@ -294,8 +284,8 @@
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
             in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')
           # Caddy: a caddy_sites entry is served, and a name no site has gets a 404.
-          - "caddy_labels[caddy_site['homepage.pi4.example.com'] ~ '.reverse_proxy'] == 'homepage:3000'"
-          - "caddy_labels[caddy_site['*.pi4.example.com'] ~ '.respond'] == '404'"
+          - "'\\nhomepage.pi4.example.com {\\n\\treverse_proxy homepage:3000\\n}\\n' in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
+          - "'\\n*.pi4.example.com {\\n\\trespond 404\\n}\\n' in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
           # The admin login has a password. A login with no pass is not an account: only the Tinyauth header can name it.
           - "'  yourusername: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'  owner: ' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
