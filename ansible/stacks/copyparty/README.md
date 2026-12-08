@@ -30,7 +30,13 @@ copyparty_folders:                                                    # your lis
 - To keep user names out of a tracked file, write `access: "{{ vault_copyparty_collab_access }}"` and put the mapping in the vault.
 - To give an app a folder, set `dir` to a folder of the app's data, add a login for the app, and point the app at `/<name>` through Copyparty. Leave out `d`: without it Copyparty also refuses to overwrite a file.
 - With `usb_automount_enabled`, plugged-in drives show at `/drives` for the admins ([drives.md](../../../docs/drives.md)).
-- A symlink that someone with shell access puts in a folder shares its target.
+- A symlink in a served folder dangles inside the container, which sees only the folders it mounts. To serve another host folder without a deploy, bind-mount it onto an empty folder there. The mount lasts until a reboot or an unlock. With writes allowed, `rm -r` on the mount point deletes the host folder's files, so unmount first:
+
+  ```bash
+  sudo mount --bind -o ro <host folder> <served folder>/<name>          # ro: Copyparty cannot change it
+  docker restart copyparty                                              # Copyparty sees the new mount
+  sudo umount <served folder>/<name> && rmdir <served folder>/<name>   # undo
+  ```
 - A folder inside a locked encrypted folder shows empty until you unlock it ([encryption.md](../../../docs/encryption.md)).
 
 ### Sign in with Tinyauth
