@@ -307,17 +307,12 @@
           - >-
             '[/services]\n  /vol/services\n  accs:\n    r: yourusername\n    r: owner\n    r: myapp\n  flags:\n    -e2d\n'
             in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
-          # Each app behind the login (in `stacks` order: copyparty with single sign-on, garage, unlock-page) gets a rule, and a
-          # name with no rule is closed. second's own apps leave it Garage only; app_users leaves the unlock page to the owner.
+          # Who may open an app reaches its rule, and a name with no rule is closed: second's own apps leave it Garage only;
+          # app_users leaves the unlock page to the owner; a provider login is let in by the owner's email.
           - "'TINYAUTH_AUTH_ACLS_POLICY=deny' in tinyauth_compose"
-          - "\"TINYAUTH_APPS_APP1_CONFIG_DOMAIN='copyparty.pi4.example.com'\" in tinyauth_compose"
-          - "\"TINYAUTH_APPS_APP1_USERS_ALLOW='owner'\" in tinyauth_compose"
-          - "\"TINYAUTH_APPS_APP1_OAUTH_WHITELIST='owner@real.example'\" in tinyauth_compose"
-          - "\"TINYAUTH_APPS_APP2_CONFIG_DOMAIN='garage.pi4.example.com'\" in tinyauth_compose"
-          - "\"TINYAUTH_APPS_APP2_USERS_ALLOW='owner,second'\" in tinyauth_compose"
-          - "\"TINYAUTH_APPS_APP3_CONFIG_DOMAIN='unlock-page.pi4.example.com'\" in tinyauth_compose"
-          - "\"TINYAUTH_APPS_APP3_USERS_ALLOW='owner'\" in tinyauth_compose"
-          - "'TINYAUTH_APPS_APP4' not in tinyauth_compose"
+          - tinyauth_compose is search("_DOMAIN='copyparty.pi4.example.com'\n\S+_USERS_ALLOW='owner'\n\S+_OAUTH_WHITELIST='owner@real.example'\n")
+          - tinyauth_compose is search("_DOMAIN='garage.pi4.example.com'\n\S+_USERS_ALLOW='owner,second'\n")
+          - tinyauth_compose is search("_DOMAIN='unlock-page.pi4.example.com'\n\S+_USERS_ALLOW='owner'\n")
           # Homepage: the labelled container on this host is the one tile; the peer is down in the fixture, so it has none.
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml | map('dict2items') | map('first') | map(attribute='key') | list)

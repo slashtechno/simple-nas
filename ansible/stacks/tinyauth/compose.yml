@@ -1,6 +1,6 @@
 # Tinyauth: the login in front of every web app that has none of its own, and the OpenID Connect provider for the apps
 # that sign in through it (docs/web-access.md). Its settings, the users' password hashes included, are in .env
-# (mode 0600), which Compose also hands to the container whole. No Docker socket: per-app rules come from app_access (.env.j2).
+# (mode 0600), which Compose also hands to the container whole.
 # Caddy asks it about every protected request (the tinyauth_forwarder snippet), so it stays on the shared network, where
 # Caddy also answers the login's name for the apps that fetch its OpenID settings.
 services:
@@ -9,10 +9,15 @@ services:
     container_name: tinyauth
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Where Tinyauth reads container labels: the rule of a name that has none in .env (a stack made in Dockge).
+      DOCKER_HOST: tcp://tinyauth-socket-proxy:2375
+    # Tinyauth tries Docker three times in its first seconds and then runs without labels until it restarts.
+    depends_on: [socket-proxy]
     volumes:
       # The session database and the OIDC signing keys. Without it every container recreate logs everyone out.
       - ${DATA_DIR:?}:/data
-    networks: [shared]
+    networks: [shared, socket]
     labels:
       caddy: ${CADDY_HOSTS:?}
       caddy.reverse_proxy: tinyauth:3000
@@ -22,7 +27,27 @@ services:
       homepage.href: ${TINYAUTH_APPURL:?}
       homepage.description: Login
 
+  # Lets Tinyauth list and inspect containers and nothing else: no writes, no other part of the Docker API. An inspect
+  # shows a container's environment, so only Tinyauth is on its network.
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    container_name: tinyauth-socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      # Off: every request that is not a read. The image also answers ping, version and events unless told not to;
+      # Tinyauth needs the ping.
+      POST: 0
+      VERSION: 0
+      EVENTS: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [socket]
+
 networks:
   shared:
     name: ${DOCKER_NETWORK:?}
     external: true
+  # Tinyauth and its socket proxy only; no way out to the host's network.
+  socket:
+    internal: true

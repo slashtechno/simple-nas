@@ -18,7 +18,7 @@ immich_api_settings_set: >-
 
 # The domain an app behind the Tinyauth login is named under: the first of caddy_private_domains, whose parent the login's
 # cookie covers. A stack's .env.j2 writes its name as CADDY_HOST=<stack>.{{ login_domain }}, the name Tinyauth's rule for
-# it expects (tinyauth_apps). Using it on a host without the caddy and tinyauth stacks or a private domain stops the deploy.
+# it is written for (stacks/tinyauth/.env.j2). Using it on a host without the caddy and tinyauth stacks or a private domain stops the deploy.
 login_domain: >-
   {{ caddy_private_domains[0] if tinyauth_enabled | bool and caddy_enabled | bool and caddy_private_domains | length > 0
      else undef(hint=(stack | default('This stack')) ~ ' is served behind the Tinyauth login: the host needs the caddy and tinyauth '
@@ -37,32 +37,14 @@ caddy_dns_names: "{{ caddy_private_domains + caddy_private_domains | map('regex_
 # Whether this host runs a Cloudflare Tunnel: the cloudflared stack is in `stacks`.
 cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
 
-# The apps behind the login on this host, {app: its web name}: each stack in `stacks` whose compose file, as rendered (so a
-# label under an {% if %} counts only when it is on), or the owner's compose.override.yml for it, imports Caddy's tinyauth_forwarder snippet, at
-# <stack>.<first private domain>; and each caddy_sites address that imports it.
-tinyauth_apps: >-
-  {%- set out = {} -%}
-  {%- for stack in stacks if caddy_private_domains | length > 0 -%}
-  {%-   set files = [stack_dirs[stack] ~ '/compose.yml', stack_dirs[stack] ~ '/compose.yml.j2'] | select('file') | list -%}
-  {%-   set compose = (lookup('ansible.builtin.template', files | first, template_vars={'stack': stack}) if (files | first).endswith('.j2')
-                       else lookup('ansible.builtin.file', files | first)) if files else '' -%}
-  {%-   set override = stacks_owner_dir ~ '/' ~ stack ~ '/compose.override.yml' -%}
-  {%-   set compose = compose ~ '\n' ~ lookup('ansible.builtin.file', override) if override is file else compose -%}
-  {%-   if compose is search('(?m)^\\s*caddy[.0-9_a-z]*\\.import:\\s*tinyauth_forwarder') -%}
-  {%-     set _ = out.update({stack: stack ~ '.' ~ caddy_private_domains[0]}) -%}
-  {%-   endif -%}
-  {%- endfor -%}
-  {%- for address, site in caddy_sites.items() if site.import | default('') == 'tinyauth_forwarder' -%}
-  {%-   set _ = out.update({address: address | regex_replace('^https?://', '')}) -%}
-  {%- endfor -%}
-  {{ out }}
-
 # Who may open each app, {app: [user names]}, from app_users and each user's own `apps` (docs/login.md): every stack this
-# host runs, every app named in app_users or in a user's `apps`, and every app behind the login here. A user may open an
-# app when its own `apps` (none: every app) includes it and app_users lists either no one for it or that user.
+# host runs, every app named in app_users or in a user's `apps`, and every caddy_sites address that imports Caddy's
+# tinyauth_forwarder snippet. A user may open an app when its own `apps` (none: every app) includes it and app_users lists
+# either no one for it or that user. Tinyauth gets one rule for each app here (stacks/tinyauth/.env.j2).
 app_access: >-
   {%- set names = stacks + app_users.keys() | list + vault_tinyauth_users | map(attribute='apps', default=[]) | flatten
-                  + tinyauth_apps.keys() | list -%}
+                  + caddy_sites | dict2items | selectattr('value.import', 'defined')
+                    | selectattr('value.import', 'eq', 'tinyauth_forwarder') | map(attribute='key') | list -%}
   {%- set out = {} -%}
   {%- for app in names | unique -%}
   {%-   set allowed = [] -%}
