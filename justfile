@@ -46,6 +46,7 @@ _test:
     python3 -I tests/test_setup.py
     python3 -I tests/test_disk_check.py roles/base/templates/disk-check.sh.j2
     python3 -I tests/test_alert_sh.py "$out/sso-off/own-alert.sh" "$out/sso-off/own-alert-off.sh"
+    python3 -I tests/test_backup_stale.py "$out/backup/backup-stale.py"
     ansible-playbook -i tests/inventory.yml tests/layouts.yml -e "out_dir=$out"
     ansible-playbook -i tests/inventory.yml tests/encryption.yml
     ansible-playbook -i tests/inventory.yml tests/access.yml
