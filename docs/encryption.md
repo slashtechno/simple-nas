@@ -238,7 +238,7 @@ On the host:
 ```bash
 systemctl status unlock-page.socket                                    # is the socket listening?
 journalctl -u 'unlock-page@*'                                          # one unit per request; a refused one shows as failed
-echo status | sudo socat - UNIX-CONNECT:/run/unlock-page/unlock.sock   # one request by hand (apt install socat)
+docker exec unlock-page python3 app.py check                          # one status request through the socket, as the page sends it
 ```
 
 <details>

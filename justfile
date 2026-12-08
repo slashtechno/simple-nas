@@ -9,6 +9,13 @@ ansible_lint := "ansible-lint==26.10.1"
 shellcheck := "shellcheck-py==0.11.0.1"
 ruff := "ruff==0.17.3"
 
+# Where the hosts keep their scripts: the default of scripts_dir. Change it here too if you set scripts_dir or services_dir.
+scripts_dir := "/opt/services/scripts"
+
+# bash, so the recipes that pass your flags on can keep their quoting ("${@:2}").
+set shell := ["bash", "-uc"]
+
+[private]
 default:
     @just --list
 
@@ -69,17 +76,19 @@ platforms:
 # Everything CI runs. Run this before committing.
 check: _lint _syntax _vars _links _test
 
-# Deploy everything, or one stack or role: `just deploy immich`. Extra flags go after: `just deploy '' --limit pinas -K`
+# Sync config/ with the hosts, then deploy everything or one stack or role: `just deploy immich`, `just deploy '' --limit pinas`
+[positional-arguments]
 deploy tags='' *flags: (_tags tags)
     python3 tools/sync.py pull
     python3 tools/sync.py push
-    ansible-playbook site.yml --vault-password-file ../config/.vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} {{ flags }}
+    ansible-playbook site.yml --vault-password-file ../config/.vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} "${@:2}"
 
 # Stops a deploy or preview whose tag matches no role: ansible runs nothing for an unknown tag and exits 0.
 _tags tags:
     #!/usr/bin/env bash
     set -euo pipefail
     [ -n "{{ tags }}" ] || exit 0
+    case "{{ tags }}" in -*) echo "Flags go after the tags; for every role and stack pass '' first: just deploy '' {{ tags }}" >&2; exit 1;; esac
     known=$(ansible-playbook site.yml --list-tags | sed -n 's/.*TASK TAGS: \[\(.*\)\]/\1/p' | tr -d ',')
     [ -n "$known" ] || { echo "Could not read the tags from 'ansible-playbook --list-tags' (its output format changed?)." >&2; exit 1; }
     # A looped include shows only `always` here: a stack's tag is its name, valid when some host lists it in `stacks`.
@@ -90,14 +99,15 @@ _tags tags:
     done
 
 # apt upgrade on every server, or one: `just os-upgrade pinas`. Reboot afterwards if the kernel or firmware changed.
+[positional-arguments]
 os-upgrade limit='servers' *flags:
-    ansible {{ limit }} --vault-password-file ../config/.vault-pass --become -m ansible.builtin.apt -a "update_cache=yes upgrade=safe" {{ flags }}
+    ansible {{ limit }} --vault-password-file ../config/.vault-pass --become -m ansible.builtin.apt -a "update_cache=yes upgrade=safe" "${@:2}"
 
 # First-run setup for a host: config/.vault-pass, config/host_vars/<host>/vars.yml, random vault secrets. Safe to rerun.
 setup host:
     python3 tools/setup.py {{ host }}
 
-# Open a vars or vault file in an editor, asking for what you leave out (needs uv): `just edit vault --host pinas`
+# Pull config/, open a vars or vault file in an editor, then push it (needs uv): `just edit vault --host pinas`
 [positional-arguments]
 edit *args:
     python3 tools/sync.py pull
@@ -109,32 +119,32 @@ edit *args:
 sync *args:
     python3 tools/sync.py "$@"
 
-# Preview a deploy without changing anything. Takes the same arguments as deploy.
+# Pull config/, then show what a deploy would change on the hosts, changing nothing there. Same arguments as deploy.
+[positional-arguments]
 preview tags='' *flags: (_tags tags)
     python3 tools/sync.py pull
-    ansible-playbook site.yml --check --diff --vault-password-file ../config/.vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} {{ flags }}
+    ansible-playbook site.yml --check --diff --vault-password-file ../config/.vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} "${@:2}"
 
-# Unlock a host's encrypted folders over SSH (the scripts are in the default scripts_dir; the recipe assumes that default); it asks for the passphrase here: `just unlock pinas` (docs/encryption.md)
+# Unlock a host's encrypted folders over SSH; it asks for the passphrase here: `just unlock pinas` (docs/encryption.md)
 unlock host:
-    ssh -t "$(just _ssh_target {{ host }})" sudo /opt/services/scripts/unlock.sh
+    target="$(just _ssh_target {{ host }})" && ssh -t "$target" sudo {{ scripts_dir }}/unlock.sh
 
-# Stop the containers that use a host's encrypted folders and unlock them again later with `just unlock`: `just lock pinas` (docs/encryption.md)
+# Lock a host's encrypted folders, stopping the containers that use them; `just unlock` reverses it: `just lock pinas`
 lock host:
-    ssh -t "$(just _ssh_target {{ host }})" sudo /opt/services/scripts/unlock.sh --lock
+    target="$(just _ssh_target {{ host }})" && ssh -t "$target" sudo {{ scripts_dir }}/unlock.sh --lock
 
 # Each backup job's last run and result, then when the backups run next: `just backups pinas` (docs/backups.md)
 backups host:
-    ssh "$(just _ssh_target {{ host }})" 'sudo /opt/services/scripts/backup-stale.py --status; systemctl list-timers "backup-*" --no-pager'
+    target="$(just _ssh_target {{ host }})" && ssh "$target" 'sudo {{ scripts_dir }}/backup-stale.py --status; systemctl list-timers "backup-*" --no-pager'
 
-# Each drive's recorded errors, the damaged files the daily check could not repair, and when the btrfs scrub runs next:
-# `just disks pinas` (docs/drive-health.md#if-it-breaks). It repairs nothing.
+# Each drive's errors, the damaged files the daily check could not repair, and the next btrfs scrub; repairs nothing
 disks host:
-    ssh "$(just _ssh_target {{ host }})" 'sudo /opt/services/scripts/disk-check.sh --status; systemctl list-timers "btrfs-scrub*" --no-pager --no-legend'
+    target="$(just _ssh_target {{ host }})" && ssh "$target" 'sudo {{ scripts_dir }}/disk-check.sh --status; systemctl list-timers "btrfs-scrub*" --no-pager --no-legend'
 
 # Show which encrypted folders are locked and which containers wait for them: `just encryption-status pinas`
 encryption-status host:
-    ssh "$(just _ssh_target {{ host }})" sudo /opt/services/scripts/unlock.sh --status
+    target="$(just _ssh_target {{ host }})" && ssh "$target" sudo {{ scripts_dir }}/unlock.sh --status
 
-# Prints user@address for a host, from the inventory (the same ones `deploy` uses).
+# Prints user@address for a host, from the inventory (the same ones `deploy` uses), or says the host is not there.
 _ssh_target host:
-    @ansible-inventory --host {{ host }} --vault-password-file ../config/.vault-pass | python3 -c 'import json, sys; h = json.load(sys.stdin); print(h["ansible_user"] + "@" + h.get("ansible_host", "{{ host }}"))'
+    @ansible-inventory --host {{ host }} --vault-password-file ../config/.vault-pass 2>/dev/null | python3 -c 'import json, sys; h = json.loads(sys.stdin.read() or "{}"); sys.exit("No host {{ host }} in config/inventory.yml.") if not h else print((h["ansible_user"] + "@" if "ansible_user" in h else "") + h.get("ansible_host", "{{ host }}"))'

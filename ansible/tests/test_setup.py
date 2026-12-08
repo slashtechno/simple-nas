@@ -27,6 +27,7 @@ for name in ("inventory.yml", "group_vars/all/vars.yml", "host_vars/nas/vars.yml
 for name in ("group_vars/all/vault.yml", "host_vars/nas/vault.yml"):
     assert (config / name).read_text().startswith("$ANSIBLE_VAULT"), f"{name} is not encrypted"
 assert "Created config/.vault-pass" in first.stdout, first.stdout
+assert "config/inventory.yml has no host 'nas'" in first.stdout, first.stdout   # the example names its host pi
 # A "change-me-generate..." or "tk_" example value is made at random; any other is left to the owner, who is told.
 made, _, left = first.stdout.partition("Secrets only you can supply")
 for name in ("vault_immich_db_password", "vault_ntfy_token", "vault_garage_rpc_secret"):

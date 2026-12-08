@@ -70,7 +70,7 @@ def status_page(_):
     used = round(disk.used / disk.total * 100)
     body = [f"<p>Backup drive: {size(disk.free)} free of {size(disk.total)} ({used}% used)"
             f"{'. <mark>Nearly full: the daily backup stops itself before the drive fills (docs/backups.md).</mark>' if used >= 90 else ''}</p>",
-            "<h2>Last run of each job</h2><p>Times are UTC. A job missing here has never run.</p>",
+            "<h2>Last run of each job</h2><p>Times are the host's local time. A job missing here has never run.</p>",
             "<table><tr><th>Profile</th><th>Job</th><th>Last run</th><th>Result</th><th>Took</th><th>Added</th></tr>",
             *rows, "</table><h2>Snapshots in the local repository</h2><table>",
             "<tr><th>Taken</th><th>Paths</th><th>Files</th><th></th></tr>"]
@@ -158,10 +158,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, "text/css", f.read())
             if url.path == "/dump":
                 return self.dump(query["snap"], query["path"])
-            body = PAGES[url.path](query)
-            status = 200
-        except KeyError:
-            body, status = "<p>No such page.</p>", 404
+            page = PAGES.get(url.path)
+            if page is None:
+                body, status = "<p>No such page.</p>", 404
+            else:
+                body, status = page(query), 200
+        except KeyError as error:
+            body, status = f"<p><mark>Missing {esc(error)} in the request or in restic's output.</mark></p>", 400
         except (ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
             body, status = f"<p><mark>{esc(error)}</mark></p>", 400
         self.send(status, "text/html; charset=utf-8", PAGE.format(body=body, query=esc(query.get("q", ""))).encode())

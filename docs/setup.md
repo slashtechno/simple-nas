@@ -8,7 +8,9 @@ Other paths: [a second laptop](./config.md#set-up-a-second-laptop); moving a hos
 
 ```bash
 brew install ansible just uv rclone   # macOS
-uv tool install ansible               # Linux: Ansible this way; just, uv and rclone from your package manager
+# Linux: Ansible this way; just, uv and rclone from your package manager.
+# --with-executables-from: also install ansible-playbook and ansible-vault; --with: the password hashing Tinyauth's users need
+uv tool install ansible --with-executables-from ansible-core --with passlib --with bcrypt
 ```
 
 Python 3 is needed too. `rclone` is only for a Google Drive backup, and the Docker CLI only for `just check`.

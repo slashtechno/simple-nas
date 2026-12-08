@@ -49,9 +49,8 @@ def vault(*args, stdin=None):
                             input=stdin, capture_output=True, text=True)
     if result.returncode != 0:
         sys.exit(f"ansible-vault {args[0]} failed: {result.stderr.strip()}\n"
-                 "A vault file you forget to encrypt still deploys, with its secrets in plain text on your computer: "
-                 "check that it starts with $ANSIBLE_VAULT (ansible-vault encrypt --vault-password-file ../config/.vault-pass "
-                 "<file>).")
+                 "Either config/.vault-pass is not the password this vault was made with, or the file is not encrypted "
+                 "(an encrypted vault starts with $ANSIBLE_VAULT; docs/config.md).")
     return result.stdout
 
 
@@ -123,6 +122,9 @@ def main():
         else:
             print(f"{shown}: nothing to add")
         manual_all += [(shown, name) for name in manual]
+
+    if not re.search(rf"^\s+{re.escape(host)}:", (CONFIG / "inventory.yml").read_text(), re.M):
+        print(f"\nconfig/inventory.yml has no host {host!r}: add it, or rename the example entry (docs/setup.md, step 3).")
 
     if manual_all:
         print("\nSecrets only you can supply (see the comments in config.example's vault.yml files). Add the ones your")

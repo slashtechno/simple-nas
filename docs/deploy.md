@@ -154,5 +154,6 @@ The host has no passwordless sudo yet. Add `-K` for this run; the `base` role in
 Ansible's Python lacks the hashing library. Install it there:
 
 ```bash
-pip install passlib bcrypt   # in the Python environment Ansible runs from
+ansible --version                                  # the "python version" line ends with the path of Ansible's Python
+<that path> -m pip install passlib bcrypt          # with uv: uv tool install ansible --with passlib --with bcrypt ... (setup.md)
 ```

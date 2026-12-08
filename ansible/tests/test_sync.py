@@ -116,6 +116,25 @@ real_ssh = tool.ssh
 tool.ssh = lambda target, command, data=None: (_ for _ in ()).throw(ConnectionError("down")) if target == "gone" else real_ssh(target, command, data)
 assert run("one", "push") is None
 
+# A wiped host (no snapshot) is no conflict: a local edit then pushes and pulls without --force.
+tool.hosts = lambda: {"a": "a"}
+tool.ssh = real_ssh
+assert run("one", "wipe", "a") is None
+write("one", "inventory.yml", "edited after the wipe")
+assert run("one", "pull") is None and run("one", "push") is None
+
+# Wiping a host that is down says so in one line, not a traceback.
+tool.hosts = lambda: {"a": "a", "gone": "gone"}
+tool.ssh = lambda target, command, data=None: (_ for _ in ()).throw(ConnectionError("down")) if target == "gone" else real_ssh(target, command, data)
+message = run("one", "wipe", "gone")
+assert message and "not reachable" in message, message
+tool.ssh = real_ssh
+
+# A word a command does not take is refused, not ignored: `push pinas` would push to every host.
+for argv in (("push", "a"), ("diff", "--dry-run")):
+    message = run("one", *argv)
+    assert message and "every host" in message, (argv, message)
+
 # A host that names a file outside config/ is refused before anything is written.
 bad = ROOT / "hosts/a" / tool.REMOTE / "99999999T999999.999999Z"
 bad.mkdir()

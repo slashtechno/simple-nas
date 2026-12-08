@@ -51,7 +51,8 @@ def hosts():
     if out.returncode != 0:
         fail(f"ansible-inventory failed: {out.stderr.strip()}")
     hostvars = json.loads(out.stdout)["_meta"]["hostvars"]
-    return {name: f"{v['ansible_user']}@{v.get('ansible_host', name)}" for name, v in sorted(hostvars.items())}
+    return {name: (f"{v['ansible_user']}@" if "ansible_user" in v else "") + v.get("ansible_host", name)
+            for name, v in sorted(hostvars.items())}
 
 
 def ssh(target, command, data=None):
@@ -103,8 +104,9 @@ def conflicts(base, mine, theirs):
 
 def push(target, host, state, force):
     mine = local_files(host)
-    _, theirs = latest(target)
-    clash = conflicts(state.get(host, {}), mine, theirs)
+    snapshot, theirs = latest(target)
+    # A host with no snapshot (wiped, or new) has nothing that could clash.
+    clash = conflicts(state.get(host, {}), mine, theirs) if snapshot else []
     if clash and not force:
         fail(f"{host} has changes you do not: {', '.join(clash)}. Run `just sync pull` first (or push --force).")
     if mine != theirs:
@@ -129,7 +131,7 @@ def push(target, host, state, force):
 def pull(target, host, state, force):
     snapshot, theirs = latest(target)
     base, mine = state.get(host, {}), local_files(host)
-    clash = conflicts(base, mine, theirs)
+    clash = conflicts(base, mine, theirs) if snapshot else []
     if clash and not force:
         fail(f"{', '.join(clash)} changed both here and on {host}. Push yours with --force, or pull --force to take {host}'s.")
     backup = CONFIG / ".sync-backup" / time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
@@ -161,11 +163,16 @@ def main():
         return
     if command not in ("push", "pull", "diff", "list", "wipe"):
         fail(f"no command {command!r}. Commands: push, pull, diff, list, wipe <host> (`just sync` alone explains them).")
+    if command != "wipe" and len(args) != 1:
+        fail(f"{command} takes no word but --force: it covers every host in the inventory.")
     targets = hosts()
     if command == "wipe":
         if len(args) != 2 or args[1] not in targets:
             fail("usage: just sync wipe <host>")
-        ssh(targets[args[1]], f"rm -rf {REMOTE}")
+        try:
+            ssh(targets[args[1]], f"rm -rf {REMOTE}")
+        except ConnectionError as error:
+            fail(f"{args[1]}: not reachable ({error}); its copies of config/ stay on it.")
         print(f"{args[1]}: every snapshot deleted")
         return
     CONFIG.mkdir(exist_ok=True)

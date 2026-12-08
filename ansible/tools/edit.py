@@ -65,8 +65,8 @@ def ask(question):
 def with_wait(command):
     """The command line, plus the wait flag if it is a listed editor that needs one (a vault is encrypted again when the editor exits)."""
     for _, name, wait in EDITORS:
-        if command == [name] and wait:
-            return [name, wait]
+        if command[:1] == [name] and wait and wait not in command:
+            return [*command, wait]
     return command
 
 
