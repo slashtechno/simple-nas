@@ -12,6 +12,7 @@ Dockge has the Docker socket, so whoever opens it controls every container on th
 ## Give a stack made in Dockge a name or a tile
 
 - A web name: join the `services` network and add `caddy` labels ([web-access.md](../../../docs/web-access.md)). Anyone who can make a stack can give it one.
+- A web name behind the login: put it in `caddy_sites` with `import: tinyauth_forwarder`, not in labels. The login refuses every name it has no rule for, and it makes rules only from `stacks` and `caddy_sites`, which a deploy reads; a Dockge stack is in neither.
 - A [Homepage](../homepage/README.md) tile: add `homepage.*` labels.
 
 ## Data
