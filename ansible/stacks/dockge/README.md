@@ -12,7 +12,7 @@ Dockge has the Docker socket, so whoever opens it controls every container on th
 ## Give a stack made in Dockge a name or a tile
 
 - A web name: join the `services` network and add `caddy` labels ([web-access.md](../../../docs/web-access.md)). Anyone who can make a stack can give it one.
-- A web name behind the login: join the login network (`login_network`) instead, name it under the first private domain, and add two labels to the `caddy` ones. Tinyauth reads the second from the container, so no deploy is needed:
+- A web name behind the login: join the login network (`login_network`, `tinyauth-apps` unless you changed it) instead, name it under the first private domain, and add two labels to the `caddy` ones. Tinyauth reads the second from the container, so no deploy is needed:
 
   ```yaml
   labels:
