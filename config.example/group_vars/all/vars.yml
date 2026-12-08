@@ -7,9 +7,8 @@ timezone: America/New_York
 # One public key per device that may log in as the Ansible user.
 ssh_authorized_keys:
   - ssh-ed25519 AAAA... you@laptop
-# Domain -> Cloudflare zone ID, for hosts that run a tunnel (the cloudflared stack) or set caddy_private_domains.
-cloudflare_zones:
-  example.com: your_zone_id
+# Your domains on Cloudflare, for hosts that run a tunnel (the cloudflared stack) or set caddy_private_domains.
+cloudflare_zones: [example.com]
 # Gitea (the gitea stack): leave this out to use https://git.<first caddy_private_domains entry>/. Set it for any other
 # address, for example a public name through a tunnel. The host name and the SSH clone name come from it;
 # set gitea_domain or gitea_ssh_domain only to use a different name (ansible/stacks/gitea/README.md).

@@ -35,7 +35,7 @@
   tasks:
     - name: Give the host test zones
       ansible.builtin.set_fact:
-        cloudflare_zones: {example.com: id-1, ample.com: id-2, me.com: id-3}
+        cloudflare_zones: [example.com, ample.com, me.com]
 
     - name: A hostname matches only a zone it equals or ends with after a dot
       vars:

@@ -1,7 +1,7 @@
 ---
 # The cloudflare_zones domains that zone_name equals or ends with after a dot (not any domain that merely appears inside
 # it: example.com must not match ample.com). Set zone_name where you read this; exactly one domain is a match.
-# Example: cloudflare_zones {example.com: abc123} and zone_name git.example.com give [example.com]; zone_name notexample.com gives [].
+# Example: cloudflare_zones [example.com] and zone_name git.example.com give [example.com]; zone_name notexample.com gives [].
 cloudflare_zones_of_name: >-
   {%- set names = [] -%}
   {%- for zone in cloudflare_zones -%}
