@@ -1,15 +1,15 @@
 ---
-# The zone IDs of the cloudflare_zones domains that zone_name equals or ends with after a dot (not any domain that merely
-# appears inside it: example.com must not match ample.com). Set zone_name where you read this; exactly one ID is a match.
-# Example: cloudflare_zones {example.com: abc123} and zone_name git.example.com give [abc123]; zone_name notexample.com gives [].
-cloudflare_zone_ids_of_name: >-
-  {%- set ids = [] -%}
-  {%- for zone in cloudflare_zones | dict2items -%}
-  {%- if zone_name == zone.key or zone_name.endswith('.' ~ zone.key) -%}
-  {%- set _ = ids.append(zone.value) -%}
+# The cloudflare_zones domains that zone_name equals or ends with after a dot (not any domain that merely appears inside
+# it: example.com must not match ample.com). Set zone_name where you read this; exactly one domain is a match.
+# Example: cloudflare_zones {example.com: abc123} and zone_name git.example.com give [example.com]; zone_name notexample.com gives [].
+cloudflare_zones_of_name: >-
+  {%- set names = [] -%}
+  {%- for zone in cloudflare_zones -%}
+  {%- if zone_name == zone or zone_name.endswith('.' ~ zone) -%}
+  {%- set _ = names.append(zone) -%}
   {%- endif -%}
   {%- endfor -%}
-  {{ ids }}
+  {{ names }}
 
 # True when the deploy sets something through Immich's API (stacks/immich/setup.yml), which needs vault_immich_api_key and a port.
 immich_api_settings_set: >-
@@ -31,9 +31,8 @@ tinyauth_enabled: "{{ 'tinyauth' in stacks }}"
 # Whether this host runs Caddy: the caddy stack is in `stacks`.
 caddy_enabled: "{{ 'caddy' in stacks }}"
 
-# Marks the DNS records this host's Caddy owns (stacks/caddy/dns.yml). Changing it orphans the records: the next deploy
-# refuses to touch them.
-caddy_dns_comment: "managed by simple-nas, caddy {{ inventory_hostname }}"
+# The names Caddy's A records are written for (stacks/caddy/dns.yml): each private domain and its wildcard.
+caddy_dns_names: "{{ caddy_private_domains + caddy_private_domains | map('regex_replace', '^', '*.') | list }}"
 
 # Whether this host runs a Cloudflare Tunnel: the cloudflared stack is in `stacks`.
 cloudflared_enabled: "{{ 'cloudflared' in stacks }}"

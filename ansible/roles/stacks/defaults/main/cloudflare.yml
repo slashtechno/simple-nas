@@ -12,7 +12,8 @@ caddy_dns_api_token: "{{ vault_caddy_dns_api_token }}"
 # Account ID, from the vault.
 cloudflare_account_id: "{{ vault_cloudflared_account_id }}"
 
-# Domain -> zone ID. Zone IDs aren't secret. Set them in config/group_vars/all/vars.yml (shape in config.example).
+# Domain -> zone ID, set in config/group_vars/all/vars.yml (shape in config.example). The DNS records are written by the
+# domain's name; the ID is not read.
 cloudflare_zones: {}
 
 # Public hostnames this host's tunnel serves, as {hostname, service} entries; a host that runs the tunnel lists its own

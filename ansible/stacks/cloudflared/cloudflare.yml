@@ -8,12 +8,6 @@
     ansible.builtin.uri:
       headers:
         Authorization: "Bearer {{ cloudflare_api_token }}"
-  vars:
-    # Every DNS record this stack writes carries this comment; a later deploy treats a record with it as its own.
-    # Changing it orphans the records: the next deploy refuses to touch them.
-    cloudflared_dns_comment: "managed by simple-nas, tunnel {{ cloudflared_tunnel_name }}"
-    # A tunnel's DNS records are CNAMEs to <tunnel id> followed by this.
-    cloudflared_tunnel_suffix: .cfargotunnel.com
   block:
     - name: Find or create the tunnel
       ansible.builtin.import_tasks: tunnel.yml
@@ -25,5 +19,20 @@
         - name: Set the rules
           ansible.builtin.import_tasks: rules.yml
 
-        - name: Set the DNS records
-          ansible.builtin.import_tasks: dns.yml
+        # One proxied CNAME per hostname, written by community.general.cloudflare_dns. A CNAME the name already has is
+        # pointed at this tunnel, whoever made it; any other record type on the name makes Cloudflare refuse, which
+        # fails the deploy. The record of a hostname taken out of cloudflared_ingress stays (docs/web-access.md#limits).
+        - name: Point each hostname at the tunnel
+          community.general.cloudflare_dns:
+            api_token: "{{ cloudflare_api_token }}"
+            zone: "{{ cloudflare_zones_of_name | first }}"
+            record: "{{ item.hostname }}"
+            type: CNAME
+            value: "{{ cloudflared_tunnel_id }}.cfargotunnel.com"
+            proxied: true
+            comment: "managed by simple-nas, tunnel {{ cloudflared_tunnel_name }}"
+          vars:
+            zone_name: "{{ item.hostname }}"
+          loop: "{{ cloudflared_ingress }}"
+          loop_control:
+            label: "{{ item.hostname }}"

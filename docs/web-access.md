@@ -35,7 +35,7 @@ Apps get `https://<stack>.pinas.example.com`, with a certificate, on the tailnet
    ```
 
 2. Put the domain's zone in `cloudflare_zones` (`config/group_vars/all/vars.yml`), and both Cloudflare tokens in the shared vault: `vault_cloudflared_api_token` and `vault_caddy_dns_api_token` (what each may do is in the details at the end of this page).
-3. Deploy. The DNS plan (create, update, delete) prints first, also in a preview:
+3. Deploy. It writes two DNS records per domain, `pinas.example.com` and `*.pinas.example.com`; a preview shows each one it would write as a changed item:
 
    ```bash
    just deploy caddy --limit pinas   # --limit: this host only
@@ -75,7 +75,7 @@ just deploy caddy,tinyauth --limit pinas   # caddy: the sites; tinyauth: the rul
    ```
 
 2. Check `cloudflare_zones` holds the hostname's zone, and the shared vault holds `vault_cloudflared_account_id` and `vault_cloudflared_api_token` (`Zone:DNS:Edit` on the zones and `Account:Cloudflare Tunnel:Edit`).
-3. Deploy. It creates the tunnel if missing, sets its rules and its DNS records (the plan prints first, also in a preview):
+3. Deploy. It creates the tunnel if missing, sets its rules and points each hostname's DNS record at it (a preview shows the rules plan, and each record it would write as a changed item):
 
    ```bash
    just deploy cloudflared --limit pinas   # --limit: this host only
@@ -83,7 +83,7 @@ just deploy caddy,tinyauth --limit pinas   # caddy: the sites; tinyauth: the rul
 
 An entry has `hostname` and `service` only, no `path`. The service is `http`, because Cloudflare ends the TLS. A hostname not listed answers 404. Each app's service address is in its README ([the stack index](../ansible/stacks/README.md)).
 
-To take a hostname down, delete its entry and deploy `cloudflared` again. Taking `caddy` or `cloudflared` out of `stacks` deletes its DNS records: [deploy.md](./deploy.md#switch-a-part-off).
+To take a hostname down, delete its entry and deploy `cloudflared` again: the tunnel answers it 404, and its DNS record stays ([Limits](#limits)). Taking `caddy` or `cloudflared` out of `stacks` deletes the DNS records of the names still in its settings: [deploy.md](./deploy.md#switch-a-part-off).
 
 ## Choose how to expose an app
 
@@ -123,11 +123,13 @@ A private name does not open on such a device: its DNS record points at a Tailsc
 
 ## Change or replace a tunnel
 
-The deploy finds the host's tunnel by name, `cloudflared_tunnel_name`. After a name change (the host's inventory name, or the setting), it creates the new tunnel, then stops because the DNS records still point at the old one. Delete the old tunnel in the Cloudflare dashboard (Zero Trust, Networks, Tunnels) and deploy again; the public hostnames are down in between. A locally managed tunnel of that name also stops the deploy: migrate it in the dashboard, or delete it.
+The deploy finds the host's tunnel by name, `cloudflared_tunnel_name`. After a name change (the host's inventory name, or the setting), it creates a tunnel under the new name and points the hostnames at it. The old tunnel stays in the Cloudflare dashboard (Zero Trust, Networks, Tunnels) until you delete it there. A locally managed tunnel of that name stops the deploy: migrate it in the dashboard, or delete it.
 
 ## Limits
 
 - A hostname belongs to one host's `cloudflared_ingress`; the deploy stops otherwise.
+- A deploy writes DNS records and deletes none. The records of a domain taken out of `caddy_private_domains`, or of a hostname taken out of `cloudflared_ingress`, stay in Cloudflare: the first points at a tailnet address, the second at the tunnel, which answers 404. Delete them in the Cloudflare dashboard (the domain, DNS, Records).
+- A DNS record is written by name, whoever made the one there. A CNAME on a `cloudflared_ingress` hostname is pointed at this host's tunnel, also one that a tunnel outside this repo serves. On a private domain and its wildcard, every other A record is deleted.
 - Caddy's image is built on the host. The first build compiles Caddy: 20 minutes or more on a small host.
 
 ## If it breaks
@@ -142,6 +144,14 @@ docker exec caddy cat /config/caddy/Caddyfile.autosave   # every site, as Caddy 
 
 A missing site means the container is not running, has no `caddy` label, or is on none of Caddy's three networks. If the names behind the login fail and the others open, see [login.md](./login.md#the-names-behind-the-login-do-not-open).
 
+### No zone found with name example.com
+
+The deploy asks Cloudflare for the zone by the domain's name in `cloudflare_zones`. Check the name's spelling there, and that `vault_cloudflared_api_token` has `Zone:DNS:Edit` on that zone.
+
+### The deploy fails at "Point each hostname at the tunnel"
+
+The hostname holds a record that is not a CNAME (an A record, say), and Cloudflare refuses a CNAME beside it. Delete that record in the Cloudflare dashboard and deploy again.
+
 ### Caddy does not start: port 443 is in use
 
 `tailscale serve` holds the port, and Tailscale keeps that across reboots. Run `sudo tailscale serve reset` on the host and deploy `caddy` again.
@@ -150,7 +160,7 @@ A missing site means the container is not running, has no `caddy` label, or is o
 <summary>DNS records, certificates, the two tokens and label syntax</summary>
 
 - **Certificates:** one wildcard certificate per private domain, through the DNS challenge (a DNS record proves you own the domain, so no port is opened). Public certificate logs show only `*.pinas.example.com`.
-- **DNS records:** each record the deploy makes carries a comment that starts `managed by simple-nas`. A later deploy knows its own records by it, and stops at a name that holds a record it does not own: nothing foreign is overwritten.
+- **DNS records:** written by [community.general.cloudflare_dns](https://docs.ansible.com/ansible/latest/collections/community/general/cloudflare_dns_module.html). Each carries a comment that starts `managed by simple-nas`, so you can tell them apart in the dashboard; the deploy does not read it.
 - **Tunnel:** its rules live at Cloudflare; the host holds only the tunnel's own token.
 - **Two tokens:** every Cloudflare API call runs on your laptop with `vault_cloudflared_api_token`, which never reaches a host. `vault_caddy_dns_api_token` is on the host, in Caddy's `.env`, for the DNS challenge. Give it only `Zone:DNS:Edit` on the private domain's zone, so a stolen host cannot edit other zones or tunnels.
 - **Labels:** Caddy's config comes from [caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy#labels-to-caddyfile-conversion): dots nest directives, and `caddy_0`, `caddy_1` give one container several sites.

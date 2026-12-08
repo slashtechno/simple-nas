@@ -26,7 +26,7 @@
         {{ role_main_files.files | map(attribute='path') | select('search', '/defaults/main(/[^/]+)?[.]yml$') | sort | list
            + role_main_files.files | map(attribute='path') | select('search', '/vars/main.yml$') | sort | list }}
 
-# The roles pair a hostname with its Cloudflare zone through cloudflare_zone_ids_of_name (roles/stacks/vars/main.yml). This host
+# The roles pair a hostname with its Cloudflare zone through cloudflare_zones_of_name (roles/stacks/vars/main.yml). This host
 # renders nothing else, so it can have its own zones.
 - name: Check zone matching
   hosts: render-peer
@@ -41,12 +41,12 @@
       vars:
         zone_name: "{{ item.name }}"
       ansible.builtin.assert:
-        that: cloudflare_zone_ids_of_name == item.zones
+        that: cloudflare_zones_of_name == item.zones
         quiet: true
       loop:
-        - {name: x.example.com, zones: [id-1]}
-        - {name: example.com, zones: [id-1]}
-        - {name: a.b.ample.com, zones: [id-2]}
+        - {name: x.example.com, zones: [example.com]}
+        - {name: example.com, zones: [example.com]}
+        - {name: a.b.ample.com, zones: [ample.com]}
         - {name: notexample.com, zones: []}
         - {name: home.com, zones: []}
 

@@ -1,13 +1,12 @@
 ---
 # The tunnel is remotely managed: its ingress rules live at Cloudflare and the container only needs
 # a token. A deploy makes Cloudflare match cloudflared_ingress: it creates the tunnel if it does not
-# exist, sets the rules, and creates, corrects and deletes DNS records so they match (plan shown first).
+# exist, sets the rules, and points each hostname's DNS record at the tunnel.
 # Cloudflare's API: https://developers.cloudflare.com/api/
-#   check.yml   the settings, and each hostname's zone (files in this folder)
+#   check.yml   the settings (files in this folder)
 #   tunnel.yml  find or create the tunnel
 #   rules.yml   the tunnel's hostname rules
-#   dns.yml     the DNS records
-#   cloudflare.yml  the three above, which remove.yml also runs
+#   cloudflare.yml  the two above and the DNS records; remove.yml also runs it
 #
 # API calls run on your computer, so cloudflared on the server needs only the tunnel token.
 # Tasks with `check_mode: false` only read, so --check can show the plan.

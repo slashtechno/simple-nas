@@ -9,7 +9,8 @@
   loop_control:
     label: "{{ item.hostname | default(item) }}"
 
-# Two hosts serving one hostname would fight over its DNS record, so each hostname belongs to one host.
+# Two hosts serving one hostname would each point its DNS record at their own tunnel, deploy after deploy, so each hostname
+# belongs to one host.
 # Only hosts whose `stacks` list cloudflared count: a host that does not run a tunnel does not touch DNS. hostvars shows another
 # host's inventory values only (no role defaults), so a host without its own cloudflared_ingress counts as none.
 - name: Check that no other host serves the same hostname
@@ -24,28 +25,15 @@
     fail_msg: A hostname in cloudflared_ingress is also in another host's cloudflared_ingress. Each hostname belongs to one host.
     quiet: true
 
-- name: Start the hostname list (it stays empty when cloudflared_ingress is empty)
-  ansible.builtin.set_fact:
-    cloudflared_hostnames: []
-
-# zone_ids: the cloudflare_zones domains the hostname belongs to (cloudflare_zone_ids_of_name, roles/stacks/vars/main.yml).
-- name: Pair each hostname with its zone
-  ansible.builtin.set_fact:
-    cloudflared_hostnames: "{{ cloudflared_hostnames + [{'hostname': item.hostname, 'zone_ids': zone_ids}] }}"
-  vars:
-    zone_name: "{{ item.hostname }}"
-    zone_ids: "{{ cloudflare_zone_ids_of_name }}"
-  loop: "{{ cloudflared_ingress }}"
-  loop_control:
-    label: "{{ item.hostname }}"
-
 - name: Check that each hostname matches exactly one domain in cloudflare_zones
   ansible.builtin.assert:
-    that: item.zone_ids | length == 1
+    that: cloudflare_zones_of_name | length == 1
     fail_msg: >-
       {{ item.hostname }} must equal, or be a subdomain of, exactly one domain in cloudflare_zones.
       See cloudflare_zones in roles/stacks/defaults/main/cloudflare.yml.
     quiet: true
-  loop: "{{ cloudflared_hostnames }}"
+  vars:
+    zone_name: "{{ item.hostname }}"
+  loop: "{{ cloudflared_ingress }}"
   loop_control:
     label: "{{ item.hostname }}"
