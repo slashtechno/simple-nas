@@ -14,7 +14,7 @@ gocryptfs.conf: locked master key ──lock key──▶ master key (in RAM onl
 
 A random master key encrypts the files. Your passphrase only locks that key inside `gocryptfs.conf`. A reboot or a lock drops the key from RAM, and the folder is then empty and immutable, so a container or deploy that runs too early fails instead of writing plain files underneath.
 
-While a folder is locked, the containers that use it stay down and no backup runs. Unlocking mounts every folder and starts what waited. Backups read the decrypted files, encrypt them with the restic password, and keep each `gocryptfs.conf`.
+While a folder is locked, the containers that use it stay down and no backup runs. Unlocking mounts every folder and starts what waited. Backups read the decrypted files, encrypt them with the restic password; the local backup keeps each `gocryptfs.conf`.
 
 ## Decide what to encrypt
 
@@ -169,7 +169,7 @@ For when someone may have had the master key. gocryptfs cannot change one, so ev
 
 Without the conf or the master key nothing opens the folder. Per folder, easiest first:
 
-1. From a backup, with the passphrase. Every backup keeps each conf; after the first backup this prints one line per folder ([`rp`](./recover.md#before-you-start)):
+1. From a backup, with the passphrase. The local backup keeps each conf (the cloud one only under a path you add); after the first backup this prints one line per folder ([`rp`](./recover.md#before-you-start)):
 
    ```bash
    rp local.ls latest | grep gocryptfs.conf

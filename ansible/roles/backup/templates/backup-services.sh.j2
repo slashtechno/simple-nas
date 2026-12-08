@@ -14,7 +14,7 @@ set -euo pipefail
 # The loop below is deliberate, not run-parts: run-parts only runs names made of
 # letters, digits, _ and - (see man run-parts), so it would skip immich.sh.
 
-DUMP_DIR="${DUMP_DIR:-{{ service_dumps_dir }}}"
+DUMP_DIR={{ service_dumps_dir | quote }}
 SCRIPTS_DIR="{{ service_dump_scripts_dir }}"
 
 {% if backup_local_enabled | bool %}

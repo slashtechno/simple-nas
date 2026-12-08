@@ -84,6 +84,11 @@ if ! mountpoint -q "$FOLDER/."; then
 fi
 mountpoint -q "$FOLDER/." || { echo "ERROR: $FOLDER is not mounted." >&2; exit 1; }
 
+# A backup during the move could see a file in neither folder and save a snapshot without it. The backup jobs hold the
+# same lock on this folder (roles/backup); it ends with this script.
+exec 9<{{ scripts_dir | quote }}
+flock -n 9 || { echo "A backup is running. Run this again when it finishes." >&2; exit 1; }
+
 # 3. Move the files in, then compare checksums. --remove-source-files deletes each source after it copied, but late, so
 # step 1 checks for room for both copies. The same command finishes an interrupted move. --inplace leaves no hidden temporary file behind when it is cut off.
 # The checksums were taken before the move.

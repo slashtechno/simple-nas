@@ -18,9 +18,10 @@ resticprofile_command: "/usr/local/bin/resticprofile --no-ansi -c {{ (scripts_di
 backup_stale_limits: >-
   {{ ({'local': 30} if backup_local_enabled | bool else {})
      | combine(dict(cloud_profile_names | zip([192] * cloud_profile_names | length))) }}
+# One cloud profile per path, in order (profiles.yaml.j2): the dumps first, then each path of restic_cloud_rules.
+backup_cloud_paths: "{{ [service_dumps_dir] + restic_cloud_rules | reject('match', '^- ') | list }}"
 cloud_profile_names: >-
-  {{ range(1, 2 + restic_cloud_rules | reject('match', '^- ') | list | length) | map('regex_replace', '^', 'cloud-') | list
-     if backup_cloud_enabled | bool else [] }}
+  {{ range(1, 1 + backup_cloud_paths | length) | map('regex_replace', '^', 'cloud-') | list if backup_cloud_enabled | bool else [] }}
 
 # The restic the backup scripts run: with backup_read_all_files, a copy with the capability to read any file (roles/backup/tasks/install.yml),
 # which the backup role's remove.yml removes.

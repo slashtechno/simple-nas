@@ -14,9 +14,9 @@ flowchart LR
   L -->|"Saturday 05:00"| K["check: structure and a 5% sample"]
 ```
 
-The two backups are not nested. The local one holds the data drives, so it restores a file or a drive. The cloud one is small by default: the dumps and the rendered files, enough to rebuild the apps but not your photos, until you add paths to it. A live database is never copied as files; its stack's `dump.sh` writes a dump first and the backup takes that.
+The two backups are not nested. The local one holds the data drives, so it restores a file or a drive. The cloud one is small by default: the dumps and the rendered files, enough to rebuild the apps but not your photos, until you add paths to it. A live database server is never copied as files; its stack's `dump.sh` writes a dump first and the backup takes that.
 
-Every job first checks that each data drive is mounted and each [encrypted folder](./encryption.md) unlocked, and stops otherwise: a snapshot of an empty folder would push good ones out. Old snapshots are forgotten only after a backup that succeeded. `backup-stale` (daily 09:00) alerts when the local backup is 30 hours old or a cloud one 8 days.
+Every backup first checks that each data drive is mounted and each [encrypted folder](./encryption.md) unlocked, and stops otherwise: a snapshot of an empty folder would push good ones out. Old snapshots are forgotten only after a backup that succeeded. `backup-stale` (daily 09:00) alerts when the local backup is 30 hours old or a cloud one 8 days.
 
 ## Switch backups on
 
@@ -35,10 +35,11 @@ Every job first checks that each data drive is mounted and each [encrypted folde
    just deploy '' --limit pinas
    ```
 
-4. Start the first local backup by hand on the host. It reads and hashes everything: hours for hundreds of GB over USB. The timer does not start a second copy while it runs.
+4. Start the first backups by hand on the host, or `backup-stale` reports a backup that never ran. The local one reads and hashes everything: hours for hundreds of GB over USB. The timer does not start a second copy while one runs.
 
    ```bash
    sudo systemctl start --no-block backup-local   # --no-block: return at once; the job keeps going after you log out
+   sudo systemctl start --no-block backup-cloud   # with backup_cloud_enabled
    journalctl -u backup-local -f                  # -f: follow its output; Ctrl-C stops following, not the backup
    ```
 
@@ -161,6 +162,10 @@ restic -r /mnt/offline/restic-repo copy \
 ## If it breaks
 
 A failed job alerts "backup failed" and names its log: `journalctl -u <job>`. `just backups pinas` shows the last line of the error. Two messages state their fix: `is not a mounted filesystem` is a missing drive ([drives.md](./drives.md#if-it-breaks)), and with `it is locked` added, run `just unlock pinas`.
+
+### `ERROR: dump script <name> failed`
+
+A stack's dump failed, usually because its container is stopped, and the whole backup stopped with it so the last good dump is kept. Start the stack again, or take it out of `stacks`.
 
 ### `the drive holding <repository> is <N>% full`
 

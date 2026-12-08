@@ -1,6 +1,6 @@
 # Drives
 
-The `drives` list in `config/host_vars/<host>/vars.yml` names a host's data drives and what each holds; the `storage` role mounts them. Switch: `storage_enabled`, off for a host that mounts its drives another way. Settings: `just settings dir` lists every path. Needs: nothing. Finding a failing drive is in [drive-health.md](./drive-health.md).
+The `drives` list in `config/host_vars/<host>/vars.yml` names a host's data drives and what each holds; the `storage` role mounts them. Switch: `storage_enabled`, off for a host that mounts its drives another way; the backup then checks only the entries with a `uuid` are mounted. Settings: `just settings dir` lists every path. Needs: nothing. Finding a failing drive is in [drive-health.md](./drive-health.md).
 
 ## How it works
 

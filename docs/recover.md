@@ -115,7 +115,8 @@ A lost data drive:
 4. Restore the drive from the newest snapshot that held it (`rp local.snapshots`).
 
    ```bash
-   sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include /mnt/primary --target /
+   # --exclude: keep the gocryptfs.conf step 3 made; the old one would not open the files restored under the new key
+   sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include /mnt/primary --exclude gocryptfs.conf --target /
    ```
 
 5. Start everything, then restore the databases the backup holds only as dumps (section 2).

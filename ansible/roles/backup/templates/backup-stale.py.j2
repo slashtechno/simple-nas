@@ -4,6 +4,7 @@
 # With --status it only prints each job's last run and result (`just backups <host>`).
 import datetime
 import json
+import re
 import subprocess
 import sys
 
@@ -27,7 +28,7 @@ now = datetime.datetime.now(datetime.timezone.utc)
 late = []
 for profile, hours in LIMITS_HOURS.items():
     last = profiles.get(profile, {}).get("backup", {}).get("time")
-    if not last or now - datetime.datetime.fromisoformat(last.replace("Z", "+00:00")) > datetime.timedelta(hours=hours):
+    if not last or now - datetime.datetime.fromisoformat(re.sub(r"\.\d+", "", last).replace("Z", "+00:00")) > datetime.timedelta(hours=hours):
         late.append(f"{profile} (last run: {last or 'never'})")
 if late:
     message = "No backup within its limit: " + ", ".join(late)

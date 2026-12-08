@@ -452,6 +452,7 @@
           - "'/mnt/primary/..gocryptfs' not in unlock_sh"
           - "'/after-unlock.d' in unlock_sh"
           - "'00-containers.sh -n' in unlock_sh"
+          - "'Unlock at https://unlock-page.pi4.example.com' in unlock_sh"
           # Lock: only the three arguments the page's key can send are accepted; --lock stops the containers through the hook, which
           # records them for the next unlock, then unmounts each folder.
           - "'\"\" | --status | --lock | --alert) ;;' in unlock_sh"

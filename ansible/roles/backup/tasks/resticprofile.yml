@@ -43,7 +43,7 @@
 # "already exists", which is fine.
 - name: Create each repository if it is new
   ansible.builtin.command:
-    cmd: resticprofile --no-ansi -c {{ (scripts_dir ~ '/profiles.yaml') | quote }} {{ item }}.init
+    cmd: "{{ resticprofile_command }} {{ item }}.init"
   loop: "{{ (['local'] if backup_local_enabled | bool else []) + (['cloud-1'] if backup_cloud_enabled | bool else []) }}"
   register: backup_repo_init
   changed_when: "'created restic repository' in backup_repo_init.stdout"
@@ -90,11 +90,24 @@
   notify: Reload systemd
   register: backup_units
 
-- name: Remove the jobs of a backup that is switched off
+# Stopped and disabled first: a deleted unit file leaves a loaded timer firing until reboot, and its enable link behind.
+- name: Stop the timers of a backup that is switched off
+  ansible.builtin.systemd_service:
+    name: "{{ item }}.timer"
+    state: stopped
+    enabled: false
+  loop: "{{ backup_all_job_names | difference(backup_jobs | map(attribute='name')) }}"
+  failed_when: false   # a timer that was never installed
+
+- name: Remove the jobs and the exclude list of a backup that is switched off
   ansible.builtin.file:
-    path: /etc/systemd/system/{{ item.0 }}.{{ item.1 }}
+    path: "{{ item }}"
     state: absent
-  loop: "{{ backup_all_job_names | difference(backup_jobs | map(attribute='name')) | product(['service', 'timer']) | list }}"
+  loop: >-
+    {{ backup_all_job_names | difference(backup_jobs | map(attribute='name')) | product(['.service', '.timer']) | map('join')
+       | map('regex_replace', '^', '/etc/systemd/system/') | list
+       + ([] if backup_local_enabled | bool else [scripts_dir ~ '/restic-excludes-local.txt'])
+       + ([] if backup_cloud_enabled | bool else [scripts_dir ~ '/restic-excludes-cloud.txt']) }}
   notify: Reload systemd
 
 - name: Apply the new jobs before starting their timers

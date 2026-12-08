@@ -16,6 +16,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `backup stale` | [backups.md](backups.md#check-backup-status) |
 | `the drive holding <repository> is <N>% full` | [backups.md](backups.md#the-drive-holding-repository-is-n-full) |
 | `backup failed` | [backups.md](backups.md#if-it-breaks) |
+| `ERROR: dump script <name> failed` | [backups.md](backups.md#error-dump-script-name-failed) |
 | `encrypted folders need attention` | [encryption.md](encryption.md#unlock-after-a-boot) |
 | Scrutiny: a drive failed | [scrutiny README](../ansible/stacks/scrutiny/README.md) |
 | An alert you expected never came | [alerts.md](alerts.md#an-alert-did-not-arrive) |

@@ -57,8 +57,7 @@ cloud-base:
 {% if restic_cloud_repository.startswith('rclone:') %}
   option: {{ ('rclone.args=' ~ restic_cloud_rclone_args) | to_json }}
 {% endif %}
-{% set cloud_paths = [service_dumps_dir] + restic_cloud_rules | reject('match', '^- ') | list %}
-{% for path in cloud_paths %}
+{% for path in backup_cloud_paths %}
 
 cloud-{{ loop.index }}:
   inherit: cloud-base
@@ -83,7 +82,7 @@ cloud-{{ loop.index }}:
 groups:
   # Stops at the first path that fails, so nothing is pruned after a failure.
   cloud:
-{% for path in cloud_paths %}
+{% for path in backup_cloud_paths %}
     - cloud-{{ loop.index }}
 {% endfor %}
 {% endif %}
