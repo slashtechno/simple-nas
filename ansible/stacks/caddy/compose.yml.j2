@@ -1,4 +1,4 @@
-# Caddy: the https names of this host's apps. caddy-docker-proxy builds its config from the base Caddyfile beside this file
+# Caddy: the https names of this host's apps. caddy-docker-proxy builds its config from the base Caddyfile in base/
 # (Caddyfile.j2: the private domains, Tinyauth's snippet, caddy_sites) plus the labels of containers on the networks in
 # CADDY_INGRESS_NETWORKS (label syntax: docs/web-access.md#give-the-host-a-private-domain); it has the Docker socket, like Dockge.
 # A template for the login page's network aliases, which follow the private domains; the token stays in .env.
@@ -21,13 +21,15 @@ services:
       - "443:443/udp"
     environment:
       CADDY_INGRESS_NETWORKS: ${DOCKER_NETWORK:?},${LOGIN_NETWORK:?},${ADMIN_NETWORK:?}
-      CADDY_DOCKER_CADDYFILE_PATH: /etc/caddy/Caddyfile
+      CADDY_DOCKER_CADDYFILE_PATH: /etc/caddy/base/Caddyfile
 {% if caddy_private_domains | length > 0 %}
       CLOUDFLARE_API_TOKEN: ${CADDY_DNS_API_TOKEN:?}
 {% endif %}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The folder, not the file: a deploy replaces the file, and a mounted file would stay the old one until a restart.
+      # caddy-docker-proxy reads the base Caddyfile again at each Docker event and every 30 seconds.
+      - ./base:/etc/caddy/base:ro
       - ${CADDY_DATA_DIR:?}:/data
     networks:
       shared:

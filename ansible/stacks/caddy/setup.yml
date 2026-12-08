@@ -1,7 +1,0 @@
----
-# A container keeps the file it mounted at its start, and a deploy writes a changed Caddyfile as a new file.
-- name: Restart Caddy for its new Caddyfile
-  community.docker.docker_compose_v2:
-    project_src: "{{ stack_dest }}"
-    state: restarted
-  when: caddy_caddyfile is changed

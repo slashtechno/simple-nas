@@ -110,7 +110,7 @@ Two lists decide it, and a user gets into an app only when both allow it:
 - **The app's list,** `app_users` in `vars.yml`: an app listed there is open only to the users it names. An app not listed is open to everyone.
 - **The user's list,** `apps` on the user in `vault_tinyauth_users`: a user with one may open only those apps. A user without one may open every app.
 
-An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forwarder`, written as it is there.
+An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forwarder`, written as it is there. An address that is a stack's own name (`http://dockge.<first private domain>`) is that stack, so `dockge` in `app_users` covers both.
 
 ```yaml
 # config/group_vars/all/vars.yml, or a host's vars.yml

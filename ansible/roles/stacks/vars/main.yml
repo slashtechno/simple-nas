@@ -40,11 +40,16 @@ cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
 # Who may open each app, {app: [user names]}, from app_users and each user's own `apps` (docs/login.md): every stack this
 # host runs, every app named in app_users or in a user's `apps`, and every caddy_sites address that imports Caddy's
 # tinyauth_forwarder snippet. A user may open an app when its own `apps` (none: every app) includes it and app_users lists
-# either no one for it or that user. Tinyauth gets one rule for each app here (stacks/tinyauth/.env.j2).
+# either no one for it or that user. Tinyauth gets one rule for each app here (stacks/tinyauth/.env.j2). A caddy_sites
+# address that is an app's own name (http://dockge.<first private domain>) is that app, so one domain never gets two rules.
 app_access: >-
-  {%- set names = stacks + app_users.keys() | list + vault_tinyauth_users | map(attribute='apps', default=[]) | flatten
-                  + caddy_sites | dict2items | selectattr('value.import', 'defined')
-                    | selectattr('value.import', 'eq', 'tinyauth_forwarder') | map(attribute='key') | list -%}
+  {%- set names = stacks + app_users.keys() | list + vault_tinyauth_users | map(attribute='apps', default=[]) | flatten -%}
+  {%- set own_names = names | map('regex_replace', '$', '.' ~ (caddy_private_domains + [''])[0]) | list -%}
+  {%- for address, site in caddy_sites.items() -%}
+  {%-   if site.import | default('') == 'tinyauth_forwarder' and address | regex_replace('^https?://', '') not in own_names -%}
+  {%-     set _ = names.append(address) -%}
+  {%-   endif -%}
+  {%- endfor -%}
   {%- set out = {} -%}
   {%- for app in names | unique -%}
   {%-   set allowed = [] -%}
