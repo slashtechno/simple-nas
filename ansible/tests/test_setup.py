@@ -27,6 +27,12 @@ for name in ("inventory.yml", "group_vars/all/vars.yml", "host_vars/nas/vars.yml
 for name in ("group_vars/all/vault.yml", "host_vars/nas/vault.yml"):
     assert (config / name).read_text().startswith("$ANSIBLE_VAULT"), f"{name} is not encrypted"
 assert "Created config/.vault-pass" in first.stdout, first.stdout
+# A "change-me-generate..." or "tk_" example value is made at random; any other is left to the owner, who is told.
+made, _, left = first.stdout.partition("Secrets only you can supply")
+for name in ("vault_immich_db_password", "vault_ntfy_token", "vault_garage_rpc_secret"):
+    assert name in made and name not in left, (name, first.stdout)
+for name in ("vault_immich_api_key", "vault_ntfy_user"):
+    assert name in left and name not in made, (name, first.stdout)
 
 # A rerun adds nothing and changes no file.
 before = {p: p.read_bytes() for p in config.rglob("*") if p.is_file()}

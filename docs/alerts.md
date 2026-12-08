@@ -29,7 +29,7 @@ flowchart LR
 
 ## Run your own ntfy server
 
-1. Add `ntfy` to the host's `stacks`. It needs `caddy` and a private domain ([web-access.md](./web-access.md#give-the-host-a-private-domain)). `just setup pinas` made its secrets: `vault_ntfy_user` and `vault_ntfy_password` in the host's vault, `vault_ntfy_token` in the shared one.
+1. Add `ntfy` to the host's `stacks`. It needs `caddy` and a private domain ([web-access.md](./web-access.md#give-the-host-a-private-domain)). `just setup pinas` made `vault_ntfy_password` in the host's vault and `vault_ntfy_token` in the shared one; add `vault_ntfy_user`, the login's name, with `just edit vault`.
 2. Set `ntfy_base_url` to the address the phone uses, such as `https://ntfy.pinas.example.com`. iPhone push is keyed by it.
 3. Deploy:
 

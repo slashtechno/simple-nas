@@ -17,8 +17,8 @@
   vars:
     compose_text: "{{ lookup('ansible.builtin.file', out_dir ~ '/stacks/' ~ stack_dir | basename ~ '/compose.yml') }}"
     secrets: >-
-      {{ query('ansible.builtin.varnames', '^vault_') | reject('search', '_users?$') | map('extract', vars) | select('string')
-         | select('match', '.{6}') | list }}
+      {{ query('ansible.builtin.vars', *query('ansible.builtin.varnames', '^vault_') | reject('search', '_users?$'))
+         | select('string') | select('match', '.{6}') | list }}
     # The users' emails are not secrets but are personal, and a password hash is made here, not stored in the vault.
     emails: "{{ vault_tinyauth_users | selectattr('email', 'defined') | map(attribute='email') | list }}"
   ansible.builtin.assert:

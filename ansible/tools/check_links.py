@@ -48,10 +48,16 @@ def main():
         except UnicodeDecodeError:
             continue
         for match in re.finditer(r"([\w./-]*?(\w[\w-]*\.md))#([\w-]+)", text):
-            name, anchor = match.group(2), match.group(3)
-            targets = [h for p, h in headings.items() if p.name == name]
+            ref, name, anchor = match.group(1), match.group(2), match.group(3)
             if name == "file.md":   # the example in this docstring
                 continue
+            if "/" in ref:
+                # A path: from the file that names it, the repo root, or ansible/ (code comments say stacks/<name>/...).
+                found = [(base / ref).resolve() for base in (path.parent, REPO, REPO / "ansible")]
+                targets = [headings[f] for f in found if f in headings][:1]
+                name = ref
+            else:
+                targets = [h for p, h in headings.items() if p.name == name]
             if not targets:
                 problems.append(f"{path.relative_to(REPO)}: {name} (in {name}#{anchor}) does not exist")
             elif not any(anchor in h for h in targets):

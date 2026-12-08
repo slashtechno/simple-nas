@@ -10,7 +10,7 @@ all:
         # Every drive role claimed: every template can render against it.
         render-full:
           ansible_host: full.example.com
-        # A second server with only a few services on, so the Homepage groups a second host.
+        # A second server, so the Homepage groups by host.
         render-peer:
           ansible_host: peer.example.com
     layouts:

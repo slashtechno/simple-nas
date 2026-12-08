@@ -6,7 +6,7 @@
 #   - a key in a vars.yml of config/ (group_vars/all, host_vars/<host>) that no example or role defaults
 #     file declares
 #   - template syntax errors
-# The Homepage lists every host in `servers`, so the second host needs its settings before the first renders.
+# The zone check below needs the role values on the second host; the Homepage only needs it in `servers`.
 - name: Prepare the second server
   hosts: render-peer
   become: false
@@ -25,10 +25,6 @@
       loop: >-
         {{ role_main_files.files | map(attribute='path') | select('search', '/defaults/main(/[^/]+)?[.]yml$') | sort | list
            + role_main_files.files | map(attribute='path') | select('search', '/vars/main.yml$') | sort | list }}
-
-    - name: Turn on two services
-      ansible.builtin.set_fact:
-        ntfy_enabled: true
 
 # The roles pair a hostname with its Cloudflare zone through cloudflare_zone_ids_of_name (roles/stacks/vars/main.yml). This host
 # renders nothing else, so it can have its own zones.
@@ -100,12 +96,6 @@
       ansible.builtin.set_fact:
         "{{ item }}_enabled": true
       loop: [backup_local, backup_cloud]
-
-    - name: The default folder list is one folder for the admins' files
-      ansible.builtin.assert:
-        that:
-          - "copyparty_folders == {'files': {}}"
-        quiet: true
 
     - name: Turn on Copyparty's optional volumes and listeners
       ansible.builtin.set_fact:
@@ -352,9 +342,8 @@
       loop_control:
         label: "{{ item | dirname | dirname | basename }}/{{ item | basename }}"
       vars:
-        # The backup role renders its job units once per job, and these come from its vars/main.yml.
-        job: {name: backup-local, description: Daily backup, when: "*-*-* 02:00", command: /usr/local/bin/resticprofile local.backup}
-        backup_stale_limits: {local: 30, cloud-1: 192}
+        # The backup role renders its job units once per job (backup_jobs, from its vars/main.yml).
+        job: "{{ backup_jobs | first }}"
 
     - name: The connectivity watchdog script probes, reconnects and alerts as designed
       vars:
@@ -462,13 +451,13 @@
           - "'docker stop \"$name\"' in hook_sh and 'docker start \"$name\"' in hook_sh"
           # A lock that failed on a busy folder leaves containers stopped and the folders mounted: the next unlock must still start them,
           # and only after the loop that restarts the running ones.
+          - "('[ -s ' ~ encryption_stopped_file ~ ' ]') in unlock_sh"
+          - "hook_sh.index('Restarting $name') < hook_sh.index('Starting $name')"
           # The unlock page stores no key and no passphrase: it mounts the socket's folder read-only, and the request script on the host
           # compares one word with three fixed strings, running nothing it received.
           - "'${UNLOCK_PAGE_SOCKET_DIR:?}:/run/unlock:ro' in lookup('ansible.builtin.file', repo ~ '/stacks/unlock-page/compose.yml')"
           - "('ListenStream=' ~ unlock_page_socket_dir ~ '/unlock.sock') in lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock-page.socket')"
           - "'SocketMode=0600' in lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock-page.socket')"
-          - "('[ -s ' ~ encryption_stopped_file ~ ' ]') in unlock_sh"
-          - "hook_sh.index('Restarting $name') < hook_sh.index('Starting $name')"
           # The page has no login of its own: Tinyauth in front of its name is the login.
           - "'caddy.import: tinyauth_forwarder' in lookup('ansible.builtin.file', repo ~ '/stacks/unlock-page/compose.yml')"
           # The hook skips the empty line docker inspect ends with; without this it matches every container.

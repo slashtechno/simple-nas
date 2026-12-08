@@ -28,9 +28,10 @@ EXAMPLE = REPO / "config.example"
 GROUP_VAULT = (CONFIG / "group_vars/all/vault.yml", EXAMPLE / "group_vars/all/vault.yml")
 # The example host is named pi in config.example/inventory.yml.
 HOST_EXAMPLE = EXAMPLE / "host_vars/pi"
-# A one-line secret in an example file. It is random when the example value is a placeholder.
+# A one-line secret in an example file. It is made at random when the example says to generate it (or is an ntfy token);
+# any other, such as an API key made in an app, is left to the owner.
 LINE = re.compile(r'^(vault_[a-z0-9_]+): "(.*)"$')
-PLACEHOLDER = re.compile(r"change-?me", re.I)
+PLACEHOLDER = re.compile(r"^change-me-generate|^tk_")
 
 
 def random_value(example):

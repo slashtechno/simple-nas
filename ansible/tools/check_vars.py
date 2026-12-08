@@ -43,9 +43,11 @@ for path in sources:
 example_keys = set()
 for path in VARS_EXAMPLES:
     example_keys |= set(re.findall(r"^#?\s*([a-z][a-z0-9_]*):", path.read_text(), re.M))
-for path in ROLE_FILES:
-    for name in re.findall(r"^([a-z][a-z0-9_]*):.*undef\(hint=", path.read_text(), re.M):
-        if name not in example_keys:
+for path in (p for p in ROLE_FILES if "/defaults/" in str(p)):   # vars/main.yml holds no settings, only guarded values
+    # A setting's whole block, its indented continuation lines included (`name: >-` puts the value below).
+    for block in re.finditer(r"^([a-z][a-z0-9_]*):(.*(?:\n[ \t].*)*)", path.read_text(), re.M):
+        name = block.group(1)
+        if "undef(hint=" in block.group(2) and name not in example_keys:
             problems.append(f"{name} has no default but is in no vars.yml of config.example")
 
 for problem in problems:

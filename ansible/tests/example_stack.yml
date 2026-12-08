@@ -29,3 +29,7 @@
   register: example_compose
   changed_when: false
   failed_when: example_compose.rc != 0 or 'variable is not set' in example_compose.stderr
+
+- name: The deploy's checks accept {{ stack }}
+  ansible.builtin.include_tasks: "{{ example_src }}/check.yml"
+  when: (example_src ~ '/check.yml') is file

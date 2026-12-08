@@ -3,12 +3,16 @@
 # itself to check the result (`docker compose config`), which catches a missing ${VAR:?}, bad YAML or a wrong key.
 # Needs the docker CLI with Compose; no daemon.
 # The checks above use a token with a `$` to test escaping (ntfy's stack refuses any token but "tk_" and 29 letters or
-# digits), and switch Tinyauth off, which the stacks behind it refuse.
-- name: Use a well-formed ntfy token, with Tinyauth and Caddy on
+# digits), and switch Tinyauth and single sign-on off, which the stacks behind it refuse and which hide the branches with
+# a secret most likely to leak into compose.yml.
+- name: Use a well-formed ntfy token, with Tinyauth, Caddy and single sign-on on
   ansible.builtin.set_fact:
     vault_ntfy_token: tk_abcdefghijklmnopqrstuvwxyz012
     tinyauth_enabled: true
     caddy_enabled: true
+    copyparty_sso_enabled: true
+    gitea_sso_enabled: true
+    immich_sso_enabled: true
 
 - name: Find the stacks
   ansible.builtin.find:

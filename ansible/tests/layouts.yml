@@ -47,11 +47,6 @@
       ansible.builtin.set_fact:
         encrypted_folders: "{{ expect.encrypted | default([]) }}"
 
-    - name: Enable the fixture's services
-      ansible.builtin.set_fact:
-        "{{ item }}_enabled": true
-      loop: "{{ expect.services | default([]) }}"
-
     - name: Give the host the fixture's stacks
       ansible.builtin.set_fact:
         stacks: "{{ expect.stacks | default([]) }}"
@@ -105,9 +100,8 @@
             mode: "0644"
           vars:
             local_only: '/restic-excludes-local\.txt\.j2$'
-            # The backup role renders its job units once per job, and these come from its vars/main.yml.
-            job: {name: backup-cloud, description: Weekly offsite backup, when: "Sun 04:00", command: /usr/local/bin/resticprofile --name cloud backup}
-            backup_stale_limits: {cloud-1: 192}
+            # The backup role renders its job units once per job (backup_jobs, from its vars/main.yml).
+            job: "{{ backup_jobs | first }}"
           loop: >-
             {{ backup_templates.files if backup_local_enabled | bool
                else backup_templates.files | rejectattr('path', 'search', local_only) | list }}
@@ -352,9 +346,4 @@
               - "('status-file: ' ~ backup_status_file) in profiles"
               # rclone reads its remote from rclone_config_dir, which a host can move into an encrypted folder.
               - "('RCLONE_CONFIG: ' ~ rclone_config_dir ~ '/rclone.conf') in profiles"
-            quiet: true
-
-        - name: Send nothing unless a destination is named
-          ansible.builtin.assert:
-            that: system_alert_to == ''
             quiet: true

@@ -43,3 +43,17 @@
   ansible.builtin.assert:
     that: unknown | length == 0
     fail_msg: "In {{ real_file }} but declared in no example or role defaults: {{ unknown }}"
+
+# A role's vars/main.yml outranks the inventory, so the owner's value for one of its names would be ignored without a word.
+- name: No key in {{ real_file | basename }} is a value worked out from settings
+  vars:
+    worked_out: >-
+      {{ query('ansible.builtin.file', *(defaults_files | select('search', '/vars/main[.]yml$')))
+         | map('from_yaml') | map('default', {}, true) | map('list') | flatten }}
+    ignored: "{{ real_vars.keys() | list | intersect(worked_out) }}"
+  ansible.builtin.assert:
+    that: ignored | length == 0
+    fail_msg: >-
+      In {{ real_file }} but worked out by a role (roles/*/vars/main.yml), so the deploy ignores it: {{ ignored }}.
+      Set the settings it is worked out from instead (`just settings <name>`).
+    quiet: true

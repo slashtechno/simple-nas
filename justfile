@@ -32,7 +32,8 @@ _lint:
 _syntax:
     ansible-playbook --syntax-check site.yml
 
-# Render every template with the example vars, then shellcheck the rendered scripts
+# Render every template and stack with the example vars and check the output, run the scripts' behaviour tests, the settings
+# checks' good and bad cases and the example config, then shellcheck the rendered scripts
 _test:
     #!/usr/bin/env bash
     set -euo pipefail
