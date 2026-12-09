@@ -26,6 +26,7 @@
       the metadata dump, docs/recover.md#garage), then deploy again.
     quiet: true
 
+# cors/ holds the CORS proxy's Caddyfile; compose.yml mounts the folder.
 - name: Create Garage's folders
   ansible.builtin.file:
     path: "{{ item }}"
@@ -33,23 +34,12 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
-  loop: ["{{ stack_dest }}", "{{ garage_meta_dir }}", "{{ garage_blocks_dir }}"]
-
-- name: Render garage.toml
-  ansible.builtin.template:
-    src: "{{ stack_src }}/garage.toml.j2"
-    dest: "{{ stack_dest }}/garage.toml"
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0640"
-  diff: false   # it holds the RPC secret and admin token
-  register: garage_toml
+  loop: ["{{ stack_dest }}/cors", "{{ garage_meta_dir }}", "{{ garage_blocks_dir }}"]
 
 - name: Render the CORS proxy's Caddyfile
   ansible.builtin.template:
     src: "{{ stack_src }}/Caddyfile.j2"
-    dest: "{{ stack_dest }}/Caddyfile"
+    dest: "{{ stack_dest }}/cors/Caddyfile"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0644"
-  register: garage_caddyfile

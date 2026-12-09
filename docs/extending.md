@@ -52,7 +52,7 @@ Most apps publish an example `docker-compose.yml`. Keep its services and change 
 | a host port the app must publish (a game server) | `ports:` with the number in `.env.j2`; `just settings port` lists the shipped stacks' ports |
 | `network_mode: host` (it reads the host's own network) | keep it, with no `networks:` block (`ansible/stacks/homebridge/compose.yml`) |
 | no web page (an agent, a worker) | no `caddy` or `homepage` labels |
-| a value you copy from the app after its first start (a key, a token) | the app's own way to set it before the start, when it has one: an environment variable, or a config file `before.yml` renders (`ansible/stacks/garage/before.yml`). Otherwise the vault, after a first deploy. |
+| a value you copy from the app after its first start (a key, a token) | the app's own way to set it before the start, when it has one: an environment variable (`ansible/stacks/garage/compose.yml`), or a config file `before.yml` renders (`ansible/stacks/copyparty/before.yml`). Otherwise the vault, after a first deploy. |
 
 ## Choose how people sign in
 
@@ -162,12 +162,13 @@ Only the Compose file is required. A deploy handles them in this order (`ansible
 |---|---|
 | `before.yml` | Runs its tasks first: checks, data folders, a file the app reads at its start. `stack_dest` is the folder on the host. |
 | `check.yml` | Not run by itself: `before.yml` imports it, so the tests can run the checks alone. |
+| `tasks/` | Not run by itself and not copied: more task files, which `before.yml`, `setup.yml` or `remove.yml` import (`ansible/stacks/cloudflared/`). |
 | `compose.yml`, other files | Copies them. A `*.j2` is never copied as it is. |
 | `.env.j2` | Renders it to `.env`, mode 0600; a preview never shows it. It reads settings only: the backup check renders it before `before.yml` runs. |
 | `compose.yml.j2` | Renders it in place of `compose.yml`, for mounts or labels that follow a setting (`ansible/stacks/glances/compose.yml.j2` mounts the drives). Like `.env.j2`, it reads settings only. |
 | `dump.sh` | Installs it as the dump run before every backup. |
 | (start) | `docker compose up -d`, building when the file has `build:`. |
-| `setup.yml` | Runs its tasks after the start, for an app configured through its API. |
+| `setup.yml` | Runs its tasks after the start, for an app configured through its API, or restarted for a changed file (`ansible/stacks/garage/setup.yml`). |
 | `backup-exclude.j2`, `oidc-client.yml.j2` | Read by the backup and by Tinyauth. |
 | `remove.yml` | Runs when the stack leaves `stacks`, before it stops, to clean up what it keeps outside its folder. |
 

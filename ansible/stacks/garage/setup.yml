@@ -1,15 +1,9 @@
 ---
-# Garage and the CORS proxy read their files at start only; a single-file bind mount also keeps showing the old file.
-- name: Restart Garage for its new config
+# Garage and the web UI read garage.toml at their start only. stack_files is the result of the deploy's copy of this
+# stack's files (roles/stacks/tasks/stack.yml).
+- name: Restart Garage for its new garage.toml
   community.docker.docker_compose_v2:
     project_src: "{{ stack_dest }}"
     services: [garage, garage-webui]
     state: restarted
-  when: garage_toml is changed
-
-- name: Restart the CORS proxy for its new Caddyfile
-  community.docker.docker_compose_v2:
-    project_src: "{{ stack_dest }}"
-    services: [garage-cors-proxy]
-    state: restarted
-  when: garage_caddyfile is changed
+  when: stack_files.results | selectattr('file.path', 'equalto', 'garage.toml') | first is changed

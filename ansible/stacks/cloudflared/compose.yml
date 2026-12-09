@@ -9,9 +9,8 @@ services:
     command: tunnel run --token-file /etc/cloudflared/token
     volumes:
       - ${CLOUDFLARED_TOKEN_FILE:?}:/etc/cloudflared/token:ro
-    networks: [shared]
 
 networks:
-  shared:
+  default:
     name: ${DOCKER_NETWORK:?}
     external: true

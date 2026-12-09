@@ -31,7 +31,6 @@ services:
     ports:
       - "${GITEA_SSH_PORT:?}:22"
       - "${GITEA_PORT:?}:3000"
-    networks: [shared]
     labels:
 {% if caddy_https_enabled | bool and gitea_subdomain | length > 0 %}
       caddy: ${CADDY_HOSTS:?}
@@ -56,10 +55,9 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${GITEA_RUNNER_DATA_DIR:?}:/data
-    networks: [shared]
     depends_on: [gitea]
 
 networks:
-  shared:
+  default:
     name: ${DOCKER_NETWORK:?}
     external: true

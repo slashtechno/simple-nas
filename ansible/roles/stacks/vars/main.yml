@@ -35,7 +35,7 @@ caddy_enabled: "{{ 'caddy' in stacks }}"
 # login writes its Caddy labels only then, or asserts it in its before.yml when it cannot run without a name.
 caddy_https_enabled: "{{ caddy_enabled | bool and caddy_private_domains | length > 0 }}"
 
-# The names Caddy's A records are written for (stacks/caddy/dns.yml): each private domain and its wildcard.
+# The names Caddy's A records are written for (stacks/caddy/tasks/dns.yml): each private domain and its wildcard.
 caddy_dns_names: "{{ caddy_private_domains + caddy_private_domains | map('regex_replace', '^', '*.') | list }}"
 
 # Whether this host runs a Cloudflare Tunnel: the cloudflared stack is in `stacks`.
