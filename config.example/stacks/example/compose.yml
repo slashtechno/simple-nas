@@ -9,7 +9,7 @@ services:
       # Every writable folder is a *_DIR line of .env, so the backup knows to cover it (docs/backups.md).
       - ${EXAMPLE_DATA_DIR:?}:/data
     environment:
-      TZ: ${TZ:-UTC}
+      TZ: ${TZ:?}
       # APP_PASSWORD: ${EXAMPLE_PASSWORD:?}   # a secret from .env, under the name the app expects (docs/extending.md)
     labels:
       # Its web name, through Caddy, behind the Tinyauth login (docs/extending.md#choose-how-people-sign-in).

@@ -5,8 +5,8 @@
 set -euo pipefail
 
 DUMP_DIR="$1"
-CONTAINER="${GITEA_CONTAINER:-gitea}"
-APP_INI="${GITEA_APP_INI:-/data/gitea/conf/app.ini}"
+CONTAINER=gitea
+APP_INI=/data/gitea/conf/app.ini
 TARGET="/tmp/gitea-dump-$(date +%Y%m%dT%H%M%S).zip"
 
 if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" != "true" ]; then
