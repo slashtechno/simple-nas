@@ -29,5 +29,5 @@
 
 # Before Caddy starts, so a DNS failure stops the deploy first.
 - name: Point the private domains at this host in Cloudflare DNS
-  ansible.builtin.import_tasks: dns.yml
+  ansible.builtin.import_tasks: tasks/dns.yml
   when: caddy_private_domains | length > 0

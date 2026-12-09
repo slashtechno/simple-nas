@@ -33,13 +33,19 @@ alert_targets: >-
   {%- endfor -%}
   {{ out }}
 
-# Where each stack in `stacks` is read from: ansible/stacks/<name> when a shipped stack has that name, else
-# config/stacks/<name>. A shipped stack wins over a folder of yours with the same name, which then holds only its
-# compose.override.yml (docs/extending.md). Every role and stack that reads a stack's files goes through this.
+# Where each stack's files are read from, by name: every folder in your stacks_owner_dir and in ansible/stacks, on this
+# host's `stacks` or not. A shipped stack wins over a folder of yours with the same name, which then holds only its
+# compose.override.yml (docs/extending.md). A name in `stacks` with no folder gets the path yours would have, so the
+# check in roles/stacks/tasks/main.yml can say it is missing. Every role and stack that reads a stack's files goes
+# through this.
 stack_dirs: >-
   {%- set out = {} -%}
   {%- for stack in stacks -%}
-  {%-   set shipped = stacks_shipped_dir ~ '/' ~ stack -%}
-  {%-   set _ = out.update({stack: shipped if shipped is directory else stacks_owner_dir ~ '/' ~ stack}) -%}
+  {%-   set _ = out.update({stack: stacks_owner_dir ~ '/' ~ stack}) -%}
+  {%- endfor -%}
+  {%- for dir in [stacks_owner_dir, stacks_shipped_dir] -%}
+  {%-   for folder in query('community.general.filetree', dir) | selectattr('state', 'equalto', 'directory') | rejectattr('path', 'search', '/') -%}
+  {%-     set _ = out.update({folder.path: dir ~ '/' ~ folder.path}) -%}
+  {%-   endfor -%}
   {%- endfor -%}
   {{ out }}

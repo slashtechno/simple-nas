@@ -40,14 +40,7 @@
     unknown_users: "{{ app_users.values() | select('sequence') | reject('string') | flatten | unique | difference(user_names) }}"
     # An app may be on another host: a stack in either stacks folder, or a caddy_sites address of any host.
     sites: "{{ groups['servers'] | map('extract', hostvars) | map(attribute='caddy_sites', default={}) | map('list') | flatten + caddy_sites.keys() | list }}"
-    unknown_apps: >-
-      {%- set out = [] -%}
-      {%- for app in named_apps | unique if app not in sites -%}
-      {%-   if not ([stacks_shipped_dir, stacks_owner_dir] | map('regex_replace', '$', '/' ~ app) | select('directory') | list) -%}
-      {%-     set _ = out.append(app) -%}
-      {%-   endif -%}
-      {%- endfor -%}
-      {{ out }}
+    unknown_apps: "{{ named_apps | unique | difference(sites) | difference(stack_dirs | list) }}"
     # A named app the two lists leave to nobody.
     closed: "{{ named_apps | unique | reject('in', app_access | dict2items | selectattr('value') | map(attribute='key') | list) | list }}"
     # A named stack here is limited by Tinyauth when it is behind the login, or must apply the list itself (an own stack's
