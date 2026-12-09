@@ -1,4 +1,4 @@
-# Secrets of one host's services: keep the keys its stacks use. `just setup <host>` encrypts it with the same password as
+# Secrets of one host's stacks: keep the keys its stacks use. `just setup <host>` encrypts it with the same password as
 # group_vars/all/vault.yml; `just edit vault --host <host>` edits it.
 
 # The ntfy login: the one account, which may read and write ntfy_topic only (user name and password you type into the ntfy app). The deploy hashes the password.

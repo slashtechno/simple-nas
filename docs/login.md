@@ -158,7 +158,7 @@ docker start tinyauth
 
 ## Limits
 
-- **Clients that cannot show a web page** (phone apps, git, WebDAV, webhooks) get a 401 from a name behind the login. Such an app keeps its own login on the `services` network, as Gitea and Immich do.
+- **Clients that cannot show a web page** (phone apps, git, WebDAV, webhooks) get a 401 from a name behind the login. Such an app keeps its own login on the `stacks` network, as Gitea and Immich do.
 - **No recovery codes.** For a lost phone, delete the user's `totp` line, deploy, and enrol with a new secret. Keep the vault password somewhere other than the phone.
 - **One person, several names.** A password login and a provider login give apps different names unless the user is named after the provider login. To Immich and Gitea another name, or a renamed user, is another person until you link the account by hand. Never give an `email` to someone whose provider login name equals another user's name: they would be that user in every app.
 - **Provider emails are not checked.** A provider where anyone may register any address lets anyone in.

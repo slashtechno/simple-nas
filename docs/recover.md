@@ -17,7 +17,7 @@ What the backups hold, and what they leave out: [backups.md](./backups.md#choose
 Restores run on the host. SSH in as the ansible user (not root) and set this alias once per session:
 
 ```bash
-alias rp='resticprofile -c /opt/services/scripts/profiles.yaml'
+alias rp='resticprofile -c /opt/stacks/scripts/profiles.yaml'
 ```
 
 `rp local.<command>` runs a restic command on the local repository, `rp cloud-1.<command>` on the cloud one.
@@ -27,7 +27,7 @@ The ansible user cannot write into root-owned folders such as Immich's photos. R
 ```bash
 # local.restore: or cloud-1.restore. --no-cache: keep root out of the backup user's restic cache
 # --include: only this path. --target /: back to the original place
-sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include <path> --target /
+sudo resticprofile -c /opt/stacks/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include <path> --target /
 ```
 
 - With encrypted folders, run `just unlock pinas` first: a locked folder refuses writes.
@@ -53,15 +53,15 @@ To copy a file to another machine, download it from the [backup viewer](./backup
 
 ## 2. Restore an app's database
 
-The dumps are in `/mnt/backup/service-dumps` (`service_dumps_dir`), the last three of each app. For an older one, restore that folder from a snapshot as in section 1.
+The dumps are in `/mnt/backup/stack-dumps` (`stack_dumps_dir`), the last three of each app. For an older one, restore that folder from a snapshot as in section 1.
 
 ### Immich
 
 The dump replays into the database Postgres creates on first start, so it also works on a fresh container.
 
 ```bash
-ls -lh /mnt/backup/service-dumps/immich-db-*.sql.gz        # pick a dump
-/opt/services/scripts/restore-services.sh immich /mnt/backup/service-dumps/immich-db-<timestamp>.sql.gz   # stops and starts Immich itself
+ls -lh /mnt/backup/stack-dumps/immich-db-*.sql.gz        # pick a dump
+/opt/stacks/scripts/restore-stacks.sh immich /mnt/backup/stack-dumps/immich-db-<timestamp>.sql.gz   # stops and starts Immich itself
 ```
 
 ### Gitea
@@ -69,8 +69,8 @@ ls -lh /mnt/backup/service-dumps/immich-db-*.sql.gz        # pick a dump
 The restore replaces Gitea's data and repositories: copy whatever was pushed since the dump first. If it fails, Gitea stays stopped.
 
 ```bash
-ls -lh /mnt/backup/service-dumps/gitea-dump-*.zip
-/opt/services/scripts/restore-services.sh gitea /mnt/backup/service-dumps/gitea-dump-<timestamp>.zip   # stops and starts Gitea itself
+ls -lh /mnt/backup/stack-dumps/gitea-dump-*.zip
+/opt/stacks/scripts/restore-stacks.sh gitea /mnt/backup/stack-dumps/gitea-dump-<timestamp>.zip   # stops and starts Gitea itself
 ```
 
 ### Garage
@@ -80,7 +80,7 @@ Garage's metadata is backed up only as the `garage-meta-*.tar.gz` dump, which ho
 ```bash
 docker stop garage
 mkdir -p /mnt/fast/garage-restore
-tar -xzf /mnt/backup/service-dumps/garage-meta-<timestamp>.tar.gz -C /mnt/fast/garage-restore   # -x: unpack; -z: gzip; -f: this file; -C: into this folder
+tar -xzf /mnt/backup/stack-dumps/garage-meta-<timestamp>.tar.gz -C /mnt/fast/garage-restore   # -x: unpack; -z: gzip; -f: this file; -C: into this folder
 META=/mnt/fast/appdata/garage/meta                     # your garage_meta_dir
 sudo mv $META/db.lmdb $META/db.lmdb.old                # keep the broken one until the restore checks out
 sudo mkdir $META/db.lmdb
@@ -114,7 +114,7 @@ A lost data drive:
 
    ```bash
    sudo cp /mnt/primary/.<name>.gocryptfs/gocryptfs.conf /root/<name>.gocryptfs.conf   # each encrypted folder: the conf step 3 made
-   sudo resticprofile -c /opt/services/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include /mnt/primary --target /
+   sudo resticprofile -c /opt/stacks/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include /mnt/primary --target /
    sudo cp /root/<name>.gocryptfs.conf /mnt/primary/.<name>.gocryptfs/gocryptfs.conf   # each encrypted folder: the new conf back
    ```
 
@@ -155,7 +155,7 @@ For a move, add the new host to `config/inventory.yml` under a new name and copy
 
    ```bash
    rp cloud-1.snapshots --group-by paths    # one block per path; note each block's newest ID
-   sudo resticprofile -c /opt/services/scripts/profiles.yaml cloud-1.restore <snapshot-id> --no-cache --target /   # once per group
+   sudo resticprofile -c /opt/stacks/scripts/profiles.yaml cloud-1.restore <snapshot-id> --no-cache --target /   # once per group
    ```
 
 3. Restore the databases from the restored dumps (section 2). Garage's metadata is useful only with its data blocks.
@@ -171,4 +171,4 @@ sudo restic -r /mnt/offline/restic-repo --password-file ~/.restic-password --no-
 
 A lost laptop: every host holds snapshots of `config/`. Follow [a second laptop](./config.md) with the vault password from your password manager.
 
-A lost vault password: no vault file opens again. A deployed host still has the values in plain files: the restic password in `~/.restic-password`, and each stack's secrets in `/opt/services/<stack>/.env`. Copy the restic password to your password manager first, then write new vault files with those values ([config.md](./config.md)) under a new vault password.
+A lost vault password: no vault file opens again. A deployed host still has the values in plain files: the restic password in `~/.restic-password`, and each stack's secrets in `/opt/stacks/<stack>/.env`. Copy the restic password to your password manager first, then write new vault files with those values ([config.md](./config.md)) under a new vault password.

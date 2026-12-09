@@ -34,7 +34,7 @@ all:
             cloud: true
             rules: ["- /srv/apps/tmp/*", "- !/srv/apps/tmp/keep"]
             stacks: [immich, gitea]
-        # A folder on the root drive for services, a USB drive for backups.
+        # A folder on the root drive for stacks, a USB drive for backups.
         root-folder-usb-backup:
           fixture_drives:
             - {mount: /srv/apps, roles: [fast, primary]}
@@ -43,7 +43,7 @@ all:
             local_paths: [/srv/apps]
             cache_dir: /srv/apps/restic-cache
             unclaimed: []
-        # Two drives: one for services and data, one for backups. The host's own "- " rule and "- !"
+        # Two drives: one for stacks and data, one for backups. The host's own "- " rule and "- !"
         # re-include must reach the local exclude list.
         two-drives:
           fixture_drives:
@@ -54,7 +54,7 @@ all:
             cache_dir: /mnt/data/restic-cache
             unclaimed: []
             rules: ["- /mnt/data/tmp/*", "- !/mnt/data/tmp/keep"]
-            # No service on: the host only encrypts a folder and backs up, for software this repo does not run.
+            # No stack on: the host only encrypts a folder and backs up, for software this repo does not run.
             encrypted: [/mnt/data/private]
         # Three drives, one per role.
         three-drives:

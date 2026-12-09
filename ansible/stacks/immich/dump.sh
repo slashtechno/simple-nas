@@ -1,12 +1,12 @@
 #!/bin/bash
-# Immich database dump. Run by backup-services.sh, which passes the dump
+# Immich database dump. Run by backup-stacks.sh, which passes the dump
 # directory as $1 and keeps the last 3 files named immich-*.
-# restore-services.sh and docs/recover.md depend on the file name immich-db-*.sql.gz.
+# restore-stacks.sh and docs/recover.md depend on the file name immich-db-*.sql.gz.
 set -euo pipefail
 
 DUMP_DIR="$1"
 CONTAINER=immich_postgres
-# Postgres role inside the container; keep it the same as POSTGRES_USER in the immich compose file and restore-services.sh
+# Postgres role inside the container; keep it the same as POSTGRES_USER in the immich compose file and restore-stacks.sh
 DB_USER=immich
 DUMP="$DUMP_DIR/immich-db-$(date +%Y%m%dT%H%M%S).sql.gz"
 

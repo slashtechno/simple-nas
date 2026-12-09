@@ -1,10 +1,10 @@
 ---
-# One stack, `stack`. Its folder on the host is {{ services_dir }}/<stack>, so its Compose project name is the stack's name.
+# One stack, `stack`. Its folder on the host is {{ stacks_dir }}/<stack>, so its Compose project name is the stack's name.
 - name: Find the {{ stack }} stack
   ansible.builtin.set_fact:
     stack_src: "{{ stack_dirs[stack] }}"
     stack_override: "{{ stacks_owner_dir ~ '/' ~ stack ~ '/compose.override.yml' if shipped is directory else '' }}"
-    stack_dest: "{{ services_dir }}/{{ stack }}"
+    stack_dest: "{{ stacks_dir }}/{{ stack }}"
   vars:
     shipped: "{{ stacks_shipped_dir }}/{{ stack }}"
 
@@ -78,7 +78,7 @@
 - name: Install the {{ stack }} database dump
   ansible.builtin.copy:
     src: "{{ stack_src }}/dump.sh"
-    dest: "{{ service_dump_scripts_dir }}/{{ stack }}.sh"
+    dest: "{{ stack_dump_scripts_dir }}/{{ stack }}.sh"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"

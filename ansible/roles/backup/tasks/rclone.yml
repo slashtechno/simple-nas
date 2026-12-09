@@ -25,13 +25,13 @@
 
 # The offsite list is short on purpose (photos and files are large), so say what it leaves out instead of letting
 # the owner assume everything is offsite. Read-only: it also runs under --check.
-- name: Find the service data the offsite backup does not include
+- name: Find the stack data the offsite backup does not include
   ansible.builtin.import_tasks: find_uncovered.yml
   vars:
-    backup_dirs: "{{ backup_service_dirs }}"
+    backup_dirs: "{{ backup_required_dirs }}"
     backup_paths: "{{ (restic_cloud_rules | reject('match', '^- ') | list) | map('regex_replace', '/$', '') | list }}"
 
-- name: Say which service data the offsite backup does not include
+- name: Say which stack data the offsite backup does not include
   ansible.builtin.debug:
     msg: >-
       Not in the offsite backup: {{ backup_uncovered }}. Add the ones you want to restic_cloud_extra_rules

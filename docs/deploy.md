@@ -6,7 +6,7 @@ A deploy makes each host match `config/`. Settings: `just settings docker_`. Nee
 
 `just deploy` first syncs `config/` with the hosts ([config.md](./config.md#sync-config-between-laptops)), then runs the playbook `ansible/site.yml` on every host in the inventory: the host roles, then the stacks. It changes only what differs.
 
-Each deploy rewrites what Ansible put on a host: `/opt/services/<stack>/`, the scripts and the systemd units. Change those in the repo or in `config/`, never on the host.
+Each deploy rewrites what Ansible put on a host: `/opt/stacks/<stack>/`, the scripts and the systemd units. Change those in the repo or in `config/`, never on the host.
 
 A tag narrows a deploy to some roles or stacks, and `--limit` to some hosts. Both only select: a role switched off, or a stack not in the host's `stacks`, still does nothing.
 
@@ -99,7 +99,7 @@ Two tools are pinned in role defaults instead: `zellij_version` (deploy `base`) 
 just deploy stacks --limit pinas   # removes the stacks taken out of `stacks`, deploys the rest
 ```
 
-- The deploy stops the stack's containers, deletes `/opt/services/<stack>` and removes its dump script.
+- The deploy stops the stack's containers, deletes `/opt/stacks/<stack>` and removes its dump script.
 - Its data folders, named volumes and the dumps already written stay. The data paths are the `*_DIR` lines of the stack's `.env`, which goes with the folder: note them first, and delete the data yourself once you are sure.
 - A deploy of other tags (`just deploy immich`) removes nothing. A preview shows the removal.
 - Stacks made in Dockge are never removed.

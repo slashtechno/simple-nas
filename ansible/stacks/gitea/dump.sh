@@ -1,7 +1,7 @@
 #!/bin/bash
-# Gitea dump. Run by backup-services.sh, which passes the dump directory as $1
+# Gitea dump. Run by backup-stacks.sh, which passes the dump directory as $1
 # and keeps the last 3 files named gitea-*.
-# restore-services.sh and docs/recover.md depend on the file name gitea-dump-*.zip.
+# restore-stacks.sh and docs/recover.md depend on the file name gitea-dump-*.zip.
 set -euo pipefail
 
 DUMP_DIR="$1"

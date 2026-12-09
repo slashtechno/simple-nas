@@ -9,8 +9,8 @@ ansible_lint := "ansible-lint==26.10.1"
 shellcheck := "shellcheck-py==0.11.0.1"
 ruff := "ruff==0.17.3"
 
-# Where the hosts keep their scripts: the default of scripts_dir. Change it here too if you set scripts_dir or services_dir.
-scripts_dir := "/opt/services/scripts"
+# Where the hosts keep their scripts: the default of scripts_dir. Change it here too if you set scripts_dir or stacks_dir.
+scripts_dir := "/opt/stacks/scripts"
 
 # bash, so the recipes that pass your flags on can keep their quoting ("${@:2}").
 set shell := ["bash", "-uc"]
@@ -133,9 +133,9 @@ lock host:
 backups host:
     target="$(just _ssh_target {{ host }})" && ssh "$target" 'sudo {{ scripts_dir }}/backup-stale.py --status; systemctl list-timers "backup-*" --no-pager'
 
-# Each drive's errors, the damaged files the daily check could not repair, and the next btrfs scrub; repairs nothing
+# Each drive's errors, the damaged files the daily check could not repair, and when that check and the btrfs scrub run next; repairs nothing
 disks host:
-    target="$(just _ssh_target {{ host }})" && ssh "$target" 'sudo {{ scripts_dir }}/disk-check.sh --status; systemctl list-timers "btrfs-scrub*" --no-pager --no-legend'
+    target="$(just _ssh_target {{ host }})" && ssh "$target" 'sudo {{ scripts_dir }}/disk-check.sh --status; systemctl list-timers disk-check.timer "btrfs-scrub*" --no-pager --no-legend'
 
 # Show which encrypted folders are locked and which containers wait for them: `just encryption-status pinas`
 encryption-status host:

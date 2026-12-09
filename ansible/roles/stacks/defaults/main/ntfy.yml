@@ -17,4 +17,4 @@ ntfy_base_url: "http://{{ host_address }}:{{ ntfy_port }}"
 
 # iPhones get push for a self-hosted server only through ntfy.sh: it sees a message ID and a hash of the topic, never
 # the message. false keeps everything on your server (no iPhone push).
-ntfy_ios_push: true
+ntfy_ios_push_enabled: true

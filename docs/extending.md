@@ -4,7 +4,7 @@ Add an app as a stack (your own, or shipped in this repo), change a shipped stac
 
 ## How it works
 
-A stack is a folder named after the app, holding a Compose file. The folder name is the stack's name, its tag for `just deploy`, and its folder on the host, `/opt/services/<name>`.
+A stack is a folder named after the app, holding a Compose file. The folder name is the stack's name, its tag for `just deploy`, and its folder on the host, `/opt/stacks/<name>`.
 
 A deploy renders the stack's `.env.j2` into `.env` (mode 0600) with your settings and secrets, copies the folder to the host, and runs `docker compose up -d`. Compose fills each `${NAME}` in the Compose file from `.env`. Container labels do the rest: `caddy*` labels give the app its web name, `homepage.*` labels its tile.
 
@@ -103,7 +103,7 @@ To add "Sign in with Tinyauth", copy `ansible/stacks/gitea/oidc-client.yml.j2` (
 ## Keep its data backed up
 
 - Every folder the app writes to is a `.env.j2` line ending in `_DIR`, mounted in the Compose file. Small, busy data goes under `fast_appdata_dir`, bulk data under `primary_appdata_dir` ([drives.md](./drives.md)). The deploy stops for a `_DIR` folder the backup does not cover ([backups.md](./backups.md)).
-- Never keep data in `./something` (inside `/opt/services/<name>`, deleted with the stack) or a named volume (outside every backup). A named volume is only for what the app makes again, listed with its reason in `ansible/tests/stack_render.yml`.
+- Never keep data in `./something` (inside `/opt/stacks/<name>`, deleted with the stack) or a named volume (outside every backup). A named volume is only for what the app makes again, listed with its reason in `ansible/tests/stack_render.yml`.
 - Docker creates a missing folder owned by root. For an app that runs as another user, create it in `before.yml` with its owner.
 - A database is backed up by a dump, not its files: a `dump.sh` writes one kind of file, `<stack>-<date>...`, into the folder it gets as `$1` (`ansible/stacks/gitea/dump.sh`); the newest 3 files whose names start with `<stack>-` are kept, so no other stack with a dump may be named `<stack>-<word>`. List the live files in `backup-exclude.j2`, one per line, with a `#` line saying why.
 
@@ -172,7 +172,7 @@ Only the Compose file is required. A deploy handles them in this order (`ansible
 | `backup-exclude.j2`, `oidc-client.yml.j2` | Read by the backup and by Tinyauth. |
 | `remove.yml` | Runs when the stack leaves `stacks`, before it stops, to clean up what it keeps outside its folder. |
 
-A deploy copies and never prunes: a file you delete or rename in the stack's folder stays in `/opt/services/<name>` (a renamed `.env.j2` leaves its old `.env`, secrets included). Delete it there, or take the stack out of `stacks` and put it back.
+A deploy copies and never prunes: a file you delete or rename in the stack's folder stays in `/opt/stacks/<name>` (a renamed `.env.j2` leaves its old `.env`, secrets included). Delete it there, or take the stack out of `stacks` and put it back.
 
 ## Check a change
 

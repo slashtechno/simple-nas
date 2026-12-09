@@ -1,5 +1,5 @@
 #!/bin/bash
-# Garage metadata dump. Run by backup-services.sh, which passes the dump directory as $1
+# Garage metadata dump. Run by backup-stacks.sh, which passes the dump directory as $1
 # and keeps the last 3 files named garage-*.
 # Garage's metadata database and node key are owned by root and unreadable to the backup user, and a raw
 # copy of a live database can be inconsistent. So Garage writes its own snapshot of the database, and

@@ -15,7 +15,7 @@ services:
     environment:
       TZ: ${TZ:?}
       DB_HOSTNAME: immich_postgres
-      # The same role name as POSTGRES_USER below, dump.sh and restore-services.sh.
+      # The same role name as POSTGRES_USER below, dump.sh and restore-stacks.sh.
       DB_USERNAME: immich
       DB_PASSWORD: ${DB_PASSWORD:?}
       DB_DATABASE_NAME: immich
