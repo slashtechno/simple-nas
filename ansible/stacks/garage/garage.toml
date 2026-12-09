@@ -1,0 +1,29 @@
+# Garage's settings, read at its start by Garage and by the web UI. The RPC secret and the admin token are not here:
+# Garage takes them from GARAGE_RPC_SECRET and GARAGE_ADMIN_TOKEN (compose.yml, from .env).
+# Paths inside the container: GARAGE_META_DIR and GARAGE_BLOCKS_DIR on the host (.env).
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+
+# Engine for the metadata database. lmdb is the recommended embedded option.
+db_engine = "lmdb"
+# The most metadata Garage can hold: past 1 GiB it refuses writes and logs MDB_MAP_FULL. A larger map ran out of
+# memory on a 4 GB host.
+lmdb_map_size = "1G"
+
+# One node, no replication.
+replication_factor = 1
+
+# RPC is for node-to-node traffic; on one node it is unused but required. Not published on the host.
+rpc_bind_addr = "0.0.0.0:3901"
+
+[s3_api]
+# Region name returned in S3 API responses. Apps that connect to Garage use this value.
+s3_region = "garage"
+# The S3 API, which apps store and fetch objects through.
+api_bind_addr = "0.0.0.0:3900"
+# For bucket names as subdomains (bucket.s3.garage); unused with path-style addresses (s3.example.com/bucket).
+root_domain = ".s3.garage"
+
+[admin]
+# The admin API, which the web UI and the `garage` CLI manage buckets, keys and the layout through.
+api_bind_addr = "0.0.0.0:3903"

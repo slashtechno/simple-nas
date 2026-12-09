@@ -1,7 +1,8 @@
 # Garage: S3 object storage, with a web UI and a CORS proxy in front of its S3 API. The cluster layout is set once on a
-# new host (ansible/stacks/garage/README.md). Garage and its config (garage.toml, the CORS Caddyfile) are rendered by
-# before.yml. Garage itself is only on this stack's own network; the CORS proxy is also on the shared one, where the
-# tunnel reaches it, and the web UI, which holds the admin token and has no login, only on the network Caddy shares.
+# new host (ansible/stacks/garage/README.md). garage.toml holds its settings and no secret; before.yml renders the CORS
+# proxy's Caddyfile into cors/. Garage itself is only on this stack's own network; the CORS proxy is also on the shared
+# one, where the tunnel reaches it, and the web UI, which holds the admin token and has no login, only on the network
+# Caddy shares.
 services:
   garage:
     image: dxflrs/garage:v2.4.1
@@ -14,13 +15,19 @@ services:
       - ${GARAGE_BLOCKS_DIR:?}:/var/lib/garage/data
     environment:
       GARAGE_CONFIG_FILE: /etc/garage.toml
+      # Read by the server and by the `garage` CLI run with docker exec.
+      GARAGE_RPC_SECRET: ${RPC_SECRET:?}
+      GARAGE_ADMIN_TOKEN: ${ADMIN_TOKEN:?}
 
   garage-cors-proxy:
     image: caddy:2.11.7-alpine
     container_name: garage-cors-proxy
     restart: unless-stopped
+    # The image's own command plus --watch: Caddy reads the Caddyfile again when a deploy changes it.
+    command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile --watch
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The folder, not the file: a deploy replaces the file, and a mounted file would stay the old one until a restart.
+      - ./cors:/etc/caddy:ro
     ports:
       - "${GARAGE_S3_PORT:?}:3900"
     networks: [default, shared]
