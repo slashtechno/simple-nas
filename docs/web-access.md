@@ -8,6 +8,7 @@ How a browser request reaches an app: private `https://` names through Caddy, pu
 flowchart LR
   tn[Device on the tailnet] -->|"DNS: *.pinas.example.com = the host's Tailscale address"| caddy[Caddy, host ports 80 and 443]
   tn -->|"http://pinas:port"| port[An app's host port]
+  lan[Device on the home network] -->|"http://LAN address:port"| port
   inet[Device on the internet] --> cf[Cloudflare] -->|tunnel| cfd[cloudflared]
   caddy -->|"asks first, for a name behind the login"| ta[Tinyauth]
   caddy --> login["Apps on tinyauth-apps and tinyauth-admin (no login of their own)"]
@@ -19,7 +20,7 @@ A private name resolves, for everyone, to the host's Tailscale address, which on
 
 The tunnel is an outbound connection from the `cloudflared` container to Cloudflare, so no router port is opened. That container joins `stacks` only: it reaches apps with their own login, and Caddy, and nothing else.
 
-An app with a host port also opens at `http://pinas:<port>` on the tailnet, past Caddy and Tinyauth.
+An app with a host port also opens at `http://pinas:<port>`, past Caddy and Tinyauth. Docker publishes a port on every network the host is on, and no firewall stands in front of it: the same port answers at the host's LAN address, to every device on the home network.
 
 Tinyauth keeps a session in a cookie set for the first private domain, and a browser sends a cookie only to names under the domain it was set for. Every name behind the login is therefore under the first private domain, wherever it is reached from.
 
@@ -95,7 +96,19 @@ To take a hostname down, delete its entry and deploy `cloudflared` again: the tu
 | An API with its own keys | Garage's S3 API | Yes | No | Yes (`garage-cors-proxy`) |
 | Host network | Homebridge | Yes | No | No |
 
-A host port has no TLS of its own; the tailnet already encrypts it.
+A host port has no TLS of its own: Tailscale encrypts it on the tailnet, but on the home network it travels in plain text.
+
+## Publish an app on a host port
+
+A shipped stack with a host port has a `<stack>_port` setting (`just settings port`); set another number in the host's `vars.yml` to move it. To give a port to a stack that has none, or to one you made in Dockge, add `ports:` to its service, `"host:container"`, through a `compose.override.yml` in `config/stacks/<name>/` for a shipped stack:
+
+```yaml
+services:
+  myapp:
+    ports: ["8080:80"]   # http://pinas:8080 and http://<LAN address>:8080 reach the container's port 80
+```
+
+Deploy the stack. Publish only an app with a login of its own: a port skips Tinyauth, and an app that trusts its headers believes anyone who sends them ([login.md](./login.md)). To keep an app off the home network, give it no port and reach it through its private name.
 
 ## Reach an app from a device off the tailnet
 
@@ -130,6 +143,7 @@ The deploy finds the host's tunnel by name, `cloudflared_tunnel_name`. After a n
 - A hostname belongs to one host's `cloudflared_ingress`; the deploy stops otherwise.
 - A deploy writes DNS records and deletes none. The records of a domain taken out of `caddy_private_domains`, or of a hostname taken out of `cloudflared_ingress`, stay in Cloudflare: the first points at a tailnet address, the second at the tunnel, which answers 404. Delete them in the Cloudflare dashboard (the domain, DNS, Records).
 - A DNS record is written by name, whoever made the one there. A CNAME on a `cloudflared_ingress` hostname is pointed at this host's tunnel, also one that a tunnel outside this repo serves. On a private domain and its wildcard, every other A record is deleted.
+- No firewall stands in front of the host: every published port, Caddy's 80 and 443 included, answers on the home network as well as the tailnet. A private name resolves only to the Tailscale address, so a LAN device reaches Caddy's sites only when it asks for the name at the LAN address on purpose; a host port it reaches directly.
 - Caddy's image is built on the host. The first build compiles Caddy: 20 minutes or more on a small host.
 
 ## If it breaks
