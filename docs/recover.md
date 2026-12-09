@@ -31,6 +31,7 @@ sudo resticprofile -c /opt/stacks/scripts/profiles.yaml local.restore <snapshot-
 ```
 
 - With encrypted folders, run `just unlock pinas` first: a locked folder refuses writes.
+- `--include` is a pattern, and resticprofile passes it through a shell: a path with a space or a `[ ]` matches nothing. Write `?` for each of those characters (`/mnt/primary/My?Files?2024?/a.txt` for `My Files [2024]/a.txt`).
 - The paths below use `/mnt/fast`, `/mnt/primary` and `/mnt/backup`; yours are the `mount` values in `drives`. Put a scratch folder on a data drive: `/tmp` can be a RAM disk.
 
 ## 1. Restore files or a folder

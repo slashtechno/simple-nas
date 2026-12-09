@@ -1,6 +1,6 @@
 # Move the hosts to `/opt/stacks`, the `stacks` network and systemd timers
 
-> **Status: active plan, not run on any host. Delete this file when both hosts are done; git history keeps it.** It records one owner's steps, not conventions: the rules are in AGENTS.md and the code.
+> **Status: steps 1-8 done on pi4 and pinas (2026-12-08). Left: step 9, removing the old snapshot groups, after a few weeks (from 2027-01-05). Delete this file then; git history keeps it.** It records one owner's steps, not conventions: the rules are in AGENTS.md and the code.
 
 Waiting on the owner: about 30 minutes per host with every app down, plus one long backup run. Do pi4 first (fewer stacks, no offsite backup), then pinas.
 
