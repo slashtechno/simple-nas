@@ -14,7 +14,6 @@ services:
     volumes:
       # The socket's folder, read-only: the page can ask the host for three things and nothing else.
       - ${UNLOCK_PAGE_SOCKET_DIR:?}:/run/unlock:ro
-    networks: [login]
     labels:
       caddy: ${CADDY_HOST:?}
       caddy.import: tinyauth_forwarder
@@ -26,6 +25,6 @@ services:
       homepage.description: Unlock encrypted folders
 
 networks:
-  login:
+  default:
     name: ${LOGIN_NETWORK:?}
     external: true

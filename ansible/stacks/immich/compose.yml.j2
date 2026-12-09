@@ -23,7 +23,6 @@ services:
     ports:
       - "${IMMICH_PORT:?}:2283"
 {% endif %}
-    networks: [shared]
     depends_on: [immich_postgres, immich_redis, immich_machine_learning]
     labels:
 {% if caddy_enabled | bool and caddy_private_domains | length > 0 and immich_subdomain | length > 0 %}
@@ -48,7 +47,7 @@ services:
     environment:
       TZ: ${TZ:?}
     networks:
-      shared:
+      default:
         # Immich looks up the machine-learning container by this name by default.
         aliases: [immich-machine-learning]
 
@@ -63,7 +62,6 @@ services:
       POSTGRES_INITDB_ARGS: --data-checksums
     volumes:
       - ${IMMICH_POSTGRES_DIR:?}:/var/lib/postgresql/data
-    networks: [shared]
 
   immich_redis:
     image: docker.io/valkey/valkey:8@sha256:81db6d39e1bba3b3ff32bd3a1b19a6d69690f94a3954ec131277b9a26b95b3aa
@@ -73,12 +71,11 @@ services:
     restart: unless-stopped
     healthcheck:
       test: redis-cli ping || exit 1
-    networks: [shared]
 
 volumes:
   model-cache:
 
 networks:
-  shared:
+  default:
     name: ${DOCKER_NETWORK:?}
     external: true
