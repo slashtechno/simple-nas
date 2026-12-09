@@ -13,8 +13,8 @@
     state: absent
 
 # artis3n.tailscale.machine installs the package and starts the service. It does not log in:
-# join a new host once by hand with `sudo tailscale up` (an exit node is the tailscale_exit_node setting, not a flag
-# there). No auth key is stored anywhere in this repo.
+# join a new host once by hand with `sudo tailscale up` (an exit node, routes and other
+# `tailscale set` flags are the tailscale_set_args setting). No auth key is stored anywhere in this repo.
 # state: present installs Tailscale if missing but never upgrades it during a deploy; the role's
 # default, latest, would. Upgrade it with `just os-upgrade`.
 # include_role, not import_role (AGENTS.md exception): import_role would tag every inner task of the collection role.
@@ -29,5 +29,5 @@
     tailscale_up_skip: true
   when: not ansible_check_mode
 
-- name: Advertise this host as an exit node, or stop
-  ansible.builtin.import_tasks: exit_node.yml
+- name: Apply this host's Tailscale flags
+  ansible.builtin.import_tasks: set.yml

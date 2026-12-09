@@ -1,0 +1,43 @@
+---
+# tailscale_set_args: flags for `tailscale set`, applied at each deploy. A host that advertises an exit node or routes must
+# forward packets (a sysctl drop-in); an admin then approves them once in the Tailscale admin console.
+# The two reads are no_log: the settings Tailscale prints include the node's private keys.
+- name: Read Tailscale's settings
+  ansible.builtin.command: tailscale debug prefs
+  register: tailscale_prefs
+  changed_when: false
+  check_mode: false
+  failed_when: false   # a host not yet logged in (`sudo tailscale up`) has no settings to change
+  no_log: true
+
+- name: Let the host forward packets for an exit node or routes
+  ansible.posix.sysctl:
+    name: "{{ item }}"
+    value: "1"
+    sysctl_file: /etc/sysctl.d/99-tailscale-forwarding.conf
+    reload: true
+  loop: [net.ipv4.ip_forward, net.ipv6.conf.all.forwarding]
+  when: tailscale_forwarding | bool
+
+# Docker turns IPv4 forwarding on by itself, so the running value is left alone; the file only stops applying at boot.
+- name: Remove the forwarding drop-in when the host advertises nothing
+  ansible.builtin.file:
+    path: /etc/sysctl.d/99-tailscale-forwarding.conf
+    state: absent
+  when: not tailscale_forwarding | bool
+
+# `tailscale set` changes only the flags it is given, so running it again changes nothing; the read after it tells
+# whether it did.
+- name: Apply tailscale_set_args
+  ansible.builtin.command:
+    argv: "{{ ['tailscale', 'set'] + tailscale_set_args }}"
+  changed_when: false
+  when: tailscale_prefs.rc == 0 and tailscale_set_args | length > 0
+
+- name: Read Tailscale's settings again
+  ansible.builtin.command: tailscale debug prefs
+  register: tailscale_prefs_after
+  changed_when: tailscale_prefs_after.stdout != tailscale_prefs.stdout
+  check_mode: false
+  when: tailscale_prefs.rc == 0 and tailscale_set_args | length > 0
+  no_log: true

@@ -1,0 +1,3 @@
+---
+# Whether tailscale_set_args advertises an exit node or routes, so the host must forward packets.
+tailscale_forwarding: "{{ tailscale_set_args | select('match', '^--advertise-(exit-node(=true)?|routes=.+)$') | list | length > 0 }}"
