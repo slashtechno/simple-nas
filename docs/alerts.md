@@ -86,7 +86,7 @@ Scrutiny's test is in [its README](../ansible/stacks/scrutiny/README.md).
 
 - Nothing reports a host that is down or off the network: every sender runs on the host itself.
 - A send gives up after 15 seconds and is not retried.
-- iPhone push for a self-hosted server passes through ntfy.sh, which sees a message ID and a hash of the topic, never the message. `ntfy_ios_push: false` stops that; the iPhone then shows messages only when the app refreshes.
+- iPhone push for a self-hosted server passes through ntfy.sh, which sees a message ID and a hash of the topic, never the message. `ntfy_ios_push_enabled: false` stops that; the iPhone then shows messages only when the app refreshes.
 
 ## If it breaks
 

@@ -215,7 +215,7 @@ To go back, set `docker_data_root: ""` and repeat. Do not rsync layers: whiteout
 
 ## Mount plugged-in USB drives
 
-With `usb_automount_enabled: true` and `just deploy storage,copyparty`, a USB drive or card reader you plug in is mounted at `/run/media/system/<label>`, where Copyparty's admins see it under `/drives`. Nothing on it can run. It is read-only unless `usb_automount_writable: true`; a writable drive is repaired first (`fsck -y`) and appears when that ends.
+With `usb_automount_enabled: true` and `just deploy storage,copyparty`, a USB drive or card reader you plug in is mounted at `/run/media/system/<label>`, where Copyparty's admins see it under `/drives`. Nothing on it can run. It is read-only unless `usb_automount_writable_enabled: true`; a writable drive is repaired first (`fsck -y`) and appears when that ends.
 
 Unmount before unplugging, or a writable drive can be corrupted, then power off as in [Detach a drive](#detach-a-drive), step 4.
 

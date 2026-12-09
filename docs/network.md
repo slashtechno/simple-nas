@@ -34,7 +34,7 @@ The host picks its network through NetworkManager:
 
 Other tailnet devices can send all their traffic through the host.
 
-1. Set `tailscale_exit_node: true` in the host's `vars.yml`.
+1. Set `tailscale_exit_node_enabled: true` in the host's `vars.yml`.
 2. Deploy:
 
    ```bash
@@ -81,7 +81,7 @@ A host can keep its Wi-Fi address and answer ping while every TCP connection fai
 just deploy connectivity_watchdog --limit pinas
 ```
 
-Every 2 minutes it tries TCP port 443 on each of `connectivity_probe_addresses`; one answer means online. After several failures in a row it reconnects, a bounded number of times per outage (`just settings connectivity` has the numbers). Back online, it sends one alert ([alerts.md](./alerts.md)).
+Every 2 minutes it tries TCP port 443 on each of `connectivity_watchdog_probe_addresses`; one answer means online. After several failures in a row it reconnects, a bounded number of times per outage (`just settings connectivity` has the numbers). Back online, it sends one alert ([alerts.md](./alerts.md)).
 
 ```bash
 journalctl -t connectivity   # on the host: every failed check, and the link's state before each reconnect

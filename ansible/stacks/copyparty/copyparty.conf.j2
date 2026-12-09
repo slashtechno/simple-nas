@@ -76,7 +76,7 @@
   /host/usb
   accs:
 {% for u in admins %}
-    {{ 'A' if usb_automount_writable | bool else 'r' }}: {{ u }}
+    {{ 'A' if usb_automount_writable_enabled | bool else 'r' }}: {{ u }}
 {% endfor %}
   flags:
     -e2d

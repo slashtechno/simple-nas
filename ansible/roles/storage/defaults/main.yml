@@ -19,4 +19,4 @@ primary_appdata_dir: "{{ primary_drive }}/appdata"
 usb_automount_enabled: false
 
 # false: plugged-in drives are read-only. true: Copyparty can change and delete files on them.
-usb_automount_writable: false
+usb_automount_writable_enabled: false

@@ -1,5 +1,5 @@
 ---
-# tailscale_exit_node: other devices on the tailnet can send all their traffic through this host. The host must forward
+# tailscale_exit_node_enabled: other devices on the tailnet can send all their traffic through this host. The host must forward
 # packets (a sysctl drop-in), and Tailscale must advertise it; an admin then approves it once in the Tailscale admin console.
 - name: Read Tailscale's settings
   ansible.builtin.command: tailscale debug prefs
@@ -20,16 +20,16 @@
     sysctl_file: /etc/sysctl.d/99-tailscale-exit-node.conf
     reload: true
   loop: [net.ipv4.ip_forward, net.ipv6.conf.all.forwarding]
-  when: tailscale_exit_node | bool
+  when: tailscale_exit_node_enabled | bool
 
 # Docker turns IPv4 forwarding on by itself, so the running value is left alone; the file only stops applying at boot.
 - name: Remove the forwarding drop-in when the host is no exit node
   ansible.builtin.file:
     path: /etc/sysctl.d/99-tailscale-exit-node.conf
     state: absent
-  when: not tailscale_exit_node | bool
+  when: not tailscale_exit_node_enabled | bool
 
 - name: Advertise the exit node, or stop advertising it
-  ansible.builtin.command: tailscale set --advertise-exit-node={{ tailscale_exit_node | bool | lower }}
+  ansible.builtin.command: tailscale set --advertise-exit-node={{ tailscale_exit_node_enabled | bool | lower }}
   changed_when: true
-  when: tailscale_prefs.rc == 0 and tailscale_is_exit_node != (tailscale_exit_node | bool)
+  when: tailscale_prefs.rc == 0 and tailscale_is_exit_node != (tailscale_exit_node_enabled | bool)

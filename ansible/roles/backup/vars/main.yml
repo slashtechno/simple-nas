@@ -25,8 +25,8 @@ backup_cloud_paths: "{{ [service_dumps_dir] + restic_cloud_rules | reject('match
 cloud_profile_names: >-
   {{ range(1, 1 + backup_cloud_paths | length) | map('regex_replace', '^', 'cloud-') | list if backup_cloud_enabled | bool else [] }}
 
-# The restic the backup scripts run: with backup_read_all_files, a copy with the capability to read any file (roles/backup/tasks/install.yml),
+# The restic the backup scripts run: with backup_read_all_files_enabled, a copy with the capability to read any file (roles/backup/tasks/install.yml),
 # which the backup role's remove.yml removes.
-restic_binary: "{{ restic_copy_path if backup_read_all_files | bool else '/usr/bin/restic' }}"
+restic_binary: "{{ restic_copy_path if backup_read_all_files_enabled | bool else '/usr/bin/restic' }}"
 
 restic_copy_path: /usr/local/bin/restic-backup

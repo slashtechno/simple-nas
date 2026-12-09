@@ -99,7 +99,7 @@ A stack leaves out what a restore rebuilds with its `backup-exclude.j2`, one pat
 
 ### Root-only files
 
-The backup runs as the ansible user, which cannot read root-only files such as a container's secrets. With `backup_read_all_files: true` it runs its own copy of restic, `/usr/local/bin/restic-backup`, with the Linux capability `cap_dac_read_search` ("read any file"). The cost: whoever runs commands as the ansible user can read any file on the host through that copy, without sudo. With `false`, each root-only file makes a run [exit 3](#a-job-ends-with-exit-3); every drive's `lost+found` is one.
+The backup runs as the ansible user, which cannot read root-only files such as a container's secrets. With `backup_read_all_files_enabled: true` it runs its own copy of restic, `/usr/local/bin/restic-backup`, with the Linux capability `cap_dac_read_search` ("read any file"). The cost: whoever runs commands as the ansible user can read any file on the host through that copy, without sudo. With `false`, each root-only file makes a run [exit 3](#a-job-ends-with-exit-3); every drive's `lost+found` is one.
 
 ## Set up the cloud repository
 
