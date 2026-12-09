@@ -22,10 +22,21 @@
     group: root
     mode: "0755"
 
+- name: Install the disk check's job
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [disk-check.service, disk-check.timer]
+  register: disk_check_units
+
 - name: Run the disk check every morning
-  ansible.builtin.cron:
-    name: disk-check
-    user: root
-    hour: "7"
-    minute: "30"
-    job: "{{ (scripts_dir ~ '/disk-check.sh') | quote }}"
+  ansible.builtin.systemd_service:
+    name: disk-check.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  # A preview has not installed new unit files, so there is nothing to start yet.
+  when: not (ansible_check_mode and disk_check_units is changed)

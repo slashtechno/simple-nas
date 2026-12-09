@@ -9,9 +9,17 @@ A web page to make and run Compose stacks of your own ([Dockge](https://github.c
 
 Dockge has the Docker socket, so whoever opens it controls every container on the host: name its users in `app_users` ([login.md](../../../docs/login.md#decide-who-may-open-an-app)). Only Caddy shares its network and it publishes no port: do not publish one in a `compose.override.yml`.
 
-## Give a stack made in Dockge a name or a tile
+## Data
 
-- A web name: join the `services` network and add `caddy` labels ([web-access.md](../../../docs/web-access.md)). Anyone who can make a stack can give it one.
+- `dockge_stacks_dir` (fast drive): the stacks you make, one folder each with a `compose.yaml` and its data. The backup covers it. They are yours, not Ansible's: a deploy never touches them, taking `dockge` out of `stacks` leaves them running, and deleting a stack is deleting its folder.
+- `dockge_data_dir` (fast drive): Dockge's users and settings. The backup covers it.
+
+## Settings worth knowing
+
+### Give a stack made in Dockge a name or a tile
+
+
+- A web name: join the `stacks` network and add `caddy` labels ([web-access.md](../../../docs/web-access.md)). Anyone who can make a stack can give it one.
 - A web name behind the login: join the login network (`login_network`, `tinyauth-apps` unless you changed it) instead, name it under the first private domain, and add two labels to the `caddy` ones. Tinyauth reads the second from the container, so no deploy is needed:
 
   ```yaml
@@ -24,11 +32,6 @@ Dockge has the Docker socket, so whoever opens it controls every container on th
 
   A name with no such label is closed to everyone. A name the deploy already has a rule for (a stack's name, or one in `app_users`) keeps that rule, and the label is ignored. More labels, such as `oauth.whitelist` for a provider login: [Tinyauth's access controls](https://tinyauth.app/docs/guides/access-controls/).
 - A [Homepage](../homepage/README.md) tile: add `homepage.*` labels.
-
-## Data
-
-- `dockge_stacks_dir` (fast drive): the stacks you make, one folder each with a `compose.yaml` and its data. The backup covers it. They are yours, not Ansible's: a deploy never touches them, taking `dockge` out of `stacks` leaves them running, and deleting a stack is deleting its folder.
-- `dockge_data_dir` (fast drive): Dockge's users and settings. The backup covers it.
 
 ## If it breaks
 

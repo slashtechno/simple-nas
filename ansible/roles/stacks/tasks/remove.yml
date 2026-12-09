@@ -13,11 +13,11 @@
 
 - name: Stop {{ stack }}
   community.docker.docker_compose_v2:
-    project_src: "{{ services_dir }}/{{ stack }}"
+    project_src: "{{ stacks_dir }}/{{ stack }}"
     state: absent
     remove_volumes: false
 
 - name: Delete the {{ stack }} folder
   ansible.builtin.file:
-    path: "{{ services_dir }}/{{ stack }}"
+    path: "{{ stacks_dir }}/{{ stack }}"
     state: absent

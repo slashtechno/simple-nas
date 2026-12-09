@@ -2,6 +2,8 @@
 # Tailscale is installed by default; set false on a host that reaches the network another way.
 tailscale_enabled: true
 
-# Advertise this host as a Tailscale exit node: other devices on the tailnet can send all their traffic through it. Approve
-# it once in the Tailscale admin console (Machines, the host, Edit route settings). false stops advertising it.
-tailscale_exit_node: false
+# Flags for `tailscale set`, applied at each deploy; `tailscale set --help` lists them. Write each as one item with `=`:
+# [--advertise-exit-node, --advertise-routes=192.168.1.0/24, --ssh]. An exit node or routes are approved once in the
+# Tailscale admin console (Machines, the host, Edit route settings). Taking a flag out of the list does not undo it: set
+# its off form instead (--advertise-exit-node=false, --advertise-routes=).
+tailscale_set_args: []

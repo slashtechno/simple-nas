@@ -1,6 +1,6 @@
 # Simple NAS
 
-Ansible playbooks that turn a Raspberry Pi, or any Debian-family machine, into a home server. Its Docker services keep their data on the plugged-in drives.
+Ansible playbooks that turn a Raspberry Pi, or any Debian-family machine, into a home server. Its apps run in Docker and keep their data on the plugged-in drives.
 
 Runs on arm64 (tested on Raspberry Pi 4 and 5) and on x64 (a mini PC, an old laptop); `just platforms` checks every pinned image has both builds.
 

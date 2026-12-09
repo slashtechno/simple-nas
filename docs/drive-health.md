@@ -22,13 +22,13 @@ The check repairs a file only when the backup's copy has the same size and time,
 ## Check a host's drives
 
 ```bash
-just disks pinas   # each filesystem's recorded errors, the damaged files not yet repaired, and the next scrub; changes nothing
+just disks pinas   # each filesystem's recorded errors, the damaged files not yet repaired, and when the daily check and the scrub run next; changes nothing
 ```
 
 To run the daily check now, with its repair and alert, on the host:
 
 ```bash
-sudo /opt/services/scripts/disk-check.sh
+sudo /opt/stacks/scripts/disk-check.sh
 ```
 
 It prints `No full drive, filesystem or disk errors.` when all is well.
@@ -145,7 +145,7 @@ grep ' / ' /etc/fstab; cat /proc/cmdline
 
 `systemctl status mnt-<name>.mount` says `probably corrupted filesystem` and `dmesg | grep EXT4` shows `error loading journal`, usually after the drive dropped off USB mid-write. Containers that start meanwhile write to the root drive.
 
-1. Stop the stacks that use the drive (`docker compose down` in their folders under `/opt/services`).
+1. Stop the stacks that use the drive (`docker compose down` in their folders under `/opt/stacks`).
 2. Check, then repair. The repair discards a journal that fails its checksum, losing the writes since the last good mount.
 
    ```bash

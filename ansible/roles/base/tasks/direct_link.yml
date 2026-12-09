@@ -1,0 +1,85 @@
+---
+# Direct Ethernet link to a laptop (see docs/network.md#set-up-a-direct-ethernet-link).
+# The port must be idle, not the connection Ansible uses: setting it up on that one would drop it.
+# Raspberry Pi OS and Ubuntu Desktop run NetworkManager (the link is an nmcli profile). Ubuntu Server runs
+# systemd-networkd, configured through netplan (the link is a netplan file). dnsmasq is the same for both.
+# Not service_facts: it sets a play-wide fact named `services`, and only this one unit is needed.
+- name: Check whether NetworkManager is running
+  ansible.builtin.systemd_service:
+    name: NetworkManager.service
+  register: network_nm_state
+  failed_when: false
+
+- name: Note whether NetworkManager is the one running
+  ansible.builtin.set_fact:
+    network_uses_nm: "{{ network_nm_state.status.ActiveState | default('') == 'active' }}"
+
+- name: Check for netplan
+  ansible.builtin.stat:
+    path: /usr/sbin/netplan
+  register: network_netplan
+
+- name: Refuse the direct link where there is neither NetworkManager nor netplan
+  ansible.builtin.assert:
+    that: network_uses_nm or network_netplan.stat.exists
+    fail_msg: >-
+      {{ inventory_hostname }} runs neither NetworkManager nor netplan, so the direct link cannot be set up
+      here. Set direct_link_enabled to false for this host (docs/network.md#set-up-a-direct-ethernet-link).
+
+- name: Refuse to touch the interface this host is managed over
+  ansible.builtin.assert:
+    that: ansible_facts['default_ipv4']['interface'] | default('') != direct_link_iface
+    fail_msg: >-
+      {{ direct_link_iface }} carries this host's default route, which is probably the connection
+      Ansible uses. Setting up the direct link on it would cut that connection.
+      Manage the host over another interface (wifi), or use another port for the link.
+
+- name: Configure static direct-link IP with NetworkManager (no gateway, so it cannot route internet traffic)
+  when: network_uses_nm
+  block:
+    - name: Add the direct-link profile
+      community.general.nmcli:
+        type: ethernet
+        conn_name: direct-link
+        ifname: "{{ direct_link_iface }}"
+        ip4: "{{ direct_link_ip }}/{{ direct_link_prefix }}"
+        method4: manual
+        autoconnect: true
+        # NetworkManager auto-activates the highest-priority profile for a port (the default is 0), so this one
+        # wins over the installer's DHCP profile, whatever that is called.
+        autoconnect_priority: 100
+        state: present
+
+# netplan merges files in name order and a later file overrides the same keys, so this file turns off the
+# port's DHCP from the installer's or cloud-init's file without editing it. "optional" keeps boot from
+# waiting for a cable.
+- name: Configure static direct-link IP with netplan (no gateway, so it cannot route internet traffic)
+  when: not network_uses_nm
+  ansible.builtin.template:
+    src: direct-link-netplan.yaml.j2
+    dest: /etc/netplan/60-direct-link.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Apply netplan
+
+# Auto-assigns the laptop's IP so it doesn't need manual TCP/IP config.
+# DHCP only (port=0 disables dnsmasq's DNS proxy) and scoped to the link port only
+# (bind-dynamic + interface={{ direct_link_iface }}), so it can't affect wifi or hand out a gateway/DNS —
+# NetworkManager's built-in "shared" mode is not used: it also enables
+# NAT/forwarding, which would open exactly the internet path this link is
+# designed not to have.
+- name: Install dnsmasq
+  ansible.builtin.apt:
+    name: dnsmasq
+    state: present
+    cache_valid_time: 3600
+
+- name: Configure dnsmasq to auto-assign the laptop's IP
+  ansible.builtin.template:
+    src: direct-link-dnsmasq.conf.j2
+    dest: /etc/dnsmasq.d/direct-link.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart direct-link dnsmasq

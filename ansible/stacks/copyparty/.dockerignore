@@ -1,0 +1,2 @@
+# The build needs only the files the Dockerfile copies; .env holds settings and stays out of the image context.
+.env

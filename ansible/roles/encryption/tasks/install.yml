@@ -1,0 +1,36 @@
+---
+# What unlocking needs (a folder in `encrypted_folders`): gocryptfs and the scripts.
+- name: Install gocryptfs and FUSE
+  ansible.builtin.apt:
+    name:
+      - gocryptfs
+      - fuse3
+      - rsync
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install the encryption scripts
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ scripts_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0750"
+  loop: [unlock.sh, setup-encrypted-folder.sh, remove-encrypted-folder.sh]
+
+- name: Create the after-unlock scripts directory
+  ansible.builtin.file:
+    path: "{{ encryption_hooks_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+
+- name: Install the container restart script
+  ansible.builtin.template:
+    src: 00-containers.sh.j2
+    dest: "{{ encryption_hooks_dir }}/00-containers.sh"
+    owner: root
+    group: root
+    mode: "0755"

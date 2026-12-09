@@ -4,7 +4,7 @@ Add an app as a stack (your own, or shipped in this repo), change a shipped stac
 
 ## How it works
 
-A stack is a folder named after the app, holding a Compose file. The folder name is the stack's name, its tag for `just deploy`, and its folder on the host, `/opt/services/<name>`.
+A stack is a folder named after the app, holding a Compose file. The folder name is the stack's name, its tag for `just deploy`, and its folder on the host, `/opt/stacks/<name>`.
 
 A deploy renders the stack's `.env.j2` into `.env` (mode 0600) with your settings and secrets, copies the folder to the host, and runs `docker compose up -d`. Compose fills each `${NAME}` in the Compose file from `.env`. Container labels do the rest: `caddy*` labels give the app its web name, `homepage.*` labels its tile.
 
@@ -36,7 +36,7 @@ The template `config.example/stacks/example` is a working stack: a small web app
    just deploy tinyauth,myapp,homepage    # tinyauth opens the new name; homepage reads the new tile
    ```
 
-A shipped stack also runs `just check` (below) and `just platforms` (every pinned image has arm64 and x64 builds; needs Docker).
+A shipped stack also runs `just check` ([Check a change](#check-a-change)) and `just platforms` (every pinned image has arm64 and x64 builds; needs Docker).
 
 ## Start from the app's own Compose file
 
@@ -52,7 +52,7 @@ Most apps publish an example `docker-compose.yml`. Keep its services and change 
 | a host port the app must publish (a game server) | `ports:` with the number in `.env.j2`; `just settings port` lists the shipped stacks' ports |
 | `network_mode: host` (it reads the host's own network) | keep it, with no `networks:` block (`ansible/stacks/homebridge/compose.yml`) |
 | no web page (an agent, a worker) | no `caddy` or `homepage` labels |
-| a value you copy from the app after its first start (a key, a token) | the app's own way to set it before the start, when it has one: an environment variable, or a config file `before.yml` renders (`ansible/stacks/garage/before.yml`). Otherwise the vault, after a first deploy. |
+| a value you copy from the app after its first start (a key, a token) | the app's own way to set it before the start, when it has one: an environment variable (`ansible/stacks/garage/compose.yml`), or a config file `before.yml` renders (`ansible/stacks/copyparty/before.yml`). Otherwise the vault, after a first deploy. |
 
 ## Choose how people sign in
 
@@ -94,16 +94,16 @@ To add "Sign in with Tinyauth", copy `ansible/stacks/gitea/oidc-client.yml.j2` (
 
 ## Add settings and secrets
 
-`.env.j2` can read any setting (`just settings` lists them), such as `{{ timezone }}` or `{{ inventory_hostname }}`. Name a line after its setting, in capitals (`MYAPP_PORT={{ myapp_port }}`).
+`.env.j2` can read any setting (`just settings` lists them), such as `{{ timezone }}` or `{{ inventory_hostname }}`. Name a line after its setting, in capitals (`MYAPP_PORT={{ myapp_port }}`), and a value worked out in the file `MYAPP_<WHAT>`.
 
 - **A setting:** its default is written as the table in [Add a stack](#add-a-stack) says; its value goes in a `vars.yml` in `config/`.
 - **A secret:** in the vault as `vault_myapp_<what>`, a user name and its password together (`vault_myapp_user`, `vault_myapp_password`). In `.env.j2` write it in single quotes (`MYAPP_PASSWORD='{{ vault_myapp_password }}'`), because Compose reads a bare `$` as a variable. A shipped stack adds the name to `config.example/host_vars/pi/vault.yml` with a value such as `change-me-generate-with-openssl-rand-base64-24`, which `just setup` replaces with a random one; any other value it leaves to the owner. Never write a secret in `compose.yml`: a preview prints it.
-- **A check:** in `before.yml`, an `ansible.builtin.assert` whose `fail_msg` says what to set.
+- **A check** (one setting needs another, or another stack): in `before.yml`, an `ansible.builtin.assert` whose `fail_msg` says what to set. `caddy_https_enabled` is true when Caddy serves https names on the host. A missing vault name needs no check, as Ansible's error names it, unless a task with `no_log` reads it first and hides that error.
 
 ## Keep its data backed up
 
 - Every folder the app writes to is a `.env.j2` line ending in `_DIR`, mounted in the Compose file. Small, busy data goes under `fast_appdata_dir`, bulk data under `primary_appdata_dir` ([drives.md](./drives.md)). The deploy stops for a `_DIR` folder the backup does not cover ([backups.md](./backups.md)).
-- Never keep data in `./something` (inside `/opt/services/<name>`, deleted with the stack) or a named volume (outside every backup). A named volume is only for what the app makes again, listed with its reason in `ansible/tests/stack_render.yml`.
+- Never keep data in `./something` (inside `/opt/stacks/<name>`, deleted with the stack) or a named volume (outside every backup). A named volume is only for what the app makes again, listed with its reason in `ansible/tests/stack_render.yml`.
 - Docker creates a missing folder owned by root. For an app that runs as another user, create it in `before.yml` with its owner.
 - A database is backed up by a dump, not its files: a `dump.sh` writes one kind of file, `<stack>-<date>...`, into the folder it gets as `$1` (`ansible/stacks/gitea/dump.sh`); the newest 3 files whose names start with `<stack>-` are kept, so no other stack with a dump may be named `<stack>-<word>`. List the live files in `backup-exclude.j2`, one per line, with a `#` line saying why.
 
@@ -152,7 +152,7 @@ Put a `compose.override.yml` in `config/stacks/<shipped name>/`: Compose merges 
 
 ## Add an Ansible role
 
-For something on the host itself (a package, a system setting, a timer), copy the shape of `ansible/roles/zram/`: a `<name>_enabled: false` default with a comment, tasks that set up when it is on and remove what they wrote when it is off. Import it in `ansible/site.yml` with a tag of its name.
+For something on the host itself (a package, a system setting, a timer), copy the shape of `ansible/roles/zram/`: a `<name>_enabled: false` default with a comment, and a `tasks/main.yml` that imports `install.yml` when it is on and `remove.yml`, which removes what `install.yml` wrote, when it is off. Import it in `ansible/site.yml` with a tag of its name.
 
 ## The files a stack can hold
 
@@ -162,18 +162,19 @@ Only the Compose file is required. A deploy handles them in this order (`ansible
 |---|---|
 | `before.yml` | Runs its tasks first: checks, data folders, a file the app reads at its start. `stack_dest` is the folder on the host. |
 | `check.yml` | Not run by itself: `before.yml` imports it, so the tests can run the checks alone. |
+| `tasks/` | Not run by itself and not copied: more task files, which `before.yml`, `setup.yml` or `remove.yml` import (`ansible/stacks/cloudflared/`). |
 | `compose.yml`, other files | Copies them. A `*.j2` is never copied as it is. |
 | `.env.j2` | Renders it to `.env`, mode 0600; a preview never shows it. It reads settings only: the backup check renders it before `before.yml` runs. |
 | `compose.yml.j2` | Renders it in place of `compose.yml`, for mounts or labels that follow a setting (`ansible/stacks/glances/compose.yml.j2` mounts the drives). Like `.env.j2`, it reads settings only. |
 | `dump.sh` | Installs it as the dump run before every backup. |
 | (start) | `docker compose up -d`, building when the file has `build:`. |
-| `setup.yml` | Runs its tasks after the start, for an app configured through its API. |
+| `setup.yml` | Runs its tasks after the start, for an app configured through its API, or restarted for a changed file (`ansible/stacks/garage/setup.yml`). |
 | `backup-exclude.j2`, `oidc-client.yml.j2` | Read by the backup and by Tinyauth. |
 | `remove.yml` | Runs when the stack leaves `stacks`, before it stops, to clean up what it keeps outside its folder. |
 
-A deploy copies and never prunes: a file you delete or rename in the stack's folder stays in `/opt/services/<name>` (a renamed `.env.j2` leaves its old `.env`, secrets included). Delete it there, or take the stack out of `stacks` and put it back.
+A deploy copies and never prunes: a file you delete or rename in the stack's folder stays in `/opt/stacks/<name>` (a renamed `.env.j2` leaves its old `.env`, secrets included). Delete it there, or take the stack out of `stacks` and put it back.
 
-## What just check runs
+## Check a change
 
 `just check` runs `_lint`, `_syntax`, `_vars`, `_links` and `_test`; the `justfile` comment above each says what it checks, and `just _lint` runs one alone. `_test` renders every shipped stack and the template, and fails one that mounts a writable folder with no `_DIR` line or keeps data in a named volume.
 

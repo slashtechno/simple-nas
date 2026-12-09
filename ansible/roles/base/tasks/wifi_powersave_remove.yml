@@ -1,0 +1,7 @@
+---
+# Removes what wifi_powersave.yml wrote (wifi_powersave_off_enabled: false), which puts NetworkManager's default back.
+- name: Put Wi-Fi power saving back to NetworkManager's default
+  ansible.builtin.file:
+    path: "{{ wifi_powersave_dropin }}"
+    state: absent
+  notify: Reload NetworkManager

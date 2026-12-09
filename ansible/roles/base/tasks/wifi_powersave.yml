@@ -1,0 +1,28 @@
+---
+# Wi-Fi power saving (see docs/network.md#turn-off-wi-fi-power-saving). NetworkManager turns the radio's power saving
+# on by default; wifi.powersave = 2 is its documented value for "off", set as a default for every Wi-Fi profile
+# so the profiles themselves stay as they are. NetworkManager reads conf.d files in name order and a later one wins;
+# the name sorts after Ubuntu's default-wifi-powersave-on.conf, so this setting wins there too.
+- name: Check for NetworkManager's config directory
+  ansible.builtin.stat:
+    path: /etc/NetworkManager/conf.d
+  register: network_nm_conf_dir
+
+- name: Refuse where NetworkManager is not installed
+  ansible.builtin.assert:
+    that: network_nm_conf_dir.stat.exists
+    fail_msg: >-
+      {{ inventory_hostname }} has no /etc/NetworkManager/conf.d, so it does not run NetworkManager and
+      this setting does nothing. Set wifi_powersave_off_enabled to false for this host.
+
+- name: Turn off Wi-Fi power saving
+  ansible.builtin.copy:
+    content: |
+      # Ansible-managed (roles/base). Wi-Fi power saving off.
+      [connection]
+      wifi.powersave = 2
+    dest: "{{ wifi_powersave_dropin }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload NetworkManager

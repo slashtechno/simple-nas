@@ -1,6 +1,10 @@
 # Glances
 
-The host's CPU, memory, temperatures, processes, containers and how full each drive is, live ([Glances](https://nicolargo.github.io/glances/)), at `https://glances.<first private domain>` behind the Tinyauth login. To run it, [turn the stack on](../README.md#turn-a-stack-on).
+The host's CPU, memory, temperatures, processes, containers and how full each drive is, live ([Glances](https://nicolargo.github.io/glances/)), at `https://glances.<first private domain>` behind the Tinyauth login.
+
+## Turn it on
+
+[Turn the stack on](../README.md#turn-a-stack-on).
 
 Glances has no login and keeps no data, like Dozzle: it is on the login network and publishes no port. Everyone who may open it (`app_users`, [login.md](../../../docs/login.md#decide-who-may-open-an-app)) sees every process and container; nothing in its page changes the host.
 
@@ -8,7 +12,7 @@ Glances has no login and keeps no data, like Dozzle: it is on the login network 
 
 None. Glances shows the present only; drives that fill up send an alert from the daily disk check ([drive-health.md](../../../docs/drive-health.md)).
 
-## Limits
+## If it breaks
 
 - **Network figures are the container's own**, not the host's: the host's network would need `network_mode: host`, which publishes its port past the login.
 - **Drives:** it mounts the folder that holds the drives in `drives`, read-only, so a missing drive does not stop it. The root drive shows under that folder's name (`/mnt`). Each drive must be mounted one level below `/` (`/mnt/t7`); the deploy checks.

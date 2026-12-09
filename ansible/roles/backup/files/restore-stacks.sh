@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Restore Immich DB or Gitea from dump files
-# Usage: ./restore-services.sh immich /path/to/immich-db-*.sql.gz
-#        ./restore-services.sh gitea /path/to/gitea-dump-*.zip
+# Usage: ./restore-stacks.sh immich /path/to/immich-db-*.sql.gz
+#        ./restore-stacks.sh gitea /path/to/gitea-dump-*.zip
 #
 # Immich: immich_server is stopped, the dump is replayed in one transaction, then it starts again.
 # Gitea: the container is stopped, a one-off helper container (--volumes-from gitea)
@@ -24,10 +24,10 @@ fi
 
 case "$TARGET" in
   immich)
-    IMMICH_SERVER_CONTAINER="${IMMICH_SERVER_CONTAINER:-immich_server}"
-    IMMICH_DB_CONTAINER="${IMMICH_DB_CONTAINER:-immich_postgres}"
+    IMMICH_SERVER_CONTAINER=immich_server
+    IMMICH_DB_CONTAINER=immich_postgres
     # Must match POSTGRES_USER in ansible/stacks/immich/compose.yml.j2 (and its dump.sh).
-    IMMICH_DB_USER="${IMMICH_DB_USER:-immich}"
+    IMMICH_DB_USER=immich
 
     echo "Restoring Immich DB from: $DUMPFILE"
     # Immich must not write while the database is replaced. On failure it is left stopped, as Gitea is below.
@@ -44,12 +44,12 @@ case "$TARGET" in
     ;;
 
   gitea)
-    GITEA_CONTAINER="${GITEA_CONTAINER:-gitea}"
+    GITEA_CONTAINER=gitea
     echo "Restoring Gitea from: $DUMPFILE"
     docker inspect "$GITEA_CONTAINER" >/dev/null || { echo "Error: Gitea container '$GITEA_CONTAINER' not found" >&2; exit 1; }
 
     # The helper uses the image Gitea is already running, so no version is guessed.
-    GITEA_IMAGE_HELPER="${GITEA_IMAGE_HELPER:-$(docker inspect -f '{{.Config.Image}}' "$GITEA_CONTAINER")}"
+    GITEA_IMAGE_HELPER="$(docker inspect -f '{{.Config.Image}}' "$GITEA_CONTAINER")"
 
     echo "Stopping Gitea to ensure consistency..."
     docker stop "$GITEA_CONTAINER" >/dev/null

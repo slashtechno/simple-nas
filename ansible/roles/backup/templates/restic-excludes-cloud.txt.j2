@@ -7,7 +7,7 @@
 
 # Defaults: caches that can be rebuilt.
 **/.cache
-{% include 'restic-excludes-services.txt.j2' %}
+{% include 'restic-excludes-shared.txt.j2' %}
 
 # Yours: the "- " lines of restic_cloud_rules, with the "- " removed ("- !" becomes "!")
 {% for rule in restic_cloud_rules | select('match', '^- ') %}

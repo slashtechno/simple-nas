@@ -1,0 +1,20 @@
+---
+# Removes the locked-folder alert's job (alert.yml): run by the role when unlock_alert_to is "" or no folder is encrypted.
+# Stopped and disabled first: a deleted unit file leaves a loaded timer and its enable link behind.
+- name: Stop the locked-folder alert's timer
+  ansible.builtin.systemd_service:
+    name: unlock-alert.timer
+    state: stopped
+    enabled: false
+  register: encryption_alert_timer_stop
+  # A timer that was never installed is fine; any other failure stops here, before its unit file is deleted.
+  failed_when: >-
+    encryption_alert_timer_stop is failed
+    and 'Could not find the requested service' not in encryption_alert_timer_stop.msg | default('')
+
+- name: Remove the locked-folder alert's job
+  ansible.builtin.file:
+    path: /etc/systemd/system/{{ item }}
+    state: absent
+  loop: [unlock-alert.service, unlock-alert.timer]
+  notify: Reload systemd

@@ -30,20 +30,25 @@ The host picks its network through NetworkManager:
 3. In `config/inventory.yml`, set the host's `ansible_host` to its tailnet name (`pinas.<tailnet>.ts.net`).
 4. In the Tailscale admin console, turn off key expiry for the host. A node key expires after 180 days otherwise, and a headless host then drops off the tailnet.
 
-## Use the host as an exit node
+## Set Tailscale's options
 
-Other tailnet devices can send all their traffic through the host.
+`tailscale_set_args` holds flags for `tailscale set` (`tailscale set --help` lists them), applied at each deploy. An exit node lets other tailnet devices send all their traffic through the host; a subnet route lets them reach a device on the host's home network that has no Tailscale.
 
-1. Set `tailscale_exit_node: true` in the host's `vars.yml`.
+1. List the flags in the host's `vars.yml`, each with `=` for a value:
+
+   ```yaml
+   tailscale_set_args: [--advertise-exit-node, --advertise-routes=192.168.1.0/24]
+   ```
+
 2. Deploy:
 
    ```bash
    just deploy tailscale --limit pinas
    ```
 
-3. Approve it in the Tailscale admin console (Machines, the host, Edit route settings).
+3. Approve an exit node or routes in the Tailscale admin console (Machines, the host, Edit route settings).
 
-`false` stops advertising it. A host that has not run `tailscale up` is skipped: deploy `tailscale` again after it joins.
+Taking a flag out of the list leaves it as it is: deploy its off form once (`--advertise-exit-node=false`, `--advertise-routes=`). A host that has not run `tailscale up` is skipped: deploy `tailscale` again after it joins.
 
 ## Set up a direct Ethernet link
 
@@ -81,7 +86,7 @@ A host can keep its Wi-Fi address and answer ping while every TCP connection fai
 just deploy connectivity_watchdog --limit pinas
 ```
 
-Every 2 minutes it tries TCP port 443 on each of `connectivity_probe_addresses`; one answer means online. After several failures in a row it reconnects, a bounded number of times per outage (`just settings connectivity` has the numbers). Back online, it sends one alert ([alerts.md](./alerts.md)).
+Every 2 minutes it tries TCP port 443 on each of `connectivity_watchdog_probe_addresses`; one answer means online. After several failures in a row it reconnects, a bounded number of times per outage (`just settings connectivity` has the numbers). Back online, it sends one alert ([alerts.md](./alerts.md)).
 
 ```bash
 journalctl -t connectivity   # on the host: every failed check, and the link's state before each reconnect

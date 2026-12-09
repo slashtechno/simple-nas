@@ -31,7 +31,7 @@ PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=
 <h1>Unlock</h1>{result}
 <form method=post><input type=password name=passphrase autocomplete=current-password placeholder=Passphrase>
 <button name=action value=unlock>Unlock</button>
-<button name=action value=lock onclick="return confirm('Stop the services that use the folders and lock them?')">Lock</button></form>
+<button name=action value=lock onclick="return confirm('Stop the apps that use the folders and lock them?')">Lock</button></form>
 <h2>Status</h2>{status}"""
 
 

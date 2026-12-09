@@ -1,13 +1,13 @@
 #!/bin/bash
-# Immich database dump. Run by backup-services.sh, which passes the dump
+# Immich database dump. Run by backup-stacks.sh, which passes the dump
 # directory as $1 and keeps the last 3 files named immich-*.
-# restore-services.sh and docs/recover.md depend on the file name immich-db-*.sql.gz.
+# restore-stacks.sh and docs/recover.md depend on the file name immich-db-*.sql.gz.
 set -euo pipefail
 
 DUMP_DIR="$1"
-CONTAINER="${IMMICH_DB_CONTAINER:-immich_postgres}"
-# Postgres role inside the container; keep it the same as POSTGRES_USER in the immich compose file and restore-services.sh
-DB_USER="${IMMICH_DB_USER:-immich}"
+CONTAINER=immich_postgres
+# Postgres role inside the container; keep it the same as POSTGRES_USER in the immich compose file and restore-stacks.sh
+DB_USER=immich
 DUMP="$DUMP_DIR/immich-db-$(date +%Y%m%dT%H%M%S).sql.gz"
 
 if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" != "true" ]; then
@@ -23,7 +23,7 @@ echo "Dumping Immich DB..."
 if ! docker exec "$CONTAINER" \
      pg_dump --clean --if-exists --username="$DB_USER" immich | gzip > "$DUMP.tmp"; then
   rm -f "$DUMP.tmp"
-  echo "Error: Immich DB dump failed (check DB credentials)" >&2
+  echo "ERROR: Immich DB dump failed (check DB credentials)" >&2
   exit 1
 fi
 mv "$DUMP.tmp" "$DUMP"

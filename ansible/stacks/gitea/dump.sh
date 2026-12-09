@@ -1,12 +1,12 @@
 #!/bin/bash
-# Gitea dump. Run by backup-services.sh, which passes the dump directory as $1
+# Gitea dump. Run by backup-stacks.sh, which passes the dump directory as $1
 # and keeps the last 3 files named gitea-*.
-# restore-services.sh and docs/recover.md depend on the file name gitea-dump-*.zip.
+# restore-stacks.sh and docs/recover.md depend on the file name gitea-dump-*.zip.
 set -euo pipefail
 
 DUMP_DIR="$1"
-CONTAINER="${GITEA_CONTAINER:-gitea}"
-APP_INI="${GITEA_APP_INI:-/data/gitea/conf/app.ini}"
+CONTAINER=gitea
+APP_INI=/data/gitea/conf/app.ini
 TARGET="/tmp/gitea-dump-$(date +%Y%m%dT%H%M%S).zip"
 
 if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" != "true" ]; then

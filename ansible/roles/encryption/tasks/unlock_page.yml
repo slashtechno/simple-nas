@@ -20,7 +20,7 @@
   loop: [unlock-page.socket, unlock-page@.service]
 
 - name: Listen on the unlock page's socket, now and at every boot
-  ansible.builtin.systemd:
+  ansible.builtin.systemd_service:
     name: unlock-page.socket
     enabled: true
     state: started

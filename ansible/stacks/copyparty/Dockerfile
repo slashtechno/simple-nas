@@ -1,5 +1,7 @@
-# iv = ffmpeg + vips + libraw (RAW thumbnails, including NEF). Releases: https://github.com/9001/copyparty/releases
-FROM copyparty/iv:1.20.26
+# The official image with HEIF and AVIF thumbnails added. Its version is COPYPARTY_IMAGE in compose.yml.j2; the iv image
+# has ffmpeg, vips, pyvips and libraw (RAW thumbnails, including NEF).
+ARG COPYPARTY_IMAGE
+FROM ${COPYPARTY_IMAGE}
 
 # ffmpeg: video and audio thumbnails. vips: image processing (HEIF, AVIF, JXL). libraw: RAW decoding.
 # build-base, python3-dev: for Python packages without prebuilt wheels.
@@ -27,11 +29,12 @@ RUN apk add --no-cache \
 # RUN MAKEFLAGS="-j$(nproc)" python3 -m pip install --no-cache-dir --break-system-packages setuptools cython numpy && \
 #     MAKEFLAGS="-j$(nproc)" python3 -m pip install --no-cache-dir --break-system-packages --no-build-isolation git+https://github.com/letmaik/rawpy.git
 
-# Python packages the official image leaves out because HEIF/HEIC cannot ship in it:
-# pyvips (bindings for vips), pillow-heif and pillow-avif-plugin (extra Pillow formats).
+# Extra Pillow formats the official image leaves out because HEIF/HEIC cannot ship in it. pillow is pinned too:
+# pillow-heif asks for a newer one than the image has, and pip would take the newest. Update the three together
+# (https://pypi.org/project/pillow-heif/ names the pillow it needs).
 RUN python3 -m pip install --no-cache-dir --break-system-packages \
-    pyvips \
-    pillow-heif \
-    pillow-avif-plugin
+    pillow-heif==1.9.0 \
+    pillow-avif-plugin==1.6.0 \
+    pillow==13.0.0
 
 ENTRYPOINT ["python3", "-m", "copyparty", "-c", "/cfg/copyparty.conf", "-c", "/cfg/extra.conf"]

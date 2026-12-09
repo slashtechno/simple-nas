@@ -13,8 +13,8 @@ docker_daemon_options: >-
   {{ {'log-driver': 'json-file', 'log-opts': docker_log_opts}
      | combine({'data-root': docker_data_root} if docker_data_root | length > 0 else {}) }}
 
-# The alert senders that alert.sh sends for: backup jobs and the connectivity watchdog (system) and unlock.sh (unlock). The services
-# and stacks with a <name>_alert_to setting send themselves, from their own containers.
+# The alert senders that alert.sh sends for: backup jobs and the connectivity watchdog (system) and unlock.sh (unlock). The
+# stacks with a <name>_alert_to setting send themselves, from their own containers.
 script_alert_senders: [system, unlock]
 
 # The address and login of each alert sender (every setting named <sender>_alert_to), from that name and ntfy_destinations ("" gives
@@ -32,6 +32,9 @@ alert_targets: >-
   {%-   set _ = out.update({sender: {'url': url, 'token': dest.get('token', '')}}) -%}
   {%- endfor -%}
   {{ out }}
+
+# The address Ansible reaches this host at: the default wherever a link or an address needs the host itself.
+host_address: "{{ ansible_host | default(inventory_hostname) }}"
 
 # Where each stack in `stacks` is read from: ansible/stacks/<name> when a shipped stack has that name, else
 # config/stacks/<name>. A shipped stack wins over a folder of yours with the same name, which then holds only its

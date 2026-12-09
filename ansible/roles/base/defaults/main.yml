@@ -17,18 +17,18 @@ zellij_sha256:
 # Timezone for the host and the containers whose image reads TZ. List names with `timedatectl list-timezones`.
 timezone: UTC
 
-# Where compose projects are deployed on the host.
-services_dir: /opt/services
+# Where the stacks are deployed on the host, one folder each. (The stacks you make in Dockge are in dockge_stacks_dir.)
+stacks_dir: /opt/stacks
 
 # Where the helper and backup scripts are deployed. The recovery commands in the docs and `just unlock`, `lock`, `encryption-status`,
 # `backups` and `disks` assume the default.
-scripts_dir: "{{ services_dir }}/scripts"
+scripts_dir: "{{ stacks_dir }}/scripts"
 
-# Where the dump scripts live, one per service with a live database. (The dumps they write go to service_dumps_dir.)
-service_dump_scripts_dir: "{{ scripts_dir }}/dump.d"
+# Where the dump scripts live, one per stack with a live database. (The dumps they write go to stack_dumps_dir.)
+stack_dump_scripts_dir: "{{ scripts_dir }}/dump.d"
 
-# Name of the shared Docker network the services join.
-docker_network: services
+# Name of the shared Docker network the stacks join.
+docker_network: stacks
 
 # Name of the network the apps behind the Tinyauth login share with Caddy, and with nothing else. Such an app trusts the
 # user Caddy names, or has no login at all, so an app on docker_network must not reach it. The apps on it can reach

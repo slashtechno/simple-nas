@@ -2,7 +2,7 @@
 # The mount point of each drive role that a `drives` entry claims. A role nobody claims is absent.
 # Code that works without a role asks `'fast' in drive_mounts`; code that needs one reads
 # fast_drive / primary_drive / backup_drive, which fail with a message naming the missing role.
-# Nothing builds a path from an unclaimed role, so no service can write to the root of the filesystem.
+# Nothing builds a path from an unclaimed role, so no app can write to the root of the filesystem.
 # The loops pair every drive with each of its roles; the dict is role -> mount point of that drive.
 # Example: drives with roles [fast] on /mnt/fast and [primary, backup] on /mnt/big give {fast: /mnt/fast, primary: /mnt/big, backup: /mnt/big}.
 drive_mounts: >-
@@ -20,7 +20,7 @@ mounted_drives: "{{ drives | selectattr('uuid', 'defined') | list }}"
 # The mount points of the btrfs drives, which the monthly scrub reads (docs/drive-health.md#choose-btrfs-or-ext4).
 btrfs_mounts: "{{ mounted_drives | selectattr('fstype', 'defined') | selectattr('fstype', '==', 'btrfs') | map(attribute='mount') | list }}"
 
-# The mount point of each drive that holds service data (role fast or primary) and is mounted by uuid.
+# The mount point of each drive that holds app data (role fast or primary) and is mounted by uuid.
 # The backup scripts refuse to run unless these are mounted, so they never save a snapshot of an empty folder.
 # A drive with only the backup role is not listed: the scripts check it on their own.
 # Example: the same drives give [/mnt/fast, /mnt/big].

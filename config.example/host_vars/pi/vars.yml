@@ -36,7 +36,7 @@ drives:
 #   - /mnt/data/photos
 
 # --- Offsite backup ---
-# backup_cloud_enabled turns on the weekly offsite copy for this host. It uploads only /opt/services, the
+# backup_cloud_enabled turns on the weekly offsite copy for this host. It uploads only /opt/stacks, the
 # database dumps and Copyparty's config; add data paths to restic_cloud_extra_rules (docs/backups.md). Every host needs its own
 # path: hosts sharing a repository would prune each other's snapshots. Backends and setup: docs/backups.md.
 # backup_cloud_enabled: true
@@ -51,5 +51,5 @@ copyparty_admins: [yourusername]
 # Public hostnames this host's tunnel serves (the cloudflared stack; docs/web-access.md#publish-a-public-hostname).
 # Exactly two keys per entry, no `path:`.
 # cloudflared_ingress:
-#   - hostname: newservice.example.com
-#     service: "http://newservice:8080"
+#   - hostname: newapp.example.com
+#     service: "http://newapp:8080"

@@ -1,6 +1,6 @@
-# Raspberry Pi tweaks (pi_enabled). auto, the default, applies them on a Pi; false takes them out again (remove.yml). A host that
+---
+# Raspberry Pi tweaks (pi_enabled). auto, the default, applies them on a Pi (install.yml); false takes them out again (remove.yml). A host that
 # is not a Pi is left alone either way.
-# Add a new Pi-only tweak as a task in the block below.
 - name: Check pi_enabled is auto or false
   ansible.builtin.assert:
     that: pi_enabled | string | lower in ['auto', 'false']
@@ -25,46 +25,8 @@
     pi_is_raspberry: "{{ pi_model_stat.stat.exists and 'Raspberry Pi' in (pi_model.content | b64decode) }}"
 
 - name: Tune a Raspberry Pi
+  ansible.builtin.import_tasks: install.yml
   when: pi_is_raspberry and pi_enabled | string | lower == 'auto'
-  block:
-    - name: Look for the firmware command line file
-      ansible.builtin.stat:
-        path: "{{ pi_cmdline_file }}"
-      register: pi_cmdline_stat
-
-    - name: Check the firmware command line file exists
-      ansible.builtin.assert:
-        that: pi_cmdline_stat.stat.exists
-        fail_msg: >-
-          {{ inventory_hostname }} is a Raspberry Pi without {{ pi_cmdline_file }}. Set pi_cmdline_file to where its image keeps
-          the file, or pi_enabled to false (docs/host.md#cap-an-apps-memory).
-        quiet: true
-
-    # Pi firmware passes cgroup_disable=memory to the kernel, so Docker cannot enforce mem_limit. Adding the arguments in
-    # pi_cmdline_args to the file's single line turns the controller on at the next boot. The file is one line: a stray
-    # newline can stop the Pi booting, so the arguments are joined with spaces and one newline ends the line; the old file is kept
-    # beside it as cmdline.txt.bak (FAT cannot store the names copy's backup option makes). Arguments already there are not added twice.
-    - name: Read the firmware command line
-      ansible.builtin.slurp:
-        src: "{{ pi_cmdline_file }}"
-      register: pi_cmdline
-
-    - name: Change the command line only if an argument is missing
-      vars:
-        pi_words: "{{ (pi_cmdline.content | b64decode).split() }}"
-        pi_missing: "{{ pi_cmdline_args | difference(pi_words) }}"
-      when: pi_missing | length > 0
-      block:
-        - name: Keep the old command line beside it  # noqa: risky-file-permissions (FAT boot partition: mount options set the mode)
-          ansible.builtin.copy:
-            src: "{{ pi_cmdline_file }}"
-            dest: "{{ pi_cmdline_file }}.bak"
-            remote_src: true
-
-        - name: Turn on the memory cgroup (applies after a reboot)  # noqa: risky-file-permissions (FAT boot partition: mount options set the mode)
-          ansible.builtin.copy:
-            content: "{{ (pi_words + pi_missing) | join(' ') }}\n"
-            dest: "{{ pi_cmdline_file }}"
 
 - name: Take the tweaks out again when pi_enabled is false
   ansible.builtin.import_tasks: remove.yml

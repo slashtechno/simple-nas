@@ -26,4 +26,4 @@ cloudflared_tunnel_name: "{{ inventory_hostname }}-tunnel"
 
 # File on the host holding the Cloudflare tunnel token, mounted into the tunnel's container. The backup leaves it out
 # (the container's user owns it, mode 400).
-cloudflared_token_file: "{{ services_dir }}/cloudflared/token"
+cloudflared_token_file: "{{ stacks_dir }}/cloudflared/token"

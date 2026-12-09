@@ -3,12 +3,12 @@
 # the hostnames in cloudflared_ingress that point at this tunnel are deleted. The empty tunnel stays in the dashboard
 # (Zero Trust, Networks, Tunnels) until you delete it there.
 - name: Empty the tunnel's rules
-  ansible.builtin.import_tasks: cloudflare.yml
+  ansible.builtin.import_tasks: tasks/cloudflare.yml
   vars:
     cloudflared_ingress: []
     cloudflared_create_tunnel: false
 
-# `value` limits the delete to a CNAME pointing at this tunnel. On your computer, as in cloudflare.yml.
+# `value` limits the delete to a CNAME pointing at this tunnel. On your computer, as in tasks/cloudflare.yml.
 - name: Delete the tunnel's DNS records
   community.general.cloudflare_dns:
     api_token: "{{ cloudflare_api_token }}"

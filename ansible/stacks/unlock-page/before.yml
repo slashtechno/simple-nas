@@ -1,0 +1,7 @@
+---
+# The encryption role installs the page's socket only on a host with a folder to unlock.
+- name: Check the unlock page has a folder to unlock
+  ansible.builtin.assert:
+    that: encrypted_folders | length > 0
+    fail_msg: The unlock page needs an entry in encrypted_folders (docs/encryption.md#add-the-unlock-page).
+    quiet: true

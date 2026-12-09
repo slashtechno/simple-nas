@@ -1,5 +1,5 @@
 ---
-# Absolute paths of folders to store encrypted with gocryptfs, each a folder a service already uses. Listing one switches encryption on (docs/encryption.md).
+# Absolute paths of folders to store encrypted with gocryptfs, each a folder an app already uses. Listing one switches encryption on (docs/encryption.md).
 encrypted_folders: []
 
 # unlock.sh runs every `<name>.sh` here as root, in name order, after mounting the encrypted folders. The deploy writes only

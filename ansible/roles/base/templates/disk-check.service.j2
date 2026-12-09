@@ -1,0 +1,7 @@
+# Ansible-managed (roles/base). Run now: sudo systemctl start disk-check   Log: journalctl -u disk-check
+[Unit]
+Description=Daily disk check
+
+[Service]
+Type=oneshot
+ExecStart={{ (scripts_dir ~ '/disk-check.sh') | quote }}

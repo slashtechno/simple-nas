@@ -1,3 +1,4 @@
+---
 # Takes the arguments the pi role added out of the firmware command line (pi_enabled: false on a Pi). A file without the
 # arguments is left alone.
 - name: Look for the firmware command line file
@@ -16,7 +17,7 @@
     pi_words: "{{ (pi_remove_cmdline.content | b64decode).split() }}"
   when: pi_remove_stat.stat.exists and (pi_words | select('in', pi_cmdline_args) | list | length > 0)
   block:
-    # The old file is kept as cmdline.txt.bak, for the reason given in tasks/main.yml.
+    # The old file is kept as cmdline.txt.bak, for the reason given in install.yml.
     - name: Keep the old command line beside it  # noqa: risky-file-permissions (FAT boot partition: mount options set the mode)
       ansible.builtin.copy:
         src: "{{ pi_cmdline_file }}"

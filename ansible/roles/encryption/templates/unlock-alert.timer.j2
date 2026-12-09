@@ -1,0 +1,10 @@
+# Ansible-managed (roles/encryption). Runs two minutes after each boot. The deploy that first starts it runs it once
+# too: systemd runs an OnBootSec= timer at once when that time has already passed (man systemd.timer).
+[Unit]
+Description=Alert while an encrypted folder is locked (2 minutes after boot)
+
+[Timer]
+OnBootSec=2min
+
+[Install]
+WantedBy=timers.target

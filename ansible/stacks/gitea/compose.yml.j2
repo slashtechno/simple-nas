@@ -31,9 +31,8 @@ services:
     ports:
       - "${GITEA_SSH_PORT:?}:22"
       - "${GITEA_PORT:?}:3000"
-    networks: [shared]
     labels:
-{% if caddy_enabled | bool and caddy_private_domains | length > 0 and gitea_subdomain | length > 0 %}
+{% if caddy_https_enabled | bool and gitea_subdomain | length > 0 %}
       caddy: ${CADDY_HOSTS:?}
       caddy.reverse_proxy: gitea:3000
 {% endif %}
@@ -51,15 +50,14 @@ services:
     environment:
       GITEA_INSTANCE_URL: http://gitea:3000
       GITEA_RUNNER_REGISTRATION_TOKEN: ${RUNNER_TOKEN:-}
-      GITEA_RUNNER_NAME: ${HOST}-runner
+      GITEA_RUNNER_NAME: ${HOST:?}-runner
       GITEA_RUNNER_EPHEMERAL: "1"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${GITEA_RUNNER_DATA_DIR:?}:/data
-    networks: [shared]
     depends_on: [gitea]
 
 networks:
-  shared:
+  default:
     name: ${DOCKER_NETWORK:?}
     external: true

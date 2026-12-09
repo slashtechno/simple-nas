@@ -164,7 +164,7 @@
               - "restic_repo_path in local_excludes"
           when: backup_local_enabled | bool
 
-        - name: Every service's data is inside a locally backed-up path
+        - name: Every stack's data is inside a locally backed-up path
           ansible.builtin.import_tasks: ../roles/backup/tasks/check_coverage.yml
           when: backup_local_enabled | bool
 

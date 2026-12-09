@@ -1,4 +1,10 @@
 ---
+- name: Check Caddy serves Copyparty's names
+  ansible.builtin.assert:
+    that: caddy_https_enabled | bool
+    fail_msg: Copyparty is served through Caddy; add the caddy stack to `stacks` and an entry to caddy_private_domains on this host.
+    quiet: true
+
 - name: Check the Copyparty settings
   ansible.builtin.import_tasks: check.yml
 

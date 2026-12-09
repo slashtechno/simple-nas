@@ -109,8 +109,8 @@
           # * is everyone and @acct is every login: both render as logins
           public: {access: {"*": r, "@acct": w}}
           # a dir written out: set_fact resolves it now, before this test host has a primary drive
-          services/myapp/photos: {dir: /mnt/primary/appdata/myapp/photos, access: {myapp: rwm}}
-          services/myapp/trash: {dir: /mnt/primary/appdata/myapp/trash, access: {myapp: rwmd}}
+          apps/myapp/photos: {dir: /mnt/primary/appdata/myapp/photos, access: {myapp: rwm}}
+          apps/myapp/trash: {dir: /mnt/primary/appdata/myapp/trash, access: {myapp: rwmd}}
         copyparty_extra_conf: "[global]\n  sftp: 3922"
         stacks: [caddy, tinyauth, gitea, immich, copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude lists; the page needs its socket
         usb_automount_enabled: true
@@ -293,9 +293,9 @@
           - >-
             '[/team]\n  /vol/team\n  accs:\n    A: yourusername\n    A: owner\n    A: friend2\n    r: friend1\n\n'
             in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
-          # services and services/myapp are no folders, so each is a read-only volume for the logins in its children's access.
+          # apps and apps/myapp are no folders, so each is a read-only volume for the logins in its children's access.
           - >-
-            '[/services]\n  /vol/services\n  accs:\n    r: yourusername\n    r: owner\n    r: myapp\n  flags:\n    -e2d\n'
+            '[/apps]\n  /vol/apps\n  accs:\n    r: yourusername\n    r: owner\n    r: myapp\n  flags:\n    -e2d\n'
             in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
           # Who may open an app reaches its rule, and a name with no rule is closed: second's own apps leave it Garage only;
           # app_users leaves the unlock page to the owner; a provider login is let in by the owner's email.
@@ -366,7 +366,7 @@
       ansible.builtin.assert:
         that:
           - >-
-            "NOTIFY_URLS='ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https'"
+            "SCRUTINY_NOTIFY_URLS='ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https'"
             in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-scrutiny.env')
           - "alert_targets.fixture.url == 'https://ntfy.sh/fixture-topic'"
           # alert.sh has one branch per sender, with its own address and token (only the unlock destination has a token).

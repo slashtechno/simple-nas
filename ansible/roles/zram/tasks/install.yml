@@ -1,3 +1,4 @@
+---
 # zram swap (zram_enabled), on any Debian-family host. Raspberry Pi OS sets zram up through rpi-swap, which owns the device;
 # elsewhere systemd-zram-generator does. Both read a drop-in directory, so the file written here is the only change.
 - name: Look for rpi-swap

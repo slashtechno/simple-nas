@@ -1,6 +1,10 @@
 # Dozzle
 
-A read-only log viewer for every container on the host ([Dozzle](https://dozzle.dev)), at `https://dozzle.<first private domain>` behind the Tinyauth login. To run it, [turn the stack on](../README.md#turn-a-stack-on).
+A read-only log viewer for every container on the host ([Dozzle](https://dozzle.dev)), at `https://dozzle.<first private domain>` behind the Tinyauth login.
+
+## Turn it on
+
+[Turn the stack on](../README.md#turn-a-stack-on).
 
 Dozzle has no login of its own. It takes the user from the `Remote-User` header Tinyauth sets, so it is on the login network and publishes no port.
 

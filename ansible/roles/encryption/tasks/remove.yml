@@ -13,12 +13,6 @@
     - "{{ encryption_hooks_dir }}/00-containers.sh"
     - "{{ encryption_stopped_file }}"
 
-- name: Remove the locked-folder alert job
-  ansible.builtin.cron:
-    name: "{{ encryption_alert_cron_job }}"
-    user: root
-    state: absent
-
 # rmdir only succeeds when the directory is empty.
 - name: Remove the after-unlock scripts directory (only if empty)
   ansible.builtin.command:

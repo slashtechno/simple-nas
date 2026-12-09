@@ -31,5 +31,7 @@
 
 # Homepage rereads services.yaml on its own, but not settings.yaml.
 - name: Restart Homepage for new settings
-  ansible.builtin.command: docker restart homepage
+  community.docker.docker_compose_v2:
+    project_src: "{{ stack_dest }}"
+    state: restarted
   when: homepage_config.results[1] is changed

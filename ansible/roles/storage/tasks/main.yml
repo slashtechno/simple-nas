@@ -46,7 +46,7 @@
     opts: "{{ drive_options ~ ('' if 'nofail' in drive_options else ',nofail') ~ drive_errors }},x-systemd.automount,x-systemd.device-timeout=30s"
     state: mounted
   loop: "{{ mounted_drives }}"
-  notify: Reload systemd daemon
+  notify: Reload systemd
 
 # Once the automount is armed, `state: mounted` sees the placeholder and mounts nothing, and a plain stat of the
 # path does not trigger the mount. Opening it with /. does, and fails after the timeout if the drive is missing.
@@ -143,8 +143,8 @@
   notify: Reload udev rules
   when: not usb_automount_enabled | bool
 
-# The parents of the service data directories: fast_appdata_dir on the fast drive, primary_appdata_dir on the primary.
-# Each stack creates its own folder below them. They exist before any service is deployed, because
+# The parents of the app data directories: fast_appdata_dir on the fast drive, primary_appdata_dir on the primary.
+# Each stack creates its own folder below them. They exist before any stack is deployed, because
 # setup-encrypted-folder.sh refuses a folder that does not exist.
 - name: Create the appdata directory on the fast drive
   ansible.builtin.file:

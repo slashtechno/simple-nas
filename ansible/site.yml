@@ -67,7 +67,7 @@
         name: base
       tags: [base]
 
-    - name: Tune a Raspberry Pi
+    - name: Set up or remove the Raspberry Pi tweaks
       ansible.builtin.import_role:
         name: pi
       tags: [pi]
@@ -82,21 +82,21 @@
         name: tailscale
       tags: [tailscale]
 
-    - name: Set up encryption
+    - name: Set up or remove encryption
       ansible.builtin.import_role:
         name: encryption
       tags: [encryption]
 
-    - name: Deploy or remove the connectivity watchdog
+    - name: Set up or remove the connectivity watchdog
       ansible.builtin.import_role:
         name: connectivity_watchdog
       tags: [connectivity_watchdog]
 
-    # Docker restarts here, before any service container exists.
+    # Docker restarts here, before any app container exists.
     - name: Apply the host roles' handlers
       ansible.builtin.meta: flush_handlers
 
-    - name: Deploy or remove the backups
+    - name: Set up or remove the backups
       ansible.builtin.import_role:
         name: backup
       tags: [backup]
