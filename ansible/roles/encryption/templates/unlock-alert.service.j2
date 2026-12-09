@@ -1,0 +1,7 @@
+# Ansible-managed (roles/encryption). Log: journalctl -u unlock-alert
+[Unit]
+Description=Alert while an encrypted folder is locked
+
+[Service]
+Type=oneshot
+ExecStart={{ (scripts_dir ~ '/unlock.sh') | quote }} --alert

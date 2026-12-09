@@ -9,6 +9,14 @@
   ansible.builtin.import_tasks: install.yml
   when: encrypted_folders | length > 0
 
+- name: Install the locked-folder alert
+  ansible.builtin.import_tasks: alert.yml
+  when: encrypted_folders | length > 0 and alert_targets.unlock.url | length > 0
+
+- name: Remove the locked-folder alert when unlock_alert_to is "" or no folder is listed
+  ansible.builtin.import_tasks: alert_remove.yml
+  when: not (encrypted_folders | length > 0 and alert_targets.unlock.url | length > 0)
+
 - name: Install the unlock page's socket
   ansible.builtin.import_tasks: unlock_page.yml
   when: encrypted_folders | length > 0 and 'unlock-page' in stacks

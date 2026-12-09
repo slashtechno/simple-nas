@@ -1,0 +1,9 @@
+# Ansible-managed (roles/base). Next run: systemctl list-timers disk-check
+[Unit]
+Description=Daily disk check (07:30)
+
+[Timer]
+OnCalendar=*-*-* 07:30
+
+[Install]
+WantedBy=timers.target

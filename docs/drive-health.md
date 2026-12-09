@@ -22,7 +22,7 @@ The check repairs a file only when the backup's copy has the same size and time,
 ## Check a host's drives
 
 ```bash
-just disks pinas   # each filesystem's recorded errors, the damaged files not yet repaired, and the next scrub; changes nothing
+just disks pinas   # each filesystem's recorded errors, the damaged files not yet repaired, and when the daily check and the scrub run next; changes nothing
 ```
 
 To run the daily check now, with its repair and alert, on the host:

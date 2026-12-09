@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run by cron every 2 minutes as root (roles/connectivity_watchdog). A connected network port can have a valid
+# Run every 2 minutes as root by connectivity-watchdog.timer (roles/connectivity_watchdog). A connected network port can have a valid
 # address and answer ping while TCP stops working. Nothing reports that, so this checks it: connect to port 443 on
 # a few IP addresses. After {{ connectivity_watchdog_failures_before_action }} failures in a row it reconnects the connection that carries the default
 # route, at most once per {{ connectivity_watchdog_cooldown_minutes }} minutes and {{ connectivity_watchdog_max_reconnects }} times per outage. It never reboots. When the check works again

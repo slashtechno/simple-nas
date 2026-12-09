@@ -1,0 +1,7 @@
+# Ansible-managed (roles/connectivity_watchdog). What it saw: journalctl -t connectivity
+[Unit]
+Description=Connectivity check
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash {{ (scripts_dir ~ '/connectivity-watchdog.sh') | quote }}

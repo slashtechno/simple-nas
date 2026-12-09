@@ -1,12 +1,23 @@
 ---
 # Removes what the connectivity_watchdog role installs. Used by the role when it is switched off.
-- name: Remove the connectivity watchdog cron job
-  ansible.builtin.cron:
-    name: connectivity-watchdog
-    user: root
-    state: absent
+# Stopped and disabled first: a deleted unit file leaves a loaded timer firing until reboot, and its enable link behind.
+- name: Stop the connectivity check's timer
+  ansible.builtin.systemd_service:
+    name: connectivity-watchdog.timer
+    state: stopped
+    enabled: false
+  register: connectivity_watchdog_timer_stop
+  # A timer that was never installed is fine; any other failure stops here, before its unit file is deleted.
+  failed_when: >-
+    connectivity_watchdog_timer_stop is failed
+    and 'Could not find the requested service' not in connectivity_watchdog_timer_stop.msg | default('')
 
-- name: Remove the connectivity watchdog script
+- name: Remove the connectivity check's job and script
   ansible.builtin.file:
-    path: "{{ scripts_dir }}/connectivity-watchdog.sh"
+    path: "{{ item }}"
     state: absent
+  loop:
+    - /etc/systemd/system/connectivity-watchdog.service
+    - /etc/systemd/system/connectivity-watchdog.timer
+    - "{{ scripts_dir }}/connectivity-watchdog.sh"
+  notify: Reload systemd

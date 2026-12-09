@@ -1,0 +1,9 @@
+# Ansible-managed (roles/connectivity_watchdog). Next run: systemctl list-timers connectivity-watchdog
+[Unit]
+Description=Connectivity check (every 2 minutes)
+
+[Timer]
+OnCalendar=*:0/2
+
+[Install]
+WantedBy=timers.target
