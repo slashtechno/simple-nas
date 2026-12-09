@@ -4,7 +4,10 @@
 # with single sign-on it trusts Remote-User only next to the secret header Caddy adds (copyparty.conf).
 services:
   copyparty:
-    build: .
+    build:
+      context: .
+      args:
+        COPYPARTY_IMAGE: copyparty/iv:1.20.26   # releases: https://github.com/9001/copyparty/releases
     container_name: copyparty
     restart: unless-stopped
     volumes:
