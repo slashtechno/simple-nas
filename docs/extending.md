@@ -36,7 +36,7 @@ The template `config.example/stacks/example` is a working stack: a small web app
    just deploy tinyauth,myapp,homepage    # tinyauth opens the new name; homepage reads the new tile
    ```
 
-A shipped stack also runs `just check` (below) and `just platforms` (every pinned image has arm64 and x64 builds; needs Docker).
+A shipped stack also runs `just check` ([Check a change](#check-a-change)) and `just platforms` (every pinned image has arm64 and x64 builds; needs Docker).
 
 ## Start from the app's own Compose file
 
@@ -173,7 +173,7 @@ Only the Compose file is required. A deploy handles them in this order (`ansible
 
 A deploy copies and never prunes: a file you delete or rename in the stack's folder stays in `/opt/services/<name>` (a renamed `.env.j2` leaves its old `.env`, secrets included). Delete it there, or take the stack out of `stacks` and put it back.
 
-## What just check runs
+## Check a change
 
 `just check` runs `_lint`, `_syntax`, `_vars`, `_links` and `_test`; the `justfile` comment above each says what it checks, and `just _lint` runs one alone. `_test` renders every shipped stack and the template, and fails one that mounts a writable folder with no `_DIR` line or keeps data in a named volume.
 

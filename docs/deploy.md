@@ -16,7 +16,7 @@ A tag narrows a deploy to some roles or stacks, and `--limit` to some hosts. Bot
 just --list   # every command with its description
 ```
 
-[`just`](https://just.systems) runs the recipes in the repo's `justfile` from any folder in the repo; without it installed, `uvx --from rust-just just <recipe>` runs one. Each part's page explains its own commands. `just check` runs what CI runs ([extending.md](./extending.md#what-just-check-runs)).
+[`just`](https://just.systems) runs the recipes in the repo's `justfile` from any folder in the repo; without it installed, `uvx --from rust-just just <recipe>` runs one. Each part's page explains its own commands. `just check` runs what CI runs ([extending.md](./extending.md#check-a-change)).
 
 ## Deploy part of the system
 
