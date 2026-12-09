@@ -10,7 +10,7 @@ services:
       - ./config:/app/config
     environment:
       # Homepage answers only on these exact addresses; any other gets a 400.
-      HOMEPAGE_ALLOWED_HOSTS: ${ALLOWED_HOSTS:?}
+      HOMEPAGE_ALLOWED_HOSTS: ${HOMEPAGE_ALLOWED_HOSTS:?}
     labels:
       caddy: ${CADDY_HOST:?}
       caddy.import: tinyauth_forwarder

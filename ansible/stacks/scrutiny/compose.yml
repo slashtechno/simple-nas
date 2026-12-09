@@ -19,12 +19,12 @@ services:
       TZ: ${TZ:?}
       COLLECTOR_CRON_SCHEDULE: ${SCRUTINY_COLLECT_SCHEDULE:?}
       COLLECTOR_HOST_ID: ${HOST:?}   # names this host in the dashboard
-      SCRUTINY_NOTIFY_URLS: ${NOTIFY_URLS:-}
+      SCRUTINY_NOTIFY_URLS: ${SCRUTINY_NOTIFY_URLS:-}
     labels:
       caddy: ${CADDY_HOST:?}
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: scrutiny:8080
-      homepage.group: ${HOST}
+      homepage.group: ${HOST:?}
       homepage.name: Scrutiny
       homepage.icon: scrutiny
       homepage.href: https://${CADDY_HOST}

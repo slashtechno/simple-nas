@@ -22,7 +22,7 @@ services:
       NTFY_AUTH_USERS: ${AUTH_USERS:?}
       NTFY_AUTH_ACCESS: ${AUTH_ACCESS:?}
       NTFY_AUTH_TOKENS: ${AUTH_TOKENS:?}
-      NTFY_UPSTREAM_BASE_URL: ${UPSTREAM_BASE_URL:-}
+      NTFY_UPSTREAM_BASE_URL: ${NTFY_UPSTREAM_BASE_URL:-}
     labels:
       caddy: ${CADDY_HOSTS:?}
       caddy.reverse_proxy: ntfy:80

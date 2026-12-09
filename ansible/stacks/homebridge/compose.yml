@@ -14,5 +14,5 @@ services:
       homepage.group: ${HOST:?}
       homepage.name: Homebridge
       homepage.icon: homebridge
-      homepage.href: http://${ADDRESS:?}:8581
+      homepage.href: http://${HOMEBRIDGE_ADDRESS:?}:8581
       homepage.description: HomeKit

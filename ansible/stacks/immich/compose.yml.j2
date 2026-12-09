@@ -26,14 +26,14 @@ services:
     networks: [shared]
     depends_on: [immich_postgres, immich_redis, immich_machine_learning]
     labels:
-{% if caddy_enabled | bool and caddy_private_domains | length > 0 and immich_subdomain | length > 0 %}
+{% if caddy_https_enabled | bool and immich_subdomain | length > 0 %}
       caddy: ${CADDY_HOSTS:?}
       caddy.reverse_proxy: immich_server:2283
 {% endif %}
       homepage.group: ${HOST:?}
       homepage.name: Immich
       homepage.icon: immich
-      homepage.href: ${URL:?}
+      homepage.href: ${IMMICH_URL:?}
       homepage.description: Photos
 
   immich_machine_learning:

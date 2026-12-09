@@ -1,0 +1,12 @@
+---
+- name: Check Caddy serves ntfy's names
+  ansible.builtin.assert:
+    that: caddy_https_enabled | bool
+    fail_msg: ntfy is served through Caddy; add the caddy stack to `stacks` and an entry to caddy_private_domains on this host.
+    quiet: true
+
+- name: Check the ntfy token's form
+  ansible.builtin.assert:
+    that: vault_ntfy_token is match('^tk_[A-Za-z0-9]{29}$')
+    fail_msg: vault_ntfy_token must be "tk_" plus 29 letters or digits; ntfy refuses to start otherwise.
+    quiet: true

@@ -1,17 +1,13 @@
 ---
-# Tinyauth's settings are checked before its .env is written (stacks/tinyauth/.env.j2).
+# Its need for the caddy stack and a private domain is login_domain's (roles/stacks/vars/main.yml), which tinyauth_url reads.
 - name: Check Tinyauth has a login name and users
   ansible.builtin.assert:
     that:
-      - caddy_enabled | bool
-      - caddy_private_domains | length > 0
       - tinyauth_subdomain | length > 0
-      - vault_tinyauth_users is defined
       - vault_tinyauth_users | length > 0
     fail_msg: >-
-      Tinyauth needs an https name: add the caddy stack to `stacks`, a caddy_private_domains entry and a tinyauth_subdomain on this
-      host, and vault_tinyauth_users in config/group_vars/all/vault.yml (or this host's vault.yml, for users of its own;
-      config.example/group_vars/all/vault.yml says how to make it).
+      Tinyauth needs a tinyauth_subdomain, and at least one user in vault_tinyauth_users in config/group_vars/all/vault.yml
+      (or this host's vault.yml, for users of its own; config.example/group_vars/all/vault.yml says how to make it).
     quiet: true
 
 # Tinyauth reads the setting name in lower case, so a user name with a capital or an underscore would get no email.

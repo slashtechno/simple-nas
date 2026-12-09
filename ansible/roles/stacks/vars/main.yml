@@ -20,7 +20,7 @@ immich_api_settings_set: >-
 # cookie covers. A stack's .env.j2 writes its name as CADDY_HOST=<stack>.{{ login_domain }}, the name Tinyauth's rule for
 # it is written for (stacks/tinyauth/.env.j2). Using it on a host without the caddy and tinyauth stacks or a private domain stops the deploy.
 login_domain: >-
-  {{ caddy_private_domains[0] if tinyauth_enabled | bool and caddy_enabled | bool and caddy_private_domains | length > 0
+  {{ caddy_private_domains[0] if tinyauth_enabled | bool and caddy_https_enabled | bool
      else undef(hint=(stack | default('This stack')) ~ ' is served behind the Tinyauth login: the host needs the caddy and tinyauth '
                      ~ 'stacks in `stacks` and an entry in caddy_private_domains (docs/web-access.md).') }}
 
@@ -30,6 +30,10 @@ tinyauth_enabled: "{{ 'tinyauth' in stacks }}"
 
 # Whether this host runs Caddy: the caddy stack is in `stacks`.
 caddy_enabled: "{{ 'caddy' in stacks }}"
+
+# Whether Caddy serves https names on this host: it runs here and caddy_private_domains has an entry. A stack with its own
+# login writes its Caddy labels only then, or asserts it in its before.yml when it cannot run without a name.
+caddy_https_enabled: "{{ caddy_enabled | bool and caddy_private_domains | length > 0 }}"
 
 # The names Caddy's A records are written for (stacks/caddy/dns.yml): each private domain and its wildcard.
 caddy_dns_names: "{{ caddy_private_domains + caddy_private_domains | map('regex_replace', '^', '*.') | list }}"
@@ -82,11 +86,11 @@ copyparty_volumes: >-
   {%- endfor -%}
   {{ out }}
 
-# The .env name of each folder's host path (stacks/copyparty): photos is FOLDER_PHOTOS_DIR, myapp/photos FOLDER_MYAPP_PHOTOS_DIR.
+# The .env name of each folder's host path (stacks/copyparty): photos is COPYPARTY_FOLDER_PHOTOS_DIR, myapp/photos COPYPARTY_FOLDER_MYAPP_PHOTOS_DIR.
 copyparty_folder_vars: >-
   {%- set out = {} -%}
   {%- for name in copyparty_folders -%}
-  {%- set _ = out.update({name: 'FOLDER_' ~ (name | upper | regex_replace('[^A-Z0-9]+', '_')) ~ '_DIR'}) -%}
+  {%- set _ = out.update({name: 'COPYPARTY_FOLDER_' ~ (name | upper | regex_replace('[^A-Z0-9]+', '_')) ~ '_DIR'}) -%}
   {%- endfor -%}
   {{ out }}
 
@@ -106,7 +110,7 @@ copyparty_parents: >-
   {{ out }}
 
 # The address of the Tinyauth login page; Tinyauth and every app that signs in through it read it.
-tinyauth_url: "https://{{ tinyauth_subdomain }}.{{ caddy_private_domains[0] }}"
+tinyauth_url: "https://{{ tinyauth_subdomain }}.{{ login_domain }}"
 
 # Cloudflare's API.
 cloudflare_api_url: https://api.cloudflare.com/client/v4
