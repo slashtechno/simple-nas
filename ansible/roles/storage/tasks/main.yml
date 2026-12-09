@@ -46,7 +46,7 @@
     opts: "{{ drive_options ~ ('' if 'nofail' in drive_options else ',nofail') ~ drive_errors }},x-systemd.automount,x-systemd.device-timeout=30s"
     state: mounted
   loop: "{{ mounted_drives }}"
-  notify: Reload systemd daemon
+  notify: Reload systemd
 
 # Once the automount is armed, `state: mounted` sees the placeholder and mounts nothing, and a plain stat of the
 # path does not trigger the mount. Opening it with /. does, and fails after the timeout if the drive is missing.

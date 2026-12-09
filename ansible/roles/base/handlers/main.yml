@@ -10,7 +10,7 @@
     name: containerd
     state: restarted
 - name: Restart direct-link dnsmasq
-  ansible.builtin.systemd:
+  ansible.builtin.systemd_service:
     name: dnsmasq
     state: restarted
     enabled: true
@@ -23,7 +23,7 @@
 
 # NetworkManager reads conf.d at start and on reload; the setting applies to a Wi-Fi connection when it next connects.
 - name: Reload NetworkManager
-  ansible.builtin.systemd:
+  ansible.builtin.systemd_service:
     name: NetworkManager
     state: reloaded
   when: not ansible_check_mode

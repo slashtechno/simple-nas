@@ -5,7 +5,7 @@
 # systemd-networkd, configured through netplan (the link is a netplan file). dnsmasq is the same for both.
 # Not service_facts: it sets a play-wide fact named `services`, and only this one unit is needed.
 - name: Check whether NetworkManager is running
-  ansible.builtin.systemd:
+  ansible.builtin.systemd_service:
     name: NetworkManager.service
   register: network_nm_state
   failed_when: false
