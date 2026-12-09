@@ -6,7 +6,15 @@ File sharing in the browser, over WebDAV and in apps, with thumbnails for photos
 
 Set `copyparty_admins` to the logins with full access, and put the password logins in `vault_copyparty_accounts` (shape: `config.example/host_vars/pi/vault.yml`; `[]` if everyone signs in through Tinyauth). Then [turn the stack on](../README.md#turn-a-stack-on). As deployed it serves one folder, `/files`, to the admins. Tunnel service: `http://copyparty:3923`.
 
-## Folders and logins
+## Data
+
+- Each folder's `dir`, by default `<copyparty_shared_dir>/<name>` on the primary drive, and `copyparty_config_dir` (fast drive): the backup covers them. Its root-only `copyparty` folder inside, which holds the share links and the salts of file-key links, is covered only with `backup_read_all_files`; without it, a restore breaks every link sent out.
+- `copyparty_hist_dir` (fast drive), thumbnails and indexes: the backup leaves it out; Copyparty rebuilds them.
+
+## Settings worth knowing
+
+### Folders and logins
+
 
 Copyparty serves each entry of `copyparty_folders` (the host's `vars.yml`) at `/<name>`, to the logins its `access` names and to every `copyparty_admins` login. `/` lists the folders a login may open. To add a folder or a login, edit them and deploy.
 
@@ -77,11 +85,6 @@ services:
 ```
 
 Mount one folder, never a whole drive: a drive root can hold `appdata` (passwords, tokens) and the backup repository.
-
-## Data
-
-- Each folder's `dir`, by default `<copyparty_shared_dir>/<name>` on the primary drive, and `copyparty_config_dir` (fast drive): the backup covers them. Its root-only `copyparty` folder inside, which holds the share links and the salts of file-key links, is covered only with `backup_read_all_files`; without it, a restore breaks every link sent out.
-- `copyparty_hist_dir` (fast drive), thumbnails and indexes: the backup leaves it out; Copyparty rebuilds them.
 
 ## If it breaks
 
