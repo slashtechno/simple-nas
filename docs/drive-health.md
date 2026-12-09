@@ -69,7 +69,7 @@ sudo smartctl -A -d sat /dev/disk/by-id/<drive>   # -A: the counters; -d sat: th
 
 | Counter | Meaning |
 |---|---|
-| `Reallocated_Sector_Ct` (5), `Current_Pending_Sector` (197), `Offline_Uncorrectable` (198) | Sectors the drive could not read. A small, stable count can stay. A rising count, new bad blocks after a repair, or a failed `smartctl -t long` mean replace the drive |
+| `Reallocated_Sector_Ct` (5), `Current_Pending_Sector` (197), `Offline_Uncorrectable` (198) | Sectors the drive could not read. A small, stable count can stay. A rising count or a failed `smartctl -t long` means replace the drive |
 | `UDMA_CRC_Error_Count` (199) | The cable or USB bridge, not the disk |
 
 `Temperature_Celsius` (194) is the only temperature reading behind a USB bridge; a hard drive in a closed enclosure can run near its limit. Some bridges cut a long self-test off ("Aborted by host"); use the read-only scan below.

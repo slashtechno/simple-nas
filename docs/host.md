@@ -71,7 +71,7 @@ Size a limit to the app's peak, not its average: below the peak the kernel kills
 
 ## Add compressed swap
 
-zram costs some RAM and no drive wear. Use it when `free -m` shows swap in use under normal load. It delays kills but does not help when the apps need more than the RAM.
+zram costs some RAM. It writes nothing to a drive, except on Raspberry Pi OS, where `zram_writeback_enabled` moves idle pages to the root drive a few times a day. Use it when `free -m` shows swap in use under normal load. It delays kills but does not help when the apps need more than the RAM.
 
 1. Set `zram_enabled: true` in the host's `vars.yml`. `zram_ram_fraction` sizes it.
 2. Deploy, then reboot:

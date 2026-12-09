@@ -32,9 +32,11 @@ The template `config.example/stacks/example` is a working stack: a small web app
 5. Add `myapp` to the host's `stacks` in `config/host_vars/pinas/vars.yml` (anywhere before `homepage`, which stays last), then preview and deploy:
 
    ```bash
-   just preview tinyauth,myapp            # the files that would change; a preview starts no new container
-   just deploy tinyauth,myapp,homepage    # tinyauth opens the new name; homepage reads the new tile
+   just preview backup,tinyauth,myapp            # the files that would change; a preview starts no new container
+   just deploy backup,tinyauth,myapp,homepage    # backup: its data folders and excludes; tinyauth opens the new name; homepage reads the new tile
    ```
+
+   Deploy `backup` with the stack again whenever a `_DIR` line or `backup-exclude.j2` changes.
 
 A shipped stack also runs `just check` ([Check a change](#check-a-change)) and `just platforms` (every pinned image has arm64 and x64 builds; needs Docker).
 
@@ -69,7 +71,7 @@ What the app does about logins decides its network, its labels and who may open 
 - Tinyauth decides who may open it, from `app_users` and each user's `apps` ([login.md](./login.md#decide-who-may-open-an-app)).
 - Its name must be `<stack>.{{ login_domain }}`, as in the template's `.env.j2`: the name its rule is written for when `tinyauth` is deployed.
 - Never publish a port. A port skips the login, and an app that trusts a header would believe anyone who sends one.
-- Tinyauth sends four headers: `Remote-User`, `Remote-Name`, `Remote-Email` (the user's `email`, or `<name>@<first private domain>`) and `Remote-Groups`.
+- Tinyauth sends four headers: `Remote-User`, `Remote-Name`, `Remote-Email` (the user's `email`, or `<name>@<first private domain>`) and `Remote-Groups` (a provider login's groups; empty for a password login).
 
 **Its own login**: in `compose.yml` drop the `caddy.import` line and use the network every app shares:
 
@@ -102,7 +104,7 @@ To add "Sign in with Tinyauth", copy `ansible/stacks/gitea/oidc-client.yml.j2` (
 
 ## Keep its data backed up
 
-- Every folder the app writes to is a `.env.j2` line ending in `_DIR`, mounted in the Compose file. Small, busy data goes under `fast_appdata_dir`, bulk data under `primary_appdata_dir` ([drives.md](./drives.md)). The deploy stops for a `_DIR` folder the backup does not cover ([backups.md](./backups.md)).
+- Every folder the app writes to is a `.env.j2` line ending in `_DIR`, mounted in the Compose file. Small, busy data goes under `fast_appdata_dir`, bulk data under `primary_appdata_dir` ([drives.md](./drives.md)). A deploy that includes `backup` stops for a `_DIR` folder the backup does not cover ([backups.md](./backups.md)).
 - Never keep data in `./something` (inside `/opt/stacks/<name>`, deleted with the stack) or a named volume (outside every backup). A named volume is only for what the app makes again, listed with its reason in `ansible/tests/stack_render.yml`.
 - Docker creates a missing folder owned by root. For an app that runs as another user, create it in `before.yml` with its owner.
 - A database is backed up by a dump, not its files: a `dump.sh` writes one kind of file, `<stack>-<date>...`, into the folder it gets as `$1` (`ansible/stacks/gitea/dump.sh`); the newest 3 files whose names start with `<stack>-` are kept, so no other stack with a dump may be named `<stack>-<word>`. List the live files in `backup-exclude.j2`, one per line, with a `#` line saying why.
@@ -150,6 +152,8 @@ Put a `compose.override.yml` in `config/stacks/<shipped name>/`: Compose merges 
   ```
 - **Your stacks in a repository of their own:** set `stacks_owner_dir` in `config/group_vars/all/vars.yml` to its checkout.
 
+Read a stack someone else wrote before you list it: its `before.yml`, `setup.yml` and `remove.yml` run as root on the host, and its templates render on your laptop with the vault open.
+
 ## Add an Ansible role
 
 For something on the host itself (a package, a system setting, a timer), copy the shape of `ansible/roles/zram/`: a `<name>_enabled: false` default with a comment, and a `tasks/main.yml` that imports `install.yml` when it is on and `remove.yml`, which removes what `install.yml` wrote, when it is off. Import it in `ansible/site.yml` with a tag of its name.
@@ -160,7 +164,7 @@ Only the Compose file is required. A deploy handles them in this order (`ansible
 
 | File | What the deploy does with it |
 |---|---|
-| `before.yml` | Runs its tasks first: checks, data folders, a file the app reads at its start. `stack_dest` is the folder on the host. |
+| `before.yml` | Runs its tasks first: checks, data folders, a file the app reads at its start. `stack_dest` is the folder on the host, `stack_src` the one on the laptop. |
 | `check.yml` | Not run by itself: `before.yml` imports it, so the tests can run the checks alone. |
 | `tasks/` | Not run by itself and not copied: more task files, which `before.yml`, `setup.yml` or `remove.yml` import (`ansible/stacks/cloudflared/`). |
 | `compose.yml`, other files | Copies them. A `*.j2` is never copied as it is. |
@@ -170,7 +174,7 @@ Only the Compose file is required. A deploy handles them in this order (`ansible
 | (start) | `docker compose up -d`, building when the file has `build:`. |
 | `setup.yml` | Runs its tasks after the start, for an app configured through its API, or restarted for a changed file (`ansible/stacks/garage/setup.yml`). |
 | `backup-exclude.j2`, `oidc-client.yml.j2` | Read by the backup and by Tinyauth. |
-| `remove.yml` | Runs when the stack leaves `stacks`, before it stops, to clean up what it keeps outside its folder. |
+| `remove.yml` | Runs when the stack leaves `stacks`, before it stops, to clean up what it keeps outside its folder. Keep the stack's folder until that deploy. |
 
 A deploy copies and never prunes: a file you delete or rename in the stack's folder stays in `/opt/stacks/<name>` (a renamed `.env.j2` leaves its old `.env`, secrets included). Delete it there, or take the stack out of `stacks` and put it back.
 

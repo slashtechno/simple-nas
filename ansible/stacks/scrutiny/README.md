@@ -11,7 +11,7 @@ A dashboard of every drive's SMART health and history ([Starosdev's fork](https:
    docker exec scrutiny curl -X POST localhost:8080/api/health/notify   # -X POST: ask Scrutiny to send a test alert
    ```
 
-It reads every drive, one plugged in later included. What the SMART counters mean and which USB enclosures pass SMART through: [drive-health.md](../../../docs/drive-health.md).
+It reads every drive, one plugged in later included. What the SMART counters mean, and how to read them through a USB adapter: [drive-health.md](../../../docs/drive-health.md#read-a-drives-smart-counters).
 
 ## Data
 

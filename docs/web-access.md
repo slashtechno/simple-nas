@@ -64,6 +64,7 @@ just deploy caddy,tinyauth --limit pinas   # caddy: the sites; tinyauth: the rul
 - A value is one string, the directive's arguments as a Caddyfile has them. `{uri}` takes single braces.
 - `import: tinyauth_forwarder` puts the name behind the login. It needs the `tinyauth` stack and a private domain on the host; the deploy stops without them, because Caddy would reject its whole config.
 - Gitea and ntfy build their links from a base URL: change `gitea_root_url` or `ntfy_base_url` too.
+- An `https` name outside the zones `vault_caddy_dns_api_token` covers gets no certificate: write it with `http://`, or add `tls: internal` (Caddy's own certificate, which browsers warn about).
 
 ## Publish a public hostname
 
@@ -141,9 +142,10 @@ The deploy finds the host's tunnel by name, `cloudflared_tunnel_name`. After a n
 ## Limits
 
 - A hostname belongs to one host's `cloudflared_ingress`; the deploy stops otherwise.
-- A deploy writes DNS records and deletes none. The records of a domain taken out of `caddy_private_domains`, or of a hostname taken out of `cloudflared_ingress`, stay in Cloudflare: the first points at a tailnet address, the second at the tunnel, which answers 404. Delete them in the Cloudflare dashboard (the domain, DNS, Records).
+- While a stack stays in `stacks`, a deploy writes its DNS records and deletes none. The records of a domain taken out of `caddy_private_domains`, or of a hostname taken out of `cloudflared_ingress`, stay in Cloudflare: the first points at a tailnet address, the second at the tunnel, which answers 404. Delete them in the Cloudflare dashboard (the domain, DNS, Records).
 - A DNS record is written by name, whoever made the one there. A CNAME on a `cloudflared_ingress` hostname is pointed at this host's tunnel, also one that a tunnel outside this repo serves. On a private domain and its wildcard, every other A record is deleted.
 - No firewall stands in front of the host: every published port, Caddy's 80 and 443 included, answers on the home network as well as the tailnet. A private name resolves only to the Tailscale address, so a LAN device reaches Caddy's sites only when it asks for the name at the LAN address on purpose; a host port it reaches directly.
+- Caddy reads the labels through the Docker socket, so whoever takes over Caddy controls every container and the host. Dockge and the Gitea runner hold it too.
 - Caddy's image is built on the host. The first build compiles Caddy: 20 minutes or more on a small host.
 
 ## If it breaks
