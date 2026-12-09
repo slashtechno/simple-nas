@@ -13,7 +13,7 @@
     state: absent
 
 # artis3n.tailscale.machine installs the package and starts the service. It does not log in:
-# join a new host once by hand with `sudo tailscale up` (an exit node is the tailscale_exit_node_enabled setting, not a flag
+# join a new host once by hand with `sudo tailscale up` (an exit node is the tailscale_exit_node setting, not a flag
 # there). No auth key is stored anywhere in this repo.
 # state: present installs Tailscale if missing but never upgrades it during a deploy; the role's
 # default, latest, would. Upgrade it with `just os-upgrade`.

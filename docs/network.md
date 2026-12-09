@@ -34,7 +34,7 @@ The host picks its network through NetworkManager:
 
 Other tailnet devices can send all their traffic through the host.
 
-1. Set `tailscale_exit_node_enabled: true` in the host's `vars.yml`.
+1. Set `tailscale_exit_node: true` in the host's `vars.yml`.
 2. Deploy:
 
    ```bash
