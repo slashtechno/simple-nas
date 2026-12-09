@@ -91,8 +91,8 @@ To take a hostname down, delete its entry and deploy `cloudflared` again: the tu
 | Kind of app | Shipped stacks | Host port | Private name | Through the tunnel |
 |---|---|---|---|---|
 | Own login, on `stacks` | Immich, Gitea, ntfy, Copyparty without single sign-on | Yes | Under every private domain | Yes, pointed at the container |
-| Own login on its port, Tinyauth on its name | Crafty, Copyparty with single sign-on | Yes | Under the first private domain, behind the login | Yes, pointed at the container: the app's own login |
-| No login of its own, on `tinyauth-apps` or `tinyauth-admin` | Dozzle, Glances, Scrutiny, Homepage, Dockge, the backup viewer, the unlock page, Garage's web UI | No | Under the first private domain, behind the login | Only [through Caddy](#reach-an-app-from-a-device-off-the-tailnet) |
+| Own login on its port, Tinyauth on its name | Copyparty with single sign-on | Yes | Under the first private domain, behind the login | Yes, pointed at the container: the app's own login |
+| Behind the login only, on `tinyauth-apps` or `tinyauth-admin` | Dozzle, Glances, Scrutiny, Homepage, Dockge, the backup viewer, the unlock page, Garage's web UI; Crafty, whose own login comes second | No | Under the first private domain, behind the login | Only [through Caddy](#reach-an-app-from-a-device-off-the-tailnet) |
 | An API with its own keys | Garage's S3 API | Yes | No | Yes (`garage-cors-proxy`) |
 | Host network | Homebridge | Yes | No | No |
 

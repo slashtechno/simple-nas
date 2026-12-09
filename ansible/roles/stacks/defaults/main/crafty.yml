@@ -4,9 +4,6 @@
 # Crafty's servers, worlds and configuration.
 crafty_data_dir: "{{ primary_appdata_dir }}/crafty"
 
-# The Crafty panel's port on the host.
-crafty_port: 28443
-
 # The Minecraft servers' ports on the host, as a Compose port range.
 crafty_mc_ports: "25565-25575"
 
