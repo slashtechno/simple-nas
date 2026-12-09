@@ -31,7 +31,7 @@ copyparty_config_dir: "{{ fast_appdata_dir }}/copyparty/config"
 copyparty_hist_dir: "{{ fast_appdata_dir }}/copyparty/hist"
 
 # Copyparty's web address behind the Tinyauth login; apps and the published port keep their own passwords
-# (ansible/stacks/copyparty/README.md#folders-and-logins).
+# (ansible/stacks/copyparty/README.md#sign-in-with-tinyauth).
 copyparty_sso_enabled: false
 
 # The port Copyparty answers on directly, with its own passwords.
