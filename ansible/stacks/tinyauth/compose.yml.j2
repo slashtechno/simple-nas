@@ -43,6 +43,7 @@ services:
       # Tinyauth needs the ping.
       POST: 0
       VERSION: 0
+      # A Tinyauth release that caches labels (nightly, f41ab3c) follows Docker's events: set EVENTS: 1 with that upgrade.
       EVENTS: 0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro

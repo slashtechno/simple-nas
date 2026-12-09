@@ -36,5 +36,5 @@ services:
 
 networks:
   default:
-    name: ${DOCKER_NETWORK:?}
+    name: ${LOGIN_NETWORK:?}
     external: true
