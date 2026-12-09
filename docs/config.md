@@ -43,7 +43,7 @@ just edit vault --host pinas   # one host's vault
 
 The vault is encrypted again when the editor closes. The comments in `config.example/`'s vaults say what each secret is for.
 
-- A login is two names in the same vault: `vault_<service>_user` and `vault_<service>_password`.
+- A login is two names in the same vault: `vault_<app>_user` and `vault_<app>_password`.
 - Names are flat (`vault_gitea_oidc_secret`, not a nested `vault_gitea`): Ansible replaces a dictionary whole and never merges two.
 - A name in both vaults takes the host's value, so move a secret between vaults; do not copy it.
 - `just setup <host>` adds missing random secrets and never changes an existing one.

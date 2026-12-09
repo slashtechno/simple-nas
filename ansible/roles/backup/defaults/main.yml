@@ -1,6 +1,6 @@
 ---
 # What the local (daily) backup copies and skips, one rule per line: "/path" backs a path up, "- pattern" leaves
-# something out, "- !pattern" puts it back. The service dumps dir is always added and caches and live database
+# something out, "- !pattern" puts it back. The stack dumps dir is always added and caches and live database
 # directories are always skipped (roles/backup/templates/restic-excludes-*.txt.j2).
 # Default: the primary and fast drives; a host with neither role backs up the user's home. The backup runs as
 # the ansible user, with a restic copy that can read files only root can read (backup_read_all_files_enabled, docs/backups.md#root-only-files).
@@ -19,7 +19,7 @@ restic_local_extra_rules: []
 # (they are large): add "{{ immich_photos_dir }}" to restic_cloud_extra_rules.
 restic_cloud_rules: >-
   {{ ([copyparty_config_dir] if 'copyparty' in stacks else [])
-     + [services_dir] + restic_cloud_extra_rules }}
+     + [stacks_dir] + restic_cloud_extra_rules }}
 # Rules added after the default cloud rules. Same line format.
 restic_cloud_extra_rules: []
 # The longest a backup job may run (TimeoutStartSec of its systemd unit), so a stalled
@@ -31,7 +31,7 @@ restic_command_timeout: "23h"
 # A host without a fast drive keeps it in the user's ~/.cache.
 restic_cache_dir: "{{ drive_mounts.fast ~ '/restic-cache' if 'fast' in drive_mounts else '/home/' ~ ansible_user ~ '/.cache/restic' }}"
 # Where the dump.d scripts write database dumps before each backup; the local backup includes this directory.
-service_dumps_dir: "{{ backup_work_dir }}/service-dumps"
+stack_dumps_dir: "{{ backup_work_dir }}/stack-dumps"
 # Where rclone keeps its remote's login. The cloud backup creates it and the backup lists never copy it.
 rclone_config_dir: "/home/{{ ansible_user }}/.config/rclone"
 # The data folders of the stacks this host runs: each line of a stack's .env whose name ends in _DIR (a convention
@@ -60,7 +60,7 @@ backup_stack_dirs: >-
 # Used by roles/backup/tasks/check_coverage.yml and the offsite notice in rclone.yml.
 # Example: with Gitea and an encrypted folder /mnt/primary/photos it gives
 # [/mnt/fast/appdata/gitea/data, /mnt/fast/appdata/gitea/runner, /mnt/primary/photos, /mnt/primary/.photos.gocryptfs].
-backup_service_dirs: >-
+backup_required_dirs: >-
   {{ backup_stack_dirs + encrypted_pairs | map(attribute='mount') | list + encrypted_pairs | map(attribute='cipher') | list }}
 # The resticprofile release installed from GitHub (https://github.com/creativeprojects/resticprofile/releases).
 resticprofile_version: "0.35.0"
@@ -81,7 +81,7 @@ restic_cloud_repository: ""
 # File holding the restic repository password, written from vault_restic_password.
 restic_password_file: "/home/{{ ansible_user }}/.restic-password"
 
-# Where backup logs and service dumps live: on the backup drive with a local backup, else on the root drive.
+# Where backup logs and stack dumps live: on the backup drive with a local backup, else on the root drive.
 backup_work_dir: "{{ drive_mounts.backup if backup_local_enabled | bool else '/var/lib/backup-work' }}"
 
 # Where the backup logs are written.

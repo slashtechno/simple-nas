@@ -77,7 +77,7 @@ A stack of your own gets a sender the same way: [extending.md](./extending.md#se
 On the host:
 
 ```bash
-/opt/services/scripts/alert.sh system test "test alert" "hello"   # sender, system log tag, title, message
+/opt/stacks/scripts/alert.sh system test "test alert" "hello"   # sender, system log tag, title, message
 ```
 
 Scrutiny's test is in [its README](../ansible/stacks/scrutiny/README.md).

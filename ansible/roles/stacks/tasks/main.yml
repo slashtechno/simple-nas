@@ -2,7 +2,7 @@
 # Deploys each stack in `stacks`. The files a stack can hold, and what a deploy does with each: docs/extending.md#the-files-a-stack-can-hold.
 # include_tasks, not import_tasks (AGENTS.md exception): import cannot loop. The loop carries `always` so --tags reaches it,
 # and `apply` tags the stack's tasks: --tags ntfy deploys one stack, --tags stacks all of them.
-# A folder in services_dir with a compose.yml is a stack a deploy put there (Dockge keeps its own stacks elsewhere).
+# A folder in stacks_dir with a compose.yml is a stack a deploy put there (Dockge keeps its own stacks elsewhere).
 # One whose name is not in `stacks` is removed, before the others deploy so a replacement can take its names and ports.
 # Before the removal below: with a misspelt name (`imich`), the real stack would be removed before its deploy failed.
 - name: Check each stack in `stacks` exists
@@ -16,7 +16,7 @@
 
 - name: Find the stacks on the host
   ansible.builtin.find:
-    paths: "{{ services_dir }}"
+    paths: "{{ stacks_dir }}"
     patterns: [compose.yml]
     recurse: true
     depth: 2
@@ -48,7 +48,7 @@
 # dump.sh is gone, would fail the backup against a container that is gone. Every other file there is removed.
 - name: Find the installed database dumps
   ansible.builtin.find:
-    paths: "{{ service_dump_scripts_dir }}"
+    paths: "{{ stack_dump_scripts_dir }}"
     patterns: "*.sh"
   register: stacks_installed_dumps
   check_mode: false
@@ -63,7 +63,7 @@
       {%- set out = [] -%}
       {%- for stack in stacks -%}
       {%-   if (stack_dirs[stack] ~ '/dump.sh') is file -%}
-      {%-     set _ = out.append(service_dump_scripts_dir ~ '/' ~ stack ~ '.sh') -%}
+      {%-     set _ = out.append(stack_dump_scripts_dir ~ '/' ~ stack ~ '.sh') -%}
       {%-   endif -%}
       {%- endfor -%}
       {{ out }}

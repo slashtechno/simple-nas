@@ -8,7 +8,7 @@
     files, creating them if needed and adding only the names that are missing, never changing one that exists.
 
 It does not touch the host and never prints a secret. Every other secret in the examples (account names, Cloudflare,
-GitHub, Google Drive, optional and list-valued ones) is listed at the end; add the ones your services use with
+GitHub, Google Drive, optional and list-valued ones) is listed at the end; add the ones your stacks use with
 `just edit vault`.
 """
 import os

@@ -8,17 +8,17 @@ A `drives` entry is a mount point, the drive's UUID and the roles the drive fill
 
 ```
 /mnt/fast/                 role fast: small, busy data
-├─ appdata/<service>/      fast_appdata_dir: databases and configs
+├─ appdata/<app>/          fast_appdata_dir: databases and configs
 ├─ stacks/<stack>/         dockge_stacks_dir: your Dockge stacks
 └─ restic-cache/
 /mnt/primary/              role primary: bulk data
-├─ appdata/<service>/      primary_appdata_dir: Immich's photos, Garage's blocks, Crafty's servers
+├─ appdata/<app>/          primary_appdata_dir: Immich's photos, Garage's blocks, Crafty's servers
 └─ shared/                 copyparty_shared_dir: your files in Copyparty
 /mnt/backup/               role backup
 ├─ restic-repo/            the local backup
-├─ service-dumps/          database dumps
+├─ stack-dumps/            database dumps
 └─ logs/
-/opt/services/<stack>/     root drive: the compose.yml and .env each deploy writes
+/opt/stacks/<stack>/       root drive: the compose.yml and .env each deploy writes
 /var/lib/docker/           root drive: Docker's images and layers
 ```
 
@@ -115,7 +115,7 @@ Remove its `drives` entry and deploy. The role never removes an fstab line: dele
 
 The example is `/mnt/backup`, whose units are `mnt-backup.*` (the mount path with `/` as `-`). `sdX` is the device from `lsblk`.
 
-1. Stop what uses it: a running backup (`pgrep -a restic`) and each stack that mounts it (`docker compose down` in its folder under `/opt/services`; for the backup drive that includes `backups`).
+1. Stop what uses it: a running backup (`pgrep -a restic`) and each stack that mounts it (`docker compose down` in its folder under `/opt/stacks`; for the backup drive that includes `backups`).
 2. Stop the automount, then the mount. A plain `umount` is undone by the next access.
 
    ```bash
@@ -151,12 +151,12 @@ sudo rsync -aHAX --progress /mnt/old/photos/ /mnt/new/photos/
 
 If it stops, run it again: it copies only what is missing or changed.
 
-## Move a service's data
+## Move an app's data
 
 Each stack's folders are settings (`just settings <stack>`, such as `immich_photos_dir`) and can point anywhere the [local backup covers](./backups.md#choose-what-is-backed-up).
 
 1. Set the new path in `config/host_vars/<host>/vars.yml`.
-2. On the host, run `docker compose down` in `/opt/services/<stack>` and [copy the data](#copy-a-folder-between-drives).
+2. On the host, run `docker compose down` in `/opt/stacks/<stack>` and [copy the data](#copy-a-folder-between-drives).
 3. Run `just deploy <stack> --limit pinas`, which recreates its containers. Check it works, then delete the old copy.
 
 ## Move an ext4 drive to btrfs

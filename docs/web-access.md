@@ -11,13 +11,13 @@ flowchart LR
   inet[Device on the internet] --> cf[Cloudflare] -->|tunnel| cfd[cloudflared]
   caddy -->|"asks first, for a name behind the login"| ta[Tinyauth]
   caddy --> login["Apps on tinyauth-apps and tinyauth-admin (no login of their own)"]
-  caddy --> svc["Apps on services (their own login)"]
+  caddy --> svc["Apps on stacks (their own login)"]
   cfd --> svc
 ```
 
-A private name resolves, for everyone, to the host's Tailscale address, which only tailnet devices can reach. Caddy answers there and passes each name to its container. It builds that list from container labels, added to a base Caddyfile the deploy writes from your settings, and sees a container only on the three Docker networks it joins: `services`, `tinyauth-apps` (apps whose only login is Tinyauth, [login.md](./login.md)) and `tinyauth-admin` (Dockge alone).
+A private name resolves, for everyone, to the host's Tailscale address, which only tailnet devices can reach. Caddy answers there and passes each name to its container. It builds that list from container labels, added to a base Caddyfile the deploy writes from your settings, and sees a container only on the three Docker networks it joins: `stacks`, `tinyauth-apps` (apps whose only login is Tinyauth, [login.md](./login.md)) and `tinyauth-admin` (Dockge alone).
 
-The tunnel is an outbound connection from the `cloudflared` container to Cloudflare, so no router port is opened. That container joins `services` only: it reaches apps with their own login, and Caddy, and nothing else.
+The tunnel is an outbound connection from the `cloudflared` container to Cloudflare, so no router port is opened. That container joins `stacks` only: it reaches apps with their own login, and Caddy, and nothing else.
 
 An app with a host port also opens at `http://pinas:<port>` on the tailnet, past Caddy and Tinyauth.
 
@@ -71,7 +71,7 @@ just deploy caddy,tinyauth --limit pinas   # caddy: the sites; tinyauth: the rul
    ```yaml
    cloudflared_ingress:
      - hostname: photos.example.com
-       service: "http://immich_server:2283"   # container name and the port it listens on, on the services network
+       service: "http://immich_server:2283"   # container name and the port it listens on, on the stacks network
    ```
 
 2. Check `cloudflare_zones` holds the hostname's zone, and the shared vault holds `vault_cloudflared_account_id` and `vault_cloudflared_api_token` (`Zone:DNS:Edit` on the zones and `Account:Cloudflare Tunnel:Edit`).
@@ -89,7 +89,7 @@ To take a hostname down, delete its entry and deploy `cloudflared` again: the tu
 
 | Kind of app | Shipped stacks | Host port | Private name | Through the tunnel |
 |---|---|---|---|---|
-| Own login, on `services` | Immich, Gitea, ntfy, Copyparty without single sign-on | Yes | Under every private domain | Yes, pointed at the container |
+| Own login, on `stacks` | Immich, Gitea, ntfy, Copyparty without single sign-on | Yes | Under every private domain | Yes, pointed at the container |
 | Own login on its port, Tinyauth on its name | Crafty, Copyparty with single sign-on | Yes | Under the first private domain, behind the login | Yes, pointed at the container: the app's own login |
 | No login of its own, on `tinyauth-apps` or `tinyauth-admin` | Dozzle, Glances, Scrutiny, Homepage, Dockge, the backup viewer, the unlock page, Garage's web UI | No | Under the first private domain, behind the login | Only [through Caddy](#reach-an-app-from-a-device-off-the-tailnet) |
 | An API with its own keys | Garage's S3 API | Yes | No | Yes (`garage-cors-proxy`) |
@@ -163,6 +163,6 @@ The hostname holds a record that is not a CNAME (an A record, say), and Cloudfla
 - **DNS records:** written by [community.general.cloudflare_dns](https://docs.ansible.com/ansible/latest/collections/community/general/cloudflare_dns_module.html). Each carries a comment that starts `managed by simple-nas`, so you can tell them apart in the dashboard; the deploy does not read it.
 - **Tunnel:** its rules live at Cloudflare; the host holds only the tunnel's own token.
 - **Two tokens:** every Cloudflare API call runs on your laptop with `vault_cloudflared_api_token`, which never reaches a host. `vault_caddy_dns_api_token` is on the host, in Caddy's `.env`, for the DNS challenge. Give it only `Zone:DNS:Edit` on the private domain's zone, so a stolen host cannot edit other zones or tunnels.
-- **Labels:** Caddy's config comes from [caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy#labels-to-caddyfile-conversion): dots nest directives, and `caddy_0`, `caddy_1` give one container several sites. The sites that follow settings (the 404 for an unknown name, the login snippet, `caddy_sites`) are in `/opt/services/caddy/base/Caddyfile`, rendered from `ansible/stacks/caddy/Caddyfile.j2`; Caddy reads a changed one within 30 seconds, with no restart.
+- **Labels:** Caddy's config comes from [caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy#labels-to-caddyfile-conversion): dots nest directives, and `caddy_0`, `caddy_1` give one container several sites. The sites that follow settings (the 404 for an unknown name, the login snippet, `caddy_sites`) are in `/opt/stacks/caddy/base/Caddyfile`, rendered from `ansible/stacks/caddy/Caddyfile.j2`; Caddy reads a changed one within 30 seconds, with no restart.
 
 </details>

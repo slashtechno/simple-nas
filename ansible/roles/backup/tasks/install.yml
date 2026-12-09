@@ -44,10 +44,10 @@
     state: directory
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
-    mode: "{{ '0700' if item == service_dumps_dir else '0755' }}"   # the dumps hold databases and keys: only the backup user reads them
+    mode: "{{ '0700' if item == stack_dumps_dir else '0755' }}"   # the dumps hold databases and keys: only the backup user reads them
   loop: >-
     {{ ([] if backup_local_enabled | bool else [backup_work_dir])
-       + [restic_cache_dir, backup_logs_dir, service_dumps_dir]
+       + [restic_cache_dir, backup_logs_dir, stack_dumps_dir]
        + ([restic_repo_path] if backup_local_enabled | bool else []) }}
 
 # restic cannot prune with a cache file it may not delete, and a manual run as root leaves root-owned files there.
@@ -62,16 +62,16 @@
 
 - name: Install the dump script
   ansible.builtin.template:
-    src: backup-services.sh.j2
-    dest: "{{ scripts_dir }}/backup-services.sh"
+    src: backup-stacks.sh.j2
+    dest: "{{ scripts_dir }}/backup-stacks.sh"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
 
 - name: Install the restore script
   ansible.builtin.copy:
-    src: restore-services.sh
-    dest: "{{ scripts_dir }}/restore-services.sh"
+    src: restore-stacks.sh
+    dest: "{{ scripts_dir }}/restore-stacks.sh"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"

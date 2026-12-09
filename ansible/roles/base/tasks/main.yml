@@ -13,9 +13,9 @@
     mode: "0440"
     validate: visudo -cf %s
 
-# The parent of every compose project, then the scripts directory and the dump script directory inside it.
+# The parent of every stack, then the scripts directory and the dump script directory inside it.
 # Several roles install into the last two, so they are created here once.
-- name: Create the base directory for compose projects, scripts and dump scripts
+- name: Create the base directory for stacks, scripts and dump scripts
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
@@ -23,9 +23,9 @@
     group: "{{ ansible_user }}"
     mode: "0755"
   loop:
-    - "{{ services_dir }}"
+    - "{{ stacks_dir }}"
     - "{{ scripts_dir }}"
-    - "{{ service_dump_scripts_dir }}"
+    - "{{ stack_dump_scripts_dir }}"
 
 - name: Install base packages
   ansible.builtin.apt:
@@ -42,7 +42,7 @@
     update_cache: true
 
 # A NAS must not sleep. Ubuntu Desktop suspends after idle time by default (GNOME's
-# sleep-inactive-ac-type is 'suspend'), which would take every service offline. Masking the targets stops
+# sleep-inactive-ac-type is 'suspend'), which would take every app offline. Masking the targets stops
 # any suspend or hibernate, from the desktop or from a command; servers never use them.
 - name: Never suspend or hibernate
   ansible.builtin.systemd_service:

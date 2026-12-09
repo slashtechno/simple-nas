@@ -8,7 +8,8 @@
 - **Setting**: a named value with a default, overridden in `config/` ([config.md](./config.md#find-or-change-a-setting)).
 - **Vault**: an encrypted file of secrets in `config/` ([config.md](./config.md#edit-a-secret)).
 - **Host role**: a part of the host outside Docker (drives, Tailscale, backups), switched by one setting.
-- **Stack**: one app as a Docker Compose folder, run by each host that lists it in `stacks` ([shipped](../ansible/stacks/README.md), [your own](./extending.md)).
+- **App**: a program you use, such as Immich or Gitea.
+- **Stack**: one app as a Docker Compose folder (its containers and settings), run by each host that lists it in `stacks` ([shipped](../ansible/stacks/README.md), [your own](./extending.md)).
 - **Drive role**: what a drive is for: `fast`, `primary` or `backup` ([drives.md](./drives.md)).
 - **Deploy**: one playbook run that makes each host match `config/` ([deploy.md](./deploy.md)).
 - **Tailnet**: your Tailscale network, how you reach a host and its apps ([network.md](./network.md)).
@@ -83,7 +84,7 @@ stacks: [caddy, tinyauth, cloudflared, dockge]
 caddy_private_domains: [pinas.example.com]
 cloudflared_ingress:
   - hostname: app.example.com
-    service: "http://myapp:8080"   # an app on the `services` Docker network
+    service: "http://myapp:8080"   # an app on the `stacks` Docker network
 drives:
   - { uuid: "1111-AAAA", mount: /mnt/data, roles: [fast, primary] }
 ```

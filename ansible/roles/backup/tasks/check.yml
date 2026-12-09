@@ -45,7 +45,7 @@
       "- !pattern" (a dash and a space). Offending lines: {{ bad_rules }}
     quiet: true
 
-- name: Check the local backup covers every enabled service's data
+- name: Check the local backup covers every enabled stack's data
   ansible.builtin.import_tasks: check_coverage.yml
   when: backup_local_enabled | bool
 

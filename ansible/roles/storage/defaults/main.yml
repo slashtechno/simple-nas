@@ -6,12 +6,12 @@ storage_enabled: true
 # (explained in config.example/host_vars/pi/vars.yml).
 drives: []
 
-# The parent of each service's state on the fast drive. List it in encrypted_folders to encrypt all of it
+# The parent of each app's state on the fast drive. List it in encrypted_folders to encrypt all of it
 # (docs/encryption.md#which-folders-to-list). The storage role creates it.
 fast_appdata_dir: "{{ fast_drive }}/appdata"
 
-# The parent of each service's bulk data on the primary drive; the same folder as fast_appdata_dir on a one-drive host.
-# The storage role creates it. A host that runs a service with bulk data needs the primary role.
+# The parent of each app's bulk data on the primary drive; the same folder as fast_appdata_dir on a one-drive host.
+# The storage role creates it. A host that runs an app with bulk data needs the primary role.
 primary_appdata_dir: "{{ primary_drive }}/appdata"
 
 # Mount USB drives and card readers when they are plugged in (not drives listed in `drives`).

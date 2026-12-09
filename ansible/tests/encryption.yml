@@ -50,14 +50,14 @@
         - {folders: [/], expect: must be an absolute path}
         - {folders: [/mnt/data/photos, /mnt/data/photos], expect: listed twice}
         - {folders: [/mnt/data, /mnt/data/photos], expect: holds another listed folder}
-        - {folders: [/opt/services], expect: /opt/services/scripts}
+        - {folders: [/opt/stacks], expect: /opt/stacks/scripts}
         - {folders: [/home], expect: /home/pi}
         - {folders: [/var/lib/docker], expect: /var/lib/docker}
         - {folders: [/mnt/docker], docker_data_root: /mnt/docker/data, expect: /mnt/docker/data}
         # The unlock page on this host: a folder that holds Caddy's or Tinyauth's data would lock the page out of its own login.
         - {folders: [/mnt/data/appdata], page: true, expect: /mnt/data/appdata/caddy}
         - {folders: [/mnt/data/appdata], page: true, expect: /mnt/data/appdata/tinyauth}
-        - {folders: [/opt/services/unlock-page], page: true, expect: /opt/services/unlock-page}
+        - {folders: [/opt/stacks/unlock-page], page: true, expect: /opt/stacks/unlock-page}
       loop_control:
         loop_var: case
         label: "{{ case.folders }}"

@@ -33,14 +33,14 @@ List data folders, never a drive's mount point: the encrypted files would land o
 
 ```yaml
 encrypted_folders:
-  - /mnt/data/appdata  # fast_appdata_dir and primary_appdata_dir: every service's data
+  - /mnt/data/appdata  # fast_appdata_dir and primary_appdata_dir: every app's data
   - /mnt/data/stacks   # dockge_stacks_dir
   - /mnt/data/shared   # copyparty_shared_dir
 ```
 
 With `fast` and `primary` on two drives, list `appdata` on each. A Copyparty folder with its own `dir` needs its own entry.
 
-A service stays up while locked only when its data is outside every listed folder. To keep one up, point its data setting (`just settings _dir`) at a plain folder such as `/mnt/data/plain/ntfy` and move the data there while it is stopped. Three whose data is under `appdata` by default:
+An app stays up while locked only when its data is outside every listed folder. To keep one up, point its data setting (`just settings _dir`) at a plain folder such as `/mnt/data/plain/ntfy` and move the data there while it is stopped. Three whose data is under `appdata` by default:
 
 | Data | While it is locked |
 |---|---|
@@ -63,7 +63,7 @@ Run a backup first if the folder holds data. The folder must exist: the `storage
 
    ```bash
    ssh -t pinas                                                          # -t: a terminal for the passphrase prompt
-   sudo /opt/services/scripts/setup-encrypted-folder.sh /mnt/data/appdata
+   sudo /opt/stacks/scripts/setup-encrypted-folder.sh /mnt/data/appdata
    ```
 
 4. Save the master key and the settings it printed in your password manager, and copy the folder's `gocryptfs.conf` off the host. The key opens every file: never paste it into a chat, ticket or log. To print it again:
@@ -86,14 +86,14 @@ just encryption-status pinas   # each folder: unlocked, LOCKED or "no files"; an
 just lock pinas                # stops the containers that use the folders, then unmounts them
 ```
 
-On the host, the same three are `sudo /opt/services/scripts/unlock.sh`, with `--status` or `--lock`. The `just` commands assume the default `scripts_dir`.
+On the host, the same three are `sudo /opt/stacks/scripts/unlock.sh`, with `--status` or `--lock`. The `just` commands assume the default `scripts_dir`.
 
 A folder that cannot be unlocked is reported and the others are unlocked. What each container does:
 
 | Container | While locked | After you unlock |
 |---|---|---|
 | Bind-mounts the folder, or one above it | Starts and sees it empty; writes fail with "Operation not permitted" | Restarted |
-| Bind-mounts a folder inside it (`appdata/<service>`) | Never starts (state `created`, or `exited` after a reboot) | Started |
+| Bind-mounts a folder inside it (`appdata/<app>`) | Never starts (state `created`, or `exited` after a reboot) | Started |
 | Mounts no listed folder | Runs | Not touched |
 | Stopped on purpose | Stays stopped | Stays stopped |
 | Stopped by a lock | Stays stopped, across reboots too | Started |
@@ -123,13 +123,13 @@ The page opens only where the private names resolve. To use it off the tailnet, 
 
 ## Lock the dumps and backup logins
 
-The database dumps (`service_dumps_dir`), the restic password (`restic_password_file`) and the Drive login (`rclone_config_dir`) are plain files outside the listed folders, readable by anyone with the host or the backup drive. To lock them, point the three into a listed folder:
+The database dumps (`stack_dumps_dir`), the restic password (`restic_password_file`) and the Drive login (`rclone_config_dir`) are plain files outside the listed folders, readable by anyone with the host or the backup drive. To lock them, point the three into a listed folder:
 
 ```yaml
 # config/host_vars/pinas/vars.yml
 restic_password_file: /mnt/data/appdata/backup-secrets/restic-password
 rclone_config_dir: /mnt/data/appdata/backup-secrets/rclone
-service_dumps_dir: /mnt/data/appdata/backup-secrets/service-dumps
+stack_dumps_dir: /mnt/data/appdata/backup-secrets/stack-dumps
 ```
 
 While unlocked, move the logins first (the deploy writes `rclone.conf` only where none exists, and the old one holds the refreshed token), then deploy:
@@ -195,7 +195,7 @@ Without the conf or the master key nothing opens the folder. Per folder, easiest
 
    ```bash
    ssh -t pinas                                                           # -t: a terminal for the passphrase prompt
-   sudo /opt/services/scripts/remove-encrypted-folder.sh /mnt/data/appdata
+   sudo /opt/stacks/scripts/remove-encrypted-folder.sh /mnt/data/appdata
    ```
 
 3. Remove the path from `encrypted_folders`, run `just deploy encryption,backup --limit pinas`, and start the containers.
@@ -244,6 +244,6 @@ docker exec unlock-page python3 app.py check                          # one stat
 <details>
 <summary>How the unlock page talks to the host</summary>
 
-The page holds no SSH key and no passphrase. It sends one word (`unlock`, `lock` or `status`) to a socket only root can use, and systemd runs one fixed `unlock.sh` command for it; the passphrase travels on standard input, never a file, argument or log. Someone who gets past Tinyauth can press Lock, which stops services, but cannot unlock or read files.
+The page holds no SSH key and no passphrase. It sends one word (`unlock`, `lock` or `status`) to a socket only root can use, and systemd runs one fixed `unlock.sh` command for it; the passphrase travels on standard input, never a file, argument or log. Someone who gets past Tinyauth can press Lock, which stops apps, but cannot unlock or read files.
 
 </details>

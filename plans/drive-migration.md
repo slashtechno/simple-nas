@@ -10,7 +10,7 @@ Target, in the host's `drives` list (`config/host_vars/<host>/vars.yml`; roles a
 |---|---|---|---|
 | `fast` | Samsung T7 500GB SSD | `/mnt/t7` | Docker data, `appdata` (Immich database, configs, Copyparty `hist`), `stacks`, restic cache |
 | `primary` | WD_BLACK P10 2TB | `/mnt/main` | `appdata` (Immich photos, Garage blocks, Crafty, pics photos and trash), `files`, `shared` |
-| `backup` | Seagate IronWolf Pro 6TB (used) | `/mnt/backup` | restic repo, service dumps, logs |
+| `backup` | Seagate IronWolf Pro 6TB (used) | `/mnt/backup` | restic repo, stack dumps, logs |
 
 Current layout: the T7 has `roles: [fast, primary]`; the IronWolf has `[backup]`.
 
@@ -37,8 +37,8 @@ Done: pinas's `backup` drive is the IronWolf at `/mnt/backup`, and the daily bac
 
 - [ ] Format the P10 btrfs (or ext4, per step 0). In `drives`, add `mount: /mnt/main`, `roles: [primary]`, `fstype: btrfs`, and change the T7 to `roles: [fast]`.
 - [ ] `just deploy storage --limit <host>` mounts `/mnt/main`. The bulk folders in `appdata` (`primary_appdata_dir`), `files` and `shared` come from the rsync below and from the stacks.
-- [ ] Stop the stacks that write to the bulk folders, `files` and `shared`: `docker compose down` in `/opt/services/<stack>` for immich, copyparty, garage, crafty and pics.
-- [ ] Copy: `rsync -aHAX /mnt/t7/appdata/<service>/<part>/ /mnt/main/appdata/<service>/<part>/` for each bulk part (Immich `photos`, Garage `data`, Crafty, pics `photos` and `trash`), the same for `files` and `shared`. Databases, Docker and config directories stay on the T7.
+- [ ] Stop the stacks that write to the bulk folders, `files` and `shared`: `docker compose down` in `/opt/stacks/<stack>` for immich, copyparty, garage, crafty and pics.
+- [ ] Copy: `rsync -aHAX /mnt/t7/appdata/<app>/<part>/ /mnt/main/appdata/<app>/<part>/` for each bulk part (Immich `photos`, Garage `data`, Crafty, pics `photos` and `trash`), the same for `files` and `shared`. Databases, Docker and config directories stay on the T7.
 - [ ] Run no full `just deploy` between changing `drives` and finishing the copy: the stacks would start again on the empty `/mnt/main`. Deploy `storage` only until the copy is done.
 - [ ] `just deploy`, then check Immich. Copyparty re-scans its index on the first start; that is expected.
 - [ ] After a good backup and a check that the copies match (`diff -rq` or file counts and sizes), delete the old folders from the T7 (the bulk parts, `files`, `shared`): left behind they are backed up twice and fill the SSD.
@@ -48,15 +48,15 @@ Done: pinas's `backup` drive is the IronWolf at `/mnt/backup`, and the daily bac
 
 The default `restic_local_rules` lists the `primary` and `fast` mounts as separate paths. While both roles are on the T7 that is one path. Once they are different drives it is two, so the first backup starts a new restic snapshot group ([backups.md](../docs/backups.md#choose-what-is-backed-up)).
 
-- [ ] After that backup, list the groups with `resticprofile -c /opt/services/scripts/profiles.yaml local.snapshots --group-by host,paths`, then remove the old group's snapshots by hand (`local.forget <snapshot-id> --prune`). The retention policy never touches a group that no longer grows.
+- [ ] After that backup, list the groups with `resticprofile -c /opt/stacks/scripts/profiles.yaml local.snapshots --group-by host,paths`, then remove the old group's snapshots by hand (`local.forget <snapshot-id> --prune`). The retention policy never touches a group that no longer grows.
 
 ## 4. Encryption (optional, after steps 1 to 3)
 
 Do this only once the new repository has verified snapshots and the old snapshot group is gone, and one folder at a time ([encryption.md](../docs/encryption.md#set-up-a-folder)). Doing it during step 2 would move the data twice.
 
-- [ ] Pick the folders ([encryption.md](../docs/encryption.md#which-folders-to-list)); they must sit under `/mnt/main` or `/mnt/t7`, which the default backup rules cover. To encrypt `service_dumps_dir` as well, add it to `restic_local_extra_rules`.
+- [ ] Pick the folders ([encryption.md](../docs/encryption.md#which-folders-to-list)); they must sit under `/mnt/main` or `/mnt/t7`, which the default backup rules cover. To encrypt `stack_dumps_dir` as well, add it to `restic_local_extra_rules`.
 - [ ] Decide on `/mnt/t7/appdata`: it holds Immich's Postgres, which would then run on the encrypted view. `docker_data_root` must stay outside every listed folder.
-- [ ] After each reboot of pinas, nothing is backed up and the encrypted services stay down until someone runs `sudo /opt/services/scripts/unlock.sh`. Point `unlock_alert_to` at a destination on a host that stays up so a locked pinas raises an alert.
+- [ ] After each reboot of pinas, nothing is backed up and the encrypted apps stay down until someone runs `sudo /opt/stacks/scripts/unlock.sh`. Point `unlock_alert_to` at a destination on a host that stays up so a locked pinas raises an alert.
 - [ ] After the first backup of each encrypted folder, check that the snapshot holds its `gocryptfs.conf`.
 
 ## 5. Retire the old 500GB HDD

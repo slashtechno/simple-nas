@@ -29,7 +29,7 @@ A name in both is one login: the same folders whichever way it signs in, which i
 copyparty_folders:                                                    # your list replaces the default, so keep `files`
   files: {}                                                           # /files, for the admins only
   collab: {access: {friend1: rwmd, friend2: r}}                       # friend2 can only read
-  services/myapp/photos: {dir: "{{ myapp_photos_dir }}", access: {myapp: rwm}}   # an app's own data folder
+  apps/myapp/photos: {dir: "{{ myapp_photos_dir }}", access: {myapp: rwm}}   # an app's own data folder
   public: {access: {"*": r, "@acct": w}}                              # anyone reads, any login uploads
 ```
 
@@ -81,7 +81,7 @@ services:
   copyparty:
     ports: ["3922:3922"]                        # "host:container"
     volumes:
-      - /mnt/backup/service-dumps:/backup:ro    # "host path:path in the container:ro" (read-only)
+      - /mnt/backup/stack-dumps:/backup:ro    # "host path:path in the container:ro" (read-only)
 ```
 
 Mount one folder, never a whole drive: a drive root can hold `appdata` (passwords, tokens) and the backup repository.

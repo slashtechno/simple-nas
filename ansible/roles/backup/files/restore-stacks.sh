@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Restore Immich DB or Gitea from dump files
-# Usage: ./restore-services.sh immich /path/to/immich-db-*.sql.gz
-#        ./restore-services.sh gitea /path/to/gitea-dump-*.zip
+# Usage: ./restore-stacks.sh immich /path/to/immich-db-*.sql.gz
+#        ./restore-stacks.sh gitea /path/to/gitea-dump-*.zip
 #
 # Immich: immich_server is stopped, the dump is replayed in one transaction, then it starts again.
 # Gitea: the container is stopped, a one-off helper container (--volumes-from gitea)

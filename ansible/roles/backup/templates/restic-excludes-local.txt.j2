@@ -12,7 +12,7 @@
 {% for mount in data_drive_mounts %}
 {{ mount }}/**/.cache
 {% endfor %}
-{% include 'restic-excludes-services.txt.j2' %}
+{% include 'restic-excludes-shared.txt.j2' %}
 
 # Yours: the "- " lines of restic_local_rules, with the "- " removed ("- !" becomes "!")
 {% for rule in restic_local_rules | select('match', '^- ') %}

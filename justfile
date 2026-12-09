@@ -9,8 +9,8 @@ ansible_lint := "ansible-lint==26.10.1"
 shellcheck := "shellcheck-py==0.11.0.1"
 ruff := "ruff==0.17.3"
 
-# Where the hosts keep their scripts: the default of scripts_dir. Change it here too if you set scripts_dir or services_dir.
-scripts_dir := "/opt/services/scripts"
+# Where the hosts keep their scripts: the default of scripts_dir. Change it here too if you set scripts_dir or stacks_dir.
+scripts_dir := "/opt/stacks/scripts"
 
 # bash, so the recipes that pass your flags on can keep their quoting ("${@:2}").
 set shell := ["bash", "-uc"]

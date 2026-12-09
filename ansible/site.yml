@@ -92,7 +92,7 @@
         name: connectivity_watchdog
       tags: [connectivity_watchdog]
 
-    # Docker restarts here, before any service container exists.
+    # Docker restarts here, before any app container exists.
     - name: Apply the host roles' handlers
       ansible.builtin.meta: flush_handlers
 

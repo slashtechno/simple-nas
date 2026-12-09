@@ -2,11 +2,11 @@
 {% import 'mount-guards.j2' as guards with context %}
 set -euo pipefail
 
-# Runs every dump script in {{ service_dump_scripts_dir }}/ and writes the dumps to
-# {{ service_dumps_dir }}/. Called by backup-before.sh before each backup.
+# Runs every dump script in {{ stack_dump_scripts_dir }}/ and writes the dumps to
+# {{ stack_dumps_dir }}/. Called by backup-before.sh before each backup.
 #
 # Each stack with a live database ships a dump.sh, which the stacks role installs there as <stack>.sh
-# (docs/backups.md), so a service that is not deployed leaves no script. A script receives the dump directory as $1 and
+# (docs/backups.md), so a stack that is not deployed leaves no script. A script receives the dump directory as $1 and
 # names its output <script name>-*, e.g. immich.sh writes immich-db-*.sql.gz.
 # Stacks whose data is plain files (Copyparty, Homebridge, most of your own)
 # need no script: restic copies them directly.
@@ -14,8 +14,8 @@ set -euo pipefail
 # The loop below is deliberate, not run-parts: run-parts only runs names made of
 # letters, digits, _ and - (see man run-parts), so it would skip immich.sh.
 
-DUMP_DIR={{ service_dumps_dir | quote }}
-SCRIPTS_DIR="{{ service_dump_scripts_dir }}"
+DUMP_DIR={{ stack_dumps_dir | quote }}
+SCRIPTS_DIR="{{ stack_dump_scripts_dir }}"
 
 {% if backup_local_enabled | bool %}
 # Refuse to run if the backup drive is not mounted: $DUMP_DIR would be created on the root filesystem.
@@ -37,11 +37,11 @@ for script in "$SCRIPTS_DIR"/*.sh; do
     failed=true
     continue   # keep the old dumps: they may be the only good ones
   fi
-  # Keep only the last 3 dumps of this service
+  # Keep only the last 3 dumps of this stack
   find "$DUMP_DIR" -maxdepth 1 -name "${name}-*" ! -name "*.tmp" -type f | sort -r | tail -n +4 | xargs -r -d '\n' rm -f
 done
 
 if $failed; then
   exit 1
 fi
-echo "Service dumps complete in $DUMP_DIR"
+echo "Stack dumps complete in $DUMP_DIR"
