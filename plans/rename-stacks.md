@@ -105,7 +105,7 @@ Replace `<host>` with `pi4`, then `pinas`. Steps 2 to 5 and 7 to 9 run on the ho
    grep -ln 'services' /mnt/apps/stacks/*/compose.yaml
    ```
 
-   **Not known from the repo:** whether any Dockge stack on pi4 joins `services`. In each one that does, change the network's `name: services` to `name: stacks`, run `docker compose up -d` in its folder (or Deploy in Dockge), then remove the old network.
+   **pi4, checked 2026-12-08:** three Dockge stacks join `services` (none was running then); the `grep` above lists them. In each, rename the network key under `networks:` and in every service's `networks:` list from `services` to `stacks` (it is `external: true`, so the key is the network's name). Start them again from Dockge when you want them; until then they would fail to start on the missing network.
 
 8. Check.
 
