@@ -1,6 +1,6 @@
 # Caddy: the https names of this host's apps. caddy-docker-proxy builds its config from the base Caddyfile in base/
 # (Caddyfile.j2: the private domains, Tinyauth's snippet, caddy_sites) plus the labels of containers on the networks in
-# CADDY_INGRESS_NETWORKS (label syntax: docs/web-access.md#give-the-host-a-private-domain); it has the Docker socket, like Dockge.
+# CADDY_INGRESS_NETWORKS (label syntax: the details at the end of docs/web-access.md); it has the Docker socket, like Dockge.
 # A template for the login page's network aliases, which follow the private domains; the token stays in .env.
 # Built on the host (Dockerfile): Caddy (https://github.com/caddyserver/caddy/releases), caddy-docker-proxy
 # (https://github.com/lucaslorentz/caddy-docker-proxy/releases) and the Cloudflare DNS plugin

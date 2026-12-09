@@ -98,13 +98,13 @@ A folder that cannot be unlocked is reported and the others are unlocked. What e
 | Stopped on purpose | Stays stopped | Stays stopped |
 | Stopped by a lock | Stays stopped, across reboots too | Started |
 
-To start other software after an unlock, put a `<name>.sh` in `encryption_hooks_dir`: the unlock runs each as root, in name order, with the mounted folders as arguments.
+To start other software after an unlock, put a `<name>.sh` in `encryption_hooks_dir`: the unlock runs each as root, in name order, with the mounted folders as arguments. A script that fails does not stop the others; the unlock then ends with an error.
 
 Set `unlock_alert_to` to an `ntfy_destinations` name ([alerts.md](./alerts.md)) to get one alert two minutes after each boot while a folder is locked or has no encrypted files. A lock you made on purpose is not reported.
 
 ## Add the unlock page
 
-A web page that shows, unlocks and locks the host's folders, at `https://unlock-page.<first caddy_private_domains entry>` behind Tinyauth. Unlock asks for the passphrase, which nothing stores. Every Tinyauth user may open it, and so lock the folders, unless `app_users` names its users ([login.md](./login.md#decide-who-may-open-an-app)).
+A web page that shows, unlocks and locks the host's folders, at `https://unlock-page.<first caddy_private_domains entry>` behind Tinyauth. Unlock asks for the passphrase, which nothing stores. Every Tinyauth user may open it, and so lock the folders, unless `app_users` names its users ([login.md](./login.md#decide-who-may-open-an-app)). So may any container on the login network, without signing in; a request another website makes the browser send is refused.
 
 1. Keep `caddy_data_dir` and `tinyauth_data_dir` outside every listed folder. The deploy refuses otherwise.
 2. Add `unlock-page` to the host's `stacks` and deploy.
@@ -180,9 +180,12 @@ Without the conf or the master key nothing opens the folder. Per folder, easiest
 2. From the master key. Make a new conf in an empty folder with the cipher in the settings you saved (the setup script picks AES-GCM on a CPU with AES instructions, else XChaCha20), then copy that `gocryptfs.conf` into the `.gocryptfs` folder.
 
    ```bash
-   sudo gocryptfs -init -masterkey <key> <empty folder>            # saved settings show AES-GCM (GCMIV128)
-   sudo gocryptfs -init -xchacha -masterkey <key> <empty folder>   # saved settings show XChaCha20Poly1305
+   gocryptfs -version                                              # must be 2.5 or later: an older one ignores -masterkey here and makes a new key
+   sudo gocryptfs -init -masterkey=stdin <empty folder>            # saved settings show AES-GCM (GCMIV128)
+   sudo gocryptfs -init -xchacha -masterkey=stdin <empty folder>   # saved settings show XChaCha20Poly1305
    ```
+
+   It asks for a new passphrase, then for the key. `-masterkey=stdin` keeps the key out of the shell history and the process list. Any machine with gocryptfs 2.5 can make the conf.
 
    If every read then fails with an input/output error, the cipher was the wrong one: make the conf again with the other.
 
@@ -207,7 +210,7 @@ With no folder listed, the deploy removes what the role wrote; gocryptfs stays i
 
 - Writes are several times slower than plain on a Raspberry Pi 4, and databases write often. Try your real workload first.
 - The setup and remove scripts need free space for the folder's size plus 2%. After a lost connection, run the same command again.
-- The deploy refuses a folder listed twice, one inside another, and one that is or holds what logging in and unlocking need: `scripts_dir`, the ansible user's home, `/root`, `/etc`, `/usr`, `/boot`, `/var/lib` or Docker's storage ([why](./drives.md#limits)).
+- The deploy refuses a folder listed twice, one inside another, and one that is or holds what logging in and unlocking need: `scripts_dir`, `encryption_hooks_dir`, the ansible user's home, `/root`, `/etc`, `/usr`, `/boot`, `/var/lib` or Docker's storage ([why](./drives.md#limits)).
 - Root runs scripts from `scripts_dir`, which the ansible user can write. Where that user has passwordless sudo, the two are one boundary.
 - Change a folder's owner while it is unlocked; a change while locked is lost.
 - The immutable flag on a locked folder is a safety net, not a security boundary: root can remove it. It needs ext4, xfs or btrfs; elsewhere the unlock warns and nothing stops writes into a locked folder.

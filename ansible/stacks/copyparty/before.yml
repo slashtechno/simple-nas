@@ -29,7 +29,7 @@
   diff: false   # the passwords would show in --diff
   register: copyparty_conf
 
-# For what the settings here do not cover, e.g. an SFTP or FTP listener (ansible/stacks/copyparty/README.md#folders-and-logins):
+# For what the settings here do not cover, e.g. an SFTP or FTP listener (ansible/stacks/copyparty/README.md#add-an-sftp-listener-or-a-mounted-folder):
 # Copyparty merges the [global], [accounts] and volume sections of both files. Keep passwords in the vault.
 - name: Render the extra Copyparty config
   ansible.builtin.copy:

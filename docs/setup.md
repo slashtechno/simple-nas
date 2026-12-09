@@ -13,7 +13,7 @@ brew install ansible just uv rclone   # macOS
 uv tool install ansible --with-executables-from ansible-core --with passlib --with bcrypt
 ```
 
-Python 3 is needed too. `rclone` is only for a Google Drive backup, and the Docker CLI only for `just check`.
+Python 3 is needed too. `rclone` is only for a Google Drive backup, and the Docker CLI only for `just check` and `just platforms`.
 
 You also need a Tailscale account and a password manager, and for `https://` names a domain on Cloudflare ([web-access.md](./web-access.md)).
 

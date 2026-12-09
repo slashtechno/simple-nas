@@ -81,7 +81,7 @@ A provider login skips the code.
      TINYAUTH_OAUTH_AUTOREDIRECT: github   # optional: skip the login page and go straight to GitHub
    ```
 
-3. Give each person who may sign in this way an `email` in `vault_tinyauth_users`, named after their provider login ([Limits](#limits)), and deploy `tinyauth`.
+3. Give each person who may sign in this way an `email` in `vault_tinyauth_users`, the address of their account at the provider, and deploy `tinyauth`. Apps see another user name for such a login ([Limits](#limits)).
 
 A provider accepts any of its accounts, so the deploy lets in only the emails of the users in `vault_tinyauth_users`. It stops if no user has one, or if `tinyauth_environment` sets a whitelist itself. Another provider (Pocket ID, Authentik, Keycloak) takes its own id in place of `GITHUB`, plus its URLs ([Tinyauth's guide](https://tinyauth.app/docs/guides/other-oauth/)).
 
@@ -144,7 +144,7 @@ The rules are part of Tinyauth's settings: with a new stack or site behind the l
 
 ## Change how long a session lasts
 
-`tinyauth_session_expiry` is the number of seconds you can stay away before signing in again; each visit pushes it out. Set it and deploy `tinyauth`. `TINYAUTH_AUTH_SESSIONEXPIRY` in `tinyauth_environment` wins over it.
+`tinyauth_session_expiry` is the number of seconds you can stay away before signing in again; each visit pushes it out. Set it and deploy `tinyauth`. `TINYAUTH_AUTH_SESSIONEXPIRY` in `tinyauth_environment` wins over it. `TINYAUTH_AUTH_SESSIONMAXLIFETIME` there, a number of seconds no smaller, ends a session at that age whatever the visits.
 
 ## Log everyone out
 
@@ -160,7 +160,7 @@ docker start tinyauth
 
 - **Clients that cannot show a web page** (phone apps, git, WebDAV, webhooks) get a 401 from a name behind the login. Such an app keeps its own login on the `stacks` network, as Gitea and Immich do.
 - **No recovery codes.** For a lost phone, delete the user's `totp` line, deploy, and enrol with a new secret. Keep the vault password somewhere other than the phone.
-- **One person, several names.** A password login and a provider login give apps different names unless the user is named after the provider login. To Immich and Gitea another name, or a renamed user, is another person until you link the account by hand. Never give an `email` to someone whose provider login name equals another user's name: they would be that user in every app.
+- **One person, several names.** A password login gives apps the user's `name`. A provider login gives them the name at the provider: the GitHub login name, or for Google, which sends none, the email with `_` for `@` (`alice_example.com`). The two match only for a user named after a GitHub login of lower-case letters, digits and `-`. To Immich and Gitea another name, or a renamed user, is another person until you link the account by hand. Never give an `email` to someone whose provider login name equals another user's name: they would be that user in every app.
 - **Provider emails are not checked.** A provider where anyone may register any address lets anyone in.
 
 ## If it breaks

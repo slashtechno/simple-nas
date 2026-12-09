@@ -211,7 +211,7 @@ Docker keeps images, layers and volumes in `/var/lib/docker` and `/var/lib/conta
 
 5. When the stacks are healthy, delete the old contents of `/var/lib/docker` and `/var/lib/containerd`.
 
-To go back, set `docker_data_root: ""` and repeat. Do not rsync layers: whiteouts, hard links and extended attributes copy badly.
+To go back, set `docker_data_root: ""` and repeat, then delete the folder on the data drive: the backup leaves it out only while the setting names it. Do not rsync layers: whiteouts, hard links and extended attributes copy badly.
 
 ## Mount plugged-in USB drives
 

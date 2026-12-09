@@ -8,7 +8,7 @@ Git hosting with its own accounts and an optional Actions runner ([Gitea](https:
 
 Optional:
 
-- **Actions runner:** put a runner registration token from Gitea in `vault_gitea_runner_token` and deploy. Empty runs no runner.
+- **Actions runner:** put a runner registration token from Gitea in `vault_gitea_runner_token` and deploy. Empty runs no runner. The runner holds the Docker socket, so a workflow can control every container on the host: let only people you trust push workflows.
 - **Sign in with Tinyauth:** `gitea_sso_enabled: true`, with `gitea` after `tinyauth` in `stacks` ([login.md](../../../docs/login.md#let-an-app-sign-in-through-tinyauth)). The Tinyauth client id is the stack's name, `gitea`: changing it orphans every linked account.
 - **A public name:** tunnel service `http://gitea:3000`, and `gitea_root_url` set to that name.
 

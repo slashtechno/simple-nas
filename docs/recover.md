@@ -50,7 +50,14 @@ sudo resticprofile -c /opt/stacks/scripts/profiles.yaml local.restore <snapshot-
    rp local.restore latest --include /mnt/primary/shared/files --target /
    ```
 
-To copy a file to another machine, download it from the [backup viewer](./backups.md#add-the-backup-viewer), which also shows each file's restore command.
+To copy a file to another machine, download it from the [backup viewer](./backups.md#add-the-backup-viewer), which also shows each file's restore command. Without the viewer, run this on the other machine:
+
+```bash
+# local.dump: print one file, or a folder as a tar archive, from the snapshot (--archive zip: a zip instead); > saves it on this machine
+ssh pinas 'resticprofile -c /opt/stacks/scripts/profiles.yaml local.dump latest /mnt/primary/shared/files' > files.tar
+```
+
+Unpacked onto exFAT or FAT32, the files lose their owners, permissions and symlinks.
 
 ## 2. Restore an app's database
 

@@ -19,7 +19,7 @@
 }
 {% endif %}
 
-# One wildcard site per private domain, so a name no app has gets a 404 (docs/web-access.md#give-the-host-a-private-domain).
+# One wildcard site per private domain, so a name no app has gets a 404.
 {% for domain in caddy_private_domains %}
 *.{{ domain }} {
 	respond 404
