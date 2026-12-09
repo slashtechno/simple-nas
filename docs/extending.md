@@ -94,11 +94,11 @@ To add "Sign in with Tinyauth", copy `ansible/stacks/gitea/oidc-client.yml.j2` (
 
 ## Add settings and secrets
 
-`.env.j2` can read any setting (`just settings` lists them), such as `{{ timezone }}` or `{{ inventory_hostname }}`. Name a line after its setting, in capitals (`MYAPP_PORT={{ myapp_port }}`).
+`.env.j2` can read any setting (`just settings` lists them), such as `{{ timezone }}` or `{{ inventory_hostname }}`. Name a line after its setting, in capitals (`MYAPP_PORT={{ myapp_port }}`), and a value worked out in the file `MYAPP_<WHAT>`.
 
 - **A setting:** its default is written as the table in [Add a stack](#add-a-stack) says; its value goes in a `vars.yml` in `config/`.
 - **A secret:** in the vault as `vault_myapp_<what>`, a user name and its password together (`vault_myapp_user`, `vault_myapp_password`). In `.env.j2` write it in single quotes (`MYAPP_PASSWORD='{{ vault_myapp_password }}'`), because Compose reads a bare `$` as a variable. A shipped stack adds the name to `config.example/host_vars/pi/vault.yml` with a value such as `change-me-generate-with-openssl-rand-base64-24`, which `just setup` replaces with a random one; any other value it leaves to the owner. Never write a secret in `compose.yml`: a preview prints it.
-- **A check:** in `before.yml`, an `ansible.builtin.assert` whose `fail_msg` says what to set.
+- **A check** (one setting needs another, or another stack): in `before.yml`, an `ansible.builtin.assert` whose `fail_msg` says what to set. `caddy_https_enabled` is true when Caddy serves https names on the host. A missing vault name needs no check, as Ansible's error names it, unless a task with `no_log` reads it first and hides that error.
 
 ## Keep its data backed up
 

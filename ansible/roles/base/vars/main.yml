@@ -33,6 +33,9 @@ alert_targets: >-
   {%- endfor -%}
   {{ out }}
 
+# The address Ansible reaches this host at: the default wherever a link or an address needs the host itself.
+host_address: "{{ ansible_host | default(inventory_hostname) }}"
+
 # Where each stack in `stacks` is read from: ansible/stacks/<name> when a shipped stack has that name, else
 # config/stacks/<name>. A shipped stack wins over a folder of yours with the same name, which then holds only its
 # compose.override.yml (docs/extending.md). Every role and stack that reads a stack's files goes through this.

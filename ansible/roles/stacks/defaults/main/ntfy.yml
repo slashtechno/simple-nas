@@ -13,7 +13,7 @@ ntfy_port: 8090
 
 # The address phones subscribe at. iPhone push is relayed by this address plus the topic, so it must be the address the
 # phone uses (a Caddy name, say). Default: http://<host>:<ntfy_port>.
-ntfy_base_url: "http://{{ ansible_host | default(inventory_hostname) }}:{{ ntfy_port }}"
+ntfy_base_url: "http://{{ host_address }}:{{ ntfy_port }}"
 
 # iPhones get push for a self-hosted server only through ntfy.sh: it sees a message ID and a hash of the topic, never
 # the message. false keeps everything on your server (no iPhone push).

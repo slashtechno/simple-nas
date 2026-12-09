@@ -366,7 +366,7 @@
       ansible.builtin.assert:
         that:
           - >-
-            "NOTIFY_URLS='ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https'"
+            "SCRUTINY_NOTIFY_URLS='ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https'"
             in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-scrutiny.env')
           - "alert_targets.fixture.url == 'https://ntfy.sh/fixture-topic'"
           # alert.sh has one branch per sender, with its own address and token (only the unlock destination has a token).

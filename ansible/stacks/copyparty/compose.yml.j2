@@ -1,5 +1,5 @@
-# Copyparty: your files in the browser, over WebDAV and in apps. Rendered by Ansible (a template only because it mounts
-# one host folder per entry of copyparty_folders); the paths and secrets are in .env. Its own config, copyparty.conf, is
+# Copyparty: your files in the browser, over WebDAV and in apps. Rendered by Ansible (a template for its mounts, one
+# host folder per entry of copyparty_folders, and its tile's address); the paths and secrets are in .env. Its own config, copyparty.conf, is
 # rendered into COPYPARTY_CONFIG_DIR by before.yml. It stays on the shared network: the tunnel reaches it as copyparty:3923, and
 # with single sign-on it trusts Remote-User only next to the secret header Caddy adds (copyparty.conf).
 services:
@@ -32,7 +32,7 @@ services:
       homepage.group: ${HOST:?}
       homepage.name: Copyparty
       homepage.icon: copyparty
-      homepage.href: https://${CADDY_HOST:?}
+      homepage.href: https://copyparty.{{ caddy_private_domains[0] }}
       homepage.description: Files
 
 networks:

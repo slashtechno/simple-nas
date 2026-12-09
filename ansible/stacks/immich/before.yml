@@ -1,6 +1,5 @@
 ---
-# Catches a missing or incomplete vault. (An encrypted vault with no password given fails earlier, when
-# Ansible loads the variables: use --vault-password-file ../config/.vault-pass or `just deploy`.)
+# The key is first read by a no_log task (setup.yml), which would hide Ansible's own "is undefined".
 - name: Check what the Immich API settings need
   ansible.builtin.assert:
     that:
@@ -13,14 +12,6 @@
       API on that port (docs/login.md#let-an-app-sign-in-through-tinyauth, ansible/stacks/immich/README.md#settings-worth-knowing).
     quiet: true
   when: immich_api_settings_set
-
-- name: Check the Immich database password is in the vault
-  ansible.builtin.assert:
-    that: vault_immich_db_password is defined
-    fail_msg: >-
-      vault_immich_db_password is not defined. Add it to the vault that applies to {{ inventory_hostname }}
-      (config/host_vars/{{ inventory_hostname }}/vault.yml or config/group_vars/all/vault.yml; see config.example).
-    quiet: true
 
 - name: Create Immich's photos folder
   ansible.builtin.file:
