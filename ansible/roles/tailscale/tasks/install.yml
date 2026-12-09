@@ -28,3 +28,6 @@
     state: present
     tailscale_up_skip: true
   when: not ansible_check_mode
+
+- name: Advertise this host as an exit node, or stop
+  ansible.builtin.import_tasks: exit_node.yml

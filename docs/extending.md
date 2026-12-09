@@ -152,7 +152,7 @@ Put a `compose.override.yml` in `config/stacks/<shipped name>/`: Compose merges 
 
 ## Add an Ansible role
 
-For something on the host itself (a package, a system setting, a timer), copy the shape of `ansible/roles/zram/`: a `<name>_enabled: false` default with a comment, tasks that set up when it is on and remove what they wrote when it is off. Import it in `ansible/site.yml` with a tag of its name.
+For something on the host itself (a package, a system setting, a timer), copy the shape of `ansible/roles/zram/`: a `<name>_enabled: false` default with a comment, and a `tasks/main.yml` that imports `install.yml` when it is on and `remove.yml`, which removes what `install.yml` wrote, when it is off. Import it in `ansible/site.yml` with a tag of its name.
 
 ## The files a stack can hold
 

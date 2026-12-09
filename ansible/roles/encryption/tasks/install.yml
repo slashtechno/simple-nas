@@ -1,0 +1,46 @@
+---
+# What unlocking needs (a folder in `encrypted_folders`): gocryptfs, the scripts and the locked-folder alert.
+- name: Install gocryptfs and FUSE
+  ansible.builtin.apt:
+    name:
+      - gocryptfs
+      - fuse3
+      - rsync
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install the encryption scripts
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ scripts_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0750"
+  loop: [unlock.sh, setup-encrypted-folder.sh, remove-encrypted-folder.sh]
+
+- name: Create the after-unlock scripts directory
+  ansible.builtin.file:
+    path: "{{ encryption_hooks_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+
+- name: Install the container restart script
+  ansible.builtin.template:
+    src: 00-containers.sh.j2
+    dest: "{{ encryption_hooks_dir }}/00-containers.sh"
+    owner: root
+    group: root
+    mode: "0755"
+
+# A locked host runs nothing that uses those folders until someone types the passphrase, so one alert after each boot tells you it
+# is waiting (Tailscale and the network are up two minutes after boot). It is sent to the destination unlock_alert_to names; with "" the job is removed.
+- name: Alert two minutes after boot if a folder is locked
+  ansible.builtin.cron:
+    name: "{{ encryption_alert_cron_job }}"
+    user: root
+    special_time: reboot
+    job: sleep 120 && {{ (scripts_dir ~ '/unlock.sh') | quote }} --alert
+    state: "{{ 'present' if alert_targets.unlock.url | length > 0 else 'absent' }}"

@@ -1,6 +1,6 @@
 ---
 - name: Check the backup settings and drive
-  ansible.builtin.import_tasks: checks.yml
+  ansible.builtin.import_tasks: check.yml
 
 - name: Install restic, and rclone for an rclone repository
   ansible.builtin.apt:
