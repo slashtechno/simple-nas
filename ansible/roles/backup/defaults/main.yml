@@ -40,18 +40,12 @@ rclone_config_dir: "/home/{{ ansible_user }}/.config/rclone"
 backup_stack_dirs: >-
   {%- set dirs = [] -%}
   {%- for stack in stacks -%}
-  {%- set src = stack_dirs[stack] -%}
-  {%- set skip = (lookup('ansible.builtin.template', src ~ '/backup-exclude.j2', template_vars={'stack': stack})
-                  if (src ~ '/backup-exclude.j2') is file else '')
-                 .splitlines() | map('trim') | map('regex_replace', '/$', '') | list -%}
-  {%- if (src ~ '/.env.j2') is file -%}
-  {%- for line in lookup('ansible.builtin.template', src ~ '/.env.j2', template_vars={'stack': stack}).splitlines() if line is match('[A-Z0-9_]+_DIR=') -%}
-  {%- set dir = line.split('=', 1)[1] | trim | trim('\'"') | regex_replace('/$', '') -%}
-  {%- if dir not in skip -%}
-  {%- set _ = dirs.append(dir) -%}
-  {%- endif -%}
-  {%- endfor -%}
-  {%- endif -%}
+  {%-   set env_file = stack_dirs[stack] ~ '/.env.j2' -%}
+  {%-   set exclude_file = stack_dirs[stack] ~ '/backup-exclude.j2' -%}
+  {%-   set env = lookup('ansible.builtin.template', env_file, template_vars={'stack': stack}) if env_file is file else '' -%}
+  {%-   set excludes = lookup('ansible.builtin.template', exclude_file, template_vars={'stack': stack}) if exclude_file is file else '' -%}
+  {%-   set left_out = excludes.splitlines() | map('trim') | map('regex_replace', '/$', '') | list -%}
+  {%-   set _ = dirs.extend(env | dir_settings | reject('in', left_out)) -%}
   {%- endfor -%}
   {{ dirs }}
 # The directories the backup must cover: the data of every stack this host runs (backup_stack_dirs), plus the folders in

@@ -1,27 +1,16 @@
 ---
 # A stack whose data directory is outside every path the local backup copies would be missing from it, silently.
-# The directories are backup_required_dirs (roles/backup/defaults/main.yml): each stack's *_DIR settings (backup_stack_dirs),
-# and the folders in encrypted_folders.
 # To leave a directory out on purpose, add "- <that directory>" to restic_local_extra_rules: it then counts as decided.
-- name: Work out which paths the local backup copies
-  ansible.builtin.set_fact:
-    # The plain lines of restic_local_rules, then the "- /path" lines (a path the owner decided to leave out),
-    # each without a trailing slash.
-    backup_local_paths: >-
-      {{ (restic_local_rules | reject('match', '^- ') | list + restic_local_rules | select('match', '^- /') | map('regex_replace', '^- ', '') | list)
-         | map('regex_replace', '/$', '') | list }}
-
-- name: Find the stack data outside those paths
-  ansible.builtin.import_tasks: find_uncovered.yml
-  vars:
-    backup_dirs: "{{ backup_required_dirs }}"
-    backup_paths: "{{ backup_local_paths }}"
-
 - name: Check every enabled stack's data is inside a locally backed-up path
+  vars:
+    copied: "{{ restic_local_rules | reject('match', '^- ') | list }}"
+    left_out_on_purpose: "{{ restic_local_rules | select('match', '^- /') | map('regex_replace', '^- ', '') | list }}"
+    decided: "{{ (copied + left_out_on_purpose) | map('regex_replace', '/$', '') | list }}"
+    uncovered: "{{ backup_required_dirs | paths_outside(decided) }}"
   ansible.builtin.assert:
-    that: backup_uncovered | length == 0
+    that: uncovered | length == 0
     fail_msg: >-
       These data directories are outside every path in restic_local_rules, so the local backup would skip them:
-      {{ backup_uncovered }}. Add each one (or its drive) to restic_local_extra_rules (docs/backups.md), or move the data.
+      {{ uncovered }}. Add each one (or its drive) to restic_local_extra_rules (docs/backups.md), or move the data.
       To leave one out on purpose, add "- <the directory>" to restic_local_extra_rules.
     quiet: true
