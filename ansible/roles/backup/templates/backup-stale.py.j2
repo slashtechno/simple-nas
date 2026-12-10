@@ -31,6 +31,6 @@ for profile, hours in LIMITS_HOURS.items():
     if not last or now - datetime.datetime.fromisoformat(re.sub(r"\.\d+", "", last).replace("Z", "+00:00")) > datetime.timedelta(hours=hours):
         late.append(f"{profile} (last run: {last or 'never'})")
 if late:
-    message = "No backup within its limit: " + ", ".join(late)
+    message = "No backup within its limit: " + ", ".join(late) + " (docs/backups.md#no-backup-within-its-limit)"
     print(message)
     subprocess.run(["/bin/bash", {{ (scripts_dir ~ '/alert.sh') | to_json }}, "system", "backup", "backup stale", message], check=False)

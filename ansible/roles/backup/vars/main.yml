@@ -1,6 +1,6 @@
 ---
 # Every backup job; each is a systemd service and timer. `enabled`: whether this host runs it; a job that is off is removed.
-# `when` is a systemd calendar time (man systemd.time): `systemd-analyze calendar "Sat 05:00"` shows the next runs.
+# `when` is a systemd calendar time (man systemd.time): `systemd-analyze calendar "Sun 04:00"` shows the next runs.
 # lock: the job waits for the lock on scripts_dir that unlock.sh --lock and the encrypted-folder scripts hold.
 backup_all_jobs:
   - {name: backup-local, description: Daily backup to the backup drive, when: "*-*-* 02:00", lock: true,

@@ -13,9 +13,11 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `<N> damaged files ... need you` | [drive-health.md](drive-health.md#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you) |
 | `btrfs on <mount> has recorded errors` | [drive-health.md](drive-health.md#btrfs-on-mount-has-recorded-errors--and-the-kernel-log-names-no-damaged-file) |
 | `<partition> has recorded <N> filesystem errors` | [drive-health.md](drive-health.md#partition-has-recorded-n-filesystem-errors) |
-| `backup stale` | [backups.md](backups.md#check-backup-status) |
+| `backup stale`: `No backup within its limit` | [backups.md](backups.md#no-backup-within-its-limit) |
 | `the drive holding <repository> is <N>% full` | [backups.md](backups.md#the-drive-holding-repository-is-n-full) |
 | `backup failed` | [backups.md](backups.md#if-it-breaks) |
+| `backup-check failed` | [backups.md](backups.md#backup-check-failed) |
+| A backup job's log ends with exit 3 | [backups.md](backups.md#a-job-ends-with-exit-3) |
 | `ERROR: dump script <name> failed` | [backups.md](backups.md#error-dump-script-name-failed) |
 | `encrypted folders need attention` | [encryption.md](encryption.md#unlock-after-a-boot) |
 | Scrutiny: a drive failed | [scrutiny README](../ansible/stacks/scrutiny/README.md) |

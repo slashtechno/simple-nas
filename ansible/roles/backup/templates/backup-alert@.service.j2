@@ -5,4 +5,4 @@ Description=Alert that %i failed
 [Service]
 Type=oneshot
 User={{ ansible_user }}
-ExecStart=/bin/bash {{ (scripts_dir ~ '/alert.sh') | quote }} system backup "backup failed" "%i failed on %H: journalctl -u %i"
+ExecStart=/bin/bash {{ (scripts_dir ~ '/alert.sh') | quote }} system backup "backup failed" "%i failed on %H: journalctl -u %i (docs/backups.md#if-it-breaks)"

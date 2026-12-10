@@ -16,7 +16,7 @@ flowchart LR
 
 The two backups are not nested. The local one holds the data drives, so it restores a file or a drive. The cloud one is small by default: the dumps and the rendered files, enough to rebuild the apps but not your photos, until you add paths to it. A live database server is never copied as files; its stack's `dump.sh` writes a dump first and the backup takes that.
 
-Every backup first checks that each data drive is mounted and each [encrypted folder](./encryption.md) unlocked, and stops otherwise: a snapshot of an empty folder would push good ones out. Old snapshots are forgotten only after a backup that succeeded. `backup-stale` (daily 09:00) alerts when the local backup is 30 hours old or a cloud one 8 days.
+Every backup first checks that each data drive is mounted and each [encrypted folder](./encryption.md) unlocked, and stops otherwise: a snapshot of an empty folder would push good ones out. Old snapshots are forgotten only after a backup that succeeded. `backup-stale` (daily 09:00) alerts when the local backup last ran 30 hours ago or a cloud one 8 days.
 
 ## Switch backups on
 
@@ -157,7 +157,7 @@ restic -r /mnt/offline/restic-repo copy \
 - A run missed while the host was off is not made up; `backup-stale` reports it. Times are in the host's `timezone`.
 - A cloud-only host keeps its dumps and logs in `/var/lib/backup-work` on the root drive, and nothing checks its repository.
 - A job is stopped after `restic_command_timeout`, so a stalled drive or network cannot hold the repository lock past the next run.
-- Job times are not settings: they are the `when` fields of `backup_all_jobs` in `ansible/roles/backup/vars/main.yml`, in systemd's calendar format (`systemd-analyze calendar "Sat 05:00"` checks one).
+- Job times are not settings: they are the `when` fields of `backup_all_jobs` in `ansible/roles/backup/vars/main.yml`, in systemd's calendar format (`systemd-analyze calendar "Sun 04:00"` checks one).
 
 ## If it breaks
 
@@ -177,12 +177,19 @@ restic could not read some files. The snapshot is saved, nothing is pruned, and 
 
 ### `backup-check failed`
 
-A piece of the local repository is damaged. Drop it from the index; the next backup stores the files that used it again, from the data drive, and ends with one exit 3:
+A piece of the local repository is damaged; the alert comes only on the day of the check. Drop the piece from the index; the next backup stores the files that used it again, from the data drive, and ends with one exit 3. Then check again:
 
 ```bash
-journalctl -u backup-check        # the damaged pack's ID
-rp local.repair packs <pack-id>   # drop it from the index
+journalctl -u backup-check                     # the damaged pack's ID
+rp local.repair packs <pack-id>                # drop it from the index
+sudo systemctl start --no-block backup-check   # after the next backup: read all of it again
 ```
+
+If that check fails too, only old snapshots held the file: step 5 of restic's [troubleshooting page](https://restic.readthedocs.io/en/stable/077_troubleshooting.html) takes it out of them.
+
+### `No backup within its limit`
+
+The "backup stale" alert: a job did not run, so it sent no failure of its own. The host was off, the timers are stopped (a restore stops them; a full deploy starts them), or the first backup was never started. [Start one now](#check-backup-status); the alert repeats each morning until it has run.
 
 ### `403 RATE_LIMIT_EXCEEDED` from Google Drive
 
