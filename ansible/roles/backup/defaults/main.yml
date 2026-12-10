@@ -65,7 +65,7 @@ backup_required_dirs: >-
 # The resticprofile release installed from GitHub (https://github.com/creativeprojects/resticprofile/releases).
 resticprofile_version: "0.35.0"
 
-# Daily backup to the drive with the `backup` role, plus a weekly integrity check.
+# Daily backup to the drive with the `backup` role, plus a monthly check that reads the whole repository.
 backup_local_enabled: false
 
 # Weekly backup to restic_cloud_repository (what it copies: docs/backups.md).
