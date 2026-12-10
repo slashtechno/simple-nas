@@ -6,12 +6,6 @@ unlock_page_socket_dir: /run/unlock-page
 # drive: a reboot while locked must not forget them.
 encryption_stopped_file: "{{ scripts_dir }}/.stopped-for-lock"
 
-# Each encrypted folder with the hidden folder next to it that holds its encrypted files.
+# Each encrypted folder with the hidden folder beside it that holds its encrypted files: [{mount, cipher}].
 # Example: encrypted_folders [/mnt/primary/photos/] gives [{mount: /mnt/primary/photos, cipher: /mnt/primary/.photos.gocryptfs}].
-encrypted_pairs: >-
-  {%- set pairs = [] -%}
-  {%- for folder in encrypted_folders -%}
-  {%- set path = folder | regex_replace('/+$', '') -%}
-  {%- set _ = pairs.append({'mount': path, 'cipher': (path | dirname) ~ '/.' ~ (path | basename) ~ '.gocryptfs'}) -%}
-  {%- endfor -%}
-  {{ pairs }}
+encrypted_pairs: "{{ encrypted_folders | encrypted_pairs }}"

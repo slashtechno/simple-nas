@@ -36,13 +36,7 @@ alert_targets: >-
 # The address Ansible reaches this host at: the default wherever a link or an address needs the host itself.
 host_address: "{{ ansible_host | default(inventory_hostname) }}"
 
-# Where each stack in `stacks` is read from: ansible/stacks/<name> when a shipped stack has that name, else
-# config/stacks/<name>. A shipped stack wins over a folder of yours with the same name, which then holds only its
+# Where each stack in `stacks` is read from, {stack: folder}: ansible/stacks/<name> when a shipped stack has that name,
+# else config/stacks/<name>. A shipped stack wins over a folder of yours with the same name, which then holds only its
 # compose.override.yml (docs/extending.md). Every role and stack that reads a stack's files goes through this.
-stack_dirs: >-
-  {%- set out = {} -%}
-  {%- for stack in stacks -%}
-  {%-   set shipped = stacks_shipped_dir ~ '/' ~ stack -%}
-  {%-   set _ = out.update({stack: shipped if shipped is directory else stacks_owner_dir ~ '/' ~ stack}) -%}
-  {%- endfor -%}
-  {{ out }}
+stack_dirs: "{{ stacks | stack_dirs(stacks_shipped_dir, stacks_owner_dir) }}"
