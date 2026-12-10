@@ -7,11 +7,11 @@ What notices a failing drive or a damaged file, and what to do about each report
 | What goes wrong | What notices | What fixes it |
 |---|---|---|
 | A drive dies or drops out | Its errors, in the daily check; the nightly backup stops | [Replace the drive](./recover.md#3-replace-a-lost-drive) |
-| A drive returns changed bytes | A checksum, when the block is read: btrfs for files, restic for the backup, each read in full monthly | The other copy: the daily check puts back a file unchanged since its backup; [the backup stores a damaged piece again](./backups.md#backup-check-failed) |
+| A drive returns changed bytes | A checksum, when the block is read: btrfs for files, restic for the local backup, each read in full monthly | The other copy: the daily check puts back a file unchanged since its backup; [the backup stores a damaged piece again](./backups.md#backup-check-failed) |
 | A file is deleted or overwritten | Nothing | [An older snapshot](./recover.md#1-restore-files-or-a-folder), while `restic_local_keep` keeps one |
 | Both drives are lost | | [The cloud or an offline copy](./recover.md#5-restore-from-the-cloud-or-an-offline-copy), for what it holds |
 
-ext4 and the root drive keep no checksum: to the backup, changed bytes there look like an overwrite.
+ext4 and the root drive keep no checksum, so nothing notices changed bytes there. The backup keeps its good copy until it reads the file again, which it does only when the file's size or times change ([check by hand](#check-a-drive-that-has-no-checksums)).
 
 ```mermaid
 flowchart LR
@@ -45,6 +45,18 @@ Use btrfs (`fstype: btrfs`) for every data drive with files you want back, a che
 ext4 remains right for a hard drive that holds `fast`: databases rewrite files in place, which btrfs scatters across a hard drive. On a drive that loses writes in a power cut, btrfs can fail to mount where ext4 mounts again with damage it cannot see; with a backup, the loud failure is the one to want ([A drive will not mount](#a-drive-will-not-mount)).
 
 On a btrfs drive, keep 10 GB free and read free space with `sudo btrfs filesystem usage <mount>` (`df` can show space a write cannot use). Never run `btrfs check --repair`, and never add `nodatacow` to `options` or run `chattr +C`: both turn the checksums off. Leave quotas off and put no swapfile on it.
+
+## Check a drive that has no checksums
+
+A forced backup reads every backed-up file again, and restic marks each one whose bytes changed while its size and times did not. It takes as long as a first backup ([`rp`](./recover.md#before-you-start)).
+
+```bash
+rp local.snapshots --latest 1                 # note the newest snapshot's ID
+rp local.backup --force                       # --force: read every file, not only the changed ones
+rp local.diff <that-id> latest | grep '^M?'   # M?: the content changed and nothing else did
+```
+
+[Restore](./recover.md#1-restore-files-or-a-folder) each listed file from `<that-id>` before that snapshot expires. In an [encrypted folder](./encryption.md) a changed block fails to read instead: the backup [ends with exit 3](./backups.md#a-job-ends-with-exit-3) and names the file.
 
 ## Run a scrub now
 
@@ -87,7 +99,7 @@ A drive with bad blocks or a failed test does not hold data here.
 ## Limits
 
 - Immich re-checks its original photos and videos each night and lists a mismatch under Administration, Maintenance; it sends no alert.
-- A damaged file inside an encrypted folder is reported under its encrypted name, which no backup holds, so it is never repaired automatically.
+- A damaged file inside an encrypted folder is reported under its encrypted name, which no backup holds, so it is [restored by hand](#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you), never automatically.
 - Some USB enclosures pass no SMART data at all.
 
 ## If it breaks
@@ -116,6 +128,12 @@ Nothing to do, and nothing was lost: each file had not changed since that backup
 
 ```bash
 sudo btrfs device stats -z <mount>    # -z: print the counters, then reset them
+```
+
+A path under a `.<name>.gocryptfs` folder is the encrypted name of a file in the unlocked folder beside it, which has the same inode number:
+
+```bash
+sudo find <unlocked folder> -inum "$(stat -c %i '<reported path>')"   # stat -c %i: the file's inode number
 ```
 
 ### `btrfs on <mount> has recorded errors ... and the kernel log names no damaged file`
@@ -167,6 +185,6 @@ sudo mount -o ro,rescue=all /dev/disk/by-uuid/<uuid> /mnt/rescue   # ro: read-on
 <details>
 <summary>How the scrub and the check fit together</summary>
 
-Debian's `btrfsmaintenance` runs the scrub on the 1st of each month: a few hours per TB on a USB hard drive, so it can overlap the nightly backup. Its job ends as succeeded whatever it finds, so the daily check (`disk-check.sh`) reads the kernel log and `btrfs device stats`. The check restores each file with `--verify`, and clears a drive's counters once every damaged file on it is repaired.
+Debian's `btrfsmaintenance` runs the scrub on the 1st of each month: a few hours per TB on a USB hard drive, so it can overlap the nightly backup. Its job ends as succeeded whatever it finds, so the daily check (`disk-check.sh`) reads the kernel log and `btrfs device stats`. It treats a block the drive cannot read like one that fails its checksum. The check restores each file with `--verify`, and clears a drive's counters once every damaged file on it is repaired.
 
 </details>

@@ -45,14 +45,14 @@ One drive for apps and backups. A backup on the drive that holds the data is los
 
 ```yaml
 drives:
-  - { uuid: "1111-AAAA", mount: /mnt/data, roles: [fast, backup] }
+  - { uuid: "1111-AAAA", mount: /mnt/data, fstype: btrfs, roles: [fast, backup] }
 ```
 
 An SSD for apps and files, and a backup drive. A bulk drive of its own would take `primary` from the first entry.
 
 ```yaml
 drives:
-  - { uuid: "...", mount: /mnt/data,   roles: [fast, primary] }
+  - { uuid: "...", mount: /mnt/data,   fstype: btrfs, roles: [fast, primary] }
   - { uuid: "...", mount: /mnt/backup, roles: [backup] }
 ```
 
@@ -166,9 +166,9 @@ Reformatting erases the drive, so its files wait on another drive with room, or 
 1. Backup route: check the repository, then take a fresh backup with the stacks running ([`rp`](./recover.md#before-you-start)).
 
    ```bash
-   rp local.check --read-data-subset 100%   # read all of it; stop on any error
-   sudo systemctl start backup-local        # a backup now
-   rp local.snapshots --latest 1            # note this snapshot's ID
+   rp local.check                      # reads all of it, as the monthly check does; stop on any error
+   sudo systemctl start backup-local   # a backup now
+   rp local.snapshots --latest 1       # note this snapshot's ID
    ```
 
 2. Stop the backup timers ([recover.md](./recover.md#3-replace-a-lost-drive), step 1) and the stacks that use the drive. With an [encrypted folder](./encryption.md) on it, run `just lock pinas`, so a copy carries only the encrypted files.
@@ -181,7 +181,7 @@ Reformatting erases the drive, so its files wait on another drive with room, or 
    sudo mkfs.btrfs -f -L <label> -U <old uuid> /dev/sdX1       # -f: overwrite the ext4 filesystem; -U: reuse the UUID
    ```
 
-5. Set `fstype: btrfs` on the entry and drop `reserved_percent`. Then follow [recover.md](./recover.md#3-replace-a-lost-drive) from the deploy in its step 2; on the copy route, copy the files back in place of its restore. The backup holds decrypted files, so the backup route sets each encrypted folder up again.
+5. Set `fstype: btrfs` on the entry and drop `reserved_percent`. Then follow [recover.md](./recover.md#3-replace-a-lost-drive) from the deploy in its step 2; on the copy route, copy the files back in place of its restore. The backup holds decrypted files, so the backup route sets each encrypted folder up again. On the copy route nothing verified the files: after the next backup, `rp local.diff <older-id> latest` marks with `M` each file whose bytes changed, and one you did not edit was damaged.
 
 `btrfs-convert` (in place) is not used: its own docs suggest a new filesystem and a copy.
 

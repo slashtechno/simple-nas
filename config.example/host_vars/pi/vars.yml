@@ -26,7 +26,7 @@ caddy_private_domains: [pi.example.com]
 # list out; its default is [] (roles/storage/defaults/main.yml).
 # The roles (fast, primary, backup), UUIDs and example layouts: docs/drives.md#write-the-drives-list.
 # This example keeps everything in a folder on the root drive (an entry without uuid is only a folder). For a real drive,
-# give its uuid and mount point instead: - { uuid: "...", mount: /mnt/data, roles: [fast, primary] }
+# give its uuid and mount point instead: - { uuid: "...", mount: /mnt/data, fstype: btrfs, roles: [fast, primary] }
 drives:
   - { mount: /srv/nas, roles: [fast, primary] }
 
