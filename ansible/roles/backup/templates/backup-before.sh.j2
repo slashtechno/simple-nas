@@ -1,15 +1,31 @@
 #!/bin/bash
-{% import 'mount-guards.j2' as guards with context %}
 # Ansible-managed. resticprofile runs this before a backup (profiles.yaml, run-before); a non-zero exit stops the backup.
 # Usage: backup-before.sh local|cloud
 set -euo pipefail
 
+# require_mounted <path> <what would go wrong> [<what to do>]
+# The trailing /. opens the path, which mounts the drive (automount) or fails when it is missing; `mountpoint -q`
+# on the bare path also succeeds on the automount placeholder of a missing drive.
+require_mounted() {
+  if ! mountpoint -q "$1/."; then
+    echo "ERROR: $1 is not a mounted filesystem — $2. ${3:-Check the drive (check the USB connection; the drive mounts itself when it is back).}" >&2
+    exit 1
+  fi
+}
+
 {% if backup_local_enabled | bool %}
 # The dumps are written to the backup drive, and the local repository lives on it.
-{{ guards.require_mounted(backup_drive, 'refusing to back up onto root') }}
-
+require_mounted {{ backup_drive | quote }} 'refusing to back up onto root'
 {% endif %}
-{{ guards.require_data_drives() }}
+# Each data drive: restic would save a snapshot of an empty folder, and each such snapshot counts toward retention and
+# pushes out good ones.
+{% for mount in data_drive_mounts %}
+require_mounted {{ mount | quote }} 'refusing to back up an empty folder'
+{% endfor %}
+# Each encrypted folder: its drive is mounted even while it is locked, so the checks above pass.
+{% for folder in encrypted_pairs %}
+require_mounted {{ folder.mount | quote }} 'it is locked; refusing to back up an empty folder' 'Run unlock.sh as root (docs/encryption.md).'
+{% endfor %}
 
 {% if backup_local_enabled | bool %}
 if [ "${1:-}" = local ]; then

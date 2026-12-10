@@ -271,7 +271,7 @@
           - "'SocketMode=0600' in lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock-page.socket')"
           - "'caddy.import: tinyauth_forwarder' in lookup('ansible.builtin.file', repo ~ '/stacks/unlock-page/compose.yml')"
           - "'-nonempty' not in unlock_sh | regex_replace('Never -nonempty', '')"
-          - "'mountpoint -q /mnt/primary/immich/.' in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-before.sh')"
+          - "'require_mounted /mnt/primary/immich ' in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-before.sh')"
           # A lock must not unmount folders under a backup: every backup job and unlock.sh --lock use one lock on the scripts folder.
           - "('ExecStart=/usr/bin/flock ' ~ scripts_dir ~ ' ') in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-job.service')"
           - "'flock -n 9' in unlock_sh"

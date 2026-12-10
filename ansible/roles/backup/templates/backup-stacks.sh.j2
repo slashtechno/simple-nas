@@ -1,9 +1,8 @@
 #!/bin/bash
-{% import 'mount-guards.j2' as guards with context %}
 set -euo pipefail
 
 # Runs every dump script in {{ stack_dump_scripts_dir }}/ and writes the dumps to
-# {{ stack_dumps_dir }}/. Called by backup-before.sh before each backup.
+# {{ stack_dumps_dir }}/. Called by backup-before.sh before each backup, after its check that the backup drive is mounted.
 #
 # Each stack with a live database ships a dump.sh, which the stacks role installs there as <stack>.sh
 # (docs/backups.md), so a stack that is not deployed leaves no script. A script receives the dump directory as $1 and
@@ -17,11 +16,6 @@ set -euo pipefail
 DUMP_DIR={{ stack_dumps_dir | quote }}
 SCRIPTS_DIR="{{ stack_dump_scripts_dir }}"
 
-{% if backup_local_enabled | bool %}
-# Refuse to run if the backup drive is not mounted: $DUMP_DIR would be created on the root filesystem.
-{{ guards.require_mounted(backup_drive, 'refusing to write dumps onto root') }}
-
-{% endif %}
 mkdir -p "$DUMP_DIR"
 shopt -s nullglob
 
