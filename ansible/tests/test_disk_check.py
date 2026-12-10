@@ -104,11 +104,12 @@ assert code == 1 and "disconnected since yesterday (1 times)" in alerts[0] and "
 code, alerts, _ = run("BTRFS warning (device sda1): space cache v1 is being deprecated\n")   # harmless
 assert code == 0 and alerts == [], alerts
 
-# A scrub found a.jpg and new.pdf, a read found inode 257 (b.jpg). a.jpg and b.jpg are in the backup; new.pdf is not.
+# A scrub found a.jpg (a block the drive cannot read) and new.pdf (a failed checksum), a read found inode 257 (b.jpg).
+# a.jpg and b.jpg are in the backup; new.pdf is not.
 damaged(mnt / "photos" / "a.jpg", backed_up=True)
 damaged(mnt / "photos" / "b.jpg", backed_up=True)
 damaged(mnt / "new.pdf", backed_up=False)
-scrub_log = ("BTRFS warning (device sda1 state EA): checksum error at logical 1 on dev /dev/sda1, physical 2, root 5, inode 300, "
+scrub_log = ("BTRFS warning (device sda1 state EA): i/o error at logical 1 on dev /dev/sda1, physical 2, root 5, inode 300, "
              "offset 0, length 4096, links 1 (path: photos/a.jpg)\n"
              "BTRFS warning (device sda1): checksum error at logical 9 on dev /dev/sda1, physical 9, root 5, inode 301, "
              "offset 0, length 4096, links 1 (path: new.pdf)\n"
