@@ -5,7 +5,7 @@
 backup_all_jobs:
   - {name: backup-local, description: Daily backup to the backup drive, when: "*-*-* 02:00", lock: true,
      enabled: "{{ backup_local_enabled | bool }}", command: "{{ resticprofile_command }} local.backup"}
-  - {name: backup-check, description: Weekly check of the local backup, when: "Sat 05:00", lock: true,
+  - {name: backup-check, description: Monthly full read of the local backup, when: "*-*-15 05:00", lock: true,
      enabled: "{{ backup_local_enabled | bool }}", command: "{{ resticprofile_command }} local.check"}
   - {name: backup-cloud, description: Weekly offsite backup, when: "Sun 04:00", lock: true,
      enabled: "{{ backup_cloud_enabled | bool }}", command: "{{ resticprofile_command }} --name cloud backup"}

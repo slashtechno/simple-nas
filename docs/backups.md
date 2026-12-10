@@ -11,7 +11,7 @@ flowchart LR
   S --> L
   S -->|"Sunday 04:00"| C[("cloud repository")]
   O["/opt/stacks and Copyparty's config"] --> C
-  L -->|"Saturday 05:00"| K["check: structure and a 5% sample"]
+  L -->|"the 15th, 05:00"| K["check: reads all of it"]
 ```
 
 The two backups are not nested. The local one holds the data drives, so it restores a file or a drive. The cloud one is small by default: the dumps and the rendered files, enough to rebuild the apps but not your photos, until you add paths to it. A live database server is never copied as files; its stack's `dump.sh` writes a dump first and the backup takes that.
@@ -173,7 +173,16 @@ The local backup stops at 95%, because a prune needs room to work. Free space, o
 
 ### A job ends with exit 3
 
-restic could not read some files. The snapshot is saved, nothing is pruned, and the job alerts. Leave the file out with a `"- "` rule, fix its permissions, or let the backup read [root-only files](#root-only-files).
+restic could not read some files. The snapshot is saved, nothing is pruned, and the job alerts. An `input/output error` on a file means the drive damaged it: [restore it](./recover.md#1-restore-files-or-a-folder) from the newest snapshot that has it, before that snapshot expires. For any other error, leave the file out with a `"- "` rule, fix its permissions, or let the backup read [root-only files](#root-only-files).
+
+### `backup-check failed`
+
+A piece of the local repository is damaged. Drop it from the index; the next backup stores the files that used it again, from the data drive, and ends with one exit 3:
+
+```bash
+journalctl -u backup-check        # the damaged pack's ID
+rp local.repair packs <pack-id>   # drop it from the index
+```
 
 ### `403 RATE_LIMIT_EXCEEDED` from Google Drive
 

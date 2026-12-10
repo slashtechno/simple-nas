@@ -4,7 +4,14 @@ What notices a failing drive or a damaged file, and what to do about each report
 
 ## How it works
 
-A drive fails in two ways. It reports an error, which the kernel logs and the filesystem counts. Or it hands back changed bytes with no error, which only a checksum catches: btrfs keeps one for every block, ext4 and the root drive keep none.
+| What goes wrong | What notices | What fixes it |
+|---|---|---|
+| A drive dies or drops out | Its errors, in the daily check; the nightly backup stops | [Replace the drive](./recover.md#3-replace-a-lost-drive) |
+| A drive returns changed bytes | A checksum, when the block is read: btrfs for files, restic for the backup, each read in full monthly | The other copy: the daily check puts back a file unchanged since its backup; [the backup stores a damaged piece again](./backups.md#backup-check-failed) |
+| A file is deleted or overwritten | Nothing | [An older snapshot](./recover.md#1-restore-files-or-a-folder), while `restic_local_keep` keeps one |
+| Both drives are lost | | [The cloud or an offline copy](./recover.md#5-restore-from-the-cloud-or-an-offline-copy), for what it holds |
+
+ext4 and the root drive keep no checksum: to the backup, changed bytes there look like an overwrite.
 
 ```mermaid
 flowchart LR
@@ -16,8 +23,6 @@ flowchart LR
   C --> A["alert: host: drive problems"]
   M["SMART counters"] --> SC["Scrutiny"] --> A2["its own alert"]
 ```
-
-The check repairs a file only when the backup's copy has the same size and time, so nothing goes back to an older version unasked. One drive holds one copy of each file, so btrfs alone can find damage but not fix it.
 
 ## Check a host's drives
 
@@ -35,18 +40,9 @@ It prints `No full drive, filesystem or disk errors.` when all is well.
 
 ## Choose btrfs or ext4
 
-Use btrfs (`fstype: btrfs`) for the drive with files you cannot replace, usually `primary`. Format a new drive that way ([prepare a drive](./drives.md#prepare-a-drive)) or [move an ext4 drive](./drives.md#move-an-ext4-drive-to-btrfs). What it adds:
+Use btrfs (`fstype: btrfs`) for every data drive with files you want back, a cheap USB stick most of all: cheap flash is what returns changed bytes. Format a new drive that way ([prepare a drive](./drives.md#prepare-a-drive)) or [move an ext4 drive](./drives.md#move-an-ext4-drive-to-btrfs). A `backup` drive stays ext4: restic checksums its own repository.
 
-- Opening a damaged file fails with an I/O error instead of returning bad data, so restic never backs up the damage and the backup keeps the good copy.
-- The scrub finds damage in a file nobody opens within a month and logs the file's name.
-- A power cut leaves the old or the new version of a block, never half of each.
-
-Keep ext4 for:
-
-- The `backup` drive: restic checksums its own repository. Read all of it now and then with `rp local.check --read-data-subset 100%` ([`rp`](./recover.md#before-you-start)).
-- A hard drive that holds `fast`: databases rewrite files in place, which btrfs scatters across a hard drive.
-- USB sticks, SD cards and a drive that drops off USB. Writes lost in a power cut can leave btrfs unmountable, where ext4 usually mounts again. Fix the power first.
-- Files that are not backed up: btrfs would only tell you what you lost.
+ext4 remains right for a hard drive that holds `fast`: databases rewrite files in place, which btrfs scatters across a hard drive. On a drive that loses writes in a power cut, btrfs can fail to mount where ext4 mounts again with damage it cannot see; with a backup, the loud failure is the one to want ([A drive will not mount](#a-drive-will-not-mount)).
 
 On a btrfs drive, keep 10 GB free and read free space with `sudo btrfs filesystem usage <mount>` (`df` can show space a write cannot use). Never run `btrfs check --repair`, and never add `nodatacow` to `options` or run `chattr +C`: both turn the checksums off. Leave quotas off and put no swapfile on it.
 
@@ -90,8 +86,7 @@ A drive with bad blocks or a failed test does not hold data here.
 
 ## Limits
 
-- On ext4 and the root drive nothing finds changed bytes. Immich re-checks its original photos and videos each night and lists a mismatch under Administration, Maintenance; it sends no alert.
-- A damaged file that is new since the last backup, or outside it, cannot be repaired.
+- Immich re-checks its original photos and videos each night and lists a mismatch under Administration, Maintenance; it sends no alert.
 - A damaged file inside an encrypted folder is reported under its encrypted name, which no backup holds, so it is never repaired automatically.
 - Some USB enclosures pass no SMART data at all.
 
@@ -105,7 +100,7 @@ The drive is at least `drive_full_percent` full. Find what fills it with `sudo g
 
 ### `A USB device disconnected since yesterday`
 
-A drive left while it was in use, and the writes in flight failed. Switching a drive off or unplugging it does this; a loose cable or a weak power supply does too. If no one did, see [A drive keeps dropping out](./drives.md#a-drive-keeps-dropping-out). Then [check the host's drives](#check-a-hosts-drives); if a backup was running, the next one finishes its work and the weekly check confirms the repository. Before switching a drive off, [detach it](./drives.md#detach-a-drive).
+A drive left while it was in use, and the writes in flight failed. Switching a drive off or unplugging it does this; a loose cable or a weak power supply does too. If no one did, see [A drive keeps dropping out](./drives.md#a-drive-keeps-dropping-out). Then [check the host's drives](#check-a-hosts-drives); if a backup was running, the next one finishes its work and the monthly check confirms the repository. Before switching a drive off, [detach it](./drives.md#detach-a-drive).
 
 ### `<N> disk errors in the kernel log since yesterday`
 

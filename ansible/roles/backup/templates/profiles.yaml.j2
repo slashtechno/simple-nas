@@ -24,7 +24,7 @@ local:
   repository: "local:{{ restic_repo_path }}"
   backup:
     # The mount checks, the free-space check, then the database dumps; a failure stops the backup. In this section, not
-    # the profile, so the weekly check does not run it.
+    # the profile, so the monthly check does not run it.
     run-before:
       - "{{ scripts_dir }}/backup-before.sh local"
     # Keep this list stable: restic groups snapshots by host and paths, so a change starts a new group (docs/backups.md).
@@ -42,9 +42,9 @@ local:
     keep-{{ unit }}: {{ count }}
 {% endfor %}
     prune: true
-  # The weekly check: the repository's structure and a 5% sample of the stored data.
+  # The monthly check reads the whole repository, so a damaged piece is found within a month (docs/backups.md#backup-check-failed).
   check:
-    read-data-subset: 5%
+    read-data: true
 {% endif %}
 {% if backup_cloud_enabled | bool %}
 

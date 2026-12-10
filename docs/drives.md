@@ -32,7 +32,7 @@ Containers keep their data in bind mounts on these drives, where the backup read
 |---|---|
 | `mount` | The mount point (required) |
 | `uuid` | The ID written when the drive was formatted. `/dev/sdb1` changes with plug order; the UUID changes only on a reformat. Without it the entry is a folder on the root drive |
-| `fstype` | `ext4` unless set, or `btrfs` ([which to pick](./drive-health.md#choose-btrfs-or-ext4)) |
+| `fstype` | `ext4` unless set (no checksums), or `btrfs` ([which to pick](./drive-health.md#choose-btrfs-or-ext4)) |
 | `reserved_percent` | ext4 only: the share kept for root ([below](#set-an-ext4-drives-reserved-space)) |
 | `options` | Mount options, `defaults` unless set |
 | `roles` | Any of `fast`, `primary`, `backup`. None: the drive is only mounted |
