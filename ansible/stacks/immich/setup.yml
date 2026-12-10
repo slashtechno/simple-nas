@@ -23,11 +23,12 @@
         'autoRegister': false
       }) }}
     immich_job: >-
-      {%- set merged = {} -%}
-      {%- for queue, value in immich_settings.json.job.items() -%}
-      {%- set _ = merged.update({queue: value | combine({'concurrency': immich_job_concurrency[queue]}) if queue in immich_job_concurrency else value}) -%}
+      {%- set jobs = {} -%}
+      {%- for queue, settings in immich_settings.json.job.items() -%}
+      {%-   set concurrency = {'concurrency': immich_job_concurrency[queue]} if queue in immich_job_concurrency else {} -%}
+      {%-   set _ = jobs.update({queue: settings | combine(concurrency)}) -%}
       {%- endfor -%}
-      {{ merged }}
+      {{ jobs }}
     immich_changes_ffmpeg: >-
       {{ immich_transcode_policy != '' or immich_accepted_video_codecs | length > 0 }}
     immich_ffmpeg: >-

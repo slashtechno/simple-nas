@@ -1,7 +1,5 @@
 # Ansible-managed. Edit vars.yml or vault.yml and redeploy; changes made here are overwritten.
 
-{# Every copyparty_admins login has full access to every volume. #}
-{% set admins = copyparty_admins %}
 [global]
   e2dsa
   e2ts
@@ -37,8 +35,8 @@
 {% endif %}
 
 [accounts]
-{% for u in vault_copyparty_accounts %}
-  {{ u.user }}: {{ u.pass }}
+{% for account in vault_copyparty_accounts %}
+  {{ account.user }}: {{ account.pass }}
 {% endfor %}
 
 {# One volume per folder. The address is /<name>, or / for the folder with root: true; the container mounts the folder at /vol/<name> (compose.yml.j2). The admins have
@@ -47,8 +45,8 @@
 [/{{ '' if folder.root else name }}]
   /vol/{{ name }}
   accs:
-{% for u in admins %}
-    A: {{ u }}
+{% for admin in copyparty_admins %}
+    A: {{ admin }}
 {% endfor %}
 {% for user, perms in folder.access.items() %}
     {{ perms }}: {{ user }}
@@ -60,11 +58,11 @@
 [/{{ parent }}]
   /vol/{{ parent }}
   accs:
-{% for u in admins %}
-    r: {{ u }}
+{% for admin in copyparty_admins %}
+    r: {{ admin }}
 {% endfor %}
-{% for u in logins if u not in admins %}
-    r: {{ u }}
+{% for login in logins if login not in copyparty_admins %}
+    r: {{ login }}
 {% endfor %}
   flags:
     -e2d
@@ -75,8 +73,8 @@
 [/drives]
   /host/usb
   accs:
-{% for u in admins %}
-    {{ 'A' if usb_automount_writable_enabled | bool else 'r' }}: {{ u }}
+{% for admin in copyparty_admins %}
+    {{ 'A' if usb_automount_writable_enabled | bool else 'r' }}: {{ admin }}
 {% endfor %}
   flags:
     -e2d

@@ -10,4 +10,9 @@
    | map(attribute='uuid') | reject('equalto', 'N/A') | list %}
 {% set skipped_uuids = drive_uuids + root_uuids %}
 {% set skipped = skipped_uuids | map('upper') | list + skipped_uuids | map('lower') | list %}
-ACTION=="add|change", SUBSYSTEM=="block", ENV{ID_USB_INTERFACES}=="?*", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_UUID}!="{{ skipped | unique(case_sensitive=true) | sort(case_sensitive=true) | join('|') }}", RUN{program}+="/usr/bin/systemd-mount --no-block --collect --fsck={{ 'yes' if usb_automount_writable_enabled | bool else 'no' }} -o nosuid,nodev,noexec{{ '' if usb_automount_writable_enabled | bool else ',ro' }} $devnode"
+{% set skipped_pattern = skipped | unique(case_sensitive=true) | sort(case_sensitive=true) | join('|') %}
+{% set writable = usb_automount_writable_enabled | bool %}
+{% set fsck = 'yes' if writable else 'no' %}
+{% set options = 'nosuid,nodev,noexec' if writable else 'nosuid,nodev,noexec,ro' %}
+{# A udev rule is one line. #}
+ACTION=="add|change", SUBSYSTEM=="block", ENV{ID_USB_INTERFACES}=="?*", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_UUID}!="{{ skipped_pattern }}", RUN{program}+="/usr/bin/systemd-mount --no-block --collect --fsck={{ fsck }} -o {{ options }} $devnode"
