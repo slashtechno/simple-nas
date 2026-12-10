@@ -121,6 +121,72 @@ def app_access(users, app_users, stacks, caddy_sites, private_domains):
     return access
 
 
+def is_filled_list(value):
+    return isinstance(value, list) and len(value) > 0
+
+
+def access_not_lists(app_users, users):
+    """The names of the app_users entries and the users' `apps` that are not a list with something in it.
+
+    app_users {'garage': []} and a user bob with apps: garage give ['garage', 'bob.apps'].
+    """
+    names = []
+    for app, allowed in app_users.items():
+        if not is_filled_list(allowed):
+            names.append(app)
+    for user in users:
+        if "apps" in user and not is_filled_list(user["apps"]):
+            names.append(user["name"] + ".apps")
+    return names
+
+
+def access_contradictions(users, app_users):
+    """'user -> app' for each app a user's own `apps` names but app_users keeps that user out of."""
+    contradictions = []
+    for user in users:
+        own_apps = user.get("apps", [])
+        if not isinstance(own_apps, list):
+            continue
+        for app in own_apps:
+            allowed = app_users.get(app)
+            if isinstance(allowed, list) and user["name"] not in allowed:
+                contradictions.append(f"{user['name']} -> {app}")
+    return contradictions
+
+
+def apps_not_found(apps, sites, stack_folders):
+    """The `apps` that are neither one of `sites` nor a stack in one of `stack_folders`."""
+    missing = []
+    for app in apps:
+        is_stack = any(os.path.isdir(f"{folder}/{app}") for folder in stack_folders)
+        if app not in sites and not is_stack:
+            missing.append(app)
+    return missing
+
+
+def stacks_without_login(stacks, stack_dirs, owner_dir):
+    """The `stacks` whose files neither import Caddy's tinyauth_forwarder snippet nor read app_access.<stack>.
+
+    The files are searched as written, not rendered: a label under an {% if %} counts.
+    """
+    without = []
+    for stack in stacks:
+        files = [
+            f"{stack_dirs[stack]}/compose.yml",
+            f"{stack_dirs[stack]}/compose.yml.j2",
+            f"{stack_dirs[stack]}/.env.j2",
+            f"{owner_dir}/{stack}/compose.override.yml",
+        ]
+        text = ""
+        for file in files:
+            if os.path.isfile(file):
+                with open(file, encoding="utf-8") as handle:
+                    text += handle.read() + "\n"
+        if "tinyauth_forwarder" not in text and f"app_access.{stack}" not in text:
+            without.append(stack)
+    return without
+
+
 def copyparty_volumes(folders, shared_dir):
     """copyparty_folders with every dir, access and root filled in: {name: {dir, access, root}}."""
     volumes = {}
@@ -177,6 +243,10 @@ class FilterModule:
             "paths_outside": paths_outside,
             "dir_settings": dir_settings,
             "app_access": app_access,
+            "access_not_lists": access_not_lists,
+            "access_contradictions": access_contradictions,
+            "apps_not_found": apps_not_found,
+            "stacks_without_login": stacks_without_login,
             "copyparty_volumes": copyparty_volumes,
             "copyparty_folder_vars": copyparty_folder_vars,
             "copyparty_parents": copyparty_parents,

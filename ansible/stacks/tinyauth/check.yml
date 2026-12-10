@@ -27,49 +27,17 @@
     quiet: true
   vars:
     user_names: "{{ vault_tinyauth_users | map(attribute='name') | list }}"
-    named_apps: "{{ app_users.keys() | list + vault_tinyauth_users | map(attribute='apps', default=[]) | flatten }}"
-    not_lists: >-
-      {%- set bad = [] -%}
-      {%- for name, users in app_users.items() if users is string or users is not sequence or users | length == 0 -%}
-      {%-   set _ = bad.append(name) -%}
-      {%- endfor -%}
-      {%- for user in vault_tinyauth_users if user.apps is defined and (user.apps is string or user.apps is not sequence or user.apps | length == 0) -%}
-      {%-   set _ = bad.append(user.name ~ '.apps') -%}
-      {%- endfor -%}
-      {{ bad }}
+    named_apps: "{{ (app_users.keys() | list + vault_tinyauth_users | map(attribute='apps', default=[]) | flatten) | unique }}"
+    not_lists: "{{ app_users | access_not_lists(vault_tinyauth_users) }}"
     unknown_users: "{{ app_users.values() | select('sequence') | reject('string') | flatten | unique | difference(user_names) }}"
     # An app may be on another host: a stack in either stacks folder, or a caddy_sites address of any host.
-    sites: "{{ groups['servers'] | map('extract', hostvars) | map(attribute='caddy_sites', default={}) | map('list') | flatten + caddy_sites.keys() | list }}"
-    unknown_apps: >-
-      {%- set out = [] -%}
-      {%- for app in named_apps | unique if app not in sites -%}
-      {%-   if not ([stacks_shipped_dir, stacks_owner_dir] | map('regex_replace', '$', '/' ~ app) | select('directory') | list) -%}
-      {%-     set _ = out.append(app) -%}
-      {%-   endif -%}
-      {%- endfor -%}
-      {{ out }}
-    # A named app the two lists leave to nobody.
-    closed: "{{ named_apps | unique | reject('in', app_access | dict2items | selectattr('value') | map(attribute='key') | list) | list }}"
-    # A named stack here is limited by Tinyauth when it is behind the login, or must apply the list itself (an own stack's
-    # .env.j2 reads app_access.<stack>). One with its own accounts (Gitea, Immich) does neither, so naming it is an error rather than a limit
-    # that does nothing. The stack's files are searched as written, not rendered: a label under an {% if %} counts.
-    unenforced: >-
-      {%- set out = [] -%}
-      {%- for app in named_apps | unique if app in stacks -%}
-      {%-   set files = [stack_dirs[app] ~ '/compose.yml', stack_dirs[app] ~ '/compose.yml.j2', stack_dirs[app] ~ '/.env.j2',
-                         stacks_owner_dir ~ '/' ~ app ~ '/compose.override.yml'] | select('file') | list -%}
-      {%-   set text = query('ansible.builtin.file', *files) | join('\n') -%}
-      {%-   if 'tinyauth_forwarder' not in text and ('app_access.' ~ app) not in text -%}
-      {%-     set _ = out.append(app) -%}
-      {%-   endif -%}
-      {%- endfor -%}
-      {{ out }}
-    # A user whose own apps name an app that app_users keeps them out of: the two lists disagree.
-    contradictions: >-
-      {%- set out = [] -%}
-      {%- for user in vault_tinyauth_users if user.apps is defined and user.apps is sequence and user.apps is not string -%}
-      {%-   for app in user.apps if app in app_users and app_users[app] is sequence and user.name not in app_users[app] -%}
-      {%-     set _ = out.append(user.name ~ ' -> ' ~ app) -%}
-      {%-   endfor -%}
-      {%- endfor -%}
-      {{ out }}
+    every_hosts_sites: "{{ groups['servers'] | map('extract', hostvars) | map(attribute='caddy_sites', default={}) | map('list') | flatten }}"
+    sites: "{{ every_hosts_sites + caddy_sites.keys() | list }}"
+    unknown_apps: "{{ named_apps | apps_not_found(sites, [stacks_shipped_dir, stacks_owner_dir]) }}"
+    may_be_opened: "{{ app_access | dict2items | selectattr('value') | map(attribute='key') | list }}"
+    closed: "{{ named_apps | reject('in', may_be_opened) | list }}"
+    # A named stack is limited by Tinyauth when it is behind the login, or must apply the list itself (an own stack's
+    # .env.j2 reads app_access.<stack>). One with its own accounts (Gitea, Immich) does neither, so naming it is an error
+    # rather than a limit that does nothing.
+    unenforced: "{{ named_apps | select('in', stacks) | stacks_without_login(stack_dirs, stacks_owner_dir) }}"
+    contradictions: "{{ vault_tinyauth_users | access_contradictions(app_users) }}"
