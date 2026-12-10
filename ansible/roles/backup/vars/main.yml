@@ -20,7 +20,9 @@ resticprofile_command: "/usr/local/bin/resticprofile --no-ansi -c {{ (scripts_di
 backup_stale_limits: >-
   {{ ({'local': 30} if backup_local_enabled | bool else {})
      | combine(dict(cloud_profile_names | product([192]))) }}
-# One cloud profile per path, in order (profiles.yaml.j2): the dumps first, then each path of restic_cloud_rules.
+# What the local profile copies (profiles.yaml.j2): each path of restic_local_rules, then the dumps.
+backup_local_paths: "{{ (restic_local_rules | reject('match', '^- ') | list + [stack_dumps_dir]) | unique }}"
+# One cloud profile per path, in order: the dumps first, then each path of restic_cloud_rules.
 backup_cloud_paths: "{{ [stack_dumps_dir] + restic_cloud_rules | reject('match', '^- ') | list }}"
 cloud_profile_names: >-
   {{ range(1, 1 + backup_cloud_paths | length) | map('regex_replace', '^', 'cloud-') | list if backup_cloud_enabled | bool else [] }}

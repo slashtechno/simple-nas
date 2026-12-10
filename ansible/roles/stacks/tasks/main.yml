@@ -57,13 +57,7 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
-  loop: "{{ stacks_installed_dumps.files | map(attribute='path') | reject('in', wanted) | list }}"
+  loop: "{{ stacks_installed_dumps.files | map(attribute='path') | list }}"
   vars:
-    wanted: >-
-      {%- set out = [] -%}
-      {%- for stack in stacks -%}
-      {%-   if (stack_dirs[stack] ~ '/dump.sh') is file -%}
-      {%-     set _ = out.append(stack_dump_scripts_dir ~ '/' ~ stack ~ '.sh') -%}
-      {%-   endif -%}
-      {%- endfor -%}
-      {{ out }}
+    dump_stack: "{{ item | basename | regex_replace('[.]sh$', '') }}"
+  when: dump_stack not in stacks or (stack_dirs[dump_stack] ~ '/dump.sh') is not file

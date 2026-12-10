@@ -80,7 +80,11 @@ if [ "${1:-}" = "--alert" ]; then
   show_state {{ folder.mount | quote }} {{ folder.cipher | quote }} >/dev/null
 {% endfor %}
   [ -n "${LOCKED[*]:-}${MISSING[*]:-}" ] || exit 0
-  HOW={{ (('Unlock at https://unlock-page.' ~ caddy_private_domains[0]) if 'unlock-page' in stacks else ('Run on the host: sudo ' ~ scripts_dir ~ '/unlock.sh')) | quote }}
+{% if 'unlock-page' in stacks %}
+  HOW={{ ('Unlock at https://unlock-page.' ~ caddy_private_domains[0]) | quote }}
+{% else %}
+  HOW={{ ('Run on the host: sudo ' ~ scripts_dir ~ '/unlock.sh') | quote }}
+{% endif %}
   MESSAGE=""
   [ -z "${LOCKED[*]:-}" ] || MESSAGE="Locked, waiting for the passphrase: ${LOCKED[*]}. "
   [ -z "${MISSING[*]:-}" ] || MESSAGE="${MESSAGE}No encrypted files found (the drive is not mounted, or it was never set up): ${MISSING[*]}. "

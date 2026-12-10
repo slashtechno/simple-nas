@@ -17,16 +17,11 @@
     # auth list prints a table of ID, name, type and enabled; the name is the only stable handle on a source, because the
     # ID is a database sequence. An empty result means the source does not exist yet.
     - name: Find the login source named tinyauth
+      vars:
+        rows: "{{ gitea_auth_list.stdout_lines | map('split') | list }}"
+        tinyauth_rows: "{{ rows | selectattr('1', 'defined') | selectattr('1', 'equalto', 'tinyauth') | list }}"
       ansible.builtin.set_fact:
-        gitea_sso_source_id: >-
-          {%- set ids = [] -%}
-          {%- for line in gitea_auth_list.stdout_lines -%}
-          {%- set fields = line.split() -%}
-          {%- if fields | length > 1 and fields[1] == 'tinyauth' -%}
-          {%- set _ = ids.append(fields[0]) -%}
-          {%- endif -%}
-          {%- endfor -%}
-          {{ ids[0] if ids else '' }}
+        gitea_sso_source_id: "{{ tinyauth_rows | map('first') | first | default('') }}"
 
     # Gitea fetches Tinyauth's discovery document as it registers the source; Tinyauth is deployed before it (before.yml
     # checks the order), so the retries only cover the seconds its container needs to start.
