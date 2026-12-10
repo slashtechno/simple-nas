@@ -72,11 +72,9 @@ platforms:
 # Everything CI runs. Run this before committing.
 check: _lint _syntax _vars _links _test
 
-# Sync config/ with the hosts, then deploy everything or one stack or role: `just deploy immich`, `just deploy '' --limit pinas`
+# Deploy everything or one stack or role: `just deploy immich`, `just deploy '' --limit pinas`
 [positional-arguments]
 deploy tags='' *flags: (_tags tags)
-    python3 tools/sync.py pull
-    python3 tools/sync.py push
     ansible-playbook site.yml --vault-password-file ../config/.vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} "${@:2}"
 
 # Stops a deploy or preview whose tag matches no role: ansible runs nothing for an unknown tag and exits 0.
@@ -103,22 +101,14 @@ os-upgrade limit='servers' *flags:
 setup host:
     python3 tools/setup.py {{ host }}
 
-# Pull config/, open a vars or vault file in an editor, then push it (needs uv): `just edit vault --host pinas`
+# Open a vars or vault file in an editor (needs uv): `just edit vault --host pinas`
 [positional-arguments]
 edit *args:
-    python3 tools/sync.py pull
     uv run --quiet tools/edit.py "$@"
-    python3 tools/sync.py push
 
-# Copy config/ between your laptops through the hosts: push, pull, diff, list, wipe <host> (tools/sync.py says more)
-[positional-arguments]
-sync *args:
-    python3 tools/sync.py "$@"
-
-# Pull config/, then show what a deploy would change on the hosts, changing nothing there. Same arguments as deploy.
+# Show what a deploy would change on the hosts, changing nothing there. Same arguments as deploy.
 [positional-arguments]
 preview tags='' *flags: (_tags tags)
-    python3 tools/sync.py pull
     ansible-playbook site.yml --check --diff --vault-password-file ../config/.vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} "${@:2}"
 
 # Unlock a host's encrypted folders over SSH; it asks for the passphrase here: `just unlock pinas` (docs/encryption.md)

@@ -177,6 +177,6 @@ sudo restic -r /mnt/offline/restic-repo --password-file ~/.restic-password --no-
 
 ## 6. Replace a lost laptop or vault password
 
-A lost laptop: every host holds snapshots of `config/`. Follow [a second laptop](./config.md) with the vault password from your password manager.
+A lost laptop: clone `config/` from its [git repository](./config.md#keep-config-in-git) and follow [a second laptop](./config.md#set-up-a-second-laptop) with the vault password from your password manager.
 
 A lost vault password: no vault file opens again. A deployed host still has the values in plain files: the restic password in `~/.restic-password`, and each stack's secrets in `/opt/stacks/<stack>/.env`. Copy the restic password to your password manager first, then write new vault files with those values ([config.md](./config.md)) under a new vault password.

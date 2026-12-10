@@ -33,6 +33,7 @@ just setup pinas     # pinas: the host's nickname, your choice
 
 1. Copy `config/.vault-pass` into your password manager. Without it neither the vaults nor the backups open.
 2. In `config/inventory.yml`, replace the example `pi` entry with your host, under the nickname you gave `just setup`. Set `ansible_host` to its LAN address for this first deploy.
+3. [Put `config/` in a private git repository](./config.md#keep-config-in-git). It is the only copy of your settings off this laptop.
 
 ## 4. Fill in your values
 

@@ -8,9 +8,9 @@ The repo holds the code and every default; `config/` holds only your values, and
 
 A setting's default and comment are in `ansible/roles/<role>/defaults/main.yml`; a shipped stack's are in its own file, `ansible/roles/stacks/defaults/main/<stack>.yml`. You never edit those files. A value in a host's `vars.yml` beats the shared `vars.yml`, which beats the default.
 
-Secrets are in vault files: one shared, one per host, all encrypted with the password in `config/.vault-pass`. That file stays on your laptops and in your password manager: neither the sync nor git carries it.
+Secrets are in vault files: one shared, one per host, all encrypted with the password in `config/.vault-pass`. That file stays on your laptops and in your password manager, never in git.
 
-`just sync` keeps `config/` the same on every laptop by storing snapshots of it on the hosts.
+`config/` is its own private git repository: that is its copy off the laptop, its history, and how a second laptop gets it.
 
 ## Find or change a setting
 
@@ -55,51 +55,27 @@ ansible-vault edit --vault-password-file config/.vault-pass config/group_vars/al
 head -1 config/group_vars/all/vault.yml   # must print $ANSIBLE_VAULT...: an unencrypted vault still deploys, its secrets in plain text on the laptop
 ```
 
-## Sync `config/` between laptops
-
-```bash
-just sync push         # upload config/ to every host as a new snapshot
-just sync pull         # take what changed on the hosts since your last push or pull
-just sync diff         # list the files that differ from each host's newest snapshot
-just sync list         # list each host's snapshots
-just sync wipe pinas   # delete every copy of config/ kept on one host
-```
-
-`just deploy` pulls and pushes before the playbook runs, `just edit` pulls before and pushes after, and `just preview` only pulls. `--limit` does not narrow the sync: it covers every host in the inventory and skips one it cannot reach, which gets the snapshot at the next sync that reaches it.
-
-- **What a host keeps.** Its 20 newest snapshots, in `~/.simple-nas/config/`, readable only by the deploy user: the shared files and its own vault, never another host's vault or `.vault-pass`.
-- **Conflicts.** Nothing is merged. A file changed both on this laptop and on a host since the last sync stops the command. `just sync pull --force` takes the host's copy and keeps yours in `config/.sync-backup/`; `just sync push --force` uploads yours, and the host's copy stays in its older snapshot.
-- **Deletes.** A file deleted on one laptop is deleted on the others at their next pull, unless they changed it; the deleted copy goes to `config/.sync-backup/`.
-- **Not synced.** `.vault-pass`, `.sync.json`, `.sync-backup/` and any `.git/` folder.
-
 ## Keep `config/` in git
 
-A private git repository of its own gives `config/` a history and a copy off your laptops. The sync works the same beside it, and vault files stay encrypted in git.
+Vault files stay encrypted in git. Keep the remote somewhere other than the hosts it configures: a Gitea on the NAS is lost with the NAS.
 
 ```bash
 cd config && git init -b main                                        # from the repo root; -b main: name the first branch
-cp ../config.example/.gitignore ../config.example/.gitattributes .   # leave out .vault-pass and the sync's state
+cp ../config.example/.gitignore ../config.example/.gitattributes .   # leave out .vault-pass
 git add -A && git commit -m config                                   # -A: every file not ignored
 git remote add origin <private repo URL> && git push -u origin main  # -u: later pushes need no arguments
 ```
+
+After a change, commit and push it; on another laptop, `git pull` before a deploy, or the deploy puts its older settings back on the hosts.
 
 To see vault changes decrypted in `git diff` and `git log -p`, run once per laptop the command in the comment at the top of `config/.gitattributes`.
 
 ## Set up a second laptop
 
 1. Clone the repo, install the tools ([setup.md](./setup.md#1-install-the-tools-on-the-laptop)) and run `just deps`.
-2. Get `config/`: clone its git repository, or copy only `config/inventory.yml` from the first laptop.
-3. Put the vault password from your password manager in `config/.vault-pass`.
-4. Fetch the rest from the hosts:
+2. Clone `config/` and put the vault password from your password manager in it:
 
    ```bash
-   git clone <config repo URL> config   # step 2, when config/ is in git; run it in the repo root
-   chmod 600 config/.vault-pass         # step 3; 600: only you can read it
-   just sync pull                       # step 4
+   git clone <config repo URL> config   # in the repo root
+   chmod 600 config/.vault-pass         # after pasting the password into it; 600: only you can read it
    ```
-
-## If it breaks
-
-### `sync: ... changed both here and on <host>`
-
-A file changed on this laptop and on another since the last sync. `just sync diff` lists the files; then choose a side as in [Conflicts](#sync-config-between-laptops). The other `sync:` messages state their fix.

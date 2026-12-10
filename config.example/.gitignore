@@ -1,6 +1,3 @@
 # For when config/ is its own git repository (docs/config.md).
 # The vault password: it opens every vault.yml here, so it is kept in a password manager, never next to them in git.
 .vault-pass*
-# The sync's own state (ansible/tools/sync.py): what each host had at the last sync, and the copies a forced pull kept.
-.sync.json
-.sync-backup/

@@ -4,7 +4,7 @@ A deploy makes each host match `config/`. Settings: `just settings docker_`. Nee
 
 ## How it works
 
-`just deploy` first syncs `config/` with the hosts ([config.md](./config.md#sync-config-between-laptops)), then runs the playbook `ansible/site.yml` on every host in the inventory: the host roles, then the stacks. It changes only what differs.
+`just deploy` runs the playbook `ansible/site.yml` on every host in the inventory: the host roles, then the stacks. It changes only what differs.
 
 Each deploy rewrites what Ansible put on a host: `/opt/stacks/<stack>/`, the scripts and the systemd units. Change those in the repo or in `config/`, never on the host.
 
@@ -119,7 +119,6 @@ The unlock page's socket on the host is removed by the `encryption` role, so rem
 
    ```bash
    just deploy '' --limit pi4   # removes every stack, with Caddy's and the tunnel's DNS records
-   just sync wipe pi4           # deletes the copies of config/ the host keeps
    ```
 
 2. Take the host out of `config/inventory.yml`, delete `config/host_vars/pi4/`, and remove the machine in the Tailscale admin console.
@@ -128,14 +127,14 @@ The data on its drives is untouched. To move it to a new host first: [recover.md
 
 ## Deploy from CI
 
-No workflow ships. A CI job needs four things, each from a CI secret: a way onto the tailnet (Tailscale's GitHub Action with an OAuth client), an SSH key the hosts accept, the vault password in `config/.vault-pass`, and `config/inventory.yml` or `config/` checked out from [its git repository](./config.md#keep-config-in-git). It installs `ansible`, `just` and `uv`, then runs:
+No workflow ships. A CI job needs four things, each from a CI secret: a way onto the tailnet (Tailscale's GitHub Action with an OAuth client), an SSH key the hosts accept, the vault password in `config/.vault-pass`, and `config/` checked out from [its git repository](./config.md#keep-config-in-git). It installs `ansible`, `just` and `uv`, then runs:
 
 ```bash
 just deps     # the Ansible collections and roles
-just deploy   # pulls the rest of config/ from the hosts, then deploys
+just deploy
 ```
 
-A file that differs from a host's snapshot stops the job as a sync conflict, so what CI holds must match what a laptop last pushed. Give the CI key and the Tailscale client only the access a deploy needs.
+Give the CI key and the Tailscale client only the access a deploy needs.
 
 ## If it breaks
 
