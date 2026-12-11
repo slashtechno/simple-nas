@@ -161,29 +161,51 @@ Each stack's folders are settings (`just settings <stack>`, such as `immich_phot
 
 ## Move an ext4 drive to btrfs
 
-Reformatting erases the drive, so its files wait on another drive with room, or in the local backup. The backup works only for a drive that holds just `primary`: a `fast` drive holds databases the backup has only as dumps, and files the backup leaves out are lost.
+[`btrfs-convert`](https://btrfs.readthedocs.io/en/latest/btrfs-convert.html) turns the drive into btrfs where it is: it writes btrfs's metadata into the free space, leaves the files where they are, adds a checksum for every block, and keeps the ext4 filesystem as an image, so `btrfs-convert -r` undoes it until the image is deleted. It needs no second drive. Upstream prefers a new filesystem and a copy where a second drive has room ([copy the mount](#copy-a-folder-between-drives), `mkfs.btrfs -f -U <old uuid>`, copy back); on either route the local backup is the fallback.
 
-1. Backup route: check the repository, then take a fresh backup with the stacks running ([`rp`](./recover.md#before-you-start)).
+1. Check the backup and take a fresh one ([`rp`](./recover.md#before-you-start)):
 
    ```bash
    rp local.check                      # reads all of it, as the monthly check does; stop on any error
    sudo systemctl start backup-local   # a backup now
-   rp local.snapshots --latest 1       # note this snapshot's ID
    ```
 
-2. Stop the backup timers ([recover.md](./recover.md#3-replace-a-lost-drive), step 1) and the stacks that use the drive. With an [encrypted folder](./encryption.md) on it, run `just lock pinas`, so a copy carries only the encrypted files.
-3. Copy route: [copy](#copy-a-folder-between-drives) the whole mount to the other drive.
-4. Unmount and reformat with the same UUID, which keeps the `drives` entry and fstab right.
+2. Stop the backup timers ([recover.md](./recover.md#3-replace-a-lost-drive), step 1), lock any [encrypted folder](./encryption.md) on the drive (`just lock pinas`) and stop every container that uses it. Then unmount:
 
    ```bash
-   sudo blkid /dev/sdX1                                        # note the UUID
+   sudo fuser -vm /mnt/<name>                                  # what still uses the drive; must list nothing
    sudo systemctl stop mnt-<name>.automount mnt-<name>.mount   # unmount; <name> as in systemctl list-units 'mnt-*'
-   sudo mkfs.btrfs -f -L <label> -U <old uuid> /dev/sdX1       # -f: overwrite the ext4 filesystem; -U: reuse the UUID
    ```
 
-5. Set `fstype: btrfs` on the entry and drop `reserved_percent`. Then follow [recover.md](./recover.md#3-replace-a-lost-drive) from the deploy in its step 2; on the copy route, copy the files back in place of its restore. The backup holds decrypted files, so the backup route sets each encrypted folder up again. On the copy route nothing verified the files: after the next backup, `rp local.diff <older-id> latest` marks with `M` each file whose bytes changed, and one you did not edit was damaged.
+3. Check, then convert. Converting takes about as long as reading the drive; a transient unit keeps it going if SSH drops:
 
-`btrfs-convert` (in place) is not used: its own docs suggest a new filesystem and a copy.
+   ```bash
+   sudo e2fsck -f -p /dev/sdX1                                 # -f: check even if clean; -p: safe fixes only
+   sudo systemd-run --unit=btrfs-convert --wait --collect btrfs-convert --uuid copy --copy-label /dev/sdX1
+   journalctl -u btrfs-convert                                 # its output
+   ```
+
+   `--uuid copy` keeps the UUID, so the `drives` entry stays right.
+
+4. Set `fstype: btrfs` on the entry, drop `reserved_percent`, and run `just deploy storage --limit pinas`, which mounts it. Read every block once: `sudo btrfs scrub start -B /mnt/<name>` must report no errors. Until step 5, undo with the drive unmounted: `sudo btrfs-convert -r /dev/sdX1`, then `fstype: ext4` again.
+5. A converted drive has all its space in data chunks, so metadata has no room to grow; a write fails with `No space left on device` while `df` shows free space. A balance frees whole chunks, but it needs room to start, so lend the drive a 4 GB file from the root drive while it runs:
+
+   ```bash
+   sudo btrfs subvolume delete /mnt/<name>/ext2_saved            # the ext4 image; this ends the undo
+   sudo fallocate -l 4G /var/tmp/spare.img                       # the loan
+   loop=$(sudo losetup -f --show /var/tmp/spare.img)             # the file as a block device
+   sudo btrfs device add "$loop" /mnt/<name>                     # btrfs can put new chunks on it
+   sudo btrfs balance start -ddevid=1,usage=50 /mnt/<name>       # repacks the drive's data chunks under half full, freeing the rest
+   sudo btrfs device remove "$loop" /mnt/<name>                  # moves anything on the loan back
+   sudo losetup -d "$loop" && sudo rm /var/tmp/spare.img
+   sudo btrfs balance start -mconvert=dup /mnt/<name>            # two copies of metadata, as a new btrfs keeps, so a scrub repairs it
+   sudo btrfs balance start -musage=20 /mnt/<name>               # the conversion leaves metadata chunks mostly empty; packs them
+   sudo btrfs filesystem usage /mnt/<name>                       # "Device unallocated" must be a few GiB
+   ```
+
+   Until `device remove` finishes the drive needs the file: after a reboot in between, run the `losetup` line again before mounting.
+
+6. Unlock and deploy everything (`just deploy '' --limit pinas`), which starts the stacks and timers and installs the monthly scrub.
 
 ## Set an ext4 drive's reserved space
 
