@@ -56,7 +56,7 @@
     quiet: true
   when: stack_dir | basename == 'tinyauth'
 
-# The backup's coverage check (backup_stack_dirs in roles/backup/defaults/main.yml) knows a stack's data folders only by
+# The backup's coverage check (backup_stack_dirs in roles/backup/vars/main.yml) knows a stack's data folders only by
 # their .env names ending in _DIR. So every folder a stack mounts writable must be one or inside one, or a system path,
 # or a file the stack ships.
 - name: Every writable folder {{ stack_dir | basename }} mounts is a *_DIR setting

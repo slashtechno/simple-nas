@@ -26,6 +26,28 @@ backup_local_paths: "{{ (restic_local_rules | reject('match', '^- ') | list + [s
 backup_cloud_paths: "{{ [stack_dumps_dir] + restic_cloud_rules | reject('match', '^- ') | list }}"
 cloud_profile_names: >-
   {{ range(1, 1 + backup_cloud_paths | length) | map('regex_replace', '^', 'cloud-') | list if backup_cloud_enabled | bool else [] }}
+# The data folders of the stacks this host runs: each line of a stack's .env whose name ends in _DIR (a convention
+# tests/stack_render.yml enforces: every writable folder a stack mounts is one), less the folders its backup-exclude.j2
+# leaves out on purpose. Example: the scrutiny stack gives [/mnt/fast/appdata/scrutiny/config].
+backup_stack_dirs: >-
+  {%- set dirs = [] -%}
+  {%- for stack in stacks -%}
+  {%-   set env_file = stack_dirs[stack] ~ '/.env.j2' -%}
+  {%-   set exclude_file = stack_dirs[stack] ~ '/backup-exclude.j2' -%}
+  {%-   set env = lookup('ansible.builtin.template', env_file, template_vars={'stack': stack}) if env_file is file else '' -%}
+  {%-   set excludes = lookup('ansible.builtin.template', exclude_file, template_vars={'stack': stack}) if exclude_file is file else '' -%}
+  {%-   set left_out = excludes.splitlines() | map('trim') | map('regex_replace', '/$', '') | list -%}
+  {%-   set _ = dirs.extend(env | dir_settings | reject('in', left_out)) -%}
+  {%- endfor -%}
+  {{ dirs }}
+# The directories the backup must cover: the data of every stack this host runs (backup_stack_dirs), plus the folders in
+# encrypted_folders, which can be anywhere, and the hidden folder next to each that holds its gocryptfs.conf (the backups
+# keep the conf, docs/encryption.md).
+# Used by roles/backup/tasks/check_coverage.yml and the offsite notice in rclone.yml.
+# Example: with Gitea and an encrypted folder /mnt/primary/photos it gives
+# [/mnt/fast/appdata/gitea/data, /mnt/fast/appdata/gitea/runner, /mnt/primary/photos, /mnt/primary/.photos.gocryptfs].
+backup_required_dirs: >-
+  {{ backup_stack_dirs + encrypted_pairs | map(attribute='mount') | list + encrypted_pairs | map(attribute='cipher') | list }}
 
 # The restic the backup scripts run: with backup_read_all_files_enabled, a copy with the capability to read any file (roles/backup/tasks/install.yml),
 # which the backup role's remove.yml removes.
