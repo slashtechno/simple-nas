@@ -124,7 +124,7 @@ Nothing to do, and nothing was lost: each file had not changed since that backup
 
 ### `<N> damaged files are not in the local backup, or changed since it, and need you`
 
-`just disks pinas` lists them all. For each: stop the app that uses it, then [restore it by hand](./recover.md#1-restore-files-or-a-folder) from an older snapshot, take it from another copy, or delete it. The counters stay until you clear them, and so does the alert:
+`just disks pinas` lists them all. For each: stop the app that uses it, then [restore it by hand](./recover.md#1-restore-files-or-a-folder) from an older snapshot, take it from another copy, or delete it. The alert is the same when the backup could not be read (its drive missing, or the repository locked by a running job). The counters and the alert stay until you clear them, or until the check repairs another file on that drive; the next monthly scrub names a still-damaged file again:
 
 ```bash
 sudo btrfs device stats -z <mount>    # -z: print the counters, then reset them
@@ -185,6 +185,6 @@ sudo mount -o ro,rescue=all /dev/disk/by-uuid/<uuid> /mnt/rescue   # ro: read-on
 <details>
 <summary>How the scrub and the check fit together</summary>
 
-Debian's `btrfsmaintenance` runs the scrub on the 1st of each month: a few hours per TB on a USB hard drive, so it can overlap the nightly backup. Its job ends as succeeded whatever it finds, so the daily check (`disk-check.sh`) reads the kernel log and `btrfs device stats`. It treats a block the drive cannot read like one that fails its checksum. The check restores each file with `--verify`, and clears a drive's counters once every damaged file on it is repaired.
+Debian's `btrfsmaintenance` runs the scrub on the 1st of each month: a few hours per TB on a USB hard drive, so it can overlap the nightly backup. Its job ends as succeeded whatever it finds, so the daily check (`disk-check.sh`) reads the kernel log and `btrfs device stats`. It treats a block the drive cannot read like one that fails its checksum. The check restores each file with `--verify`, and clears a drive's counters once it has repaired every damaged file on it that the kernel log named since the day before.
 
 </details>

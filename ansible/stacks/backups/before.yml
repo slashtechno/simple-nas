@@ -1,0 +1,8 @@
+---
+# The viewer mounts the local repository, the backup's logs and its password file (compose.yml). With the local backup
+# off none of them exists, and Docker would create each as an empty root-owned folder.
+- name: Check the local backup is on
+  ansible.builtin.assert:
+    that: backup_local_enabled | bool
+    fail_msg: The backup viewer reads the local backup; set backup_local_enabled on this host (docs/backups.md#add-the-backup-viewer).
+    quiet: true

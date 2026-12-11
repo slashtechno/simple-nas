@@ -33,7 +33,7 @@ for file in "$sys"/*/errors_count; do
   fi
 done
 
-# How full each drive is. A missing drive fails after its mount timeout and is skipped: the kernel log above (when writes
+# How full each drive is. A missing drive fails after its mount timeout and is skipped: the kernel log below (when writes
 # failed) and the nightly backup's mount check report it.
 for mount in "${mounts[@]}"; do
   used=$(df --output=pcent "$mount/." 2> /dev/null | tail -n 1 | tr -dc 0-9)
@@ -112,7 +112,8 @@ done <<< "$(damaged_files)"
 under() { local mount=$1; shift; printf '%s\n' "$@" | awk -v p="${mount%/}/" 'index($0, p) == 1 { n++ } END { print n + 0 }'; }
 
 # btrfs keeps a count of each drive's read, write and checksum errors until `btrfs device stats -z` clears it. Once every
-# damaged file on a drive is repaired its count is cleared, so a count stands for damage that still needs someone.
+# damaged file the kernel log names on a drive is repaired its count is cleared, so a count stands for damage that still
+# needs someone.
 while read -r mount; do
   [ -n "$mount" ] || continue
   if stats=$(btrfs device stats --check "$mount" 2>&1); then
@@ -136,7 +137,7 @@ if [ ${#unrepaired[@]} -gt 0 ]; then
     echo "Damaged files:"
     printf '  %s\n' "${unrepaired[@]}"
   else
-    problems+="${#unrepaired[@]} damaged files are not in the local backup, or changed since it, and need you: $(printf '%s ' "${unrepaired[@]:0:5}"). "
+    problems+="${#unrepaired[@]} damaged files are not in the local backup, or changed since it, and need you: $(printf '%s ' "${unrepaired[@]:0:5}"). The same is reported when the backup could not be read. "
   fi
 fi
 if [ ${#repaired[@]} -gt 0 ]; then
