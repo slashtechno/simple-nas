@@ -22,7 +22,6 @@ logger_log = work / "logger"
 (bin_dir / "logger").chmod(0o755)
 
 
-
 def script(path, name):
     text = Path(path).read_text()
     out = work / name

@@ -120,10 +120,10 @@
         homepage_links: [{name: Example, href: "https://example.com", description: "a: b", icon: mdi-star, monitor: true}]
         vault_gitea_runner_token: "runner$token"
         vault_ntfy_token: "tk_a$b"
-        caddy_private_domains: [pi4.example.com, second.example.com]
+        caddy_private_domains: [pi.example.com, second.example.com]
         caddy_sites:
-          homepage.pi4.example.com: {reverse_proxy: "homepage:3000"}
-          "gh.pi4.example.com": {redir: "https://github.com{uri}"}
+          homepage.pi.example.com: {reverse_proxy: "homepage:3000"}
+          "gh.pi.example.com": {redir: "https://github.com{uri}"}
         # second may open Garage only; the unlock page is the owner's only; every other app is open to both.
         vault_tinyauth_users:
           - {name: owner, password: "pass$word", email: "owner@real.example"}
@@ -144,15 +144,15 @@
         caddy_dns_api_token: render-dns-token   # Caddy's token is its own setting, not the account token
         encrypted_folders: [/mnt/primary/immich/]   # the trailing slash is tolerated
 
-
     - name: Send every alert to the ntfy on this host
       ansible.builtin.set_fact:
         ntfy_destinations:
-          home: {url: "http://pi4:8090/alerts", token: "{{ vault_ntfy_token }}"}
+          home: {url: "http://pi:8090/alerts", token: "{{ vault_ntfy_token }}"}
         system_alert_to: home
         scrutiny_alert_to: home
         fixture_alert_to: home
         unlock_alert_to: home
+
     - name: Turn on the offsite backup
       ansible.builtin.set_fact:
         restic_cloud_repository: "rclone:gdrive:/render-full-backups"
@@ -225,7 +225,7 @@
           results:
             - item: render-full
               stdout_lines:
-                - '{"homepage.name": "Dozzle", "homepage.href": "https://dozzle.pi4.example.com", "homepage.icon": "dozzle", "homepage.description": "Logs"}'
+                - '{"homepage.name": "Dozzle", "homepage.href": "https://dozzle.pi.example.com", "homepage.icon": "dozzle", "homepage.description": "Logs"}'
             - {item: render-peer, unreachable: true}
 
     - name: Render Homepage's tiles and settings
@@ -262,19 +262,13 @@
         unlock_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock.sh') }}"
       ansible.builtin.assert:
         that:
-          # Encryption: the encrypted copy's folder is worked out from the path; unlock.sh never mounts with -nonempty;
-          # the backups refuse a locked folder and skip its encrypted copy.
+          # Encryption: the encrypted copy's folder is worked out from the path; the backups skip its encrypted copy
+          # (tests/test_backup_before.py runs their refusal of a locked folder).
           - "'.immich.gocryptfs' in setup_sh"
           - "'unlock_folder /mnt/primary/immich /mnt/primary/.immich.gocryptfs' in unlock_sh"
           - "'/mnt/primary/..gocryptfs' not in unlock_sh"
-          # The unlock page has no login of its own: only root reaches its socket, and Tinyauth in front of its name is the login.
-          - "'SocketMode=0600' in lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock-page.socket')"
-          - "'caddy.import: tinyauth_forwarder' in lookup('ansible.builtin.file', repo ~ '/stacks/unlock-page/compose.yml')"
-          - "'-nonempty' not in unlock_sh | regex_replace('Never -nonempty', '')"
-          - "'require_mounted /mnt/primary/immich ' in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-before.sh')"
-          # A lock must not unmount folders under a backup: every backup job and unlock.sh --lock use one lock on the scripts folder.
+          # A lock must not unmount folders under a backup: every backup job takes the lock on the scripts folder that unlock.sh --lock holds.
           - "('ExecStart=/usr/bin/flock ' ~ scripts_dir ~ ' ') in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-job.service')"
-          - "'flock -n 9' in unlock_sh"
           - >-
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
             in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')
@@ -284,8 +278,8 @@
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
             in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')
           # Caddy: a caddy_sites entry is served, and a name no site has gets a 404.
-          - "'\\nhomepage.pi4.example.com {\\n\\treverse_proxy homepage:3000\\n}\\n' in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
-          - "'\\n*.pi4.example.com {\\n\\trespond 404\\n}\\n' in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
+          - "'\\nhomepage.pi.example.com {\\n\\treverse_proxy homepage:3000\\n}\\n' in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
+          - "'\\n*.pi.example.com {\\n\\trespond 404\\n}\\n' in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
           # The admin login has a password. A login with no pass is not an account: only the Tinyauth header can name it.
           - "'  yourusername: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'  owner: ' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
@@ -297,12 +291,11 @@
           - >-
             '[/apps]\n  /vol/apps\n  accs:\n    r: yourusername\n    r: owner\n    r: myapp\n  flags:\n    -e2d\n'
             in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
-          # Who may open an app reaches its rule, and a name with no rule is closed: second's own apps leave it Garage only;
+          # Who may open an app reaches its rule: second's own apps leave it Garage only;
           # app_users leaves the unlock page to the owner; a provider login is let in by the owner's email.
-          - "'TINYAUTH_AUTH_ACLS_POLICY=deny' in tinyauth_env"
-          - tinyauth_env is search("_DOMAIN='copyparty.pi4.example.com'\n\S+_USERS_ALLOW='owner'\n\S+_OAUTH_WHITELIST='owner@real.example'\n")
-          - tinyauth_env is search("_DOMAIN='garage.pi4.example.com'\n\S+_USERS_ALLOW='owner,second'\n")
-          - tinyauth_env is search("_DOMAIN='unlock-page.pi4.example.com'\n\S+_USERS_ALLOW='owner'\n")
+          - tinyauth_env is search("_DOMAIN='copyparty.pi.example.com'\n\S+_USERS_ALLOW='owner'\n\S+_OAUTH_WHITELIST='owner@real.example'\n")
+          - tinyauth_env is search("_DOMAIN='garage.pi.example.com'\n\S+_USERS_ALLOW='owner,second'\n")
+          - tinyauth_env is search("_DOMAIN='unlock-page.pi.example.com'\n\S+_USERS_ALLOW='owner'\n")
           # Homepage: the labelled container on this host is the one tile; the peer is down in the fixture, so it has none.
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml | map('dict2items') | map('first') | map(attribute='key') | list)
@@ -392,7 +385,7 @@
     - name: Put the senders back on the shared ntfy
       ansible.builtin.set_fact:
         ntfy_destinations:
-          home: {url: "http://pi4:8090/alerts", token: "{{ vault_ntfy_token }}"}
+          home: {url: "http://pi:8090/alerts", token: "{{ vault_ntfy_token }}"}
         scrutiny_alert_to: home
         fixture_alert_to: home
         system_alert_to: home

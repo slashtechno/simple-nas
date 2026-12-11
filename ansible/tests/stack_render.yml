@@ -62,10 +62,7 @@
 - name: Every writable folder {{ stack_dir | basename }} mounts is a *_DIR setting
   vars:
     project: "{{ stack_out }}"
-    data_dirs: >-
-      {{ (lookup('ansible.builtin.file', project ~ '/.env') if (project ~ '/.env') is file else '').splitlines()
-         | select('match', '[A-Z0-9_]+_DIR=') | map('regex_replace', '^[^=]*=', '') | map('trim', '\'"')
-         | map('regex_replace', '/$', '') | list }}
+    data_dirs: "{{ (lookup('ansible.builtin.file', project ~ '/.env') if (project ~ '/.env') is file else '') | dir_settings }}"
     writable: >-
       {{ (compose_config.stdout | from_json).services.values() | map(attribute='volumes', default=[]) | flatten
          | selectattr('type', 'equalto', 'bind') | rejectattr('read_only', 'defined') | map(attribute='source') | list
