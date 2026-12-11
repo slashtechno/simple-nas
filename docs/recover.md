@@ -108,7 +108,7 @@ A lost data drive:
 1. On the host, stop the backup timers, so no run saves the empty drive.
 
    ```bash
-   sudo systemctl stop backup-local.timer backup-cloud.timer backup-check.timer   # the next full deploy starts them
+   sudo systemctl stop backup-local.timer backup-cloud.timer backup-check.timer   # a deploy that includes the backup role starts them
    ```
 
 2. [Prepare the new drive](./drives.md#prepare-a-drive), put its `uuid` in the old drive's `drives` entry, and mount it.
@@ -156,7 +156,7 @@ For a move, add the new host to `config/inventory.yml` under a new name and copy
 1. Stop the weekly job, so its next run does not make the empty host the newest snapshot.
 
    ```bash
-   sudo systemctl stop backup-cloud.timer   # the next deploy starts it again
+   sudo systemctl stop backup-cloud.timer   # a deploy that includes the backup role starts it
    ```
 
 2. Each path in the cloud is its own snapshot group. Restore each group's newest snapshot.

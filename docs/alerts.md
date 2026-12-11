@@ -14,18 +14,16 @@ flowchart LR
   dest --> phone[ntfy app on the phone]
 ```
 
-`ntfy_destinations` names the topics alerts can go to, and each sender has one setting, `<sender>_alert_to`, naming one of them. The host's scripts send through `alert.sh`, which writes the message to the system log first, so a sender with no destination still leaves a record; the after-boot unlock check runs only when `unlock_alert_to` is set. A stack with its own `_alert_to` sends from its container.
+Each sender's `<sender>_alert_to` names one topic in `ntfy_destinations`. The host's scripts send through `alert.sh`, which writes the message to the system log first, so a sender with no destination still leaves a record, and puts the host's name before each title. The after-boot unlock check runs only when `unlock_alert_to` is set. A stack with its own `_alert_to` sends from its container.
 
 | Setting | Alerts when | Title | System log |
 |---|---|---|---|
 | `system_alert_to` | A backup job failed | `backup failed` | `journalctl -t backup` |
-| | No backup ran for too long ([backups.md](./backups.md)) | `backup stale` | `journalctl -t backup` |
-| | The daily disk check found a full drive or errors ([drive-health.md](./drive-health.md)) | `drive problems` | `journalctl -t drives` |
-| | The connectivity watchdog is back online after an outage ([network.md](./network.md#turn-on-the-connectivity-watchdog)) | `connectivity restored` | `journalctl -t connectivity` |
-| `unlock_alert_to` | An encrypted folder is still locked two minutes after boot ([encryption.md](./encryption.md)) | `encrypted folders need attention` | `journalctl -t unlock` |
+| | No backup ran within its limit ([backups.md](./backups.md)) | `backup stale` | `journalctl -t backup` |
+| | A drive is full or has errors ([drive-health.md](./drive-health.md)) | `drive problems` | `journalctl -t drives` |
+| | The network is back after an outage ([network.md](./network.md#turn-on-the-connectivity-watchdog)) | `connectivity restored` | `journalctl -t connectivity` |
+| `unlock_alert_to` | A folder is still locked two minutes after boot ([encryption.md](./encryption.md)) | `encrypted folders need attention` | `journalctl -t unlock` |
 | `scrutiny_alert_to` | A drive's SMART status fails ([Scrutiny](../ansible/stacks/scrutiny/README.md)) | Scrutiny's own | none |
-
-`alert.sh` puts the host's name before each title.
 
 ## Run your own ntfy server
 

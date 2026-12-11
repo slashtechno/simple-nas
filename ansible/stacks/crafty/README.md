@@ -18,5 +18,10 @@ Bedrock servers use UDP: publish `"19132:19132/udp"` in `config/stacks/crafty/co
 
 ## If it breaks
 
-- **Players cannot connect to a server:** its port is outside `crafty_mc_ports`, or it is a Bedrock server without the UDP port published.
-- **A server stops or restarts under load:** all servers together reached `crafty_memory_limit`. Lower the servers' memory in the panel so their sum fits, or raise the limit.
+### Players cannot connect to a server
+
+Its port is outside `crafty_mc_ports`, or it is a Bedrock server without the UDP port published.
+
+### A server stops or restarts under load
+
+All servers together reached `crafty_memory_limit`. Lower the servers' memory in the panel so their sum fits, or raise the limit.

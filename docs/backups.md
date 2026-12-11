@@ -189,7 +189,7 @@ If that check fails too, only old snapshots held the file: step 5 of restic's [t
 
 ### `No backup within its limit`
 
-The "backup stale" alert: a job did not run, so it sent no failure of its own. The host was off, the timers are stopped (a restore stops them; a full deploy starts them), or the first backup was never started. [Start one now](#check-backup-status); the alert repeats each morning until it has run.
+The "backup stale" alert: a job did not run, so it sent no failure of its own. The host was off, the timers are stopped (a restore stops them; a deploy that includes the `backup` role starts them), or the first backup was never started. [Start one now](#check-backup-status); the alert repeats each morning until it has run.
 
 ### `403 RATE_LIMIT_EXCEEDED` from Google Drive
 

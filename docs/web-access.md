@@ -22,8 +22,6 @@ The tunnel is an outbound connection from the `cloudflared` container to Cloudfl
 
 An app with a host port also opens at `http://pinas:<port>`, past Caddy and Tinyauth. Docker publishes a port on every network the host is on, and no firewall stands in front of it: the same port answers at the host's LAN address, to every device on the home network.
 
-Tinyauth keeps a session in a cookie set for the first private domain, and a browser sends a cookie only to names under the domain it was set for. Every name behind the login is therefore under the first private domain, wherever it is reached from.
-
 ## Give the host a private domain
 
 Apps get `https://<stack>.pinas.example.com`, with a certificate, on the tailnet only.
@@ -117,7 +115,7 @@ A private name does not open on such a device: its DNS record points at a Tailsc
 
 1. **Put the device on the tailnet.** Install Tailscale on it and sign in. Nothing changes on the host.
 2. **Publish the app's own login** ([above](#publish-a-public-hostname)), for an app that has one. Its "Sign in with Tinyauth" button ([login.md](./login.md#let-an-app-sign-in-through-tinyauth)) opens the login page, so off the tailnet it works only with option 3's login page published; the app's password login works either way.
-3. **Publish a protected name through Caddy**, under the first private domain, with the login page:
+3. **Publish a protected name through Caddy**, under the first private domain ([login.md](./login.md#limits)), with the login page:
 
    ```yaml
    stacks: [caddy, tinyauth, cloudflared, dockge]

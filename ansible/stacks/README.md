@@ -5,7 +5,6 @@ A host runs the stacks named in its `stacks` setting, in that order ([deploy.md]
 | Stack | What it is | Needs | Notes |
 |---|---|---|---|
 | `backups` | Read-only web viewer of the backups | `caddy`, `tinyauth` | [backups.md](../../docs/backups.md#add-the-backup-viewer) |
-| `glances` | Live host view: CPU, memory, temperatures, processes, containers, how full each drive is | `caddy`, `tinyauth` | [README](glances/README.md) |
 | `caddy` | Reverse proxy: HTTPS names for apps, from container labels | | [web-access.md](../../docs/web-access.md#give-the-host-a-private-domain) |
 | `cloudflared` | Cloudflare Tunnel: public hostnames without port forwarding | | [web-access.md](../../docs/web-access.md#publish-a-public-hostname) |
 | `copyparty` | File sharing in the browser, over WebDAV and in apps | `caddy` | [README](copyparty/README.md) |
@@ -14,6 +13,7 @@ A host runs the stacks named in its `stacks` setting, in that order ([deploy.md]
 | `dozzle` | Every container's logs in a browser, read-only | `caddy`, `tinyauth` | [README](dozzle/README.md) |
 | `garage` | S3-compatible object storage | `caddy`, `tinyauth` | [README](garage/README.md) |
 | `gitea` | Git hosting with an optional Actions runner | | [README](gitea/README.md) |
+| `glances` | Live host view: CPU, memory, temperatures, processes, containers, how full each drive is | `caddy`, `tinyauth` | [README](glances/README.md) |
 | `homebridge` | HomeKit bridge | | [README](homebridge/README.md) |
 | `homepage` | Start page with a tile per web app on every host | `caddy`, `tinyauth` | [README](homepage/README.md) |
 | `immich` | Photo and video library | | [README](immich/README.md) |
