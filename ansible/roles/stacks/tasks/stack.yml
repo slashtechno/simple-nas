@@ -3,10 +3,10 @@
 - name: Find the {{ stack }} stack
   ansible.builtin.set_fact:
     stack_src: "{{ stack_dirs[stack] }}"
-    stack_override: "{{ stacks_owner_dir ~ '/' ~ stack ~ '/compose.override.yml' if shipped is directory else '' }}"
+    stack_override: "{{ owner_folder ~ '/compose.override.yml' if stack_dirs[stack] != owner_folder else '' }}"
     stack_dest: "{{ stacks_dir }}/{{ stack }}"
   vars:
-    shipped: "{{ stacks_shipped_dir }}/{{ stack }}"
+    owner_folder: "{{ stacks_owner_dir }}/{{ stack }}"   # of a shipped stack, it holds only your override
 
 - name: Create the {{ stack }} folder
   ansible.builtin.file:

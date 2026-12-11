@@ -18,6 +18,7 @@
     group: root
     mode: "0644"
   loop: [unlock-page.socket, unlock-page@.service]
+  register: encryption_unlock_page_units
 
 - name: Listen on the unlock page's socket, now and at every boot
   ansible.builtin.systemd_service:
@@ -25,4 +26,5 @@
     enabled: true
     state: started
     daemon_reload: true
-  when: not ansible_check_mode   # the unit files are only simulated under --check, so systemd cannot find them
+  # A preview of a new or changed unit only simulates the file, so systemd cannot find it.
+  when: not (ansible_check_mode and encryption_unlock_page_units is changed)

@@ -257,7 +257,7 @@
     # What a template plainly says is not repeated here.
     - name: The worked-out values and the guards reached the rendered files
       vars:
-        tinyauth_compose: "{{ lookup('ansible.builtin.file', out_dir ~ '/tinyauth.env') }}"
+        tinyauth_env: "{{ lookup('ansible.builtin.file', out_dir ~ '/tinyauth.env') }}"
         setup_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/setup-encrypted-folder.sh') }}"
         unlock_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock.sh') }}"
       ansible.builtin.assert:
@@ -299,10 +299,10 @@
             in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
           # Who may open an app reaches its rule, and a name with no rule is closed: second's own apps leave it Garage only;
           # app_users leaves the unlock page to the owner; a provider login is let in by the owner's email.
-          - "'TINYAUTH_AUTH_ACLS_POLICY=deny' in tinyauth_compose"
-          - tinyauth_compose is search("_DOMAIN='copyparty.pi4.example.com'\n\S+_USERS_ALLOW='owner'\n\S+_OAUTH_WHITELIST='owner@real.example'\n")
-          - tinyauth_compose is search("_DOMAIN='garage.pi4.example.com'\n\S+_USERS_ALLOW='owner,second'\n")
-          - tinyauth_compose is search("_DOMAIN='unlock-page.pi4.example.com'\n\S+_USERS_ALLOW='owner'\n")
+          - "'TINYAUTH_AUTH_ACLS_POLICY=deny' in tinyauth_env"
+          - tinyauth_env is search("_DOMAIN='copyparty.pi4.example.com'\n\S+_USERS_ALLOW='owner'\n\S+_OAUTH_WHITELIST='owner@real.example'\n")
+          - tinyauth_env is search("_DOMAIN='garage.pi4.example.com'\n\S+_USERS_ALLOW='owner,second'\n")
+          - tinyauth_env is search("_DOMAIN='unlock-page.pi4.example.com'\n\S+_USERS_ALLOW='owner'\n")
           # Homepage: the labelled container on this host is the one tile; the peer is down in the fixture, so it has none.
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml | map('dict2items') | map('first') | map(attribute='key') | list)

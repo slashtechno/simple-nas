@@ -15,9 +15,9 @@ from urllib.parse import parse_qs, quote, urlparse
 
 STATUS_FILE = "/logs/status.json"
 # The command that restores from this repository on the host, shown beside each file and folder (.env).
-RESTORE_COMMAND = os.environ.get("RESTORE_COMMAND", "")
+BACKUPS_RESTORE_COMMAND = os.environ.get("BACKUPS_RESTORE_COMMAND", "")
 # The Tinyauth users who may use the page; Caddy's Tinyauth forwarder names the signed-in user in Remote-User.
-BACKUP_VIEWER_USERS = {name.strip() for name in os.environ.get("BACKUP_VIEWER_USERS", "").split(",") if name.strip()}
+BACKUPS_VIEWER_USERS = {name.strip() for name in os.environ.get("BACKUPS_VIEWER_USERS", "").split(",") if name.strip()}
 SNAPSHOT_ID = re.compile(r"^[0-9a-f]{8,64}$")
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Backups</title><link rel="stylesheet" href="/pico.min.css"></head><body><main class="container">
@@ -109,7 +109,7 @@ def ls_page(query):
 
 def restore_command(snap, path):
     # --include reads [ ] * ? as a pattern: escaped, the name matches only itself.
-    return f"{RESTORE_COMMAND} {snap} --include {shlex.quote(re.sub(r'([][*?\\])', r'\\\1', path))} --target /"
+    return f"{BACKUPS_RESTORE_COMMAND} {snap} --include {shlex.quote(re.sub(r'([][*?\\])', r'\\\1', path))} --target /"
 
 
 def diff_page(query):
@@ -143,7 +143,7 @@ PAGES = {"/": status_page, "/ls": ls_page, "/diff": diff_page, "/find": find_pag
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.headers.get("Remote-User") not in BACKUP_VIEWER_USERS:
+        if self.headers.get("Remote-User") not in BACKUPS_VIEWER_USERS:
             return self.send(403, "text/plain", b"Not a user of the backup viewer (app_users.backups).")
         url = urlparse(self.path)
         query = {key: values[0] for key, values in parse_qs(url.query).items()}

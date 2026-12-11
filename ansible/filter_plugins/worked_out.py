@@ -122,6 +122,7 @@ def app_access(users, app_users, stacks, caddy_sites, private_domains):
 
 
 def is_filled_list(value):
+    """True for a list with something in it: ['bob'] is one; [], 'bob' and None are not."""
     return isinstance(value, list) and len(value) > 0
 
 
@@ -164,17 +165,17 @@ def apps_not_found(apps, sites, stack_folders):
     return missing
 
 
-def stacks_without_login(stacks, stack_dirs, owner_dir):
-    """The `stacks` whose files neither import Caddy's tinyauth_forwarder snippet nor read app_access.<stack>.
+def stacks_without_login(stacks, folders, owner_dir):
+    """The `stacks` (`folders` is {stack: folder}, as stack_dirs gives it) whose files neither import Caddy's tinyauth_forwarder snippet nor read app_access.<stack>.
 
     The files are searched as written, not rendered: a label under an {% if %} counts.
     """
     without = []
     for stack in stacks:
         files = [
-            f"{stack_dirs[stack]}/compose.yml",
-            f"{stack_dirs[stack]}/compose.yml.j2",
-            f"{stack_dirs[stack]}/.env.j2",
+            f"{folders[stack]}/compose.yml",
+            f"{folders[stack]}/compose.yml.j2",
+            f"{folders[stack]}/.env.j2",
             f"{owner_dir}/{stack}/compose.override.yml",
         ]
         text = ""
@@ -185,6 +186,14 @@ def stacks_without_login(stacks, stack_dirs, owner_dir):
         if "tinyauth_forwarder" not in text and f"app_access.{stack}" not in text:
             without.append(stack)
     return without
+
+
+def sorted_by_key(dicts, key):
+    """The dicts in the order of their value for `key`. Jinja's sort(attribute='homepage.name') would read the dot as a nested key.
+
+    [{'homepage.name': 'Immich'}, {'homepage.name': 'Gitea'}] by 'homepage.name' gives Gitea's dict, then Immich's.
+    """
+    return sorted(dicts, key=lambda item: item[key])
 
 
 def copyparty_volumes(folders, shared_dir):
@@ -247,6 +256,7 @@ class FilterModule:
             "access_contradictions": access_contradictions,
             "apps_not_found": apps_not_found,
             "stacks_without_login": stacks_without_login,
+            "sorted_by_key": sorted_by_key,
             "copyparty_volumes": copyparty_volumes,
             "copyparty_folder_vars": copyparty_folder_vars,
             "copyparty_parents": copyparty_parents,

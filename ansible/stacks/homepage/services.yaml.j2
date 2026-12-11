@@ -7,14 +7,9 @@
 {%   if containers | length > 0 %}
 - {{ host }}:
 {%   endif %}
-{#   Sorted by name: pairs of [name, labels], since sort(attribute=) would read homepage.name as a nested key. #}
-{%   set by_name = [] %}
-{%   for labels in containers %}
-{%     set _ = by_name.append([labels['homepage.name'], labels]) %}
-{%   endfor %}
 {%   set host_note = ' · ' ~ host if groups['servers'] | length > 1 else '' %}
-{%   for name, labels in by_name | sort %}
-    - {{ name | to_json }}:
+{%   for labels in containers | sorted_by_key('homepage.name') %}
+    - {{ labels['homepage.name'] | to_json }}:
         href: {{ labels['homepage.href'] | default('') | to_json }}
         description: {{ (labels['homepage.description'] | default('') ~ host_note) | to_json }}
         icon: {{ labels['homepage.icon'] | default('') | to_json }}

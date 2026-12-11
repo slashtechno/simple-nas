@@ -29,11 +29,9 @@
 
     - name: Remove the NetworkManager direct-link profile
       when: not network_direct_link_netplan.stat.exists
-      block:
-        - name: Remove static direct-link profile
-          community.general.nmcli:
-            conn_name: direct-link
-            state: absent
+      community.general.nmcli:
+        conn_name: direct-link
+        state: absent
 
     - name: Remove direct-link dnsmasq config
       ansible.builtin.file:

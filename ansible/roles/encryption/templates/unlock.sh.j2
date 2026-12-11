@@ -81,7 +81,7 @@ if [ "${1:-}" = "--alert" ]; then
 {% endfor %}
   [ -n "${LOCKED[*]:-}${MISSING[*]:-}" ] || exit 0
 {% if 'unlock-page' in stacks %}
-  HOW={{ ('Unlock at https://unlock-page.' ~ caddy_private_domains[0]) | quote }}
+  HOW={{ ('Unlock at https://unlock-page.' ~ login_domain) | quote }}
 {% else %}
   HOW={{ ('Run on the host: sudo ' ~ scripts_dir ~ '/unlock.sh') | quote }}
 {% endif %}
