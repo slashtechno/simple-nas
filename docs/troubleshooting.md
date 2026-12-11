@@ -27,7 +27,6 @@ An index: find what you see, follow the link to the page that explains it. If no
 
 | The message | Go to |
 |---|---|
-| `sync: ...` | [config.md](config.md#if-it-breaks) |
 | `No tag '<name>' in site.yml` | [deploy.md](deploy.md#no-tag-name-in-siteyml) |
 | `Missing sudo password` | [deploy.md](deploy.md#missing-sudo-password) |
 | A task fails on `password_hash` | [deploy.md](deploy.md#a-task-fails-on-password_hash) |
