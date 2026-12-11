@@ -27,7 +27,7 @@ just deploy '' --limit pinas              # everything on one host
 ```
 
 - **Tags** are the first argument, separated by commas: a host role by name ([the list](./overview.md#the-order-of-a-deploy)), a stack by its folder name, or `stacks` for all stacks.
-- **Flags** come after the tags and go to `ansible-playbook` as they are. `--limit <host>` runs on one host (`--limit pinas,pi4` on two). `-K` asks for the sudo password, which only a host's first deploy needs. `-e name=value` sets a setting for this run only.
+- **Flags** come after the tags and go to `ansible-playbook` as they are. `--limit <host>` runs on one host (`--limit pinas,otherhost` on two). `-K` asks for the sudo password, which only a host's first deploy needs. `-e name=value` sets a setting for this run only.
 - **`''`** is an empty tag list: the first argument is always the tags, so a deploy of everything with flags needs the placeholder.
 
 ## Preview a deploy
@@ -118,10 +118,10 @@ The unlock page's socket on the host is removed by the `encryption` role, so rem
 1. Set `stacks: []` in the host's `vars.yml`, then:
 
    ```bash
-   just deploy '' --limit pi4   # removes every stack, with Caddy's and the tunnel's DNS records
+   just deploy '' --limit pinas   # removes every stack, with Caddy's and the tunnel's DNS records
    ```
 
-2. Take the host out of `config/inventory.yml`, delete `config/host_vars/pi4/`, and remove the machine in the Tailscale admin console.
+2. Take the host out of `config/inventory.yml`, delete `config/host_vars/pinas/`, and remove the machine in the Tailscale admin console.
 
 The data on its drives is untouched. To move it to a new host first: [recover.md](./recover.md).
 

@@ -7,7 +7,7 @@ data_dir = "/var/lib/garage/data"
 # Engine for the metadata database. lmdb is the recommended embedded option.
 db_engine = "lmdb"
 # The most metadata Garage can hold: past 1 GiB it refuses writes and logs MDB_MAP_FULL. A larger map ran out of
-# memory on a 4 GB host.
+# memory on a small host.
 lmdb_map_size = "1G"
 
 # One node, no replication.

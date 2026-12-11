@@ -35,7 +35,7 @@ services:
       shared:
 {% if tinyauth_enabled | bool and caddy_private_domains | length > 0 %}
         # The login page's names, which Docker's DNS resolves to this container for every other container on the
-        # network: Gitea, Immich and pics read Tinyauth's settings from inside their own containers.
+        # network: Gitea and Immich read Tinyauth's settings from inside their own containers.
         aliases:
 {% for domain in caddy_private_domains %}
           - "{{ tinyauth_subdomain }}.{{ domain }}"
