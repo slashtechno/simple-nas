@@ -14,17 +14,15 @@ btrfs_mounts: "{{ mounted_drives | selectattr('fstype', 'defined') | selectattr(
 # to run unless they are mounted, so it never saves a snapshot of an empty folder.
 data_drive_mounts: "{{ mounted_drives | data_mounts }}"
 
-# Mount point of the drive with the fast role (read-only; derived from `drives`).
+# The mount point of the drive with each role. Reading one on a host where no drive claims the role stops the deploy.
 fast_drive: >-
   {{ drive_mounts.fast | mandatory('Host ' ~ inventory_hostname ~ ' uses the fast drive role, but no entry in its
   `drives` has roles: [fast]. Add it in config/host_vars/' ~ inventory_hostname ~ '/vars.yml (examples: docs/drives.md#examples).') }}
 
-# Mount point of the drive with the primary role (derived from `drives`).
 primary_drive: >-
   {{ drive_mounts.primary | mandatory('Host ' ~ inventory_hostname ~ ' uses the primary drive role, but no entry in its
   `drives` has roles: [primary]. Add it in config/host_vars/' ~ inventory_hostname ~ '/vars.yml (examples: docs/drives.md#examples).') }}
 
-# Mount point of the drive with the backup role (derived from `drives`).
 backup_drive: >-
   {{ drive_mounts.backup | mandatory('Host ' ~ inventory_hostname ~ ' uses the backup drive role, but no entry in its
   `drives` has roles: [backup]. Add it in config/host_vars/' ~ inventory_hostname ~ '/vars.yml (examples: docs/drives.md#examples).') }}

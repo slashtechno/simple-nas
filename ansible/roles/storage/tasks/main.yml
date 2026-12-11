@@ -36,14 +36,16 @@
 - name: Add drives to fstab
   vars:
     drive_options: "{{ item.options | default('defaults') }}"
+    nofail: "{{ '' if 'nofail' in drive_options else ',nofail' }}"
     # After the kernel finds damage on an ext4 filesystem it keeps writing by default, which can spread the damage;
     # errors=remount-ro makes it read-only instead (docs/drive-health.md#if-it-breaks). Added unless the options set errors=.
-    drive_errors: "{{ ',errors=remount-ro' if item.fstype | default('ext4') in ['ext2', 'ext3', 'ext4'] and 'errors=' not in drive_options else '' }}"
+    is_ext: "{{ item.fstype | default('ext4') in ['ext2', 'ext3', 'ext4'] }}"
+    remount_ro: "{{ ',errors=remount-ro' if is_ext and 'errors=' not in drive_options else '' }}"
   ansible.posix.mount:
     path: "{{ item.mount }}"
     src: "UUID={{ item.uuid }}"
     fstype: "{{ item.fstype | default('ext4') }}"
-    opts: "{{ drive_options ~ ('' if 'nofail' in drive_options else ',nofail') ~ drive_errors }},x-systemd.automount,x-systemd.device-timeout=30s"
+    opts: "{{ drive_options }}{{ nofail }}{{ remount_ro }},x-systemd.automount,x-systemd.device-timeout=30s"
     state: mounted
   loop: "{{ mounted_drives }}"
   notify: Reload systemd

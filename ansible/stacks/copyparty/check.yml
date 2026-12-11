@@ -22,7 +22,8 @@
       users: {{ used | difference(copyparty_logins) }}. * (everyone) and @acct (every login) need no login.
     quiet: true
   vars:
-    used: "{{ copyparty_volumes.values() | map(attribute='access') | map('list') | flatten | unique | reject('in', ['*', '@acct']) | list }}"
+    named: "{{ copyparty_volumes.values() | map(attribute='access') | map('list') | flatten | unique | list }}"
+    used: "{{ named | reject('in', ['*', '@acct']) | list }}"
 
 # Each folder's host path reaches the container as one .env variable, named from the folder (copyparty_folder_vars).
 - name: Check no two folders share an .env variable

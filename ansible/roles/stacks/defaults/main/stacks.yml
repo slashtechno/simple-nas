@@ -12,12 +12,11 @@ stacks_owner_dir: "{{ playbook_dir }}/../config/stacks"
 # The shipped stacks, ansible/stacks. Not a setting: the tests, which run from ansible/tests, set it to the same folder.
 stacks_shipped_dir: "{{ playbook_dir }}/stacks"
 
-# Docker image pull policy. Allowed: missing, always. Default: missing.
-# "always" pulls newer images on every run, see docs/deploy.md#update-an-image.
+# When a deploy pulls images: missing, or always for newer ones on every run (docs/deploy.md#update-an-image).
 docker_pull_policy: missing
 
-# Whether a deploy recreates containers whose compose definition did not change. Allowed: auto, always. Default: auto.
-# "always" is for a change outside the compose file, such as the memory cgroup (docs/host.md#cap-an-apps-memory).
+# Whether a deploy recreates containers whose compose definition did not change: auto, or always for a change outside
+# the compose file, such as the memory cgroup (docs/host.md#cap-an-apps-memory).
 docker_recreate: auto
 
 # This host's private domains; each must contain a domain from cloudflare_zones. Every stack's Caddy name is under the
