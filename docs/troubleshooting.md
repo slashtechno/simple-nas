@@ -47,6 +47,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 | Tinyauth refuses you an app after you signed in, or a new app is closed to everyone | [login.md](login.md#a-signed-in-user-is-refused-an-app) |
 | The host does not answer at all | [network.md](network.md#the-host-is-off-the-network) |
 | A Pi does not boot after a deploy | [host.md](host.md#a-pi-does-not-boot-after-a-deploy-changed-its-command-line) |
+| The unlock page refuses to connect | [encryption.md](encryption.md#the-unlock-page-refuses-to-connect) |
 | The unlock page cannot reach the host | [encryption.md](encryption.md#the-unlock-page-cannot-reach-the-host) |
 | One app misbehaves | its README in [ansible/stacks/](../ansible/stacks/README.md) |
 

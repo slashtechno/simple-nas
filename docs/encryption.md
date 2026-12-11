@@ -234,6 +234,10 @@ These refuse while a backup runs: run the same command again when it finishes. F
 
 Nothing is deleted. Files may be split between the folder and `<folder>.plain`: look in both, then run the script again.
 
+### The unlock page refuses to connect
+
+Caddy is not running (`docker ps -a --filter name=caddy`); the page goes through Caddy and Tinyauth. Start them with `just deploy caddy,tinyauth --limit pinas`, or unlock over SSH meanwhile: `just unlock pinas`.
+
 ### The unlock page cannot reach the host
 
 On the host:

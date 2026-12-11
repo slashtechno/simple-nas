@@ -173,7 +173,7 @@ The local backup stops at 95%, because a prune needs room to work. Free space, o
 
 ### A job ends with exit 3
 
-restic could not read some files. The snapshot is saved, nothing is pruned, and the job alerts. An `input/output error` on a file means the drive damaged it: [restore it](./recover.md#1-restore-files-or-a-folder) from the newest snapshot that has it, before that snapshot expires. For any other error, leave the file out with a `"- "` rule, fix its permissions, or let the backup read [root-only files](#root-only-files).
+restic could not read some files. The snapshot is saved, nothing is pruned, and the job alerts. An `input/output error` on a file means the drive damaged it: delete it, then [restore it](./recover.md#1-restore-files-or-a-folder) from the newest snapshot that has it, before that snapshot expires. Delete it first because restic reads a file it restores over, to keep its unchanged parts, and the damaged one fails or hangs. For any other error, leave the file out with a `"- "` rule, fix its permissions, or let the backup read [root-only files](#root-only-files).
 
 ### `backup-check failed`
 

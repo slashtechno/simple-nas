@@ -161,7 +161,7 @@ Each stack's folders are settings (`just settings <stack>`, such as `immich_phot
 
 ## Move an ext4 drive to btrfs
 
-[`btrfs-convert`](https://btrfs.readthedocs.io/en/latest/btrfs-convert.html) turns the drive into btrfs where it is: it writes btrfs's metadata into the free space, leaves the files where they are, adds a checksum for every block, and keeps the ext4 filesystem as an image, so `btrfs-convert -r` undoes it until the image is deleted. It needs no second drive. Upstream prefers a new filesystem and a copy where a second drive has room ([copy the mount](#copy-a-folder-between-drives), `mkfs.btrfs -f -U <old uuid>`, copy back); on either route the local backup is the fallback.
+[`btrfs-convert`](https://btrfs.readthedocs.io/en/latest/btrfs-convert.html) turns the drive into btrfs where it is: it writes btrfs's metadata into the free space, leaves the files where they are, adds a checksum for every block, and keeps the ext4 filesystem as an image, so `btrfs-convert -r` undoes it until the image is deleted. It needs no second drive. Upstream says to consider a new filesystem and a copy first, where a second drive has room ([copy the mount](#copy-a-folder-between-drives), `mkfs.btrfs -f -U <old uuid>`, copy back); on either route the local backup is the fallback.
 
 1. Check the backup and take a fresh one ([`rp`](./recover.md#before-you-start)):
 
@@ -181,29 +181,37 @@ Each stack's folders are settings (`just settings <stack>`, such as `immich_phot
 
    ```bash
    sudo e2fsck -f -p /dev/sdX1                                 # -f: check even if clean; -p: safe fixes only
+   # --wait: stay until it ends; --collect: forget the unit after; --uuid copy, --copy-label: keep the UUID and label
    sudo systemd-run --unit=btrfs-convert --wait --collect btrfs-convert --uuid copy --copy-label /dev/sdX1
    journalctl -u btrfs-convert                                 # its output
    ```
 
-   `--uuid copy` keeps the UUID, so the `drives` entry stays right.
+   The UUID stays, so the `drives` entry stays right.
 
-4. Set `fstype: btrfs` on the entry, drop `reserved_percent`, and run `just deploy storage --limit pinas`, which mounts it. Read every block once: `sudo btrfs scrub start -B /mnt/<name>` must report no errors. Until step 5, undo with the drive unmounted: `sudo btrfs-convert -r /dev/sdX1`, then `fstype: ext4` again.
-5. A converted drive has all its space in data chunks, so metadata has no room to grow; a write fails with `No space left on device` while `df` shows free space. A balance frees whole chunks, but it needs room to start, so lend the drive a 4 GB file from the root drive while it runs:
+4. Set `fstype: btrfs` on the entry, drop `reserved_percent`, and run `just deploy storage --limit pinas`, which mounts it. [Run a scrub](./drive-health.md#run-a-scrub-now), which reads every block once; it must report no errors. Until step 5 the conversion can be undone, with the drive unmounted, then `fstype: ext4` again:
 
    ```bash
-   sudo btrfs subvolume delete /mnt/<name>/ext2_saved            # the ext4 image; this ends the undo
-   sudo fallocate -l 4G /var/tmp/spare.img                       # the loan
-   loop=$(sudo losetup -f --show /var/tmp/spare.img)             # the file as a block device
-   sudo btrfs device add "$loop" /mnt/<name>                     # btrfs can put new chunks on it
-   sudo btrfs balance start -ddevid=1,usage=50 /mnt/<name>       # repacks the drive's data chunks under half full, freeing the rest
-   sudo btrfs device remove "$loop" /mnt/<name>                  # moves anything on the loan back
-   sudo losetup -d "$loop" && sudo rm /var/tmp/spare.img
-   sudo btrfs balance start -mconvert=dup /mnt/<name>            # two copies of metadata, as a new btrfs keeps, so a scrub repairs it
-   sudo btrfs balance start -musage=20 /mnt/<name>               # the conversion leaves metadata chunks mostly empty; packs them
-   sudo btrfs filesystem usage /mnt/<name>                       # "Device unallocated" must be a few GiB
+   sudo btrfs-convert -r /dev/sdX1   # -r: roll back to the saved ext4 filesystem
    ```
 
-   Until `device remove` finishes the drive needs the file: after a reboot in between, run the `losetup` line again before mounting.
+5. A converted drive has all its space in data chunks, so metadata has no room to grow; a write fails with `No space left on device` while `df` shows free space. A balance frees whole chunks, but it needs room to start, so lend the drive a 4 GB file from the root drive until metadata is done:
+
+   ```bash
+   sudo btrfs subvolume delete /mnt/<name>/ext2_saved        # the ext4 image; this ends the undo
+   sudo fallocate -l 4G /var/tmp/spare.img                   # the loan
+   loop=$(sudo losetup -f --show /var/tmp/spare.img)         # the file as a block device
+   sudo btrfs device add "$loop" /mnt/<name>                 # btrfs can put new chunks on it
+   sudo btrfs balance start -ddevid=1,usage=50 /mnt/<name>   # repacks the drive's data chunks under half full, freeing the rest
+   sudo btrfs balance start -mconvert=dup /mnt/<name>        # two copies of metadata, as a new btrfs keeps, so a scrub repairs it
+   sudo btrfs balance start -musage=0 /mnt/<name>            # drops the empty metadata chunks the conversion leaves
+   sudo btrfs balance start -musage=20 /mnt/<name>           # packs the rest
+   sudo btrfs device remove "$loop" /mnt/<name>              # moves anything on the loan back
+   sudo losetup -d "$loop" && sudo rm /var/tmp/spare.img
+   sudo btrfs filesystem usage /mnt/<name>                   # Metadata and System say DUP; "Device unallocated" is a few GiB
+   ```
+
+   - A balance that stops with `No space left on device`: run it again with a lower `usage` (10, then 30, then 50). A `single` line left under Metadata or System: run `sudo btrfs balance start -mconvert=dup,soft /mnt/<name>` again.
+   - Until `device remove` finishes the drive needs the file: after a reboot in between, run the `losetup` line again before mounting.
 
 6. Unlock and deploy everything (`just deploy '' --limit pinas`), which starts the stacks and timers and installs the monthly scrub.
 

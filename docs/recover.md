@@ -31,7 +31,14 @@ sudo resticprofile -c /opt/stacks/scripts/profiles.yaml local.restore <snapshot-
 ```
 
 - With encrypted folders, run `just unlock pinas` first: a locked folder refuses writes.
-- `--include` is a pattern, and resticprofile passes it through a shell: a path with a space or a `[ ]` matches nothing. Write `?` for each of those characters (`/mnt/primary/My?Files?2024?/a.txt` for `My Files [2024]/a.txt`).
+- `--include` is a pattern, and resticprofile passes it through a shell unquoted: a path with a space, `[ ]`, `*` or `?` restores nothing or the wrong file. For such a path run restic itself, which takes the pattern as written; in the pattern, `?` stands for each `[` and `]`:
+
+  ```bash
+  sudo grep -E 'repository|password-file' /opt/stacks/scripts/profiles.yaml   # the two values below
+  sudo restic -r <repository> --password-file <password-file> restore <snapshot-id> --include '/mnt/primary/My Files ?2024?/a.txt' --target /   # My Files [2024]/a.txt
+  ```
+
+- A restore of many gigabytes takes hours. Run it in a transient unit, so it goes on when SSH drops or the laptop sleeps: put `sudo systemd-run --unit=restore --collect` before the command (the long form, not `rp`), and follow it with `journalctl -fu restore`.
 - The paths below use `/mnt/fast`, `/mnt/primary` and `/mnt/backup`; yours are the `mount` values in `drives`. Put a scratch folder on a data drive: `/tmp` can be a RAM disk.
 
 ## 1. Restore files or a folder

@@ -176,9 +176,10 @@ grep ' / ' /etc/fstab; cat /proc/cmdline
 
 4. Start the stacks with `just deploy '' --limit pinas`. Files they wrote to the root drive meanwhile sit under the mount point: [detach the drive](./drives.md#detach-a-drive) to see and remove them, then start its automount again (`sudo systemctl start mnt-<name>.automount`).
 
-A btrfs drive that logs `parent transid verify failed`, or will not mount, lost writes it had confirmed, usually in a power cut. Mount it read-only, copy off anything newer than the last backup (the checksums are skipped, so those copies are unverified), then [replace the drive](./recover.md#3-replace-a-lost-drive) with itself, reformatted with its old UUID so the `drives` entry stays right.
+A btrfs drive that logs `parent transid verify failed`, or will not mount, lost writes it had confirmed, usually in a power cut. Mount it read-only, copy off anything newer than the last backup (the checksums are skipped, so those copies are unverified), reformat it with its old UUID as below, then follow [replace a lost drive](./recover.md#3-replace-a-lost-drive); in its step 2 only the deploy is left, since the `drives` entry is still right.
 
 ```bash
+sudo mkdir -p /mnt/rescue
 sudo mount -o ro,rescue=all /dev/disk/by-uuid/<uuid> /mnt/rescue   # ro: read-only; rescue=all: skip every check that would refuse the mount
 sudo umount /mnt/rescue                                            # once the copies are off it
 sudo mkfs.btrfs -f -L <label> -U <uuid> /dev/sdX1                  # -f: overwrite the damaged filesystem; -U: its old UUID
