@@ -1,6 +1,6 @@
 ---
-# alert.sh is run by the backup jobs, the connectivity watchdog and unlock.sh (which runs as root), so it lives here: they work with
-# the other parts off. Root owns it because root runs it, though scripts_dir belongs to the Ansible user (docs/encryption.md#what-it-protects);
+# alert.sh is run by the host's scripts (the backup jobs, the disk check, the connectivity watchdog, and unlock.sh as root),
+# so it lives here: they work with the other parts off. Root owns it because root runs it, though scripts_dir belongs to the Ansible user (docs/encryption.md#what-it-protects);
 # its group is the Ansible user, who runs the backup alerts, and no one else may read the tokens in it.
 - name: Render the alert script
   ansible.builtin.template:

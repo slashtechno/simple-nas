@@ -1,6 +1,6 @@
 ---
 # Removes what the tailscale role wrote (tailscale_enabled: false). The package and the login stay; without the source, apt
-# no longer updates Tailscale.
+# stops updating Tailscale.
 - name: Remove the Tailscale apt source and key, and the forwarding file, when Tailscale is off
   ansible.builtin.file:
     path: "{{ item }}"

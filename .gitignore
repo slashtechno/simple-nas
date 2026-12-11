@@ -1,4 +1,4 @@
-# Your settings, secrets and own stacks (config.example/ shows the shape). Optionally its own git repository.
+# Your settings, secrets and own stacks (config.example/ shows the shape). Its own git repository.
 /config/
 # The vault password: never committed, never copied to a host.
 .vault-pass*

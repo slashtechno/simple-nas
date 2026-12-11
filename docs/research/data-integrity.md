@@ -1,6 +1,6 @@
 # Research: finding silent file corruption
 
-**Status: research note, not kept current (checked November and December 2026). Built from it: btrfs with a monthly scrub, and the daily disk check that repairs damaged files from the backup ([drives.md](../drive-health.md#choose-btrfs-or-ext4)). The rest is not built.**
+**Status: research note, not kept current (checked November and December 2026). Built from it: btrfs with a monthly scrub, and the daily disk check that repairs damaged files from the backup ([drive-health.md](../drive-health.md#choose-btrfs-or-ext4)). The rest is not built.**
 
 A backup copies what is on the drive. This note asks how the owner learns that a file went bad without a read error, and which existing tools do that.
 

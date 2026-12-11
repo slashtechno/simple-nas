@@ -8,7 +8,7 @@
 set -euo pipefail
 
 DUMP_DIR="$1"
-CONTAINER="${GARAGE_CONTAINER:-garage}"
+CONTAINER=garage
 META="/var/lib/garage/meta"
 TARGET="$DUMP_DIR/garage-meta-$(date +%Y%m%dT%H%M%S).tar.gz"
 

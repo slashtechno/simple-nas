@@ -9,7 +9,7 @@ tinyauth_data_dir: "{{ fast_appdata_dir }}/tinyauth"
 
 # Extra Tinyauth settings, as environment variables: {NAME: value}. Any TINYAUTH_* variable from
 # https://tinyauth.app/docs/reference/configuration/ works, which is how OAuth logins, email whitelists and the session
-# lifetime are set (docs/web-access.md). Keep a secret in a vault.yml and refer to it by its name in double braces.
+# lifetime are set (docs/login.md). Keep a secret in a vault.yml and refer to it by its name in double braces.
 tinyauth_environment: {}
 
 # Seconds a login lasts. It slides: every visit pushes it out again, so this is how long you can stay away. Tinyauth's own

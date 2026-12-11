@@ -3,7 +3,7 @@
 # <CRAFTY_DATA_DIR>/config/default-creds.txt (change it in the panel, then delete the file). The panel is reached only
 # through Caddy, behind Tinyauth, so it is the second login; it has no host port. Players join over the LAN, Tailscale or a
 # router port-forward of a game port.
-# Each server needs a port in MC_PORTS. For Bedrock servers, publish "19132:19132/udp" in a compose.override.yml.
+# Each server needs a port in CRAFTY_MC_PORTS (crafty_mc_ports). For Bedrock servers, publish "19132:19132/udp" in a compose.override.yml.
 services:
   crafty:
     image: registry.gitlab.com/crafty-controller/crafty-4:4.11.0
