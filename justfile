@@ -33,7 +33,7 @@ deps:
 _lint:
     uvx {{ ansible_lint }}
     find roles stacks -name '*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
-    uvx {{ ruff }} check --isolated --select F,B stacks roles tools tests
+    uvx {{ ruff }} check --isolated --select F,B stacks roles tools tests filter_plugins
 
 # The playbooks parse
 _syntax:

@@ -158,6 +158,8 @@ Read a stack someone else wrote before you list it: its `before.yml`, `setup.yml
 
 For something on the host itself (a package, a system setting, a timer), copy the shape of `ansible/roles/zram/`: a `<name>_enabled: false` default with a comment, and a `tasks/main.yml` that imports `install.yml` when it is on and `remove.yml`, which removes what `install.yml` wrote, when it is off. Import it in `ansible/site.yml` with a tag of its name.
 
+A value worked out from settings is one `{{ }}` expression in the role's `vars/main.yml`. When it takes a loop to build, write it as a Python function in `ansible/filter_plugins/worked_out.py` and call it there as a filter, as `drive_mounts` does in `ansible/roles/storage/vars/main.yml`.
+
 ## The files a stack can hold
 
 Only the Compose file is required. A deploy handles them in this order (`ansible/roles/stacks/tasks/stack.yml`):
