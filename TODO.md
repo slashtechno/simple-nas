@@ -10,5 +10,5 @@ The owner's list: work that needs their time or hardware, or that lives outside 
 - Delete the stale `pi-nas-runner` entry in Gitea — waits for: a few minutes in Gitea's admin page.
 - Drive migration: [plans/drive-migration.md](./plans/drive-migration.md) — waits for: the new drive passing its vetting.
 - Encryption at rest ([encryption.md](./docs/encryption.md)): open the folder on a Mac (gocryptfs and macFUSE) before real data goes in — waits for: a spare drive.
-- pi4: two files the stick damaged (the nightly backup's exit-3 log names them) are good only in snapshots from 2026-12-07 and older, which expire once backups run clean; restore them ([recover.md](./docs/recover.md#1-restore-files-or-a-folder), about 13 hours) or delete them — waits for: deciding, before about 2026-12-21.
+- pi4: one restored file (14 GiB, verified) waits in `/mnt/backup/restore-staging` for room on the stick; copy it into its folder under `/mnt/apps/files`, `cmp` it against the staging copy, then delete the staging folder, which the backup drive needs back — waits for: freeing about 6 GiB on the stick.
 - A second remote for `config/` off the NAS (its only remote is the Gitea on pinas; [config.md](./docs/config.md#keep-config-in-git)) — waits for: choosing where.
