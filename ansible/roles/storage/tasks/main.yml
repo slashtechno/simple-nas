@@ -81,39 +81,48 @@
   changed_when: true   # it runs only when the value differs
 
 # btrfs checks each block against its checksum when it is read; the scrub reads every block, so a file nobody opens is
-# checked too (docs/drive-health.md#choose-btrfs-or-ext4). Debian's btrfsmaintenance runs it monthly on the mounts listed in its config, and
-# applies a change to that file when its refresh service restarts. The scrub job reports success even when it finds
-# errors; the daily disk check reads them from the kernel log and the btrfs error counters.
-- name: Install the monthly btrfs scrub
+# checked too (docs/drive-health.md#choose-btrfs-or-ext4). A file rewritten in pieces keeps the whole old extent of each
+# piece until it is defragmented, so the weekly defragment gives that space back. Debian's btrfsmaintenance runs both on
+# the mounts listed in its config, and applies a change to that file when its refresh service restarts. The scrub job
+# reports success even when it finds errors; the daily disk check reads them from the kernel log and the btrfs error counters.
+- name: Install the btrfs scrub and defragment
   ansible.builtin.apt:
     name: btrfsmaintenance
     state: present
   when: btrfs_mounts | length > 0
 
-# With no btrfs drive the package stays (a deploy removes no package) and scrubs nothing.
-- name: Check for the scrub's service
+# With no btrfs drive the package stays (a deploy removes no package) and its jobs are set back to do nothing.
+- name: Check for the btrfs maintenance service
   ansible.builtin.stat:
     path: /lib/systemd/system/btrfsmaintenance-refresh.service
   register: storage_btrfsmaintenance
   when: btrfs_mounts | length == 0
 
-- name: Scrub no drive
+- name: Scrub and defragment no drive
   ansible.builtin.lineinfile:
     path: /etc/default/btrfsmaintenance
-    regexp: '^BTRFS_SCRUB_MOUNTPOINTS='
-    line: 'BTRFS_SCRUB_MOUNTPOINTS=""'
+    regexp: "^{{ item.name }}="
+    line: '{{ item.name }}="{{ item.value }}"'
+  loop:
+    - {name: BTRFS_SCRUB_MOUNTPOINTS, value: ""}
+    - {name: BTRFS_DEFRAG_PATHS, value: ""}
+    - {name: BTRFS_DEFRAG_PERIOD, value: none}
   when: btrfs_mounts | length == 0 and storage_btrfsmaintenance.stat.exists
-  notify: Apply the btrfs scrub schedule
+  notify: Apply the btrfs maintenance schedule
 
-- name: Scrub every btrfs drive
+- name: Scrub and defragment every btrfs drive
   ansible.builtin.lineinfile:
     path: /etc/default/btrfsmaintenance
-    regexp: '^BTRFS_SCRUB_MOUNTPOINTS='
-    line: "BTRFS_SCRUB_MOUNTPOINTS=\"{{ btrfs_mounts | join(':') }}\""
+    regexp: "^{{ item.name }}="
+    line: '{{ item.name }}="{{ item.value }}"'
     create: true   # a preview installs nothing, so the package's file is not there yet
     mode: "0644"
+  loop:
+    - {name: BTRFS_SCRUB_MOUNTPOINTS, value: "{{ btrfs_mounts | join(':') }}"}
+    - {name: BTRFS_DEFRAG_PATHS, value: "{{ btrfs_mounts | join(':') }}"}
+    - {name: BTRFS_DEFRAG_PERIOD, value: weekly}
   when: btrfs_mounts | length > 0
-  notify: Apply the btrfs scrub schedule
+  notify: Apply the btrfs maintenance schedule
 
 - name: Set ownership of mounted drives to ansible user  # noqa: risky-file-permissions (mode is left as the filesystem's)
   ansible.builtin.file:
