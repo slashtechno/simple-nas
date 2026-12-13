@@ -171,6 +171,7 @@ For a move, add the new host to `config/inventory.yml` under a new name and copy
    ```bash
    rp cloud-1.snapshots --group-by paths    # one block per path; note each block's newest ID
    sudo resticprofile -c /opt/stacks/scripts/profiles.yaml cloud-1.restore <snapshot-id> --no-cache --target /   # once per group
+   sudo chown "$USER:" ~/.config/rclone/rclone.conf   # rclone saves a refreshed login as root under sudo; the weekly job runs as you
    ```
 
 3. Restore the databases from the restored dumps (section 2). Garage's metadata is useful only with its data blocks.

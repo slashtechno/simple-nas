@@ -17,6 +17,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `the drive holding <repository> is <N>% full` | [backups.md](backups.md#the-drive-holding-repository-is-n-full) |
 | `backup failed` | [backups.md](backups.md#if-it-breaks) |
 | `backup-check failed` | [backups.md](backups.md#backup-check-failed) |
+| `Failed to load config file "…/rclone.conf": … permission denied` | [backups.md](backups.md#failed-to-load-config-file-rcloneconf--permission-denied) |
 | A backup job's log ends with exit 3 | [backups.md](backups.md#a-job-ends-with-exit-3) |
 | `ERROR: dump script <name> failed` | [backups.md](backups.md#error-dump-script-name-failed) |
 | `encrypted folders need attention` | [encryption.md](encryption.md#unlock-after-a-boot) |
