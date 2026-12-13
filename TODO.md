@@ -10,4 +10,3 @@ The owner's list: work that needs their time or hardware, or that lives outside 
 - Delete the stale `pi-nas-runner` entry in Gitea — waits for: a few minutes in Gitea's admin page.
 - Drive migration: [plans/drive-migration.md](./plans/drive-migration.md) — waits for: the new drive passing its vetting.
 - Encryption at rest ([encryption.md](./docs/encryption.md)): open the folder on a Mac (gocryptfs and macFUSE) before real data goes in — waits for: a spare drive.
-- A second remote for `config/` off the NAS (its only remote is the Gitea on pinas; [config.md](./docs/config.md#keep-config-in-git)) — waits for: choosing where.
