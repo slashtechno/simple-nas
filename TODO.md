@@ -8,5 +8,6 @@ The owner's list: work that needs their time or hardware, or that lives outside 
 - A USB drive plugged into a host with `usb_automount_enabled: true` appears under `/run/media/system/<label>` and in Copyparty's `/drives` — waits for: a plug-in.
 - The direct Ethernet link on Ubuntu Server ([network.md](./docs/network.md#set-up-a-direct-ethernet-link)) — waits for: an Ubuntu Server host and a cable to a laptop.
 - Delete the stale `pi-nas-runner` entry in Gitea — waits for: a few minutes in Gitea's admin page.
+- btrfs gaps and pi4's stick: [plans/btrfs-gaps.md](./plans/btrfs-gaps.md) — waits for: about 20 GB freed on pi4's stick, and a place for a second copy of its backup.
 - Drive migration: [plans/drive-migration.md](./plans/drive-migration.md) — waits for: the new drive passing its vetting.
 - Encryption at rest ([encryption.md](./docs/encryption.md)): open the folder on a Mac (gocryptfs and macFUSE) before real data goes in — waits for: a spare drive.
