@@ -82,7 +82,7 @@ No case for `gocryptfs.diriv` (falls out of "no match"), none for wording.
 
 Docs, `docs/drive-health.md`:
 
-- `## Limits`, the encrypted-folder line becomes: "A damaged file inside an encrypted folder is repaired only while the folder is unlocked. Locked, it is reported under its encrypted name and [restored by hand](#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you)."
+- `## Limits`, the encrypted-folder line becomes: "A damaged file inside an encrypted folder is repaired only while the folder is unlocked. Locked, it is reported under its encrypted name and [restored by hand](../docs/drive-health.md#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you)."
 - Under "`<N>` damaged files ... need you", the `find -inum` paragraph opens with when it applies: a path under a `.<name>.gocryptfs` folder is listed when the folder was locked at the check; unlock, and the next morning's check repairs it, or find it now with the command that is already there.
 
 Check: `just check`.
@@ -92,8 +92,8 @@ Check: `just check`.
 `docs/drives.md`, `## Move an ext4 drive to btrfs`: the heading stays (links from `drive-health.md` keep working), the six-step `btrfs-convert` procedure goes. New body, about 90 words:
 
 - One sentence: format a drive fresh and copy the files onto it; `btrfs-convert` is not used here, because it packs neighbouring files into shared extents whose space cannot be freed until all of them are rewritten, which needs free space the drive rarely has.
-- With a second drive: [Add or replace a drive](#add-or-replace-a-drive), the new one formatted btrfs.
-- On the same drive: copy everything to any drive with room ([Copy a folder between drives](#copy-a-folder-between-drives); a locked encrypted folder copies as its `.gocryptfs` folder and keeps its key), [detach](#detach-a-drive), format with the old UUID (link to the `mkfs.btrfs -U` line in [drive-health.md](./drive-health.md#a-drive-will-not-mount), not a second copy of it), set `fstype: btrfs`, drop `reserved_percent`, `just deploy storage`, copy back. With no spare drive, the local backup is the copy: [recover.md section 3](./recover.md#3-replace-a-lost-drive).
+- With a second drive: [Add or replace a drive](../docs/drives.md#add-or-replace-a-drive), the new one formatted btrfs.
+- On the same drive: copy everything to any drive with room ([Copy a folder between drives](../docs/drives.md#copy-a-folder-between-drives); a locked encrypted folder copies as its `.gocryptfs` folder and keeps its key), [detach](../docs/drives.md#detach-a-drive), format with the old UUID (link to the `mkfs.btrfs -U` line in [drive-health.md](../docs/drive-health.md#a-drive-will-not-mount), not a second copy of it), set `fstype: btrfs`, drop `reserved_percent`, `just deploy storage`, copy back. With no spare drive, the local backup is the copy: [recover.md section 3](../docs/recover.md#3-replace-a-lost-drive).
 
 `docs/drive-health.md`, "Choose btrfs or ext4": the link text "move an ext4 drive" stays; no other edit. `docs/research/data-integrity.md` is a research note and is left alone.
 
