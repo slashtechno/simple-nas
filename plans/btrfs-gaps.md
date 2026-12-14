@@ -1,6 +1,6 @@
 # btrfs gaps: repair inside encrypted folders, no in-place conversion, weekly defragment, pi4's stick
 
-> **Status: active plan, nothing started. Waits for: the owner freeing space on pi4's stick, until free space is its largest file plus 6 GiB (part 2, step 3). The fallback, only if the in-place route fails, also waits for the owner to name a drive for the second copy of the backup (step 8) and to say go (step 10). Delete this file when part 5 is done; git history keeps it.** It records one owner's decisions and steps, not conventions: the rules are in AGENTS.md and the code.
+> **Status: active plan. Part 1 is done and deployed to both hosts (commits 2c163c58 and a574cc9f); pi4's folders get their control sockets at their next lock and unlock (`just lock pi4`, `just unlock pi4`). Waits for: the owner freeing space on pi4's stick, until free space is its largest file plus 6 GiB (part 2, step 3). The fallback, only if the in-place route fails, also waits for the owner to name a drive for the second copy of the backup (step 8) and to say go (step 10). Delete this file when part 5 is done; git history keeps it.** It records one owner's decisions and steps, not conventions: the rules are in AGENTS.md and the code.
 
 ## Goal
 
