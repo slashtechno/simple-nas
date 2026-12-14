@@ -25,9 +25,9 @@ Settled by the owner; not re-opened here: btrfs stays the default data filesyste
 
 | Decision | Why (measured where it says so) |
 |---|---|
-| The daily check maps an encrypted name to its file by inode number and restores that | gocryptfs shows each file under the inode number of its encrypted file; `docs/drive-health.md` already has the owner do this by hand with `find -inum`. The backup holds the decrypted path, so `restore_file` works on it unchanged |
+| The daily check asks gocryptfs for the readable name (`-ctlsock` and `gocryptfs-xray -decrypt-paths`) and restores that | gocryptfs's own, documented name translation, tested on pi4; no lookup of ours. The backup holds the readable path, so `restore_file` works on it unchanged |
 | The mapping reads the path, not a new rendered setting | A path under `<parent>/.<name>.gocryptfs/` belongs to `<parent>/<name>`: the rule `encrypted_pairs` implements and `docs/encryption.md` states. Rendering the pairs into the script would add a fifth setting, a bash loop over two arrays and empty-array handling for bash 3.2 (the tests run on macOS), for the same result |
-| Locked folder, or no file with that inode: today's by-hand alert | A locked folder cannot be written. gocryptfs's own files (`gocryptfs.diriv`) have no decrypted twin. `gocryptfs.conf` is in the backup under its own path and keeps being restored from there |
+| Locked folder (no socket), or no name: today's by-hand alert | A locked folder cannot be written. gocryptfs's own files (`gocryptfs.diriv`) have no decrypted twin. `gocryptfs.conf` is in the backup under its own path and keeps being restored from there |
 | `btrfs-convert` leaves the docs | Measured on pi4: `df` 109 GiB used against about 84 GB referenced, about 20 GiB "Set shared" in extents of generation 29 (the conversion) against a current generation of 4375, 4.1 GB free. The conversion packs neighbouring files into shared extents; one stays whole until every file in it is rewritten |
 | Weekly defragment on every btrfs drive, reinstating b7b245c2 | Measured on a fresh btrfs: the space rewritten files pinned came back in full after a defragment. pinas's `/mnt/t7` was formatted fresh (0 shared, 364 of 466 GiB) |
 | Commit C lands only after part 3 passes | Measured on pi4's converted stick: per-file defragment cost space. With the commit absent from `main`, a routine `just deploy` to pi4 cannot enable the job; no guard, per-host setting or reminder is needed. Commit B removes the only documented way to make another converted drive |
@@ -43,49 +43,59 @@ Before the first commit, note the sizes: `wc -w docs/drives.md docs/drive-health
 
 ### Commit A. Disk check: a damaged file in an unlocked encrypted folder is restored under its real name
 
-`ansible/roles/base/templates/disk-check.sh.j2`:
+gocryptfs translates names itself: mounted with `-ctlsock <socket>`, it answers `gocryptfs-xray -decrypt-paths <socket>`, which reads encrypted paths (relative to the encrypted folder) on stdin and prints the readable ones. Tested on pi4 (gocryptfs 2.5.1): `0_KdJf5d9UymKOvuJaOqEg/y7pJfmeaA4zLy751DnGkjA` printed `Photos 2026/beach.jpg`. The socket exists only while the folder is mounted, so "no socket" means "locked".
 
-- One function beside `damaged_files`, and two lines at the top of the repair loop that swap a mapped path in:
+`ansible/roles/encryption/templates/unlock.sh.j2`: each mount gets a socket under `/run/gocryptfs`, named after the folder's path:
 
-  ```bash
-  # A file under <parent>/.<name>.gocryptfs/ is the encrypted form of a file in the encrypted folder <parent>/<name>
-  # (docs/encryption.md), which gocryptfs shows under the same inode number. Prints that file while the folder is unlocked;
-  # nothing for a locked folder or a file gocryptfs keeps for itself (gocryptfs.diriv).
-  plain_file() {
-    local file=$1 folder
-    [[ $file =~ ^(.*)/\.([^/]+)\.gocryptfs/ ]] || return 0
-    folder="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
-    mountpoint -q "$folder/." || return 0
-    find "$folder" -xdev -inum "$(ls -i -- "$file" | awk '{print $1}')" | head -n 1   # -xdev: not into a mount inside it, which numbers its own files
-  }
-  ```
+```bash
+sock="/run/gocryptfs$mount.sock"                         # /mnt/apps/files -> /run/gocryptfs/mnt/apps/files.sock
+mkdir -p "$(dirname "$sock")"
+gocryptfs -allow_other -ctlsock "$sock" "$cipher" "$mount" <<<"$PASS" >/dev/null   # -ctlsock: lets disk-check.sh ask for readable names
+```
 
-  ```bash
-  plain=$(plain_file "$file")
-  file=${plain:-$file}
-  ```
+`ansible/roles/base/templates/disk-check.sh.j2`: one function beside `damaged_files`, and two lines at the top of the repair loop that swap the readable path in:
 
-- `ls -i`, not `stat -c %i`: the script's tests run on macOS, as its `size()` already allows for.
-- Nothing else changes. `restore_file` finds the mount with `findmnt -T`, which for a decrypted path is the gocryptfs mount, so the restored copy is written into `<folder>/.disk-check-restore` and reaches the drive encrypted. `mv` over the damaged file makes gocryptfs delete the damaged encrypted file. The counters are cleared by the existing `under "$mount"` test, since an encrypted folder sits on the drive it protects.
-- `--status` (`just disks <host>`) shows the real name too, as it runs the same loop.
-- The header comment gains one clause on encrypted folders. No new setting; the test's "four settings" stay four.
-- Known and accepted: a file with a second hard link is restored under the first name `find` prints; the next scrub names the other.
+```bash
+# A file under <parent>/.<name>.gocryptfs/ is the encrypted form of a file in the encrypted folder <parent>/<name>
+# (docs/encryption.md). While the folder is unlocked, gocryptfs names it through its control socket (unlock.sh); prints
+# nothing for a locked folder or a file gocryptfs keeps for itself (gocryptfs.diriv).
+plain_file() {
+  local file=$1 folder sock name
+  [[ $file =~ ^(.*)/\.([^/]+)\.gocryptfs/(.*)$ ]] || return 0
+  folder="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+  sock="$ctlsock_dir$folder.sock"
+  [ -S "$sock" ] || return 0
+  name=$(printf '%s\n' "${BASH_REMATCH[3]}" | gocryptfs-xray -decrypt-paths "$sock" 2>/dev/null) || return 0
+  [ -n "$name" ] && printf '%s/%s\n' "$folder" "$name"
+}
+```
 
-`ansible/tests/test_disk_check.py`: two cases, one fake tool (`mountpoint`, which succeeds only while a marker file exists). The encrypted file is a hard link to the decrypted one, which gives both the same inode number without gocryptfs.
+```bash
+plain=$(plain_file "$file")
+file=${plain:-$file}
+```
+
+- `ctlsock_dir=/run/gocryptfs` joins the settings at the top of the script, so the test can point it at a temporary folder.
+- Nothing else changes. `restore_file` finds the mount with `findmnt -T`, which for a readable path is the gocryptfs mount, so the restored copy is written into `<folder>/.disk-check-restore` and reaches the drive encrypted. `mv` over the damaged file makes gocryptfs delete the damaged encrypted file. The counters are cleared by the existing `under "$mount"` test, since an encrypted folder sits on the drive it protects.
+- `--status` (`just disks <host>`) shows the readable name too, as it runs the same loop.
+- The header comment gains one clause on encrypted folders. No new setting for the owner.
+
+`ansible/tests/test_disk_check.py`: two cases, one fake tool (`gocryptfs-xray`, which prints a fixed readable name), and a real Unix socket file created by the test while "unlocked".
 
 | Case | The mistake it catches |
 |---|---|
-| Folder unlocked: the kernel log names `.vault.gocryptfs/<x>`; the file `vault/report.pdf` is restored and the alert names it | A mapping that picks the wrong folder or file, so a backup copy lands on another file, or none is restored. No render, lint or deploy assert sees this |
-| Folder locked: nothing is written, the alert lists the encrypted path as needing the owner | A restore attempted into a locked folder, or a damaged file dropped from the report |
+| Folder unlocked: the kernel log names `.vault.gocryptfs/<x>`; `vault/report.pdf` is restored and the alert names it | A mapping that picks the wrong folder or file, so a backup copy lands on another file, or none is restored. No render, lint or deploy assert sees this |
+| Folder locked (no socket): nothing is written, the alert lists the encrypted path as needing the owner | A restore attempted into a locked folder, or a damaged file dropped from the report |
 
-No case for `gocryptfs.diriv` (falls out of "no match"), none for wording.
+No case for `gocryptfs.diriv` (falls out of "no name"), none for wording.
 
-Docs, `docs/drive-health.md`:
+Docs:
 
-- `## Limits`, the encrypted-folder line becomes: "A damaged file inside an encrypted folder is repaired only while the folder is unlocked. Locked, it is reported under its encrypted name and [restored by hand](../docs/drive-health.md#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you)."
-- Under "`<N>` damaged files ... need you", the `find -inum` paragraph opens with when it applies: a path under a `.<name>.gocryptfs` folder is listed when the folder was locked at the check; unlock, and the next morning's check repairs it, or find it now with the command that is already there.
+- `docs/drive-health.md`, `## Limits`, the encrypted-folder line becomes: "A damaged file inside an encrypted folder is repaired only while the folder is unlocked. Locked, it is reported under its encrypted name and [restored by hand](../docs/drive-health.md#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you)."
+- Under "`<N>` damaged files ... need you", the `find -inum` paragraph becomes the `gocryptfs-xray -decrypt-paths` command, opening with when it applies: a path under a `.<name>.gocryptfs` folder is listed when the folder was locked at the check; unlock, and the next morning's check repairs it.
+- `docs/encryption.md`, "How it works": one clause that each unlocked folder has a control socket under `/run/gocryptfs`, which turns encrypted names into readable ones.
 
-Check: `just check`.
+Check: `just check`. Deploy `encryption` too: the socket appears at the next unlock.
 
 ### Commit B. Docs: moving to btrfs is a fresh format and a copy
 
