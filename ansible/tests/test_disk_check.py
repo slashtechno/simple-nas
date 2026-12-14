@@ -2,31 +2,35 @@
 """disk-check.sh: alerts on filesystem and disk errors, repairs damaged btrfs files from the backup, and is quiet otherwise.
 
 Runs the script with a fake /sys/fs/ext4, kernel log, alert.sh (records its arguments), findmnt, btrfs (error counters
-in a file) and resticprofile (restores from a folder). A damaged file is one that cannot be read. Standard library only.
+in a file), resticprofile (restores from a folder) and gocryptfs-xray (answers per socket and encrypted name). A damaged
+file is one that cannot be read. Standard library only.
 """
 import os
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
 from pathlib import Path
 
-template = Path(__file__).resolve().parent.parent / "roles/base/templates/disk-check.sh.j2"   # disk-check.sh.j2: its four settings are replaced below
+template = Path(__file__).resolve().parent.parent / "roles/base/templates/disk-check.sh.j2"   # disk-check.sh.j2: its five settings are replaced below
 work = Path(tempfile.mkdtemp(dir="/tmp")).resolve()
 bin_dir, mnt, backup, sent, counters = work / "bin", work / "mnt", work / "backup", work / "sent", work / "counters"
 bin_dir.mkdir()
+sockets = work / "s"   # short: macOS allows 104 bytes in a socket path
 log = work / "kernel.log"
 profiles = work / "profiles.yaml"
 
 
-# The template's four settings, pointed at the fakes; the rest of it is plain bash.
-settings = {"alert": str(bin_dir / "alert.sh"), "profiles": str(profiles), "full_percent": "90", "mounts": f"({mnt})"}
+# The template's five settings, pointed at the fakes; the rest of it is plain bash.
+settings = {"alert": str(bin_dir / "alert.sh"), "profiles": str(profiles), "ctlsock_dir": str(sockets), "full_percent": "90",
+            "mounts": f"({mnt})"}
 source = template.read_text()
 for name, value in settings.items():
     source, n = re.subn(rf"^{name}=.*$", lambda _, line=f"{name}={value}": line, source, flags=re.M)
     assert n == 1, f"{name}= appears once in the template"
 source = source.replace("{% raw %}\n", "").replace("{% endraw %}\n", "")
-assert "{{" not in source and "{%" not in source, "the template has Jinja beyond its four settings"
+assert "{{" not in source and "{%" not in source, "the template has Jinja beyond its five settings"
 script = work / "disk-check.sh"
 script.write_text(source)
 
@@ -44,6 +48,15 @@ tool("btrfs", f'''case "$1 $2" in
                   n=$(cat {counters}); echo "[/dev/sda1].corruption_errs $n"; echo "[/dev/sda1].read_io_errs 0"
                   [ "$n" = 0 ] || exit 64 ;;
   "inspect-internal inode-resolve") [ "$3" = 257 ] && echo {mnt}/photos/b.jpg ;;
+esac
+''')
+# gocryptfs-xray -decrypt-paths SOCKET, the encrypted name on stdin. Two folders encrypt the same name to different files,
+# so asking the wrong folder's socket gives a wrong name.
+tool("gocryptfs-xray", f'''read -r name
+case "$2|$name" in
+  "{sockets}{mnt}/vault.sock|Xk2/Qa9") echo reports/2026.pdf ;;
+  "{sockets}{mnt}/notes.sock|Xk2/Qa9") echo wrong.txt ;;
+  *) exit 1 ;;
 esac
 ''')
 # resticprofile -c P local.restore latest --no-cache --include F --target T --verify
@@ -146,5 +159,31 @@ assert "Repaired" not in alerts[0] and "1 damaged files are not in the local bac
 (mnt / "photos" / "a.jpg").chmod(0o644)
 assert (mnt / "photos" / "a.jpg").read_text() == "rotten-edited"
 
+# A damaged file inside an encrypted folder: the scrub names its encrypted file. Unlocked (the folder's control socket is
+# there), it is restored under its readable name; locked, it is left for the owner under its encrypted name.
+damaged(mnt / ".vault.gocryptfs" / "Xk2" / "Qa9", backed_up=False)
+damaged(mnt / "vault" / "reports" / "2026.pdf", backed_up=True)
+vault_log = ("BTRFS warning (device sda1): checksum error at logical 5 on dev /dev/sda1, physical 5, root 5, inode 400, "
+             "offset 0, length 4096, links 1 (path: .vault.gocryptfs/Xk2/Qa9)\n")
+listeners = []
+for folder in ("vault", "notes"):
+    path = Path(f"{sockets}{mnt}/{folder}.sock")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    listeners.append(socket.socket(socket.AF_UNIX))
+    listeners[-1].bind(str(path))
+code, alerts, _ = run(vault_log, btrfs_errors=1)
+assert f"Repaired 1 damaged files from the backup: {mnt}/vault/reports/2026.pdf" in alerts[0], alerts
+assert (mnt / "vault" / "reports" / "2026.pdf").read_text() == "good!!" and not (mnt / "notes" / "wrong.txt").exists()
+
+damaged(mnt / "vault" / "reports" / "2026.pdf", backed_up=True)
+for listener in listeners:
+    listener.close()
+shutil.rmtree(sockets)   # locked: no sockets
+code, alerts, _ = run(vault_log, btrfs_errors=1)
+assert "Repaired" not in alerts[0] and f"need you: {mnt}/.vault.gocryptfs/Xk2/Qa9" in alerts[0], alerts
+assert (mnt / "vault" / "reports" / "2026.pdf").stat().st_mode & 0o777 == 0, "a locked folder's file was written"
+
+for path in (mnt / ".vault.gocryptfs" / "Xk2" / "Qa9", mnt / "vault" / "reports" / "2026.pdf"):
+    path.chmod(0o644)   # so rmtree can remove them
 shutil.rmtree(work)
 print("disk-check.sh: all cases passed")

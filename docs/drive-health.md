@@ -99,7 +99,7 @@ A drive with bad blocks or a failed test does not hold data here.
 ## Limits
 
 - Immich re-checks its original photos and videos each night and lists a mismatch under Administration, Maintenance; it sends no alert.
-- A damaged file inside an encrypted folder is reported under its encrypted name, which no backup holds, so it is [restored by hand](#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you), never automatically.
+- A damaged file inside an encrypted folder is repaired only while the folder is unlocked. Locked, it is reported under its encrypted name and [restored by hand](#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you).
 - Some USB enclosures pass no SMART data at all.
 
 ## If it breaks
@@ -130,10 +130,11 @@ Nothing to do, and nothing was lost: each file had not changed since that backup
 sudo btrfs device stats -z <mount>    # -z: print the counters, then reset them
 ```
 
-A path under a `.<name>.gocryptfs` folder is the encrypted name of a file in the unlocked folder beside it, which has the same inode number:
+A path under a `.<name>.gocryptfs` folder is listed when that folder was locked at the check: unlock it, and the next morning's check repairs the file. To see its readable name now, with the folder unlocked:
 
 ```bash
-sudo find <unlocked folder> -inum "$(stat -c %i '<reported path>')"   # stat -c %i: the file's inode number
+# the path after .<name>.gocryptfs/; the socket is the unlocked folder's path under /run/gocryptfs, plus .sock
+echo '<encrypted path>' | sudo gocryptfs-xray -decrypt-paths /run/gocryptfs<unlocked folder>.sock
 ```
 
 ### `btrfs on <mount> has recorded errors ... and the kernel log names no damaged file`

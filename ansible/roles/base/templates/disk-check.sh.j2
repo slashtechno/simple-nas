@@ -3,11 +3,12 @@
 # fuller than <percent>, a filesystem has recorded errors (ext4's error count, btrfs's error counters) or the kernel logged
 # disk errors since yesterday. A file on a btrfs drive that fails its checksums or cannot be read is replaced with its copy
 # from the newest local backup first, when this host has one, so the alert says what was repaired and lists only what
-# still needs you.
+# still needs you. A damaged file inside an encrypted folder is restored under its readable name while the folder is
+# unlocked (gocryptfs names it through its control socket); a locked folder's is left for you.
 # Usage: disk-check.sh [--status]
 #   --status: print each drive's state and the damaged files; alert and repair nothing (`just disks <host>`).
-# Rendered by Ansible (roles/base/tasks/alerts.yml): the four settings below come from the deploy.
-# For tests (tests/test_disk_check.py also replaces the four settings): DISK_CHECK_SYS replaces /sys/fs/ext4, DISK_CHECK_LOG a command that prints the kernel log,
+# Rendered by Ansible (roles/base/tasks/alerts.yml): the five settings below come from the deploy.
+# For tests (tests/test_disk_check.py also replaces the five settings): DISK_CHECK_SYS replaces /sys/fs/ext4, DISK_CHECK_LOG a command that prints the kernel log,
 # DISK_CHECK_BTRFS_MOUNTS the btrfs mount points (one per line).
 set -uo pipefail
 export PATH="$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"   # after the caller's PATH, so a test's fake tools come first
@@ -16,6 +17,7 @@ if [ "${1:-}" = --status ]; then status=true; shift; fi
 alert={{ (scripts_dir ~ '/alert.sh') | quote }}
 profiles={{ (scripts_dir ~ '/profiles.yaml') | quote }}   # the backup's, to restore damaged files from
 full_percent={{ drive_full_percent }}
+ctlsock_dir={{ encryption_ctlsock_dir | quote }}   # the encrypted folders' control sockets (unlock.sh)
 mounts=({{ (['/'] + drives | selectattr('uuid', 'defined') | map(attribute='mount') | list) | map('quote') | join(' ') }})   # checked for space
 # Below, plain bash: raw keeps Jinja from reading bash array lengths as a Jinja comment.
 {% raw %}
@@ -78,6 +80,19 @@ damaged_files() {
   done
 }
 
+# A file under <parent>/.<name>.gocryptfs/ is the encrypted form of a file in the encrypted folder <parent>/<name>
+# (docs/encryption.md). While the folder is unlocked, gocryptfs prints its readable name when asked on the folder's control
+# socket. Prints nothing for a locked folder or a file gocryptfs keeps for itself (gocryptfs.diriv).
+plain_file() {
+  local file=$1 folder sock name
+  [[ $file =~ ^(.*)/\.([^/]+)\.gocryptfs/(.*)$ ]] || return 0
+  folder="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+  sock="$ctlsock_dir$folder.sock"
+  [ -S "$sock" ] || return 0
+  name=$(printf '%s\n' "${BASH_REMATCH[3]}" | gocryptfs-xray -decrypt-paths "$sock" 2> /dev/null) || return 0
+  [ -n "$name" ] && printf '%s/%s\n' "$folder" "$name"
+}
+
 # Restores one file from the newest snapshot of the local backup into a folder on the same drive, checks it (--verify),
 # then moves it over the damaged file, but only when the backup's copy has the same size and modification time: the file
 # rotted without being changed since. A file changed since the backup (a live database, an edited document) is left for
@@ -101,6 +116,8 @@ restore_file() {
 repaired=() unrepaired=()
 while read -r file; do
   [ -n "$file" ] || continue
+  plain=$(plain_file "$file")
+  file=${plain:-$file}
   if ! $status && [ -r "$profiles" ] && restore_file "$file"; then
     repaired+=("$file")
   else

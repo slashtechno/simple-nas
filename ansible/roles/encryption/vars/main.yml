@@ -2,6 +2,10 @@
 # Where the unlock page and the host talk (roles/encryption, stacks/unlock-page): a socket only root can use.
 unlock_page_socket_dir: /run/unlock-page
 
+# Where each unlocked folder's gocryptfs control socket goes (unlock.sh), which the daily disk check (roles/base) asks for the
+# readable name of a damaged encrypted file. Under /run, so it is gone after a reboot, as the mounts are.
+encryption_ctlsock_dir: /run/gocryptfs
+
 # The names of the containers that the last lock stopped, which the next unlock starts again (00-containers.sh). Kept on the root
 # drive: a reboot while locked must not forget them.
 encryption_stopped_file: "{{ scripts_dir }}/.stopped-for-lock"

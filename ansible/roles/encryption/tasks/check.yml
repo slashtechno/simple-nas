@@ -26,6 +26,18 @@
   loop_control:
     label: "{{ item.mount }}"
 
+# A Unix socket path holds at most 107 bytes; a longer one makes gocryptfs fail, so the folder could not be unlocked.
+- name: Check every encrypted folder's control socket path fits
+  ansible.builtin.assert:
+    that: (encryption_ctlsock_dir ~ item.mount ~ '.sock') | length < 108
+    fail_msg: >-
+      {{ item.mount }} is too long a path for its gocryptfs control socket
+      ({{ encryption_ctlsock_dir }}{{ item.mount }}.sock must be under 108 bytes). Use a shorter folder path.
+    quiet: true
+  loop: "{{ encrypted_pairs }}"
+  loop_control:
+    label: "{{ item.mount }}"
+
 # Logging in and unlocking need these while every listed folder is locked: the scripts, the ssh keys in the home folder,
 # the system folders (sshd, Tailscale), and Docker's storage (overlay2 does not run on a FUSE filesystem, so Docker would
 # not start). A listed folder that is, or holds, one of them would lock the host out of its own unlock. When the unlock

@@ -163,7 +163,11 @@ unlock_folder() {
     echo "WARNING: $mount does not support the immutable flag, so nothing stops plain files being written into it while it is locked (docs/encryption.md)." >&2
   fi
   # -allow_other lets containers, which run as other user ids, read the files. Never -nonempty.
-  gocryptfs -allow_other "$cipher" "$mount" <<<"$PASS" >/dev/null
+  # -ctlsock: gocryptfs answers on this socket with the readable name of an encrypted file, so the daily disk check can
+  # repair a damaged file inside the folder (gocryptfs-xray -decrypt-paths). Named after the folder: /mnt/a/b -> <dir>/mnt/a/b.sock.
+  sock={{ encryption_ctlsock_dir | quote }}"$mount.sock"
+  mkdir -p "$(dirname "$sock")"
+  gocryptfs -allow_other -ctlsock "$sock" "$cipher" "$mount" <<<"$PASS" >/dev/null
   rc=$?
   if [ "$rc" = 12 ]; then
     echo "ERROR: wrong passphrase for $mount." >&2
@@ -175,6 +179,8 @@ unlock_folder() {
   MOUNTED+=("$mount")
 }
 
+# Root only: the sockets give out the folders' file names.
+install -d -m 700 {{ encryption_ctlsock_dir | quote }}
 {% for folder in encrypted_pairs %}
 unlock_folder {{ folder.mount | quote }} {{ folder.cipher | quote }} || FAILED=1
 {% endfor %}
