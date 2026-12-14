@@ -161,59 +161,11 @@ Each stack's folders are settings (`just settings <stack>`, such as `immich_phot
 
 ## Move an ext4 drive to btrfs
 
-[`btrfs-convert`](https://btrfs.readthedocs.io/en/latest/btrfs-convert.html) turns the drive into btrfs where it is: it writes btrfs's metadata into the free space, leaves the files where they are, adds a checksum for every block, and keeps the ext4 filesystem as an image, so `btrfs-convert -r` undoes it until the image is deleted. It needs no second drive. Upstream says to consider a new filesystem and a copy first, where a second drive has room ([copy the mount](#copy-a-folder-between-drives), `mkfs.btrfs -f -U <old uuid>`, copy back); on either route the local backup is the fallback.
+Format the drive fresh and copy the files back onto it. `btrfs-convert`, which changes the filesystem in place, is not used here: it packs neighbouring files into shared extents, and an extent's space is freed only once every file in it is rewritten, which takes free space a full drive does not have.
 
-1. Check the backup and take a fresh one ([`rp`](./recover.md#before-you-start)):
-
-   ```bash
-   rp local.check                      # reads all of it, as the monthly check does; stop on any error
-   sudo systemctl start backup-local   # a backup now
-   ```
-
-2. Stop the backup timers ([recover.md](./recover.md#3-replace-a-lost-drive), step 1), lock any [encrypted folder](./encryption.md) on the drive (`just lock pinas`) and stop every container that uses it. Then unmount:
-
-   ```bash
-   sudo fuser -vm /mnt/<name>                                  # what still uses the drive; must list nothing
-   sudo systemctl stop mnt-<name>.automount mnt-<name>.mount   # unmount; <name> as in systemctl list-units 'mnt-*'
-   ```
-
-3. Check, then convert. Converting takes about as long as reading the drive; a transient unit keeps it going if SSH drops:
-
-   ```bash
-   sudo e2fsck -f -p /dev/sdX1                                 # -f: check even if clean; -p: safe fixes only
-   # --wait: stay until it ends; --collect: forget the unit after; --uuid copy, --copy-label: keep the UUID and label
-   sudo systemd-run --unit=btrfs-convert --wait --collect btrfs-convert --uuid copy --copy-label /dev/sdX1
-   journalctl -u btrfs-convert                                 # its output
-   ```
-
-   The UUID stays, so the `drives` entry stays right.
-
-4. Set `fstype: btrfs` on the entry, drop `reserved_percent`, and run `just deploy storage --limit pinas`, which mounts it. [Run a scrub](./drive-health.md#run-a-scrub-now), which reads every block once; it must report no errors. Until step 5 the conversion can be undone, with the drive unmounted, then `fstype: ext4` again:
-
-   ```bash
-   sudo btrfs-convert -r /dev/sdX1   # -r: roll back to the saved ext4 filesystem
-   ```
-
-5. A converted drive has all its space in data chunks, so metadata has no room to grow; a write fails with `No space left on device` while `df` shows free space. A balance frees whole chunks, but it needs room to start, so lend the drive a 4 GB file from the root drive until metadata is done:
-
-   ```bash
-   sudo btrfs subvolume delete /mnt/<name>/ext2_saved        # the ext4 image; this ends the undo
-   sudo fallocate -l 4G /var/tmp/spare.img                   # the loan
-   loop=$(sudo losetup -f --show /var/tmp/spare.img)         # the file as a block device
-   sudo btrfs device add "$loop" /mnt/<name>                 # btrfs can put new chunks on it
-   sudo btrfs balance start -ddevid=1,usage=50 /mnt/<name>   # repacks the drive's data chunks under half full, freeing the rest
-   sudo btrfs balance start -mconvert=dup /mnt/<name>        # two copies of metadata, as a new btrfs keeps, so a scrub repairs it
-   sudo btrfs balance start -musage=0 /mnt/<name>            # drops the empty metadata chunks the conversion leaves
-   sudo btrfs balance start -musage=20 /mnt/<name>           # packs the rest
-   sudo btrfs device remove "$loop" /mnt/<name>              # moves anything on the loan back
-   sudo losetup -d "$loop" && sudo rm /var/tmp/spare.img
-   sudo btrfs filesystem usage /mnt/<name>                   # Metadata and System say DUP; "Device unallocated" is a few GiB
-   ```
-
-   - A balance that stops with `No space left on device`: run it again with a lower `usage` (10, then 30, then 50). A `single` line left under Metadata or System: run `sudo btrfs balance start -mconvert=dup,soft /mnt/<name>` again.
-   - Until `device remove` finishes the drive needs the file: after a reboot in between, run the `losetup` line again before mounting.
-
-6. Unlock and deploy everything (`just deploy '' --limit pinas`), which starts the stacks and timers and installs the monthly scrub.
+- With a second drive: [add it](#add-or-replace-a-drive), formatted btrfs, and move the data onto it.
+- On the same drive: [copy](#copy-a-folder-between-drives) everything to a drive with room (a locked [encrypted folder](./encryption.md) copies as its `.gocryptfs` folder and keeps its key), [detach](#detach-a-drive) it, format it with its old UUID ([`mkfs.btrfs -U`](./drive-health.md#a-drive-will-not-mount)) so the `drives` entry stays right, set `fstype: btrfs`, drop `reserved_percent`, run `just deploy storage`, and copy back.
+- With no drive with room, the local backup is the copy: [replace a lost drive](./recover.md#3-replace-a-lost-drive).
 
 ## Set an ext4 drive's reserved space
 
