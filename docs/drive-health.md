@@ -1,6 +1,6 @@
 # Drive health
 
-What notices a failing drive or a damaged file, and what to do about each report. Switch: none; the daily check runs on every host, and the scrub and the weekly defragment on every btrfs drive in `drives`. Settings: `system_alert_to` ([alerts.md](./alerts.md)); unset, a finding reaches only the journal. SMART history is the [Scrutiny](../ansible/stacks/scrutiny/README.md) stack.
+What notices a failing drive or a damaged file, and what to do about each report. Switch: none; the daily check runs on every host and the scrub on every btrfs drive in `drives`. Settings: `system_alert_to` ([alerts.md](./alerts.md)); unset, a finding reaches only the journal. SMART history is the [Scrutiny](../ansible/stacks/scrutiny/README.md) stack.
 
 ## How it works
 
@@ -45,8 +45,6 @@ Use btrfs (`fstype: btrfs`) for every data drive with files you want back, a che
 ext4 remains right for a hard drive that holds `fast`: databases rewrite files in place, which btrfs scatters across a hard drive. On a drive that loses writes in a power cut, btrfs can fail to mount where ext4 mounts again with damage it cannot see; with a backup, the loud failure is the one to want ([A drive will not mount](#a-drive-will-not-mount)).
 
 On a btrfs drive, keep 10 GB free and read free space with `sudo btrfs filesystem usage <mount>` (`df` can show space a write cannot use). Never run `btrfs check --repair`, and never add `nodatacow` to `options` or run `chattr +C`: both turn the checksums off. Leave quotas off and put no swapfile on it.
-
-A file an app rewrites in pieces (a database, a file in an encrypted folder) keeps the space of its old version until it is defragmented; `btrfsmaintenance` does that weekly for files over 1 MB, and needs free room the size of the file it is working on.
 
 ## Check a drive that has no checksums
 
@@ -110,11 +108,7 @@ The alert "`<host>`: drive problems" repeats every morning until its cause is go
 
 ### `<mount> is <N>% full`
 
-The drive is at least `drive_full_percent` full. Find what fills it with `sudo gdu <mount>`. On the backup drive, the backup's pruning frees space only as old snapshots expire ([backups.md](./backups.md)); on the root drive, look at `/var/lib/docker` (`docker system df`). On a btrfs drive, rewritten files hold space until the weekly defragment; to run it now:
-
-```bash
-sudo systemctl start btrfs-defrag.service   # the weekly job, run once; follow it with journalctl -fu btrfs-defrag
-```
+The drive is at least `drive_full_percent` full. Find what fills it with `sudo gdu <mount>`. On the backup drive, the backup's pruning frees space only as old snapshots expire ([backups.md](./backups.md)); on the root drive, look at `/var/lib/docker` (`docker system df`).
 
 ### `A USB device disconnected since yesterday`
 
