@@ -78,4 +78,8 @@
 {% endfor %}
   flags:
     -e2d
+{% if usb_automount_writable_enabled | bool %}
+{# /host/usb itself is a tmpfs, so without wram Copyparty drops write access to every drive below it. A file put in /drives itself, outside a drive, lives in RAM. #}
+    wram
+{% endif %}
 {% endif %}

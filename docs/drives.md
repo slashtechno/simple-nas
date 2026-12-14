@@ -210,6 +210,7 @@ sudo systemctl stop 'run-media-system-<label>.mount'
 
 - Drives in `drives` never appear under `/run/media`. A wrong `uuid` there mounts that drive a second time as a plugged-in one.
 - Keep `usb_automount_enabled` off on a desktop OS: the desktop's own automounter mounts the drives too.
+- With `usb_automount_writable_enabled`, put files inside a drive's folder in Copyparty's `/drives`. `/drives` itself is in RAM, so a file put there is lost at the next reboot.
 - Docker's storage cannot be in an [encrypted folder](./encryption.md): its storage driver does not run on FUSE, and the deploy refuses it.
 - The automount is armed at boot, so reboot once after the first deploy that adds a drive.
 - Never run `docker volume prune -a`: it deletes the named volumes of stopped containers too.
