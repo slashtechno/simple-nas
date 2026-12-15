@@ -213,7 +213,7 @@ sudo systemctl stop 'run-media-system-<label>.mount'
 - With `usb_automount_writable_enabled`, put files inside a drive's folder in Copyparty's `/drives`. `/drives` itself is in RAM, so a file put there is lost at the next reboot.
 - Docker's storage cannot be in an [encrypted folder](./encryption.md): its storage driver does not run on FUSE, and the deploy refuses it.
 - The automount is armed at boot, so reboot once after the first deploy that adds a drive.
-- A Raspberry Pi cannot reliably spin up a bus-powered hard drive next to other USB devices: [give it a powered hub](#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only).
+- On a Pi 4, or a Pi 5 without a 5 A supply, give a bus-powered hard drive a [powered hub](#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only).
 - Never run `docker volume prune -a`: it deletes the named volumes of stopped containers too.
 
 ## If it breaks
@@ -237,13 +237,7 @@ systemctl status mnt-backup.automount   # active (waiting) until something opens
 
 ### A drive drops out, or its writes time out and it turns read-only
 
-The drive is short of power. A Raspberry Pi's USB ports share one current budget (1.2 A on a Pi 4; 1.6 A on a Pi 5 with a 5 A supply), and a bus-powered hard drive needs about 1 A while it spins up. When it cannot spin up, it answers `Logical unit is in process of becoming ready` (`ASC=0x4 ASCQ=0x1` in `dmesg`), its writes time out (`timing out command, waited 180s`), and the filesystem turns itself read-only. A drive that tests fine on another computer still fails this way. `vcgencmd get_throttled` stays `0x0`: it reports the Pi's own supply, not the ports' limit. Add up what the plugged-in devices ask for:
-
-```bash
-grep . /sys/bus/usb/devices/*/bMaxPower   # each device's declared draw; over the budget means a powered hub
-```
-
-The fix is a powered USB hub, or a drive with its own supply. Then unplug and replug the drive: a writable plug-in is checked before it mounts again.
+A bus-powered hard drive cannot spin up: `dmesg` shows `ASC=0x4 ASCQ=0x1` (becoming ready), then `timing out command`. A Pi 4's USB ports share 1.2 A; a Pi 5's share 1.6 A only with a 5 A supply, else 600 mA. `vcgencmd get_throttled` does not see this. Use a powered hub, then replug the drive.
 
 <details>
 <summary>The fstab options the role adds</summary>
