@@ -59,6 +59,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 | A drive will not mount | [drive-health.md](drive-health.md#a-drive-will-not-mount) |
 | Paths on a drive hang, then `No such device` | [drives.md](drives.md#paths-on-a-drive-hang-for-30-seconds-then-fail-with-no-such-device) |
 | Every access to a drive is an I/O error | [drives.md](drives.md#every-access-to-a-drive-returns-an-io-error) |
+| A drive drops out, or `timing out command` then read-only | [drives.md](drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) |
 | The backup drive `is not a mounted filesystem` | [drives.md](drives.md#a-backup-jobs-log-says-the-backup-drive-is-not-a-mounted-filesystem) |
 | An app's folder is empty, or a stack fails on a locked folder | [encryption.md](encryption.md#unlock-after-a-boot) |
 | The host is slow or apps are killed | [host.md](host.md#memory-is-running-out) |

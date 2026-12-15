@@ -112,11 +112,11 @@ The drive is at least `drive_full_percent` full. Find what fills it with `sudo g
 
 ### `A USB device disconnected since yesterday`
 
-A drive left while it was in use, and the writes in flight failed. Switching a drive off or unplugging it does this; a loose cable or a weak power supply does too. If no one did, see [A drive keeps dropping out](./drives.md#a-drive-keeps-dropping-out). Then [check the host's drives](#check-a-hosts-drives); if a backup was running, the next one finishes its work and the monthly check confirms the repository. Before switching a drive off, [detach it](./drives.md#detach-a-drive).
+A drive left while it was in use, and the writes in flight failed. Switching a drive off or unplugging it does this; a loose cable or a weak power supply does too. If no one did, see [a drive drops out](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only). Then [check the host's drives](#check-a-hosts-drives); if a backup was running, the next one finishes its work and the monthly check confirms the repository. Before switching a drive off, [detach it](./drives.md#detach-a-drive).
 
 ### `<N> disk errors in the kernel log since yesterday`
 
-With no filesystem named beside it, the drive, its cable, its USB bridge or its power misbehaved and no filesystem recorded damage. Nothing needs repair. Read the [SMART counters](#read-a-drives-smart-counters) and check the [power](./drives.md#a-drive-keeps-dropping-out). The alert stops a day after the errors do.
+With no filesystem named beside it, the drive, its cable, its USB bridge or its power misbehaved and no filesystem recorded damage. Nothing needs repair. Read the [SMART counters](#read-a-drives-smart-counters) and check the [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only). The alert stops a day after the errors do.
 
 ### `Repaired <N> damaged files from the backup`
 
