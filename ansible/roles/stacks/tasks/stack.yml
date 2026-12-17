@@ -85,10 +85,12 @@
   when: (stack_src ~ '/dump.sh') is file
 
 # `build: always` only for a stack that builds an image: Docker's cache makes an unchanged build quick.
+# remove_orphans: a service taken out of compose.yml (a Copyparty remote) would keep running.
 - name: Start {{ stack }}
   community.docker.docker_compose_v2:
     project_src: "{{ stack_dest }}"
     state: present
+    remove_orphans: true
     pull: "{{ docker_pull_policy }}"
     recreate: "{{ docker_recreate }}"
     build: "{{ 'always' if 'build:' in lookup('ansible.builtin.file', compose_src) else 'never' }}"
