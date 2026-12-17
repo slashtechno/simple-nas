@@ -85,7 +85,7 @@ For a drive new to the host, before it goes in `drives`. Run on the host.
    sudo blkid /dev/sdX1   # lsblk can lag behind a fresh format
    ```
 
-With `usb_automount_enabled`, the host may mount the new filesystem at `/run/media/system/<label>` first. After the deploy that adds it to fstab, run `sudo umount /run/media/system/<label>`.
+With `usb_automount_enabled`, the host may mount the new filesystem as a [plugged-in drive](#mount-plugged-in-usb-drives) first. After the deploy that adds it to fstab, stop that mount as shown there.
 
 ## Add or replace a drive
 
@@ -199,7 +199,7 @@ To go back, set `docker_data_root: ""` and repeat, then delete the folder on the
 
 With `usb_automount_enabled: true` and `just deploy storage,copyparty`, a USB drive or card reader you plug in is mounted at `/run/media/system/<label>`, where Copyparty's admins, and the logins in `copyparty_drives_access`, see it under `/drives`. Nothing on it can run. It is read-only unless `usb_automount_writable_enabled: true`; a writable drive is repaired first (`fsck -y`) and appears when that ends.
 
-Unmount before unplugging, or a writable drive can be corrupted, then power off as in [Detach a drive](#detach-a-drive), step 4.
+Before unplugging one, stop its mount, then check and power it off as in [Detach a drive](#detach-a-drive), steps 3 and 4. A writable drive pulled while mounted can be corrupted.
 
 ```bash
 systemctl list-units 'run-media-*'                     # the unit's name

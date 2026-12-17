@@ -73,7 +73,6 @@ Between two hosts that are both on the tailnet, nothing more is needed: Tailscal
 
 ```bash
 tailscale ping <other host>   # on one host, the other's name: "via 10.10.20.x" means the cable carries it
-ip -4 addr show eth0        # on a host: its address on the link (eth0: its direct_link_iface)
 ```
 
 Where NetworkManager runs, a changed `direct_link_ip` applies when the cable is next plugged in.
