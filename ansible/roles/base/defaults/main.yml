@@ -70,22 +70,25 @@ ntfy_destinations: {}
 # Failed backup jobs, the daily disk check and the connectivity watchdog (alert.sh).
 system_alert_to: ""
 
-# A cable straight from this host to a laptop: a static address on the host, no gateway, and a dnsmasq that hands the
-# laptop its address on that port only. The port must be idle, not the one the host is managed over.
+# A cable from this host's idle port to a laptop, to another host, or to a switch with several of them: a static address on
+# the host, no gateway, and a dnsmasq that hands a laptop its address on that port only. The port must be idle, not the one
+# the host is managed over (docs/network.md#set-up-a-direct-ethernet-link).
 direct_link_enabled: false
 
 # The host's network port for the cable (`ip link` lists them). A Raspberry Pi's wired port is eth0; on an x64
 # machine it is named like enp3s0, so set it there.
 direct_link_iface: eth0
 
-# The host's address on the link.
-direct_link_ip: 10.10.20.1
+# The host's address on the link. Hosts that share a cable or a switch each need their own, in one network. The default
+# picks one of 10.10.20.1 to 10.10.20.199 from the host's inventory name: the same at every deploy, another for each host.
+# You rarely need the number, because <hostname>.local finds the host on the link. To choose it, set an address here.
+direct_link_ip: "10.10.20.{{ 200 | random(start=1, seed=inventory_hostname) }}"
 
-# The address handed to the laptop.
-direct_link_peer_ip: 10.10.20.2
+# The addresses handed to laptops, "first,last": in the same network as direct_link_ip and apart from the hosts' addresses.
+direct_link_dhcp_range: "10.10.20.200,10.10.20.250"
 
-# Prefix length; 30 leaves room for just these two addresses.
-direct_link_prefix: 30
+# Prefix length of the link's network; 24 is 10.10.20.0 to 10.10.20.255.
+direct_link_prefix: 24
 
 # Keep the Wi-Fi radio out of power saving, for a host that is managed or served over Wi-Fi and must not stall
 # (docs/network.md#turn-off-wi-fi-power-saving). Needs NetworkManager. Takes effect at the next Wi-Fi reconnect.

@@ -10,7 +10,7 @@ The host picks its network through NetworkManager:
 
 - `autoconnect-priority` chooses among the saved networks in range. Nothing tests for internet: with the ISP down, the host stays on home Wi-Fi.
 - An active profile is not replaced, so a host on a hotspot stays there when home Wi-Fi returns, until you switch it back with `nmcli con up`.
-- The direct link is a static profile with no gateway: it is up whenever the cable is in, beside Wi-Fi.
+- The direct link is a static profile with no gateway: it is up whenever the cable is in, beside Wi-Fi. Each host has its own address in one network, so a cable or switch can join any of them, and Tailscale between two of them takes the cable by itself.
 - The watchdog tests real TCP connections and, when they fail, reconnects the connection that carries the default route.
 
 ## Join the tailnet
@@ -52,22 +52,31 @@ Taking a flag out of the list leaves it as it is: deploy its off form once (`--a
 
 ## Set up a direct Ethernet link
 
-A cable from the host's idle Ethernet port to a laptop: fast copies, and a way in when Wi-Fi is down. The host hands the laptop an address, on that port only.
+A cable from the host's idle Ethernet port to a laptop, to another host, or to a switch that joins several: fast copies, and a way in when Wi-Fi is down. The host hands a laptop an address, on that port only.
 
-1. Set `direct_link_enabled: true` in the host's `vars.yml`. On a host that is not a Pi, also set `direct_link_iface` to the port (`ip link` on the host lists them). The deploy refuses the port that carries the default route, and a host with neither NetworkManager nor netplan.
+1. Set `direct_link_enabled: true` in the host's `vars.yml`. On a host that is not a Pi, also set `direct_link_iface` to the port (`ip link` on the host lists them). The deploy refuses the port that carries the default route, a host with neither NetworkManager nor netplan, and an address another host in the same deploy has.
 2. Deploy:
 
    ```bash
    just deploy base --limit pinas
    ```
 
-3. Plug in the cable and connect to the host's `direct_link_ip`:
+3. Plug in the cable and connect to the host's name with `.local`:
 
    ```bash
-   ssh <user>@10.10.20.1   # the default direct_link_ip
+   ssh <user>@pinas.local
    ```
 
-Every host has the same address on its link. Give each host its own `HostKeyAlias` in the laptop's `~/.ssh/config`, or SSH reports a changed key when you move the cable.
+Each host takes its own address, worked out from its inventory name unless you set `direct_link_ip`, so two hosts on one cable do not clash. The `.local` name is the host's `hostname`, answered on every network the host is on.
+
+Between two hosts that are both on the tailnet, nothing more is needed: Tailscale finds the cable and uses it for the tailnet name, and goes back to Wi-Fi when the cable is out. So a backup or a [Copyparty remote](../ansible/stacks/copyparty/README.md#show-another-servers-folders) set up with tailnet names speeds up when the cable is in.
+
+```bash
+tailscale ping <other host>   # on one host, the other's name: "via 10.10.20.x" means the cable carries it
+ip -4 addr show eth0        # on a host: its address on the link (eth0: its direct_link_iface)
+```
+
+Where NetworkManager runs, a changed `direct_link_ip` applies when the cable is next plugged in.
 
 ## Turn off Wi-Fi power saving
 
@@ -106,7 +115,7 @@ Try each way in, and stop at the first that works:
 
 1. **The tailnet name.** A host online by any route (home Wi-Fi, a phone hotspot it knows) answers `ssh <user>@pinas.<tailnet>.ts.net` from anywhere.
 2. **The LAN address**, from the same network. This is the way in when the host's Tailscale key expired; then run `sudo tailscale up` again.
-3. **The direct link**, if it is set up: plug in the cable, `ssh <user>@10.10.20.1`.
+3. **The direct link**, if it is set up: plug in the cable, `ssh <user>@pinas.local`.
 4. **A monitor and keyboard.**
 
 Once logged in:
@@ -118,6 +127,18 @@ nmcli con up "<home profile>"   # switch to that profile
 journalctl -t connectivity      # what the watchdog saw, if it is on
 ```
 
+### The `.local` name does not answer on the direct link
+
+Use the address instead, and check that the host's port has it:
+
+```bash
+ip -4 addr show eth0                        # on the host: the address of direct_link_ip, once the cable is in (eth0: its direct_link_iface)
+sudo nmcli con up direct-link               # on the host, where NetworkManager runs: applies the profile again
+systemctl status avahi-daemon               # on the host: the service that answers for the .local name
+```
+
+A laptop that got no address from the host shows one starting `169.254`; unplug the cable and plug it in again.
+
 ### SSH says the host's key changed
 
 The host was reinstalled, so its key is new. Forget the saved one:
@@ -125,5 +146,3 @@ The host was reinstalled, so its key is new. Forget the saved one:
 ```bash
 ssh-keygen -R pinas.example.ts.net   # -R: remove the saved key for this address (the host's ansible_host)
 ```
-
-On the direct link the cause is another host at the same address: see `HostKeyAlias` [above](#set-up-a-direct-ethernet-link).

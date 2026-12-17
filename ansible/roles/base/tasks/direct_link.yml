@@ -1,5 +1,5 @@
 ---
-# Direct Ethernet link to a laptop (see docs/network.md#set-up-a-direct-ethernet-link).
+# Direct Ethernet link to a laptop, another host or a switch (see docs/network.md#set-up-a-direct-ethernet-link).
 # The port must be idle, not the connection Ansible uses: setting it up on that one would drop it.
 # Raspberry Pi OS and Ubuntu Desktop run NetworkManager (the link is an nmcli profile). Ubuntu Server runs
 # systemd-networkd, configured through netplan (the link is a netplan file). dnsmasq is the same for both.
@@ -34,6 +34,23 @@
       Ansible uses. Setting up the direct link on it would cut that connection.
       Manage the host over another interface (wifi), or use another port for the link.
 
+# Two hosts with one address cannot reach each other over the cable, and nothing on either says why. Role defaults do
+# not show through hostvars, so each host notes its address first. A deploy with --limit checks only the hosts it runs on.
+- name: Note this host's direct-link address
+  ansible.builtin.set_fact:
+    direct_link_address: "{{ direct_link_ip }}"
+
+- name: Refuse a direct-link address another host has
+  ansible.builtin.assert:
+    that: direct_link_address not in other_addresses
+    fail_msg: >-
+      {{ inventory_hostname }} and another host both have the direct-link address {{ direct_link_address }}.
+      Set direct_link_ip to a free address in one of their vars.yml (docs/network.md#set-up-a-direct-ethernet-link).
+    quiet: true
+  vars:
+    other_hosts: "{{ ansible_play_hosts_all | difference([inventory_hostname]) }}"
+    other_addresses: "{{ other_hosts | map('extract', hostvars, 'direct_link_address') | select('defined') | list }}"
+
 - name: Configure static direct-link IP with NetworkManager (no gateway, so it cannot route internet traffic)
   when: network_uses_nm
   block:
@@ -62,6 +79,14 @@
     group: root
     mode: "0600"
   notify: Apply netplan
+
+# Answers for <hostname>.local on the link, so nobody needs the host's address. libnss-mdns lets this host find
+# another one by that name. Raspberry Pi OS ships both; Ubuntu Server does not.
+- name: Install avahi for the .local name
+  ansible.builtin.apt:
+    name: [avahi-daemon, libnss-mdns]
+    state: present
+    cache_valid_time: 3600
 
 # Auto-assigns the laptop's IP so it doesn't need manual TCP/IP config.
 # DHCP only (port=0 disables dnsmasq's DNS proxy) and scoped to the link port only
