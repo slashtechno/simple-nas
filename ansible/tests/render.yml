@@ -112,6 +112,8 @@
           apps/myapp/photos: {dir: /mnt/primary/appdata/myapp/photos, access: {myapp: rwm}}
           apps/myapp/trash: {dir: /mnt/primary/appdata/myapp/trash, access: {myapp: rwmd}}
         copyparty_extra_conf: "[global]\n  sftp: 3922"
+        # storage elsewhere: its volume, its rclone service and its config section
+        copyparty_remotes: {other: {writable: true, rclone: {type: webdav, url: "http://other:3923"}}}
         stacks: [caddy, tinyauth, gitea, immich, copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude lists; the page needs its socket
         usb_automount_enabled: true
 
@@ -245,6 +247,12 @@
       ansible.builtin.template:
         src: "{{ repo }}/stacks/copyparty/copyparty.conf.j2"
         dest: "{{ out_dir }}/copyparty/copyparty.conf"
+        mode: "0644"
+
+    - name: Render the rclone config of Copyparty's remotes
+      ansible.builtin.template:
+        src: "{{ repo }}/stacks/copyparty/rclone.conf.j2"
+        dest: "{{ out_dir }}/copyparty/rclone.conf"
         mode: "0644"
 
     - name: Render the Tinyauth stack's settings

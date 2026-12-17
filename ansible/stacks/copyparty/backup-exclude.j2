@@ -1,5 +1,7 @@
 # Copyparty's thumbnails and indexes: rebuilt from the files.
 {{ copyparty_hist_dir }}
+# Storage elsewhere, mounted here (copyparty_remotes): not this host's files.
+{{ copyparty_remotes_dir }}
 {% if not backup_read_all_files_enabled | bool %}
 # Its root-only folder (mode 700), which the backup cannot read without backup_read_all_files_enabled: share links (shares.db)
 # and the salts of file-key links. A restore without it regenerates the salts, and every link sent out stops working.

@@ -40,3 +40,32 @@
     mode: "0600"
   diff: false
   register: copyparty_extra
+
+# Root only: the cache holds files on their way to a remote.
+- name: Create the folders of the remotes
+  ansible.builtin.file:
+    path: "{{ copyparty_remotes_dir }}/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop: [mounts, cache]
+  when: copyparty_remotes | length > 0
+
+# Holds the remotes' passwords.
+- name: Render the rclone config of the remotes
+  ansible.builtin.template:
+    src: "{{ stack_src }}/rclone.conf.j2"
+    dest: "{{ copyparty_config_dir }}/rclone.conf"
+    owner: root
+    group: root
+    mode: "0600"
+  diff: false
+  register: copyparty_rclone
+  when: copyparty_remotes | length > 0
+
+- name: Remove the rclone config when there is no remote
+  ansible.builtin.file:
+    path: "{{ copyparty_config_dir }}/rclone.conf"
+    state: absent
+  when: copyparty_remotes | length == 0

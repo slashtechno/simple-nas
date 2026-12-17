@@ -1,0 +1,8 @@
+# Ansible-managed. One section per entry of copyparty_remotes, with the keys its `rclone` holds.
+{% for name, remote in copyparty_remotes.items() %}
+
+[{{ name }}]
+{% for key, value in remote.rclone.items() %}
+{{ key }} = {{ value }}
+{% endfor %}
+{% endfor %}

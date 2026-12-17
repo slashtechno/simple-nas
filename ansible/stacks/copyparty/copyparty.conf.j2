@@ -76,6 +76,9 @@
 {% for admin in copyparty_admins %}
     {{ 'A' if usb_automount_writable_enabled | bool else 'r' }}: {{ admin }}
 {% endfor %}
+{% for user, perms in copyparty_drives_access.items() %}
+    {{ perms }}: {{ user }}
+{% endfor %}
   flags:
     -e2d
 {% if usb_automount_writable_enabled | bool %}
@@ -83,3 +86,15 @@
     wram
 {% endif %}
 {% endif %}
+{# Storage elsewhere, mounted by the remote-<name> service (compose.yml.j2). -e2d: indexing would read every file over the network. #}
+{% for name, remote in copyparty_remotes.items() %}
+
+[/{{ name }}]
+  /host/remotes/{{ name }}
+  accs:
+{% for admin in copyparty_admins %}
+    {{ 'A' if remote.writable | bool else 'r' }}: {{ admin }}
+{% endfor %}
+  flags:
+    -e2d
+{% endfor %}

@@ -24,6 +24,24 @@ copyparty_folders:
 # copyparty_sso_enabled, Tinyauth users (ansible/stacks/copyparty/README.md#folders-and-logins). Example: [alice]
 copyparty_admins: "{{ undef(hint='Set copyparty_admins: the Copyparty logins with full access, such as [you].') }}"
 
+# Who else may open the plugged-in drives at /drives (usb_automount_enabled), beside the admins: {login: permissions}, as in
+# a folder's access. Write letters work only with usb_automount_writable_enabled. Example: {otherhost: r}
+copyparty_drives_access: {}
+
+# Storage elsewhere, shown in Copyparty for the admins: {name: {writable, rclone}}, both keys written out. Each is mounted
+# with rclone and served at /<name>. rclone is the remote's section of an rclone config, key by key, so anything rclone
+# reaches works (https://rclone.org/overview/); put a password in the vault and write "{{ vault_<name> }}" here.
+# writable: false offers no upload or delete here; true does, as far as the remote's own login allows. Example, another
+# server's Copyparty (ansible/stacks/copyparty/README.md#show-another-servers-folders):
+#   copyparty_remotes:
+#     pinas:
+#       writable: false
+#       rclone: {type: webdav, vendor: owncloud, url: "http://pinas:3923", headers: "Cookie,cppwd={{ vault_copyparty_remote_password }}"}
+copyparty_remotes: {}
+
+# Where the remotes are mounted (mounts/<name>), and where a file waits on its way to one (cache). The backup leaves it out.
+copyparty_remotes_dir: "{{ fast_appdata_dir }}/copyparty/remotes"
+
 # Copyparty's configuration.
 copyparty_config_dir: "{{ fast_appdata_dir }}/copyparty/config"
 

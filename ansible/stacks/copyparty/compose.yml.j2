@@ -17,6 +17,10 @@ services:
       # USB drives plugged into the host; rslave shows one plugged in after the container started.
       - /run/media/system:/host/usb:rslave
 {% endif %}
+{% if copyparty_remotes %}
+      # Other servers' folders, mounted by the remote-* services below; rslave shows a mount made after this container started.
+      - ${COPYPARTY_REMOTES_DIR:?}/mounts:/host/remotes:rslave
+{% endif %}
 {% for name in copyparty_volumes %}
       - ${ {{- copyparty_folder_vars[name] -}} :?}:/vol/{{ name }}:rw
 {% endfor %}
@@ -38,6 +42,35 @@ services:
       homepage.href: https://copyparty.{{ caddy_private_domains[0] }}
       homepage.description: Files
 
+{% for name, remote in copyparty_remotes.items() %}
+  # Mounts one entry of copyparty_remotes with rclone, where the container above serves it at /{{ name }}. What it mounts
+  # is its section of rclone.conf. The flags after `mount` are the ones Copyparty's guide gives (rclone.md in
+  # https://github.com/9001/copyparty/tree/hovudstraum/docs).
+  remote-{{ name }}:
+    image: rclone/rclone:1.76.1   # releases: https://github.com/rclone/rclone/releases
+    container_name: copyparty-remote-{{ name }}
+    restart: unless-stopped
+    # The host's network: a tailnet name resolves as it does on the host.
+    network_mode: host
+    # What a FUSE mount needs inside a container (https://rclone.org/install/#docker).
+    devices: [/dev/fuse]
+    cap_add: [SYS_ADMIN]
+    security_opt: ["apparmor:unconfined"]
+    # fusermount3: a killed rclone leaves a dead mount behind, and rclone will not mount over it.
+    entrypoint: [/bin/sh, -c]
+    command:
+      - >-
+        mkdir -p /remotes/{{ name }};
+        fusermount3 -uz /remotes/{{ name }} 2>/dev/null;
+        exec rclone mount {{ name }}: /remotes/{{ name }} --config /rclone.conf --cache-dir /cache
+        --vfs-cache-mode writes --vfs-cache-max-age 5s --attr-timeout 5s --dir-cache-time 5s
+    volumes:
+      - ${COPYPARTY_CONFIG_DIR:?}/rclone.conf:/rclone.conf:ro
+      - ${COPYPARTY_REMOTES_DIR:?}/cache:/cache
+      # shared: the mount made in this container shows on the host, and from there in Copyparty.
+      - ${COPYPARTY_REMOTES_DIR:?}/mounts:/remotes:shared
+
+{% endfor %}
 networks:
   default:
     name: ${DOCKER_NETWORK:?}

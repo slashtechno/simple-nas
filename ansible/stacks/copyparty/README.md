@@ -10,6 +10,7 @@ Set `copyparty_admins` to the logins with full access, and put the password logi
 
 - Each folder's `dir`, by default `<copyparty_shared_dir>/<name>` on the primary drive, and `copyparty_config_dir` (fast drive): the backup covers them. Its root-only `copyparty` folder inside, which holds the share links and the salts of file-key links, is covered only with `backup_read_all_files_enabled`; without it, a restore breaks every link sent out.
 - `copyparty_hist_dir` (fast drive), thumbnails and indexes: the backup leaves it out; Copyparty rebuilds them.
+- `copyparty_remotes_dir` (fast drive), where `copyparty_remotes` are mounted: the backup leaves it out.
 
 ## Settings worth knowing
 
@@ -37,7 +38,7 @@ copyparty_folders:                                                    # your lis
 - `*` is everyone, signed in or not, wherever Copyparty is reachable without Tinyauth: the host port and a tunnel hostname. With `w`, `m`, `d` or `A`, strangers can change or remove files. `@acct` is every login.
 - To keep user names out of a tracked file, write `access: "{{ vault_copyparty_collab_access }}"` and put the mapping in the vault.
 - To give an app a folder, set `dir` to a folder of the app's data, add a login for the app, and point the app at `/<name>` through Copyparty. Leave out `d`: without it Copyparty also refuses to overwrite a file.
-- With `usb_automount_enabled`, plugged-in drives show at `/drives` for the admins ([drives.md](../../../docs/drives.md)).
+- With `usb_automount_enabled`, plugged-in drives show at `/drives` for the admins ([drives.md](../../../docs/drives.md)). `copyparty_drives_access: {otherhost: r}` opens them to another login too.
 - A symlink in a served folder dangles inside the container, which sees only the folders it mounts. To serve another host folder without a deploy, bind-mount it onto an empty folder there. The mount lasts until a reboot or an unlock. With writes allowed, `rm -r` on the mount point deletes the host folder's files, so unmount first:
 
   ```bash
@@ -60,6 +61,38 @@ copyparty_folders:                                                    # your lis
 - A Tinyauth user sees the folders that name it, the ones open to `*` or `@acct`, and everything if it is in `copyparty_admins`.
 - A GitHub or Google sign-in carries the name at the provider, which must not equal a password login's `user` ([login.md](../../../docs/login.md)).
 - A share link made on the Caddy name asks for the Tinyauth login. Give out links made on the host port or the tunnel hostname.
+
+### Show another server's folders
+
+`copyparty_remotes` mounts storage elsewhere with rclone and serves it at `/<name>` to the `copyparty_admins`. The `rclone` key is a section of an rclone config, so it takes anything [rclone reaches](https://rclone.org/overview/). For another server's Copyparty, in this server's `vars.yml`:
+
+```yaml
+copyparty_remotes:
+  pinas:                # served at /pinas
+    writable: false     # true: this Copyparty offers upload, move and delete there
+    rclone:
+      type: webdav      # `http` instead (and no vendor line) reads about twice as fast and cannot write
+      vendor: owncloud
+      url: "http://pinas:3923"                                         # its tailnet name and copyparty_port
+      headers: "Cookie,cppwd={{ vault_copyparty_remote_password }}"    # a login's password there, from this server's vault.yml
+      pacer_min_sleep: 0.01ms                                          # no pause between requests (Copyparty's rclone guide)
+```
+
+Then deploy `copyparty`. The other server needs no setting: it sees a normal login, and that login's letters there are the access control.
+
+- **Which login.** The mount shows what the login may open. For one of its own, add it on the other server:
+
+  ```yaml
+  # vault.yml:  vault_copyparty_accounts: [..., {user: otherhost, pass: "..."}]
+  copyparty_folders:
+    files: {access: {otherhost: r}}         # rwmd to let it change files
+  copyparty_drives_access: {otherhost: r}   # plugged-in drives too
+  ```
+
+- **`writable`.** Keep it `false` for a login that cannot write: with `true`, an upload looks done here and is then refused in the background.
+- **Uploads.** A file waits in `copyparty_remotes_dir` and is sent a few seconds later. While the remote is off, rclone keeps trying and every upload waits there, so that drive needs the room.
+- **Search.** A remote has none here.
+- **Passwords.** One with a comma or a semicolon does not work in `headers`.
 
 ### Add an SFTP listener or a mounted folder
 
@@ -90,8 +123,18 @@ Mount one folder, never a whole drive: a drive root can hold `appdata` (password
 
 ### Copyparty keeps restarting after a deploy
 
-Copyparty refuses a config it cannot read: a permission letter it does not know, two folders with `root: true`, a folder named `drives` beside the plugged-in drives. The deploy checks only the logins and the folder names' `.env` variables, so read Copyparty's own message on the host:
+Copyparty refuses a config it cannot read: a permission letter it does not know, two folders with `root: true`, a folder named `drives` beside the plugged-in drives, a remote named like a folder. The deploy checks only the logins and the folder names' `.env` variables, so read Copyparty's own message on the host:
 
 ```bash
 docker logs --tail 30 copyparty   # --tail 30: the last 30 lines, where the refused line is named
 ```
+
+### A remote's folder is empty or does not open
+
+Its rclone container is not running, cannot reach the other server or cannot sign in. Its log says which:
+
+```bash
+docker logs --tail 30 copyparty-remote-<name>   # --tail 30: the last 30 lines
+```
+
+If the log says the folder is not empty, files were written while nothing was mounted: move them out of `<copyparty_remotes_dir>/mounts/<name>` on the host.

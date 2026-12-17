@@ -18,11 +18,12 @@
   ansible.builtin.assert:
     that: used | difference(copyparty_logins) | length == 0
     fail_msg: >-
-      copyparty_folders names logins that are neither in vault_copyparty_accounts nor, with copyparty_sso_enabled, Tinyauth
+      copyparty_folders or copyparty_drives_access names logins that are neither in vault_copyparty_accounts nor, with copyparty_sso_enabled, Tinyauth
       users: {{ used | difference(copyparty_logins) }}. * (everyone) and @acct (every login) need no login.
     quiet: true
   vars:
-    named: "{{ copyparty_volumes.values() | map(attribute='access') | map('list') | flatten | unique | list }}"
+    folder_logins: "{{ copyparty_volumes.values() | map(attribute='access') | map('list') | flatten }}"
+    named: "{{ (folder_logins + copyparty_drives_access | list) | unique | list }}"
     used: "{{ named | reject('in', ['*', '@acct']) | list }}"
 
 # Each folder's host path reaches the container as one .env variable, named from the folder (copyparty_folder_vars).
