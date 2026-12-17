@@ -75,7 +75,11 @@ Between two hosts that are both on the tailnet, nothing more is needed: Tailscal
 tailscale ping <other host>   # on one host, the other's name: "via 10.10.20.x" means the cable carries it
 ```
 
-Where NetworkManager runs, a changed `direct_link_ip` applies when the cable is next plugged in.
+Where NetworkManager runs, a changed link setting applies when the cable is next plugged in. To apply it with the cable in, on the host:
+
+```bash
+sudo nmcli con up direct-link   # activates the saved profile again; the cable's link drops for a moment
+```
 
 ## Turn off Wi-Fi power saving
 
@@ -128,12 +132,11 @@ journalctl -t connectivity      # what the watchdog saw, if it is on
 
 ### The `.local` name does not answer on the direct link
 
-Use the address instead, and check that the host's port has it:
+Use the address instead, and check that the host's port has it. An address or network size that is not the one you set was [not applied yet](#set-up-a-direct-ethernet-link).
 
 ```bash
-ip -4 addr show eth0                        # on the host: the address of direct_link_ip, once the cable is in (eth0: its direct_link_iface)
-sudo nmcli con up direct-link               # on the host, where NetworkManager runs: applies the profile again
-systemctl status avahi-daemon               # on the host: the service that answers for the .local name
+ip -4 addr show eth0            # on the host: direct_link_ip and direct_link_prefix, once the cable is in (eth0: its direct_link_iface)
+systemctl status avahi-daemon   # on the host: the service that answers for the .local name
 ```
 
 A laptop that got no address from the host shows one starting `169.254`; unplug the cable and plug it in again.
