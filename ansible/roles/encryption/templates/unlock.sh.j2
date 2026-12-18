@@ -67,7 +67,8 @@ if [ "${1:-}" = "--lock" ]; then
     if umount "$mount"; then
       echo "Locked $mount"
     else
-      echo "ERROR: could not unmount $mount: something still has a file open there (fuser -vm $mount)." >&2
+      echo "ERROR: could not unmount $mount: these still use it (a shell whose current folder is inside counts):" >&2
+      fuser -vm "$mount" 2>&1 | tail -n +2 | grep -v ' kernel ' >&2
       FAILED=1
     fi
   done

@@ -1,11 +1,13 @@
 ---
-# What unlocking needs (a folder in `encrypted_folders`): gocryptfs and the scripts.
+# What unlocking needs (a folder in `encrypted_folders`): gocryptfs and the scripts. psmisc: fuser, which names what
+# keeps a folder from locking.
 - name: Install gocryptfs and FUSE
   ansible.builtin.apt:
     name:
       - gocryptfs
       - fuse3
       - rsync
+      - psmisc
     state: present
     update_cache: true
     cache_valid_time: 3600

@@ -228,7 +228,7 @@ Files were written into the folder while it was not mounted. Move them away, the
 
 ### The lock, setup or remove script says `A backup is running`, or the lock cannot unmount a folder
 
-These refuse while a backup runs: run the same command again when it finishes. For a busy folder, `sudo fuser -vm <folder>` lists what holds it. The containers the lock stopped stay stopped until you lock again or unlock.
+These refuse while a backup runs: run the same command again when it finishes. For a busy folder, the lock lists what still uses it: close it, or `cd ~` in a shell whose current folder is inside. The containers the lock stopped stay stopped until you lock again or unlock.
 
 ### The setup or remove script reports a checksum mismatch
 
