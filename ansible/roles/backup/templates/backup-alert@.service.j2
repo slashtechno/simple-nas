@@ -5,6 +5,5 @@ Description=Alert that %i failed
 [Service]
 Type=oneshot
 User={{ ansible_user }}
-# The alert carries each failed job's last error (backup-stale.py --status), so it says why without a login.
-# $$: a $ for bash; systemd reads a single $ as its own variable.
-ExecStart=/bin/bash -c 'exec "$$0" system backup "backup failed" "$$1 failed. $$("$$2" --status | grep FAILED | tr -s " " | paste -sd ";" -) Log: journalctl -u $$1 (docs/backups.md#if-it-breaks)"' {{ (scripts_dir ~ '/alert.sh') | quote }} %i {{ (scripts_dir ~ '/backup-stale.py') | quote }}
+# The alert names the unit and the first error of each job whose last run failed, so it says why without a login.
+ExecStart={{ (scripts_dir ~ '/backup-stale.py') | quote }} --failed %i

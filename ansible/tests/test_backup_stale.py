@@ -22,7 +22,7 @@ text = (Path(sys.argv[1]) / "backup/backup-stale.py").read_text()
 limits = json.loads(re.search(r"^LIMITS_HOURS = (.*)$", text, re.M).group(1))
 assert limits, "the rendered script checks no profile"
 text = re.sub(r"^STATUS_FILE = .*$", f"STATUS_FILE = {json.dumps(str(status))}", text, flags=re.M)
-text = text.replace(re.search(r'"/bin/bash", ("[^"]*alert\.sh")', text).group(1), json.dumps(str(fake_alert)))
+text = re.sub(r"^ALERT_SH = .*$", f"ALERT_SH = {json.dumps(str(fake_alert))}", text, flags=re.M)
 script = work / "backup-stale.py"
 script.write_text(text)
 
@@ -58,5 +58,15 @@ assert f"{late} (last run: never)" in sent, sent
 # --status prints each run and sends nothing.
 out, sent = run({late: ago(1)}, "--status")
 assert late in out and "ok" in out and sent == "", (out, sent)
+
+# --failed (backup-alert@.service): one alert that names the unit and restic's first error, the file it could not read,
+# not its closing "at least one source file could not be read".
+status.write_text(json.dumps({"profiles": {late: {"backup": {"time": ago(1), "success": False, "stderr":
+    '{"message_type":"error","error":{"message":"lstat /data/x: permission denied"}}\n'
+    '{"message_type":"exit_error","code":3,"message":"Warning: at least one source file could not be read"}\n'}}}}))
+alerts.unlink(missing_ok=True)
+subprocess.run([sys.executable, "-I", str(script), "--failed", "backup-local"], check=True, timeout=30)
+sent = alerts.read_text()
+assert sent.startswith("system|backup|backup failed|backup-local failed.") and "lstat /data/x" in sent, sent
 
 print("backup-stale.py: all cases passed")

@@ -22,7 +22,7 @@
   when: resticprofile_version not in resticprofile_installed.stdout | default('')
 
 # always: a stack's deploy (`just deploy <stack>`) changes what the backup copies and leaves out (its _DIR lines,
-# backup-exclude.j2), so the lists are rendered on every deploy, not only the backup's.
+# backup-exclude.j2), so the lists are rendered on every deploy, not only the backup's; the other files ride along.
 - name: Render the backup profiles, the before-backup check and the exclude lists
   tags: [always]
   ansible.builtin.template:

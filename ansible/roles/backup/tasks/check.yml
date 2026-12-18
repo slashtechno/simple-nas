@@ -45,7 +45,7 @@
       "- !pattern" (a dash and a space). Offending lines: {{ bad_rules }}
     quiet: true
 
-# always: a stack's deploy can add a data folder the backup does not reach.
+# always: a stack's deploy can add a data folder the backup does not reach, so any deploy stops on one.
 - name: Check the local backup covers every enabled stack's data
   ansible.builtin.import_tasks: check_coverage.yml
   when: backup_local_enabled | bool
