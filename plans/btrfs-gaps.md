@@ -1,6 +1,6 @@
 # btrfs gaps: repair inside encrypted folders, no in-place conversion, weekly defragment, pi4's stick
 
-> **Status: active plan. Part 1 is done and deployed. Part 2 in place is running on pi4 (2026-12-17): appdata passed (Set shared 0), files and stacks are being rewritten with all three folders locked and the backup timers stopped. The owner unlocked during it (apps run; defragment is online-safe). The stick writes about 0.5 MB/s (no TRIM), so it ends about 2026-12-19. Commit C is on main (b43aa8d7) and deployed. Left: part 3's numbers, part 5, then delete this file. Delete this file when part 5 is done; git history keeps it.** It records one owner's decisions and steps, not conventions: the rules are in AGENTS.md and the code.
+> **Status: active plan. Parts 1 to 4 are done and deployed to both hosts. pi4's rewrite ended 2026-12-18: 12 GB freed (77 to 65 GB used); Set shared 1.4 GiB and a 4.2 GiB gap between used and file sizes remain, above part 3's targets, with no snapshots holding them: read both again after the first weekly defragment (2026-12-21). Backups, retention and the full check passed on pi4 the same day. Left: that reading, then part 5. Delete this file when part 5 is done; git history keeps it.** It records one owner's decisions and steps, not conventions: the rules are in AGENTS.md and the code.
 
 ## Goal
 
