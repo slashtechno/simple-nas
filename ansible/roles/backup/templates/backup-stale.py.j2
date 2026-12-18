@@ -16,12 +16,29 @@ try:
         profiles = json.load(f).get("profiles", {})
 except (OSError, ValueError):
     profiles = {}
+
+
+def cause(run):
+    """Why a run failed: restic's first error (it names the file it could not read), else its last line, from the JSON
+    restic prints. The whole log is in journalctl -u backup-<job>.service."""
+    lines = (run.get("stderr") or run.get("error") or "").strip().splitlines()
+    messages = []
+    for line in lines:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(entry, dict) and entry.get("message_type") == "error":
+            return entry.get("error", {}).get("message", line)
+        if isinstance(entry, dict) and "message" in entry:
+            messages.append(entry["message"])
+    return messages[-1] if messages else (lines[-1] if lines else "")
+
+
 if "--status" in sys.argv:
     for profile, jobs in sorted(profiles.items()):
         for job, run in jobs.items():
-            # A failure shows the last line restic printed; the whole log is in journalctl -u backup-<job>.service.
-            error_lines = (run.get("stderr") or run.get("error") or "").strip().splitlines()
-            result = "ok" if run.get("success") else "FAILED: " + (error_lines[-1][:200] if error_lines else "")
+            result = "ok" if run.get("success") else "FAILED: " + cause(run)[:200]
             print(f"{profile:10} {job:10} {run.get('time', 'never')[:19]}  {result}")
     sys.exit(0)
 now = datetime.datetime.now(datetime.timezone.utc)
