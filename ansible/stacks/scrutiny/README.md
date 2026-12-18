@@ -11,6 +11,8 @@ A dashboard of every drive's SMART health and history ([Starosdev's fork](https:
    docker exec scrutiny curl -X POST localhost:8080/api/health/notify   # -X POST: ask Scrutiny to send a test alert
    ```
 
+3. In the dashboard's settings, set Repeat Notifications to off: a failing drive then alerts when its failing value changes, not at every reading.
+
 It reads every drive, one plugged in later included. What the SMART counters mean, and how to read them through a USB adapter: [drive-health.md](../../../docs/drive-health.md#read-a-drives-smart-counters).
 
 ## Data
@@ -26,4 +28,4 @@ Scrutiny also fails a drive on one attribute, such as `Current_Pending_Sector` (
 
 ### The same alert arrives at every reading
 
-A failing drive alerts each time it is read until the cause is fixed or overridden. A drive's page can override one attribute: Ignore, Force passed, or Acknowledge current value. Acknowledge stops the alerts until the value changes.
+Repeat Notifications is on (step 3 of [Turn it on](#turn-it-on)). To quiet one drive instead, its page overrides one attribute: Ignore, Force passed, or Acknowledge current value, which stops the alerts until the value changes.
