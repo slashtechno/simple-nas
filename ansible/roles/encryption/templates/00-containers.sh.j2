@@ -2,9 +2,10 @@
 # Ansible-managed (roles/encryption): the deploy rewrites this file. unlock.sh runs it after mounting, with the folders
 # it just mounted as arguments (docs/encryption.md#if-it-breaks).
 # A container that started while a folder was locked either sees it empty, or never started because Docker could not
-# create its mount source. This restarts every container that bind-mounts one of the folders or a folder inside one, or
-# a folder above one unless that bind follows the host's mounts (rslave), and starts the ones that failed to start. Other containers are not touched, and one you stopped stays
-# stopped. With -n it only lists them (unlock.sh --status). With --stop (unlock.sh --lock) it stops the same containers and
+# create its mount source. This restarts every container that bind-mounts
+#   - one of the folders, or a folder inside one, or
+#   - a folder above one, unless that bind follows the host's mounts (rslave or rshared),
+# and starts the ones that failed to start. Other containers are not touched, and one you stopped stays stopped. With -n it only lists them (unlock.sh --status). With --stop (unlock.sh --lock) it stops the same containers and
 # writes their names to {{ encryption_stopped_file }}; the next unlock starts those, which it would otherwise leave stopped.
 # Your own start commands go in a script beside this one.
 set -uo pipefail
@@ -60,7 +61,7 @@ for name in $names; do
     docker restart "$name" >/dev/null || { echo "ERROR: could not restart $name." >&2; FAILED=1; }
   fi
 done
-# The containers the last lock stopped. They are stopped, so the loop above skips them: start them here (after the loop, which would restart them again), or list them.
+# The containers the last lock stopped are in state exited, so the loop above skips them: start them here, or list them with -n.
 if [ -s "$STOPPED_FILE" ]; then
   if [ "$DRY" = 1 ]; then
     while IFS= read -r name; do echo "  $name (stopped by the lock)"; done <"$STOPPED_FILE"

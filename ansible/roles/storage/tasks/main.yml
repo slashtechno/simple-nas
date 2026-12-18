@@ -123,7 +123,7 @@
   when: btrfs_mounts | length > 0
   notify: Apply the btrfs maintenance schedule
 
-- name: Set ownership of mounted drives to ansible user  # noqa: risky-file-permissions (mode is left as the filesystem's)
+- name: Create each drive's folder and give it to the Ansible user  # noqa: risky-file-permissions (mode is left as the filesystem's)
   ansible.builtin.file:
     path: "{{ item.mount }}"
     owner: "{{ ansible_user }}"

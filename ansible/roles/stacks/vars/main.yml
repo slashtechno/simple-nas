@@ -16,9 +16,10 @@ login_domain: >-
      else undef(hint=(stack | default('This stack')) ~ ' is served behind the Tinyauth login: the host needs the caddy and tinyauth '
                      ~ 'stacks in `stacks` and an entry in caddy_private_domains (docs/web-access.md).') }}
 
-# Caddy writes its login snippet then, and the stacks without a login of their own refuse to start without it.
+# Not a setting: whether the tinyauth stack is in `stacks` (a value in vars/ outranks the inventory). With tinyauth, Caddy writes
+# its login snippet, and the stacks without a login of their own refuse to start without it.
 tinyauth_enabled: "{{ 'tinyauth' in stacks }}"
-
+# Not a setting: whether the caddy stack is in `stacks`.
 caddy_enabled: "{{ 'caddy' in stacks }}"
 
 # Whether Caddy serves https names on this host: it runs here and caddy_private_domains has an entry. A stack with its own
@@ -28,6 +29,7 @@ caddy_https_enabled: "{{ caddy_enabled | bool and caddy_private_domains | length
 # The names Caddy's A records are written for (stacks/caddy/tasks/dns.yml): each private domain and its wildcard.
 caddy_dns_names: "{{ caddy_private_domains + caddy_private_domains | map('regex_replace', '^', '*.') | list }}"
 
+# Not a setting: whether the cloudflared stack is in `stacks`.
 cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
 
 # Who may open each app, {app: [user names]}, from app_users and each user's own `apps` (docs/login.md). Tinyauth gets

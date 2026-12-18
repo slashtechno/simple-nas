@@ -20,8 +20,8 @@ timezone: UTC
 # Where the stacks are deployed on the host, one folder each. (The stacks you make in Dockge are in dockge_stacks_dir.)
 stacks_dir: /opt/stacks
 
-# Where the helper and backup scripts are deployed. The recovery commands in the docs and `just unlock`, `lock`, `encryption-status`,
-# `backups` and `disks` assume the default.
+# Where the helper and backup scripts are deployed. The recovery commands in the docs and the justfile's own scripts_dir
+# (`just unlock`, `lock`, `backups`, `disks` ...) assume the default: change both together.
 scripts_dir: "{{ stacks_dir }}/scripts"
 
 # Where the dump scripts live, one per stack with a live database. (The dumps they write go to stack_dumps_dir.)
