@@ -32,11 +32,11 @@ The template `config.example/stacks/example` is a working stack: a small web app
 5. Add `myapp` to the host's `stacks` in `config/host_vars/pinas/vars.yml` (anywhere before `homepage`, which stays last), then preview and deploy:
 
    ```bash
-   just preview backup,tinyauth,myapp            # the files that would change; a preview starts no new container
-   just deploy backup,tinyauth,myapp,homepage    # backup: its data folders and excludes; tinyauth opens the new name; homepage reads the new tile
+   just preview tinyauth,myapp            # the files that would change; a preview starts no new container
+   just deploy tinyauth,myapp,homepage    # tinyauth opens the new name; homepage reads the new tile
    ```
 
-   Deploy `backup` with the stack again whenever a `_DIR` line or `backup-exclude.j2` changes.
+   Every deploy also updates what the backup copies and leaves out.
 
 A shipped stack also runs `just check` ([Check a change](#check-a-change)) and `just platforms` (every pinned image has arm64 and x64 builds; needs Docker).
 

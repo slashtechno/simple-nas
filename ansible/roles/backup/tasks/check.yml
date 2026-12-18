@@ -45,9 +45,11 @@
       "- !pattern" (a dash and a space). Offending lines: {{ bad_rules }}
     quiet: true
 
+# always: a stack's deploy can add a data folder the backup does not reach.
 - name: Check the local backup covers every enabled stack's data
   ansible.builtin.import_tasks: check_coverage.yml
   when: backup_local_enabled | bool
+  tags: [always]
 
 # Read-only, so it also runs under --check. Without this the directories below would be created on the root drive.
 # The trailing /. opens the path, which mounts the drive (automount); `mountpoint -q` on the bare path also succeeds
