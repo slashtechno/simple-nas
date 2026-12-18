@@ -1,7 +1,8 @@
 ---
 # Every backup job; each is a systemd service and timer. `enabled`: whether this host runs it; a job that is off is removed.
 # `when` is a systemd calendar time (man systemd.time): `systemd-analyze calendar "Sun 04:00"` shows the next runs.
-# lock: the job waits for the lock on scripts_dir that unlock.sh --lock and the encrypted-folder scripts hold.
+# lock: the job runs restic, so it waits for the lock on scripts_dir that unlock.sh --lock and the encrypted-folder
+# scripts hold, and first gives backup_owned_dirs back to the backup user (backup-job.service.j2).
 backup_all_jobs:
   - {name: backup-local, description: Daily backup to the backup drive, when: "*-*-* 02:00", lock: true,
      enabled: "{{ backup_local_enabled | bool }}", command: "{{ resticprofile_command }} local.backup"}
@@ -19,12 +20,13 @@ resticprofile_command: "/usr/local/bin/resticprofile --no-ansi -c {{ (scripts_di
 # a week and a day for the weekly ones.
 backup_stale_limits: >-
   {{ ({'local': 30} if backup_local_enabled | bool else {})
-     | combine(dict(cloud_profile_names | product([192]))) }}
+     | combine(dict(backup_cloud_profile_names | product([192]))) }}
 # What the local profile copies (profiles.yaml.j2): each path of restic_local_rules, then the dumps.
 backup_local_paths: "{{ (restic_local_rules | reject('match', '^- ') | list + [stack_dumps_dir]) | unique }}"
 # One cloud profile per path, in order: the dumps first, then each path of restic_cloud_rules.
 backup_cloud_paths: "{{ [stack_dumps_dir] + restic_cloud_rules | reject('match', '^- ') | list }}"
-cloud_profile_names: >-
+# The names of the cloud profiles, one per path of backup_cloud_paths: [cloud-1, cloud-2, ...].
+backup_cloud_profile_names: >-
   {{ range(1, 1 + backup_cloud_paths | length) | map('regex_replace', '^', 'cloud-') | list if backup_cloud_enabled | bool else [] }}
 # The data folders of the stacks this host runs: each line of a stack's .env whose name ends in _DIR (a convention
 # tests/stack_render.yml enforces: every writable folder a stack mounts is one), less the folders its backup-exclude.j2
@@ -49,8 +51,13 @@ backup_stack_dirs: >-
 backup_required_dirs: >-
   {{ backup_stack_dirs + encrypted_pairs | map(attribute='mount') | list + encrypted_pairs | map(attribute='cipher') | list }}
 
-# The restic the backup scripts run: with backup_read_all_files_enabled, a copy with the capability to read any file (roles/backup/tasks/install.yml),
-# which the backup role's remove.yml removes.
+# The copy of restic that may read any file (install.yml, with backup_read_all_files_enabled); remove.yml removes it.
+restic_copy_path: /usr/local/bin/restic-backup
+# The restic the backup scripts run.
 restic_binary: "{{ restic_copy_path if backup_read_all_files_enabled | bool else '/usr/bin/restic' }}"
 
-restic_copy_path: /usr/local/bin/restic-backup
+# The cloud repository is reached through rclone (rclone:<remote>:<path>), which needs the rclone package and its login.
+backup_uses_rclone: "{{ backup_cloud_enabled | bool and restic_cloud_repository.startswith('rclone:') }}"
+# The folders a restic job writes to. A command run by hand with sudo can leave root-owned files in them, which the job,
+# running as the ansible user, cannot replace; each restic job gives them back first.
+backup_owned_dirs: "{{ [restic_cache_dir] + ([rclone_config_dir] if backup_uses_rclone | bool else []) }}"

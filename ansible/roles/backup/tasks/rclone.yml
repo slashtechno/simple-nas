@@ -10,7 +10,7 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0700"
-  when: vault_rclone_gdrive_token | default('') | length > 0
+  when: backup_uses_rclone | bool
 
 - name: Write the rclone Google Drive remote (only if there is no rclone.conf yet)
   ansible.builtin.template:

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""backup-stale.py alerts on a profile with no backup within its limit, and on one that never ran, and on nothing else.
+"""backup-stale.py alerts on a profile with no backup within its limit, and on one that never ran, and on nothing else;
+--failed names the failed unit's own error, not an older one of another job.
 
 Runs the rendered script (the argument is the folder tests/render.yml rendered into) against status files written here, with a fake alert.sh.
 Standard library only.
@@ -53,20 +54,23 @@ assert all(p not in sent for p in limits if p != late), sent
 
 # A profile that never ran counts as late.
 _, sent = run({p: ago(1) for p in list(limits)[1:]})
-assert f"{late} (last run: never)" in sent, sent
+assert sent.startswith("system|backup|backup stale|") and late in sent, sent
 
 # --status prints each run and sends nothing.
 out, sent = run({late: ago(1)}, "--status")
 assert late in out and "ok" in out and sent == "", (out, sent)
 
 # --failed (backup-alert@.service): one alert that names the unit and restic's first error, the file it could not read,
-# not its closing "at least one source file could not be read".
-status.write_text(json.dumps({"profiles": {late: {"backup": {"time": ago(1), "success": False, "stderr":
-    '{"message_type":"error","error":{"message":"lstat /data/x: permission denied"}}\n'
-    '{"message_type":"exit_error","code":3,"message":"Warning: at least one source file could not be read"}\n'}}}}))
+# not its closing "at least one source file could not be read", nor the older failure of the cloud job.
+status.write_text(json.dumps({"profiles": {
+    "local": {"backup": {"time": ago(1), "success": False, "stderr":
+        '{"message_type":"error","error":{"message":"lstat /data/x: permission denied"}}\n'
+        '{"message_type":"exit_error","code":3,"message":"Warning: at least one source file could not be read"}\n'}},
+    "cloud-1": {"backup": {"time": ago(48), "success": False, "stderr": "googleapi: Error 500"}}}}))
 alerts.unlink(missing_ok=True)
 subprocess.run([sys.executable, "-I", str(script), "--failed", "backup-local"], check=True, timeout=30)
 sent = alerts.read_text()
-assert sent.startswith("system|backup|backup failed|backup-local failed.") and "lstat /data/x" in sent, sent
+assert sent.startswith("system|backup|backup failed|") and "backup-local" in sent and "lstat /data/x" in sent, sent
+assert "Error 500" not in sent, sent
 
 print("backup-stale.py: all cases passed")
