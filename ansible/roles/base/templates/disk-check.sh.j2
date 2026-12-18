@@ -7,8 +7,8 @@
 # unlocked (gocryptfs names it through its control socket); a locked folder's is left for you.
 # Usage: disk-check.sh [--status]
 #   --status: print each drive's state and the damaged files; alert and repair nothing (`just disks <host>`).
-# Rendered by Ansible (roles/base/tasks/alerts.yml): the five settings below come from the deploy.
-# For tests (tests/test_disk_check.py also replaces the five settings): DISK_CHECK_SYS replaces /sys/fs/ext4, DISK_CHECK_LOG a command that prints the kernel log,
+# Rendered by Ansible (roles/base/tasks/alerts.yml): the settings below come from the deploy.
+# For tests (tests/test_disk_check.py also replaces the settings): DISK_CHECK_SYS replaces /sys/fs/ext4, DISK_CHECK_LOG a command that prints the kernel log,
 # DISK_CHECK_BTRFS_MOUNTS the btrfs mount points (one per line).
 set -uo pipefail
 export PATH="$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"   # after the caller's PATH, so a test's fake tools come first
@@ -56,10 +56,12 @@ errors=$(printf '%s\n' "$log" | grep -E 'I/O error|EXT4-fs error|critical (mediu
 # A USB drive that vanishes (unplugged, switched off, or a cable or power fault) fails the writes in flight, so the errors
 # are reported with the disconnect, which is their likely cause.
 disconnects=$(printf '%s\n' "$log" | grep -cE 'usb [0-9.-]+: USB disconnect' || true)
+# The kernel's names for the failing drives ("dev sdb", "device sda1"), so a drive since moved or replaced is told apart.
+devices=$(printf '%s\n' "$errors" | grep -oE 'dev(ice)? (sd|nvme|mmcblk|vd|hd)[a-z0-9]*' | awk '{print $2}' | sort -u | paste -sd, -)
 if [ -n "$errors" ] && [ "$disconnects" -gt 0 ]; then
-  problems+="A USB device disconnected since yesterday ($disconnects times), and $(printf '%s\n' "$errors" | grep -c '') disk errors followed, first: $(printf '%s\n' "$errors" | head -n 1). If no one unplugged or switched off a drive, check its cable and power. "
+  problems+="A USB device disconnected since yesterday ($disconnects times), and $(printf '%s\n' "$errors" | grep -c '') disk errors followed on ${devices:-a drive}, first: $(printf '%s\n' "$errors" | head -n 1). If no one unplugged or switched off a drive, check its cable and power. "
 elif [ -n "$errors" ]; then
-  problems+="$(printf '%s\n' "$errors" | grep -c '') disk errors in the kernel log since yesterday, first: $(printf '%s\n' "$errors" | head -n 1). "
+  problems+="$(printf '%s\n' "$errors" | grep -c '') disk errors on ${devices:-a drive} in the kernel log since yesterday, first: $(printf '%s\n' "$errors" | head -n 1). "
 fi
 
 # The files on a btrfs drive that a scrub or a read found damaged, and that still fail to read (a repaired one reads).
