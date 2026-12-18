@@ -16,7 +16,7 @@ flowchart LR
 
 The two backups are not nested. The local one holds the data drives, so it restores a file or a drive. The cloud one is small by default: the dumps and the rendered files, enough to rebuild the apps but not your photos, until you add paths to it. A live database server is never copied as files; its stack's `dump.sh` writes a dump first and the backup takes that.
 
-Every backup first checks that each data drive is mounted and each [encrypted folder](./encryption.md) unlocked, and stops otherwise: a snapshot of an empty folder would push good ones out. Old snapshots are forgotten only after a backup that succeeded. `backup-stale` (daily 09:00) alerts when the local backup last ran 30 hours ago or a cloud one 8 days.
+Every backup first checks that each data drive is mounted and each [encrypted folder](./encryption.md) unlocked, and stops otherwise: a snapshot of an empty folder would push good ones out. Old snapshots are forgotten only after a backup that succeeded. `backup-stale` (daily 09:00) alerts when the local backup has not run for 30 hours, or a cloud one for 8 days.
 
 ## Switch backups on
 
@@ -80,7 +80,7 @@ rp local.diff <old-id> <new-id>           # what changed between two snapshots
 | `/opt/stacks` (rendered compose and `.env` files, scripts) | No: a deploy writes it again | Yes |
 | The restic password, rclone login, alert and Cloudflare tokens | No | No |
 
-A host with no `fast` or `primary` drive backs up the ansible user's home in place of the drives.
+A host with no `fast` or `primary` drive backs up the Ansible user's home in place of the drives.
 
 Two lists decide it, one rule per line: `restic_local_rules` and `restic_cloud_rules`. Add to the defaults with `restic_local_extra_rules` and `restic_cloud_extra_rules`. The deploy fails on a line that is none of these three forms.
 
@@ -93,13 +93,20 @@ restic_cloud_extra_rules:
   - "{{ immich_photos_dir }}"               # upload Immich's photos too
 ```
 
+restic groups snapshots by host and paths. Adding or removing a path line starts a new snapshot group; the old one keeps its snapshots until you remove them. A `- ` line never splits a group.
+
+```bash
+rp local.snapshots --group-by host,paths   # one block per group
+rp local.forget <snapshot-id> --prune      # remove one snapshot and free its space
+```
+
 The local backup must cover every stack's data folders, the lines of its `.env.j2` whose name ends in `_DIR`. The deploy fails when one of them, or an encrypted folder, lies outside every local path, so data moved to a drive without a role cannot drop out unnoticed. To leave a folder out on purpose, add `"- /that/folder"` to `restic_local_extra_rules`. Each deploy prints the stack data the cloud leaves out.
 
 A stack leaves out what a restore rebuilds with its `backup-exclude.j2`, one path per line, and dumps a live database with its `dump.sh` ([extending.md](./extending.md)). Each shipped stack's README lists what it leaves out; Caddy's certificates and Tinyauth's OIDC keys are left out too, and both are made again.
 
 ### Root-only files
 
-The backup runs as the ansible user, which cannot read root-only files such as a container's secrets. With `backup_read_all_files_enabled: true` it runs its own copy of restic, `/usr/local/bin/restic-backup`, with the Linux capability `cap_dac_read_search` ("read any file"). The cost: whoever runs commands as the ansible user can read any file on the host through that copy, without sudo. With `false`, each root-only file makes a run [exit 3](#a-job-ends-with-exit-3); every drive's `lost+found` is one.
+The backup runs as the Ansible user, which cannot read root-only files such as a container's secrets. With `backup_read_all_files_enabled: true` it runs its own copy of restic, `/usr/local/bin/restic-backup`, with the Linux capability `cap_dac_read_search` ("read any file"). The cost: whoever runs commands as the Ansible user can read any file on the host through that copy, without sudo. With `false`, each root-only file makes a run [exit 3](#a-job-ends-with-exit-3); every drive's `lost+found` is one.
 
 ## Set up the cloud repository
 
@@ -113,7 +120,7 @@ just deploy backup --limit pinas                    # writes ~/.config/rclone/rc
 
 The deploy writes `rclone.conf` only when it is missing, because rclone saves refreshed tokens into it.
 
-SFTP (`sftp:backup@server:/srv/restic`) uses the ansible user's SSH setup: a key without a passphrase and the server in `~/.ssh/known_hosts`, or the job waits on a prompt and fails.
+SFTP (`sftp:backup@server:/srv/restic`) uses the Ansible user's SSH setup: a key without a passphrase and the server in `~/.ssh/known_hosts`, or the job waits on a prompt and fails.
 
 ## Check the cloud repository
 
@@ -204,15 +211,8 @@ Google expires the token after 7 days for an app in "Testing" status, and after 
 A repository opens only with the password it was made with. The deploy kept the replaced file beside the new one as `~/.restic-password.<number>.<date>~`: copy it back over `~/.restic-password`, and put the old value back in the vault.
 
 <details>
-<summary>Rule order and snapshot groups</summary>
+<summary>Rule order and the cloud profiles</summary>
 
 - Your `- ` lines come after the built-in excludes (`ansible/roles/backup/templates/restic-excludes-*.txt.j2`), so `- !` can undo a default. The syntax is [restic's](https://restic.readthedocs.io/en/stable/040_backup.html), not gitignore's: `- !` cannot bring back a file inside a folder left out whole.
 - In the cloud each path is its own profile and snapshot group: `cloud-1` is the dumps, then one per path. All share one repository, so any `cloud-<n>` reads every snapshot.
-- restic groups snapshots by host and paths. Adding or removing a path line starts a new group; the old one keeps its snapshots until you remove them. A `- ` line never splits a group.
-
-  ```bash
-  rp local.snapshots --group-by host,paths   # one block per group
-  rp local.forget <snapshot-id> --prune      # remove one snapshot and free its space
-  ```
-
 </details>

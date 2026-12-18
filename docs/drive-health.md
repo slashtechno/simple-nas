@@ -1,6 +1,6 @@
 # Drive health
 
-What notices a failing drive or a damaged file, and what to do about each report. Switch: none; the daily check runs on every host, and the scrub and the weekly defragment on every btrfs drive in `drives`. Settings: `system_alert_to` ([alerts.md](./alerts.md)); unset, a finding reaches only the journal. SMART history is the [Scrutiny](../ansible/stacks/scrutiny/README.md) stack.
+What notices a failing drive or a damaged file, and what to do about each report. Switch: none; the daily check runs on every host, and the scrub and the weekly defragment on every btrfs drive in `drives`. Settings: `just settings drive_full`, and `system_alert_to` ([alerts.md](./alerts.md)); unset, a finding reaches only the system log. SMART history is the [Scrutiny](../ansible/stacks/scrutiny/README.md) stack.
 
 ## How it works
 
@@ -42,7 +42,7 @@ It prints `No full drive, filesystem or disk errors.` when all is well.
 
 Use btrfs (`fstype: btrfs`) for every data drive with files you want back, a cheap USB stick most of all: cheap flash is what returns changed bytes. Format a new drive that way ([prepare a drive](./drives.md#prepare-a-drive)) or [move an ext4 drive](./drives.md#move-an-ext4-drive-to-btrfs). A `backup` drive stays ext4: restic checksums its own repository.
 
-ext4 remains right for a hard drive that holds `fast`: databases rewrite files in place, which btrfs scatters across a hard drive. On a drive that loses writes in a power cut, btrfs can fail to mount where ext4 mounts again with damage it cannot see; with a backup, the loud failure is the one to want ([A drive will not mount](#a-drive-will-not-mount)).
+ext4 is right for a hard drive that holds `fast`: databases rewrite files in place, which btrfs scatters across a hard drive. On a drive that loses writes in a power cut, btrfs can fail to mount where ext4 mounts again with damage it cannot see; with a backup, the loud failure is the one to want ([A drive will not mount](#a-drive-will-not-mount)).
 
 On a btrfs drive, keep 10 GB free and read free space with `sudo btrfs filesystem usage <mount>` (`df` can show space a write cannot use). Never run `btrfs check --repair`, and never add `nodatacow` to `options` or run `chattr +C`: both turn the checksums off. Leave quotas off and put no swapfile on it.
 
@@ -69,7 +69,7 @@ The next morning's check repairs what the scrub found.
 
 ## Defragment a btrfs drive
 
-A file rewritten in pieces (a database, any file in an encrypted folder) keeps its old pieces until none of their blocks is in use, so it holds more space than its size. `btrfsmaintenance` rewrites such files over 1 MB in one piece every week on every btrfs drive in `drives`, which frees the old pieces. It skips a file with no free room for a second copy, and the backup does not read a rewritten file again. `just disks` shows its last run; `sudo btrfs filesystem usage <mount>` shows the space before and after.
+btrfs never overwrites in place, so a file changed a little at a time (a database, any file in an encrypted folder) ends up in many pieces (btrfs calls them extents). An old piece keeps all its space until no part of it is in use, so such a file can take more room than its size. Every week `btrfsmaintenance` writes each such file over 1 MB out again in one piece, on every btrfs drive in `drives`, which frees the old pieces. It skips a file the drive has no room to copy. The backup does not read a defragmented file again. `just disks` shows its last run; `sudo btrfs filesystem usage <mount>` shows the space before and after.
 
 ```bash
 sudo systemctl start --no-block btrfs-defrag.service   # the weekly job, now; --no-block: return at once
@@ -118,7 +118,7 @@ The alert "`<host>`: drive problems" repeats every morning until its cause is go
 
 ### `<mount> is <N>% full`
 
-The drive is at least `drive_full_percent` full. Find what fills it with `sudo gdu <mount>`. On the backup drive, the backup's pruning frees space only as old snapshots expire ([backups.md](./backups.md)); on the root drive, look at `/var/lib/docker` (`docker system df`). On a btrfs drive, the weekly [defragment](#defragment-a-btrfs-drive) frees what rewritten files hold; run it now if the drive filled within the week.
+The drive is at least `drive_full_percent` full. Find what fills it with `sdu <mount>` ([terminal tools](./host.md#use-the-terminal-tools)). On the backup drive, the backup's pruning frees space only as old snapshots expire ([backups.md](./backups.md)); on the root drive, look at `/var/lib/docker` (`docker system df`). On a btrfs drive, the weekly [defragment](#defragment-a-btrfs-drive) frees what rewritten files hold; run it now if the drive filled within the week.
 
 ### `A USB device disconnected since yesterday`
 
@@ -126,7 +126,7 @@ A drive left while it was in use, and the writes in flight failed. Switching a d
 
 ### `<N> disk errors on <drives> in the kernel log since yesterday`
 
-`<drives>` are the kernel's names, which can change at a reboot; `lsblk -o NAME,MODEL,SERIAL,MOUNTPOINT` on the host shows which drive each is. With no filesystem named beside it, the drive, its cable, its USB bridge or its power misbehaved and no filesystem recorded damage. Nothing needs repair. Read the [SMART counters](#read-a-drives-smart-counters) and check the [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only). The alert stops a day after the errors do.
+`<drives>` are the kernel's names, which can change at a reboot; `lsblk -o NAME,MODEL,SERIAL,MOUNTPOINT` on the host shows which drive each is. When the alert names no filesystem error as well, the drive, its cable, its USB bridge or its power misbehaved and no filesystem recorded damage. Nothing needs repair. Read the [SMART counters](#read-a-drives-smart-counters) and check the [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only). The alert stops a day after the errors do.
 
 ### `Repaired <N> damaged files from the backup`
 
@@ -134,11 +134,13 @@ Nothing to do, and nothing was lost: each file had not changed since that backup
 
 ### `<N> damaged files are not in the local backup, or changed since it, and need you`
 
-`just disks pinas` lists them all. For each: stop the app that uses it, then [restore it by hand](./recover.md#1-restore-files-or-a-folder) from an older snapshot, take it from another copy, or delete it. The alert is the same when the backup could not be read (its drive missing, or the repository locked by a running job). The counters and the alert stay until you clear them, or until the check repairs another file on that drive; the next monthly scrub names a still-damaged file again:
+`just disks pinas` lists them all. For each: stop the app that uses it, then [restore it by hand](./recover.md#1-restore-files-or-a-folder) from an older snapshot, take it from another copy, or delete it. The alert is the same when the backup could not be read (its drive missing, or the repository locked by a running job). The counters and the alert stay until the check repairs another file on that drive, or until you clear them:
 
 ```bash
 sudo btrfs device stats -z <mount>    # -z: print the counters, then reset them
 ```
+
+The next monthly scrub names a file that is still damaged again.
 
 A path under a `.<name>.gocryptfs` folder is listed when that folder was locked at the check: unlock it, and the next morning's check repairs the file. To see its readable name now, with the folder unlocked:
 

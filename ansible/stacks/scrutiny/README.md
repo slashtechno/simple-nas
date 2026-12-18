@@ -11,7 +11,7 @@ A dashboard of every drive's SMART health and history ([Starosdev's fork](https:
    docker exec scrutiny curl -X POST localhost:8080/api/health/notify   # -X POST: ask Scrutiny to send a test alert
    ```
 
-3. In the dashboard's settings, set Repeat Notifications to off: a failing drive then alerts when its failing value changes, not at every reading.
+3. In the dashboard's settings, set Repeat Notifications to off: a failing drive then alerts when its failing value changes, not at every reading (`scrutiny_collect_schedule`, every 6 hours).
 
 It reads every drive, one plugged in later included. What the SMART counters mean, and how to read them through a USB adapter: [drive-health.md](../../../docs/drive-health.md#read-a-drives-smart-counters).
 
@@ -24,7 +24,7 @@ It reads every drive, one plugged in later included. What the SMART counters mea
 
 ### Scrutiny shows a failed drive but `smartctl -H` says PASSED
 
-Scrutiny also fails a drive on one attribute, such as `Current_Pending_Sector` (197), that Backblaze's drive statistics tie to a high failure rate. Read [drive-health.md](../../../docs/drive-health.md) before overriding it.
+Scrutiny also fails a drive on one attribute, such as `Current_Pending_Sector` (197), that Backblaze's drive statistics tie to a high failure rate. A small, stable count can stay; a rising one means replace the drive ([what the counters mean](../../../docs/drive-health.md#read-a-drives-smart-counters)). Override the attribute only in the first case.
 
 ### The same alert arrives at every reading
 

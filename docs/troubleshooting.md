@@ -17,10 +17,11 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `the drive holding <repository> is <N>% full` | [backups.md](backups.md#the-drive-holding-repository-is-n-full) |
 | `backup failed` | [backups.md](backups.md#if-it-breaks) |
 | `backup-check failed` | [backups.md](backups.md#backup-check-failed) |
-| A backup job's log ends with exit 3 | [backups.md](backups.md#a-job-ends-with-exit-3) |
+| `backup failed`, and the job's log ends with exit 3 | [backups.md](backups.md#a-job-ends-with-exit-3) |
 | `ERROR: dump script <name> failed` | [backups.md](backups.md#error-dump-script-name-failed) |
 | `encrypted folders need attention` | [encryption.md](encryption.md#unlock-after-a-boot) |
-| `Scrutiny SMART error (ScrutinyFailure) detected on device` | [scrutiny README](../ansible/stacks/scrutiny/README.md#scrutiny-shows-a-failed-drive-but-smartctl--h-says-passed) |
+| `Scrutiny SMART error (ScrutinyFailure) detected on device` | [drive-health.md](drive-health.md#read-a-drives-smart-counters) |
+| Scrutiny shows a failed drive but `smartctl -H` says PASSED | [scrutiny README](../ansible/stacks/scrutiny/README.md#scrutiny-shows-a-failed-drive-but-smartctl--h-says-passed) |
 | The same Scrutiny alert every few hours | [scrutiny README](../ansible/stacks/scrutiny/README.md#the-same-alert-arrives-at-every-reading) |
 | An alert you expected never came | [alerts.md](alerts.md#an-alert-did-not-arrive) |
 
@@ -37,6 +38,13 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `These data directories are outside every path in restic_local_rules` | [backups.md](backups.md#choose-what-is-backed-up) |
 | SSH: the host's key changed | [network.md](network.md#ssh-says-the-hosts-key-changed) |
 | The encryption scripts: `is not empty`, `A backup is running`, a checksum mismatch | [encryption.md](encryption.md#if-it-breaks) |
+| `No zone found with name ...` | [web-access.md](web-access.md#no-zone-found-with-name-examplecom) |
+| The deploy fails at `Point each hostname at the tunnel` | [web-access.md](web-access.md#the-deploy-fails-at-point-each-hostname-at-the-tunnel) |
+| Caddy does not start: port 443 is in use | [web-access.md](web-access.md#caddy-does-not-start-port-443-is-in-use) |
+| `403 RATE_LIMIT_EXCEEDED` from Google Drive | [backups.md](backups.md#403-rate_limit_exceeded-from-google-drive) |
+| The cloud backup fails with an auth error | [backups.md](backups.md#the-cloud-backup-fails-with-an-auth-error) |
+| Every backup fails after `vault_restic_password` changed | [backups.md](backups.md#every-backup-fails-after-vault_restic_password-changed) |
+| `<stack> is served behind the Tinyauth login ...` | [extending.md](extending.md#stack-is-served-behind-the-tinyauth-login-the-host-needs-the-caddy-and-tinyauth-stacks) |
 | A stack's own deploy check (Garage, Gitea, Immich) | its README in [ansible/stacks/](../ansible/stacks/README.md) |
 
 ## Something does not open
@@ -49,6 +57,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 | The host does not answer at all | [network.md](network.md#the-host-is-off-the-network) |
 | A Pi does not boot after a deploy | [host.md](host.md#a-pi-does-not-boot-after-a-deploy-changed-its-command-line) |
 | The unlock page refuses to connect | [encryption.md](encryption.md#the-unlock-page-refuses-to-connect) |
+| The `.local` name does not answer | [network.md](network.md#the-local-name-does-not-answer-on-the-direct-link) |
 | The unlock page cannot reach the host | [encryption.md](encryption.md#the-unlock-page-cannot-reach-the-host) |
 | One app misbehaves | its README in [ansible/stacks/](../ansible/stacks/README.md) |
 

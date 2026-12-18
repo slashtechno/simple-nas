@@ -107,7 +107,7 @@ services:
     ports: ["8080:80"]   # http://pinas:8080 and http://<LAN address>:8080 reach the container's port 80
 ```
 
-Deploy the stack. Publish only an app with a login of its own: a port skips Tinyauth, and an app that trusts its headers believes anyone who sends them ([login.md](./login.md)). To keep an app off the home network, give it no port and reach it through its private name.
+Deploy the stack. Publish only an app with a login of its own: a port skips Tinyauth ([why that matters](./login.md#how-it-works)). To keep an app off the home network, give it no port and reach it through its private name.
 
 ## Reach an app from a device off the tailnet
 

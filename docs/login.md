@@ -185,4 +185,4 @@ Tinyauth has no rule that lets the user into that name.
 - The lists leave the user out ([Decide who may open an app](#decide-who-may-open-an-app)).
 - The stack or site is new and `tinyauth` was not deployed since: deploy `tinyauth`.
 - The stack's name is not `<stack>.<first private domain>`, the name its rule is written for.
-- A stack made in Dockge has no `tinyauth.apps.<name>.users.allow` label, or `<name>` is not the first part of its web name.
+- A stack made in Dockge has no `tinyauth.apps.<name>.users.allow` label, or `<name>` is not the first part of its private name.

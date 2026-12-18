@@ -16,7 +16,6 @@ Set `copyparty_admins` to the logins with full access, and put the password logi
 
 ### Folders and logins
 
-
 Copyparty serves each entry of `copyparty_folders` (the host's `vars.yml`) at `/<name>`, to the logins its `access` names and to every `copyparty_admins` login. `/` lists the folders a login may open. To add a folder or a login, edit them and deploy.
 
 A login is either kind:
@@ -50,17 +49,17 @@ copyparty_folders:                                                    # your lis
 
 ### Sign in with Tinyauth
 
-`copyparty_sso_enabled: true` puts the Caddy name behind the Tinyauth login, on the first private domain only ([why](../../../docs/web-access.md)). It needs `tinyauth` in `stacks` and `vault_copyparty_idp_key` (`just setup pinas` fills it); deploy `tinyauth,copyparty`. `app_users` then limits who reaches the Caddy name ([login.md](../../../docs/login.md#decide-who-may-open-an-app)). Which login applies depends on where you connect:
+`copyparty_sso_enabled: true` puts the private name behind the Tinyauth login, on the first private domain only ([why](../../../docs/web-access.md)). It needs `tinyauth` in `stacks` and `vault_copyparty_idp_key` (`just setup pinas` fills it); deploy `tinyauth,copyparty`. `app_users` then limits who reaches the private name ([login.md](../../../docs/login.md#decide-who-may-open-an-app)). Which login applies depends on where you connect:
 
 | You connect to | Login |
 |---|---|
 | The host port, or a tunnel hostname | A password login |
-| The Caddy name, in a browser | Tinyauth login page. Copyparty uses the Tinyauth user name |
-| The Caddy name, from WebDAV, rclone or a script | The Tinyauth name and password as HTTP Basic auth. It fails for a user with a `totp` secret, and Copyparty-only passwords are refused |
+| The private name, in a browser | Tinyauth login page. Copyparty uses the Tinyauth user name |
+| The private name, from WebDAV, rclone or a script | The Tinyauth name and password as HTTP Basic auth. It fails for a user with a `totp` secret, and Copyparty-only passwords are refused |
 
 - A Tinyauth user sees the folders that name it, the ones open to `*` or `@acct`, and everything if it is in `copyparty_admins`.
 - A GitHub or Google sign-in carries the name at the provider, which must not equal a password login's `user` ([login.md](../../../docs/login.md)).
-- A share link made on the Caddy name asks for the Tinyauth login. Give out links made on the host port or the tunnel hostname.
+- A share link made on the private name asks for the Tinyauth login. Give out links made on the host port or the tunnel hostname.
 
 ### Show another server's folders
 

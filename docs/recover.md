@@ -14,7 +14,7 @@ What the backups hold, and what they leave out: [backups.md](./backups.md#choose
 
 ## Before you start
 
-Restores run on the host. SSH in as the ansible user (not root) and set this alias once per session:
+Restores run on the host. SSH in as the Ansible user (not root) and set this alias once per session:
 
 ```bash
 alias rp='resticprofile -c /opt/stacks/scripts/profiles.yaml'
@@ -22,10 +22,10 @@ alias rp='resticprofile -c /opt/stacks/scripts/profiles.yaml'
 
 `rp local.<command>` runs a restic command on the local repository, `rp cloud-1.<command>` on the cloud one.
 
-The ansible user cannot write into root-owned folders such as Immich's photos. Restore those as root, with the long form (an alias does not survive `sudo`):
+The Ansible user cannot write into root-owned folders such as Immich's photos. Restore those as root, with the long form (an alias does not survive `sudo`):
 
 ```bash
-# local.restore: or cloud-1.restore. --no-cache: keep root out of the backup user's restic cache
+# local.restore: or cloud-1.restore. --no-cache: keep root out of the Ansible user's restic cache
 # --include: only this path. --target /: back to the original place
 sudo resticprofile -c /opt/stacks/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include <path> --target /
 ```
@@ -38,7 +38,14 @@ sudo resticprofile -c /opt/stacks/scripts/profiles.yaml local.restore <snapshot-
   sudo restic -r <repository> --password-file <password-file> restore <snapshot-id> --include '/mnt/primary/My Files ?2024?/a.txt' --target /   # My Files [2024]/a.txt
   ```
 
-- A restore of many gigabytes takes hours. Run it in a transient unit, so it goes on when SSH drops or the laptop sleeps: put `sudo systemd-run --unit=restore --collect` before the command (the long form, not `rp`), and follow it with `journalctl -fu restore`.
+- A restore of many gigabytes takes hours. Run it in a transient unit, so it goes on when SSH drops or the laptop sleeps. Use the long form, not `rp`:
+
+  ```bash
+  # --unit=restore: a name to follow it by; --collect: forget the unit when it ends, even if it failed
+  sudo systemd-run --unit=restore --collect resticprofile -c /opt/stacks/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include <path> --target /
+  journalctl -fu restore   # -f: follow its output
+  ```
+
 - The paths below use `/mnt/fast`, `/mnt/primary` and `/mnt/backup`; yours are the `mount` values in `drives`. Put a scratch folder on a data drive: `/tmp` can be a RAM disk.
 
 ## 1. Restore files or a folder

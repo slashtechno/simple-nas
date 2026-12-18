@@ -14,7 +14,9 @@
 - **Deploy**: one playbook run that makes each host match `config/` ([deploy.md](./deploy.md)).
 - **Tailnet**: your Tailscale network, how you reach a host and its apps ([network.md](./network.md)).
 - **Private domain**: the name Caddy serves a host's apps under, on the tailnet ([web-access.md](./web-access.md)).
-- **Public hostname**: a name the internet reaches through a Cloudflare Tunnel.
+- **Private name**: an app's `https://<stack>.<private domain>` address.
+- **Public hostname**: a name the internet reaches through a Cloudflare Tunnel ([web-access.md](./web-access.md#publish-a-public-hostname)).
+- **Ansible user**: the account on the host that Ansible logs in as (`ansible_user` in the inventory). Backups run as it.
 - **Behind the login**: said of an app that Caddy serves only to users Tinyauth has signed in and allowed ([login.md](./login.md)).
 
 ## The system

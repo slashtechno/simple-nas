@@ -111,7 +111,7 @@ To add "Sign in with Tinyauth", copy `ansible/stacks/gitea/oidc-client.yml.j2` (
 
 ## Give it a Homepage tile
 
-Homepage has no Docker socket: each deploy of `homepage` reads the `homepage.*` labels of every host's containers, so a new tile shows after the next one.
+A tile comes from the container's `homepage.*` labels and shows after the next deploy of `homepage` ([Homepage](../ansible/stacks/homepage/README.md)).
 
 ```yaml
       homepage.group: ${HOST:?}           # one group per host

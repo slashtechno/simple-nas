@@ -63,7 +63,7 @@ just deploy storage,base,tailscale --limit pinas -K   # -K: ask for the sudo pas
 ssh <user>@<LAN address> sudo tailscale up            # open the link it prints to join the tailnet
 ```
 
-Then set `ansible_host` in `config/inventory.yml` to the host's tailnet name (`pinas.<tailnet>.ts.net`), and turn off the host's key expiry in the Tailscale admin console ([network.md](./network.md)).
+Then set `ansible_host` in `config/inventory.yml` to the host's tailnet name (`pinas.<tailnet>.ts.net`), and turn off the host's key expiry in the Tailscale admin console ([network.md](./network.md#join-the-tailnet)).
 
 ## 6. Create the encrypted folders
 
@@ -73,7 +73,7 @@ Skip this step without `encrypted_folders`. Do it before any stack writes into t
 just deploy encryption --limit pinas   # install the encryption scripts on the host
 ```
 
-Then set up each folder as [encryption.md](./encryption.md) describes.
+Then set up each folder as [Set up a folder](./encryption.md#set-up-a-folder) describes.
 
 ## 7. Preview, then deploy
 

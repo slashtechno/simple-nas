@@ -20,7 +20,7 @@ The host's network would need `network_mode: host`, which publishes its port pas
 
 ### A drive is missing, or the root drive shows as `/mnt`
 
-Glances mounts the folder that holds the drives in `drives`, read-only, so a missing drive does not stop it. The root drive shows under that folder's name (`/mnt`). Each drive must be mounted one level below `/` (`/mnt/t7`); the deploy checks.
+Glances mounts the folder that holds the drives in `drives`, read-only, so a missing drive does not stop it. The root drive shows under that folder's name (`/mnt`). Each drive must be mounted in a folder below `/` (`/mnt/data`, not `/data`); the deploy checks.
 
 ### No SMART data
 

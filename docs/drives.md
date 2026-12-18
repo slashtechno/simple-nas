@@ -161,10 +161,20 @@ Each stack's folders are settings (`just settings <stack>`, such as `immich_phot
 
 ## Move an ext4 drive to btrfs
 
-Format the drive fresh and copy the files back onto it. `btrfs-convert`, which changes the filesystem in place, is not used here: it packs neighbouring files into shared extents, and an extent's space is freed only once every file in it is rewritten, which takes free space a full drive does not have.
+Format the drive fresh and copy the files back onto it. `btrfs-convert`, which changes the filesystem in place, is not used here: it packs neighbouring files into shared extents (pieces), and an extent's space is freed only once every file in it is rewritten, which takes free space a full drive does not have.
 
 - With a second drive: [add it](#add-or-replace-a-drive), formatted btrfs, and move the data onto it.
-- On the same drive: [copy](#copy-a-folder-between-drives) everything to a drive with room (a locked [encrypted folder](./encryption.md) copies as its `.gocryptfs` folder and keeps its key), [detach](#detach-a-drive) it, format it with its old UUID ([`mkfs.btrfs -U`](./drive-health.md#a-drive-will-not-mount)) so the `drives` entry stays right, set `fstype: btrfs`, drop `reserved_percent`, run `just deploy storage`, and copy back.
+- On the same drive:
+  1. [Copy](#copy-a-folder-between-drives) everything to a drive with room (a locked [encrypted folder](./encryption.md) copies as its `.gocryptfs` folder and keeps its key).
+  2. [Detach](#detach-a-drive) the drive.
+  3. Format it with its old UUID ([`mkfs.btrfs -U`](./drive-health.md#a-drive-will-not-mount)), so the `drives` entry stays right.
+  4. In its `drives` entry, set `fstype: btrfs` and drop `reserved_percent`, then deploy:
+
+     ```bash
+     just deploy storage --limit pinas   # mounts it as btrfs
+     ```
+
+  5. Copy everything back.
 - With no drive with room, the local backup is the copy: [replace a lost drive](./recover.md#3-replace-a-lost-drive).
 
 A drive already converted with `btrfs-convert` gets that space back when every file is written out again. It needs free room of its largest file plus a few GB, and takes hours:

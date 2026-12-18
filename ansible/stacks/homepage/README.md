@@ -25,7 +25,7 @@ homepage_links:
 
 ### Host validation failed
 
-Homepage answers only on its Caddy names and `homepage_host`. Set `homepage_host` to the address you open it at, such as a name in `caddy_sites`.
+Homepage answers only on its private names and `homepage_host`. Set `homepage_host` to the address you open it at, such as a name in `caddy_sites`.
 
 ### An app has no tile
 

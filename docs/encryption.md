@@ -92,14 +92,14 @@ A folder that cannot be unlocked is reported and the others are unlocked. What e
 
 | Container | While locked | After you unlock |
 |---|---|---|
-| Bind-mounts the folder, or one above it | Starts and sees it empty; writes fail with "Operation not permitted" | Restarted |
+| Bind-mounts the folder, or one above it without `rslave` | Starts and sees it empty; writes fail with "Operation not permitted" | Restarted |
 | Bind-mounts a folder above it with `rslave` (Glances' `/mnt`) | Runs and sees it empty | Not touched: the files appear in it at once |
 | Bind-mounts a folder inside it (`appdata/<app>`) | Never starts (state `created`, or `exited` after a reboot) | Started |
 | Mounts no listed folder | Runs | Not touched |
 | Stopped on purpose | Stays stopped | Stays stopped |
 | Stopped by a lock | Stays stopped, across reboots too | Started |
 
-A lock does not stop an `rslave` container either: the folder leaves it with the unmount, and a file it holds open there makes the lock fail and name it.
+A lock does not stop an `rslave` container either: the unmount takes the folder out of it. If the container holds a file open there, the lock fails and lists what holds it.
 
 To start other software after an unlock, put a `<name>.sh` in `encryption_hooks_dir`: the unlock runs each as root, in name order, with the mounted folders as arguments. A script that fails does not stop the others; the unlock then ends with an error.
 
@@ -107,7 +107,7 @@ Set `unlock_alert_to` to an `ntfy_destinations` name ([alerts.md](./alerts.md)) 
 
 ## Add the unlock page
 
-A web page that shows, unlocks and locks the host's folders, at `https://unlock-page.<first caddy_private_domains entry>` behind Tinyauth. Unlock asks for the passphrase, which nothing stores. Every Tinyauth user may open it, and so lock the folders, unless `app_users` names its users ([login.md](./login.md#decide-who-may-open-an-app)). So may any container on the login network, without signing in; a request another website makes the browser send is refused.
+A web page that shows, unlocks and locks the host's folders, at `https://unlock-page.<first caddy_private_domains entry>` behind Tinyauth. Unlock asks for the passphrase, which nothing stores. Every Tinyauth user may open it, and so lock the folders, unless `app_users` names its users ([login.md](./login.md#decide-who-may-open-an-app)). Any container on the login network can reach it too, without signing in. A request that another website makes your browser send is refused.
 
 1. Keep `caddy_data_dir` and `tinyauth_data_dir` outside every listed folder. The deploy refuses otherwise.
 2. Add `unlock-page` to the host's `stacks` and deploy.
@@ -135,10 +135,10 @@ rclone_config_dir: /mnt/data/appdata/backup-secrets/rclone
 stack_dumps_dir: /mnt/data/appdata/backup-secrets/stack-dumps
 ```
 
-While unlocked, move the logins first (the deploy writes `rclone.conf` only where none exists, and the old one holds the refreshed token), then deploy:
+While unlocked, move the logins first (the deploy [keeps an existing `rclone.conf`](./backups.md#set-up-the-cloud-repository), and the old one holds the refreshed token), then deploy:
 
 ```bash
-mkdir -m 700 /mnt/data/appdata/backup-secrets                            # as the ansible user; -m 700: only that user gets in
+mkdir -m 700 /mnt/data/appdata/backup-secrets                            # as the Ansible user; -m 700: only that user gets in
 mv ~/.restic-password /mnt/data/appdata/backup-secrets/restic-password
 mv ~/.config/rclone /mnt/data/appdata/backup-secrets/rclone
 just deploy backup --limit pinas                                         # from your laptop
@@ -156,7 +156,7 @@ It takes seconds and re-encrypts nothing. It helps only if nobody copied `gocryp
    sudo gocryptfs -passwd /mnt/data/.appdata.gocryptfs   # asks for the old, then the new passphrase
    ```
 
-2. Run `just unlock pinas`, which hands the rewritten conf back to the backup user, then a backup. Older snapshots keep the old conf, which opens with the old passphrase.
+2. Run `just unlock pinas`, which hands the rewritten conf back to the Ansible user, which runs the backups, then a backup. Older snapshots keep the old conf, which opens with the old passphrase.
 3. Update your password manager and your off-host copy of `gocryptfs.conf`.
 
 ## Make a new master key
@@ -204,7 +204,12 @@ Without the conf or the master key nothing opens the folder. Per folder, easiest
    sudo /opt/stacks/scripts/remove-encrypted-folder.sh /mnt/data/appdata
    ```
 
-3. Remove the path from `encrypted_folders`, run `just deploy encryption,backup --limit pinas`, and start the containers.
+3. Remove the path from `encrypted_folders`, deploy, and start the containers.
+
+   ```bash
+   just deploy encryption,backup --limit pinas   # encryption: removes the folder's scripts; backup: its checks forget it
+   ```
+
 4. When everything works, delete what is left: `sudo rm -r /mnt/data/.appdata.gocryptfs`.
 
 With no folder listed, the deploy removes what the role wrote; gocryptfs stays installed ([deploy.md](./deploy.md)).
@@ -213,8 +218,8 @@ With no folder listed, the deploy removes what the role wrote; gocryptfs stays i
 
 - Writes are several times slower than plain on a Raspberry Pi 4, and databases write often. Try your real workload first.
 - The setup and remove scripts need free space for the folder's size plus 2%. After a lost connection, run the same command again.
-- The deploy refuses a folder listed twice, one inside another, and one that is or holds what logging in and unlocking need: `scripts_dir`, `encryption_hooks_dir`, the ansible user's home, `/root`, `/etc`, `/usr`, `/boot`, `/var/lib` or Docker's storage ([why](./drives.md#limits)).
-- Root runs scripts from `scripts_dir`, which the ansible user can write. Where that user has passwordless sudo, the two are one boundary.
+- The deploy refuses a folder listed twice, one inside another, and one that is or holds what logging in and unlocking need: `scripts_dir`, `encryption_hooks_dir`, the Ansible user's home, `/root`, `/etc`, `/usr`, `/boot`, `/var/lib` or Docker's storage ([why](./drives.md#limits)).
+- Root runs scripts from `scripts_dir`, which the Ansible user can write. Where that user has passwordless sudo, the two are one boundary.
 - Change a folder's owner while it is unlocked; a change while locked is lost.
 - The immutable flag on a locked folder is a safety net, not a security boundary: root can remove it. It needs ext4, xfs or btrfs; elsewhere the unlock warns and nothing stops writes into a locked folder.
 - `gocryptfs.conf` records the cipher, so the encrypted folder opens on any machine with gocryptfs (2.2 or later for XChaCha20).
