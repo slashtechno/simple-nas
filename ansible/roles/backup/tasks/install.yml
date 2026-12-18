@@ -50,16 +50,6 @@
        + [restic_cache_dir, backup_logs_dir, stack_dumps_dir]
        + ([restic_repo_path] if backup_local_enabled | bool else []) }}
 
-# restic cannot prune with a cache file it may not delete, and a manual run as root leaves root-owned files there.
-# The cache can be rebuilt; this gives all of it back to the backup user.
-- name: Give the restic cache back to the backup user
-  ansible.builtin.file:
-    path: "{{ restic_cache_dir }}"
-    state: directory
-    recurse: true
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-
 - name: Install the dump script
   ansible.builtin.template:
     src: backup-stacks.sh.j2

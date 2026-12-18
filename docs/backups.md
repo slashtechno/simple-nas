@@ -199,16 +199,6 @@ rclone's Google client is shared by every rclone user. The next weekly run usual
 
 Google expires the token after 7 days for an app in "Testing" status, and after 6 months unused. Make a new token as in [Set up the cloud repository](#set-up-the-cloud-repository), delete `~/.config/rclone/rclone.conf` on the host, and deploy.
 
-### `Failed to load config file "…/rclone.conf": … permission denied`
-
-A cloud command run with `sudo` saved rclone's refreshed login as root; the weekly job runs as the ansible user. Give the file back:
-
-```bash
-sudo chown "$USER:" ~/.config/rclone/rclone.conf
-```
-
-Run cloud commands without `sudo` (`rp cloud-1.snapshots`); only a restore to `/` needs it.
-
 ### Every backup fails after `vault_restic_password` changed
 
 A repository opens only with the password it was made with. The deploy kept the replaced file beside the new one as `~/.restic-password.<number>.<date>~`: copy it back over `~/.restic-password`, and put the old value back in the vault.
