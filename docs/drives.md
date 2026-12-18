@@ -167,6 +167,13 @@ Format the drive fresh and copy the files back onto it. `btrfs-convert`, which c
 - On the same drive: [copy](#copy-a-folder-between-drives) everything to a drive with room (a locked [encrypted folder](./encryption.md) copies as its `.gocryptfs` folder and keeps its key), [detach](#detach-a-drive) it, format it with its old UUID ([`mkfs.btrfs -U`](./drive-health.md#a-drive-will-not-mount)) so the `drives` entry stays right, set `fstype: btrfs`, drop `reserved_percent`, run `just deploy storage`, and copy back.
 - With no drive with room, the local backup is the copy: [replace a lost drive](./recover.md#3-replace-a-lost-drive).
 
+A drive already converted with `btrfs-convert` gets that space back when every file is written out again. It needs free room of its largest file plus a few GB, and takes hours:
+
+```bash
+# -r: every file below; -czstd: compress (the files stay compressed), which forces a rewrite of shared pieces too; -f: write each file out before the next
+sudo btrfs filesystem defragment -r -czstd -f <mount>
+```
+
 ## Set an ext4 drive's reserved space
 
 ext4 keeps 5% of a drive for root. With only that share left, a program running as another user, such as a database in a container, fails with `No space left on device` while `df` shows free space. On a data drive set `reserved_percent: 1` on its entry and run `just deploy storage`; it applies without a remount.

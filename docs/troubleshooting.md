@@ -8,7 +8,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 |---|---|
 | `<mount> is <N>% full` | [drive-health.md](drive-health.md#mount-is-n-full) |
 | `A USB device disconnected since yesterday` | [drive-health.md](drive-health.md#a-usb-device-disconnected-since-yesterday) |
-| `<N> disk errors in the kernel log since yesterday` | [drive-health.md](drive-health.md#n-disk-errors-in-the-kernel-log-since-yesterday) |
+| `<N> disk errors on <drives> in the kernel log since yesterday` | [drive-health.md](drive-health.md#n-disk-errors-on-drives-in-the-kernel-log-since-yesterday) |
 | `Repaired <N> damaged files from the backup` | [drive-health.md](drive-health.md#repaired-n-damaged-files-from-the-backup) |
 | `<N> damaged files ... need you` | [drive-health.md](drive-health.md#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you) |
 | `btrfs on <mount> has recorded errors` | [drive-health.md](drive-health.md#btrfs-on-mount-has-recorded-errors--and-the-kernel-log-names-no-damaged-file) |

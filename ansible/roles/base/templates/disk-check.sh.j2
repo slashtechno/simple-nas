@@ -56,7 +56,7 @@ errors=$(printf '%s\n' "$log" | grep -E 'I/O error|EXT4-fs error|critical (mediu
 # A USB drive that vanishes (unplugged, switched off, or a cable or power fault) fails the writes in flight, so the errors
 # are reported with the disconnect, which is their likely cause.
 disconnects=$(printf '%s\n' "$log" | grep -cE 'usb [0-9.-]+: USB disconnect' || true)
-# The kernel's names for the failing drives ("dev sdb", "device sda1"), so a drive since moved or replaced is told apart.
+# The kernel's names for the failing drives ("dev sdb", "device sda1"): with several drives, the alert says which.
 devices=$(printf '%s\n' "$errors" | grep -oE 'dev(ice)? (sd|nvme|mmcblk|vd|hd)[a-z0-9]*' | awk '{print $2}' | sort -u | paste -sd, -)
 if [ -n "$errors" ] && [ "$disconnects" -gt 0 ]; then
   problems+="A USB device disconnected since yesterday ($disconnects times), and $(printf '%s\n' "$errors" | grep -c '') disk errors followed on ${devices:-a drive}, first: $(printf '%s\n' "$errors" | head -n 1). If no one unplugged or switched off a drive, check its cable and power. "

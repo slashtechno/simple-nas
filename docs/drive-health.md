@@ -1,6 +1,6 @@
 # Drive health
 
-What notices a failing drive or a damaged file, and what to do about each report. Switch: none; the daily check runs on every host and the scrub on every btrfs drive in `drives`. Settings: `system_alert_to` ([alerts.md](./alerts.md)); unset, a finding reaches only the journal. SMART history is the [Scrutiny](../ansible/stacks/scrutiny/README.md) stack.
+What notices a failing drive or a damaged file, and what to do about each report. Switch: none; the daily check runs on every host, and the scrub and the weekly defragment on every btrfs drive in `drives`. Settings: `system_alert_to` ([alerts.md](./alerts.md)); unset, a finding reaches only the journal. SMART history is the [Scrutiny](../ansible/stacks/scrutiny/README.md) stack.
 
 ## How it works
 
@@ -27,7 +27,7 @@ flowchart LR
 ## Check a host's drives
 
 ```bash
-just disks pinas   # each filesystem's recorded errors, the damaged files not yet repaired, and when the daily check and the scrub run next; changes nothing
+just disks pinas   # recorded errors, damaged files not yet repaired, and the last and next run of the daily check, scrub and defragment; changes nothing
 ```
 
 To run the daily check now, with its repair and alert, on the host:
@@ -67,6 +67,15 @@ systemctl list-timers 'btrfs-scrub*'  # when the monthly one runs next
 
 The next morning's check repairs what the scrub found.
 
+## Defragment a btrfs drive
+
+A file rewritten in pieces (a database, any file in an encrypted folder) keeps its old pieces until none of their blocks is in use, so it holds more space than its size. `btrfsmaintenance` rewrites such files over 1 MB in one piece every week on every btrfs drive in `drives`, which frees the old pieces. It skips a file with no free room for a second copy, and the backup does not read a rewritten file again. `just disks` shows its last run; `sudo btrfs filesystem usage <mount>` shows the space before and after.
+
+```bash
+sudo systemctl start --no-block btrfs-defrag.service   # the weekly job, now; --no-block: return at once
+journalctl -fu btrfs-defrag                            # -f: follow its log
+```
+
 ## Read a drive's SMART counters
 
 SMART is the set of health counters inside a hard drive or SSD. USB sticks and SD cards have none. Read the whole-disk entry, not `-part1` (`ls -l /dev/disk/by-id/` lists the names).
@@ -101,6 +110,7 @@ A drive with bad blocks or a failed test does not hold data here.
 - Immich re-checks its original photos and videos each night and lists a mismatch under Administration, Maintenance; it sends no alert.
 - A damaged file inside an encrypted folder is repaired only while the folder is unlocked. Locked, it is reported under its encrypted name and [restored by hand](#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you).
 - Some USB enclosures pass no SMART data at all.
+- The weekly defragment does not free the space `btrfs-convert` left shared between files ([drives.md](./drives.md#move-an-ext4-drive-to-btrfs)).
 
 ## If it breaks
 
@@ -108,15 +118,15 @@ The alert "`<host>`: drive problems" repeats every morning until its cause is go
 
 ### `<mount> is <N>% full`
 
-The drive is at least `drive_full_percent` full. Find what fills it with `sudo gdu <mount>`. On the backup drive, the backup's pruning frees space only as old snapshots expire ([backups.md](./backups.md)); on the root drive, look at `/var/lib/docker` (`docker system df`).
+The drive is at least `drive_full_percent` full. Find what fills it with `sudo gdu <mount>`. On the backup drive, the backup's pruning frees space only as old snapshots expire ([backups.md](./backups.md)); on the root drive, look at `/var/lib/docker` (`docker system df`). On a btrfs drive, the weekly [defragment](#defragment-a-btrfs-drive) frees what rewritten files hold; run it now if the drive filled within the week.
 
 ### `A USB device disconnected since yesterday`
 
 A drive left while it was in use, and the writes in flight failed. Switching a drive off or unplugging it does this; a loose cable or a weak power supply does too. If no one did, see [a drive drops out](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only). Then [check the host's drives](#check-a-hosts-drives); if a backup was running, the next one finishes its work and the monthly check confirms the repository. Before switching a drive off, [detach it](./drives.md#detach-a-drive).
 
-### `<N> disk errors in the kernel log since yesterday`
+### `<N> disk errors on <drives> in the kernel log since yesterday`
 
-With no filesystem named beside it, the drive, its cable, its USB bridge or its power misbehaved and no filesystem recorded damage. Nothing needs repair. Read the [SMART counters](#read-a-drives-smart-counters) and check the [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only). The alert stops a day after the errors do.
+`<drives>` are the kernel's names, which can change at a reboot; `lsblk -o NAME,MODEL,SERIAL,MOUNTPOINT` on the host shows which drive each is. With no filesystem named beside it, the drive, its cable, its USB bridge or its power misbehaved and no filesystem recorded damage. Nothing needs repair. Read the [SMART counters](#read-a-drives-smart-counters) and check the [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only). The alert stops a day after the errors do.
 
 ### `Repaired <N> damaged files from the backup`
 
