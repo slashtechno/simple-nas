@@ -93,6 +93,7 @@ A folder that cannot be unlocked is reported and the others are unlocked. What e
 | Container | While locked | After you unlock |
 |---|---|---|
 | Bind-mounts the folder, or one above it | Starts and sees it empty; writes fail with "Operation not permitted" | Restarted |
+| Bind-mounts a folder above it with `rslave` (Glances' `/mnt`), so it sees the host's mounts as they change | Runs; sees it empty | Not touched; sees it |
 | Bind-mounts a folder inside it (`appdata/<app>`) | Never starts (state `created`, or `exited` after a reboot) | Started |
 | Mounts no listed folder | Runs | Not touched |
 | Stopped on purpose | Stays stopped | Stays stopped |
