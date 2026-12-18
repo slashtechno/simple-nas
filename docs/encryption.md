@@ -93,11 +93,13 @@ A folder that cannot be unlocked is reported and the others are unlocked. What e
 | Container | While locked | After you unlock |
 |---|---|---|
 | Bind-mounts the folder, or one above it | Starts and sees it empty; writes fail with "Operation not permitted" | Restarted |
-| Bind-mounts a folder above it with `rslave` (Glances' `/mnt`), so it sees the host's mounts as they change | Runs; sees it empty | Not touched; sees it |
+| Bind-mounts a folder above it with `rslave` (Glances' `/mnt`) | Runs and sees it empty | Not touched: the files appear in it at once |
 | Bind-mounts a folder inside it (`appdata/<app>`) | Never starts (state `created`, or `exited` after a reboot) | Started |
 | Mounts no listed folder | Runs | Not touched |
 | Stopped on purpose | Stays stopped | Stays stopped |
 | Stopped by a lock | Stays stopped, across reboots too | Started |
+
+A lock does not stop an `rslave` container either: the folder leaves it with the unmount, and a file it holds open there makes the lock fail and name it.
 
 To start other software after an unlock, put a `<name>.sh` in `encryption_hooks_dir`: the unlock runs each as root, in name order, with the mounted folders as arguments. A script that fails does not stop the others; the unlock then ends with an error.
 
@@ -229,7 +231,7 @@ Files were written into the folder while it was not mounted. Move them away, the
 
 ### The lock, setup or remove script says `A backup is running`, or the lock cannot unmount a folder
 
-These refuse while a backup runs: run the same command again when it finishes. For a busy folder, the lock lists what still uses it: close it, or `cd ~` in a shell whose current folder is inside. The containers the lock stopped stay stopped until you lock again or unlock.
+These refuse while a backup runs: run the same command again when it finishes. For a busy folder, the lock lists what still uses it: stop that program, or `cd ~` in a shell whose current folder is inside. The containers the lock stopped stay stopped until you lock again or unlock.
 
 ### The setup or remove script reports a checksum mismatch
 

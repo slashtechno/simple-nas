@@ -67,8 +67,8 @@ if [ "${1:-}" = "--lock" ]; then
     if umount "$mount"; then
       echo "Locked $mount"
     else
-      echo "ERROR: could not unmount $mount: these still use it (a shell whose current folder is inside counts):" >&2
-      fuser -vm "$mount" 2>&1 | tail -n +2 | grep -v ' kernel ' >&2
+      echo "ERROR: could not unmount $mount. What still uses it (a shell whose current folder is inside counts):" >&2
+      fuser -vm "$mount" 2>&1 | grep -v " kernel mount $mount\$" >&2
       FAILED=1
     fi
   done

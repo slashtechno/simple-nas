@@ -2,8 +2,8 @@
 # Ansible-managed (roles/encryption): the deploy rewrites this file. unlock.sh runs it after mounting, with the folders
 # it just mounted as arguments (docs/encryption.md#if-it-breaks).
 # A container that started while a folder was locked either sees it empty, or never started because Docker could not
-# create its mount source. This restarts every container that bind-mounts one of the folders, a folder inside one, or a
-# folder above one without rslave, and starts the ones that failed to start. Other containers are not touched, and one you stopped stays
+# create its mount source. This restarts every container that bind-mounts one of the folders or a folder inside one, or
+# a folder above one unless that bind follows the host's mounts (rslave), and starts the ones that failed to start. Other containers are not touched, and one you stopped stays
 # stopped. With -n it only lists them (unlock.sh --status). With --stop (unlock.sh --lock) it stops the same containers and
 # writes their names to {{ encryption_stopped_file }}; the next unlock starts those, which it would otherwise leave stopped.
 # Your own start commands go in a script beside this one.
@@ -36,15 +36,18 @@ for name in $names; do
   case "$state" in running | restarting | 'created failed' | 'exited failed') ;; *) continue ;; esac
 
   hit=0
-  while IFS=' ' read -r propagation source; do
+  # IFS=: keeps an empty propagation as an empty first field (counted as private); a colon in the path stays in source.
+  while IFS=: read -r propagation source; do
     [ -n "$source" ] || continue   # docker inspect ends its output with an empty line, which would match everything
+    # A bind that receives the host's mounts and unmounts as they happen (rslave or rshared, as Glances binds /mnt) loses
+    # the folder at a lock and gains it at an unlock by itself. Any other bind above the folder keeps its own copy.
+    follows=0
+    case "$propagation" in rslave | rshared) follows=1 ;; esac
     for folder in "$@"; do
-      case "$source/" in "$folder/"*) hit=1 ;; esac   # the mount is the folder or inside it
-      # The mount is above the folder: the container keeps its own copy of the folder's mount, unless the bind receives
-      # the host's mounts and unmounts as they happen (rslave or rshared, as Glances binds /mnt).
-      case "$propagation" in rslave | rshared | slave | shared) ;; *) case "$folder/" in "$source/"*) hit=1 ;; esac ;; esac
+      case "$source/" in "$folder/"*) hit=1 ;; esac                         # the mount is the folder or inside it
+      case "$folder/" in "$source/"*) [ "$follows" = 1 ] || hit=1 ;; esac   # the mount is above the folder
     done
-  done < <(docker inspect -f '{{range .Mounts}}{{if eq .Type "bind"}}{{.Propagation}} {{.Source}}{{"\n"}}{{end}}{{end}}' "$name")
+  done < <(docker inspect -f '{{range .Mounts}}{{if eq .Type "bind"}}{{.Propagation}}:{{.Source}}{{"\n"}}{{end}}{{end}}' "$name")
   [ "$hit" = 1 ] || continue
 
   if [ "$DRY" = 1 ]; then

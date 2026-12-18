@@ -64,10 +64,24 @@ print("00-containers.sh: containers that join another's network start after it")
 (work / "state.failed-boot").write_text("exited failed")
 (work / "state.by-hand").write_text("exited")
 for name in ("failed-boot", "by-hand"):
-    (work / f"mount.{name}").write_text("/mnt/locked/app\n")
+    (work / f"mount.{name}").write_text("rprivate:/mnt/locked/app\n")
 done = subprocess.run(["bash", str(work / "hook.sh"), "/mnt/locked"], capture_output=True, text=True, timeout=30,
                       env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE": str(work)})
 assert done.returncode == 0, (done.returncode, done.stdout, done.stderr)
 assert (work / "started").read_text().split() == ["failed-boot"], done.stdout
 
 print("00-containers.sh: a start that failed on a locked folder is retried, one stopped by hand is not")
+
+# A bind above the folder is restarted (it holds its own copy of the folder's mount), unless it follows the host's
+# mounts (rslave, as Glances binds /mnt). An empty propagation counts as private, the safe side.
+(work / "started").unlink()
+(work / "names").write_text("follows\nprivate\nunknown\n")
+for name, line in (("follows", "rslave:/mnt"), ("private", "rprivate:/mnt"), ("unknown", ":/mnt")):
+    (work / f"state.{name}").write_text("running")
+    (work / f"mount.{name}").write_text(line + "\n")
+done = subprocess.run(["bash", str(work / "hook.sh"), "/mnt/locked"], capture_output=True, text=True, timeout=30,
+                      env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE": str(work)})
+assert done.returncode == 0, (done.returncode, done.stdout, done.stderr)
+assert sorted((work / "started").read_text().split()) == ["private", "unknown"], done.stdout
+
+print("00-containers.sh: a bind above a folder is restarted unless it follows the host's mounts (rslave)")
