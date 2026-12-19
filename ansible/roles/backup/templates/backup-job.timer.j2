@@ -4,6 +4,9 @@ Description={{ job.description }} ({{ job.when }})
 
 [Timer]
 OnCalendar={{ job.when }}
+{% if job.catch_up | bool %}
+Persistent=true
+{% endif %}
 
 [Install]
 WantedBy=timers.target

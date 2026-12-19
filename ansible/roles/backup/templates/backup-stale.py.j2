@@ -53,12 +53,6 @@ if "--failed" in sys.argv:   # backup-alert@.service, with the name of the unit 
                f" Log: journalctl -u {unit} (docs/backups.md#if-it-breaks)")
     subprocess.run(["/bin/bash", ALERT_SH, "system", "backup", "backup failed", message], check=False)
     sys.exit(0)
-if "--status" in sys.argv:
-    for profile, jobs in sorted(profiles.items()):
-        for job, run in jobs.items():
-            result = "ok" if run.get("success") else "FAILED: " + cause(run)[:200]
-            print(f"{profile:10} {job:10} {run.get('time', 'never')[:19]}  {result}")
-    sys.exit(0)
 now = datetime.datetime.now(datetime.timezone.utc)
 late = []
 for profile, jobs in LIMITS_HOURS.items():
@@ -66,6 +60,14 @@ for profile, jobs in LIMITS_HOURS.items():
         last = profiles.get(profile, {}).get(job, {}).get("time")
         if not last or now - parse_time(last) > datetime.timedelta(hours=hours):
             late.append(f"{profile} {job} (last run: {last or 'never'})")
+if "--status" in sys.argv:
+    for profile, jobs in sorted(profiles.items()):
+        for job, run in jobs.items():
+            result = "ok" if run.get("success") else "FAILED: " + cause(run)[:200]
+            print(f"{profile:10} {job:10} {run.get('time', 'never')[:19]}  {result}")
+    for entry in late:
+        print(f"LATE: {entry}, past its limit (docs/backups.md#no-run-within-its-limit)")
+    sys.exit(0)
 if late:
     message = "No run within its limit: " + ", ".join(late) + " (docs/backups.md#no-run-within-its-limit)"
     print(message)

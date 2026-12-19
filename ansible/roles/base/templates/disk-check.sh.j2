@@ -65,6 +65,7 @@ if [ -n "$errors" ] && [ "$disconnects" -gt 0 ]; then
 elif [ -n "$errors" ]; then
   problems+="$(printf '%s\n' "$errors" | grep -c '') disk errors on ${devices:-a drive} in the kernel log since yesterday, first: $(printf '%s\n' "$errors" | head -n 1). "
 fi
+$status && echo "kernel: $(printf '%s\n' "$errors" | grep -c .) disk errors on ${devices:-no drive}, $disconnects USB disconnects since yesterday"
 
 # The files on a btrfs drive that a scrub or a read found damaged, and that still fail to read (a repaired one reads).
 # A scrub logs the path from the drive's top folder, for a block that fails its checksum ("checksum error") and for one the

@@ -16,7 +16,7 @@ flowchart LR
 
 The two backups are not nested. The local one holds the data drives, so it restores a file or a drive. It sits in the same box as the data: theft, fire, a power fault or a bad batch of drives takes both, and only the cloud or an [offline copy](#keep-an-offline-copy) survives that. The cloud one is small by default: the dumps and the rendered files, enough to rebuild the apps but not your photos, until you add paths to it. A live database server is never copied as files; its stack's `dump.sh` writes a dump first and the backup takes that.
 
-Every backup first checks that each data drive is mounted and each [encrypted folder](./encryption.md) unlocked, and stops otherwise: a snapshot of an empty folder would push good ones out. Old snapshots are forgotten only after a backup that succeeded. `backup-stale` (daily 09:00) alerts when the local backup has not run for 30 hours, its check for 5 weeks, or a cloud backup for 8 days. With `system_alert_to` unset, every one of these alerts reaches only the system log.
+Every backup first checks that each data drive is mounted and each [encrypted folder](./encryption.md) unlocked, and stops otherwise: a snapshot of an empty folder would push good ones out. Old snapshots are forgotten only after a backup that succeeded. `backup-stale` (daily 09:00) alerts when the local backup has not run for 30 hours, its check for 5 weeks, or a cloud backup for 8 days. With `system_alert_to` unset nothing is pushed: `just backups <host>` shows each failed and late job.
 
 ## Switch backups on
 
@@ -162,7 +162,7 @@ restic -r /mnt/offline/restic-repo copy \
 ## Limits
 
 - Lose `vault_restic_password` and no repository opens: keep a copy in your password manager, since no backup holds it.
-- A run missed while the host was off is not made up; `backup-stale` reports it.
+- A check missed while the host was off runs at the next boot. A missed backup does too on a host without encrypted folders; with them it waits for its next time, since a boot leaves them locked. `backup-stale` reports what is still late.
 - The local repository is one copy on one drive. A damaged piece is found by the monthly check, up to a month later, and is rebuilt only from files still on the data drive. Times are in the host's `timezone`.
 - A cloud-only host keeps its dumps and logs in `/var/lib/backup-work` on the root drive, and nothing checks its repository.
 - A job is stopped after `restic_command_timeout`, so a stalled drive or network cannot hold the repository lock past the next run.

@@ -4,6 +4,8 @@ Description=Daily disk check (07:30)
 
 [Timer]
 OnCalendar=*-*-* 07:30
+# A check missed while the host was off runs at the next boot.
+Persistent=true
 
 [Install]
 WantedBy=timers.target

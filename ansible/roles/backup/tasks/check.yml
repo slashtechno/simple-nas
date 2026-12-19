@@ -12,8 +12,8 @@
 - name: Say that a failed or missed backup is not alerted
   ansible.builtin.debug:
     msg: >-
-      system_alert_to is unset, so a failed or missed backup, or a damaged one the monthly check finds, reaches only the
-      system log. Set it to a name in ntfy_destinations (docs/alerts.md).
+      system_alert_to is unset, so nothing pushes a failed or missed backup, or a damaged one the monthly check finds:
+      `just backups {{ inventory_hostname }}` shows them. To be told, set it to a name in ntfy_destinations (docs/alerts.md).
   when: system_alert_to | length == 0
 
 - name: Check the local backup has a drive
