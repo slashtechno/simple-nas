@@ -135,7 +135,7 @@ Put a `compose.override.yml` in `config/stacks/<shipped name>/`: Compose merges 
 
 ## Keep stacks elsewhere
 
-- **Code in a git repository:** `build: https://github.com/you/app.git#<commit>` in `compose.yml`, so a deploy changes nothing until you change the commit.
+- **Code in a git repository:** `build: https://github.com/you/app.git#<commit>` in `compose.yml`, so a deploy changes nothing until you change the commit. A branch name in place of the commit (`#main`) builds the branch's latest commit at every deploy: no edit to update, but no pin to go back to, and a deploy needs the repository reachable.
 - **Code in a private repository:** Compose cannot pass a token, so the stack's `before.yml` clones it with the token from the vault, and `compose.yml` builds `./src`. The token goes in git's environment as a header, so it is written to no file and no command line:
 
   ```yaml
@@ -143,7 +143,7 @@ Put a `compose.override.yml` in `config/stacks/<shipped name>/`: Compose merges 
     ansible.builtin.git:
       repo: https://github.com/you/myapp
       dest: "{{ stack_dest }}/src"
-      version: <commit>                      # change it to update; a changed commit rebuilds at the next deploy
+      version: <commit>                      # change it to update, or a branch (main) to follow its latest commit
     environment:
       GIT_CONFIG_COUNT: "1"
       GIT_CONFIG_KEY_0: http.https://github.com/.extraHeader
