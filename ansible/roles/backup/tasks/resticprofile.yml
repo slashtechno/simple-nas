@@ -129,3 +129,19 @@
     label: "{{ item.name }}"
   # A preview has not installed new unit files, so there is nothing to start yet.
   when: not (ansible_check_mode and backup_units is changed)
+
+# unlock.sh runs each script in encryption_hooks_dir after an unlock (roles/encryption).
+- name: Run the backups skipped while a folder was locked, after each unlock
+  ansible.builtin.template:
+    src: backup-after-unlock.sh.j2
+    dest: "{{ encryption_hooks_dir }}/50-backups.sh"
+    owner: root
+    group: root
+    mode: "0755"
+  when: backup_unlocked_jobs | length > 0
+
+- name: Remove the after-unlock backups on a host without encrypted folders
+  ansible.builtin.file:
+    path: "{{ encryption_hooks_dir }}/50-backups.sh"
+    state: absent
+  when: backup_unlocked_jobs | length == 0

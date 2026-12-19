@@ -24,6 +24,7 @@ text = (Path(sys.argv[1]) / "backup/backup-stale.py").read_text()
 limits = json.loads(re.search(r"^LIMITS_HOURS = (.*)$", text, re.M).group(1))
 assert limits, "the rendered script checks no profile"
 text = re.sub(r"^STATUS_FILE = .*$", f"STATUS_FILE = {json.dumps(str(status))}", text, flags=re.M)
+text = re.sub(r"^UNLOCKED_JOBS = .*$", "UNLOCKED_JOBS = []", text, flags=re.M)   # asks systemd, which this machine may lack
 text = re.sub(r"^ALERT_SH = .*$", f"ALERT_SH = {json.dumps(str(fake_alert))}", text, flags=re.M)
 script = work / "backup-stale.py"
 script.write_text(text)

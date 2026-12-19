@@ -3,20 +3,22 @@
 # `when` is a systemd calendar time (man systemd.time): `systemd-analyze calendar "Sun 04:00"` shows the next runs.
 # lock: the job runs restic, so it waits for the lock on scripts_dir that unlock.sh --lock and the encrypted-folder
 # scripts hold, and first gives backup_owned_dirs back to the backup user (backup-job.service.j2).
-# catch_up: a run missed while the host was off starts at the next boot (Persistent=). A backup catches up only on a host
-# without encrypted folders: a boot leaves them locked, so it would only fail.
+# unlocked: the job reads the encrypted folders, so while one is locked it is skipped, not failed (backup-job.service.j2),
+# and unlocking runs it (backup-after-unlock.sh.j2). A run missed while the host was off starts at the next boot.
 backup_all_jobs:
-  - {name: backup-local, description: Daily backup to the backup drive, when: "*-*-* 02:00", lock: true, catch_up: "{{ encrypted_pairs | length == 0 }}",
+  - {name: backup-local, description: Daily backup to the backup drive, when: "*-*-* 02:00", lock: true, unlocked: true,
      enabled: "{{ backup_local_enabled | bool }}", command: "{{ resticprofile_command }} local.backup"}
-  - {name: backup-check, description: Monthly full read of the local backup, when: "*-*-15 05:00", lock: true, catch_up: true,
+  - {name: backup-check, description: Monthly full read of the local backup, when: "*-*-15 05:00", lock: true, unlocked: false,
      enabled: "{{ backup_local_enabled | bool }}", command: "{{ resticprofile_command }} local.check"}
-  - {name: backup-cloud, description: Weekly offsite backup, when: "Sun 04:00", lock: true, catch_up: "{{ encrypted_pairs | length == 0 }}",
+  - {name: backup-cloud, description: Weekly offsite backup, when: "Sun 04:00", lock: true, unlocked: true,
      enabled: "{{ backup_cloud_enabled | bool }}", command: "{{ resticprofile_command }} --name cloud backup"}
-  - {name: backup-stale, description: Alert when a backup has not run, when: "*-*-* 09:00", lock: false, catch_up: true,
+  - {name: backup-stale, description: Alert when a backup has not run, when: "*-*-* 09:00", lock: false, unlocked: false,
      enabled: true, command: "{{ scripts_dir }}/backup-stale.py"}
 # The jobs this host runs, and the names of all of them (to remove the ones that are off).
 backup_jobs: "{{ backup_all_jobs | selectattr('enabled') | list }}"
 backup_all_job_names: "{{ backup_all_jobs | map(attribute='name') | list }}"
+# The jobs a locked encrypted folder skips, which unlocking runs; none on a host without encrypted folders.
+backup_unlocked_jobs: "{{ backup_jobs | selectattr('unlocked') | map(attribute='name') | list if encrypted_pairs | length > 0 else [] }}"
 resticprofile_command: "/usr/local/bin/resticprofile --no-ansi -c {{ (scripts_dir ~ '/profiles.yaml') | quote }}"
 # The hours each profile's jobs may go without a run before backup-stale alerts, {profile: {job: hours}}: a day and a few
 # hours for the daily backup, five weeks for the monthly check (a host off on the 15th skips it), a week and a day for

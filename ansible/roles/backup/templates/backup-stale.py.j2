@@ -14,6 +14,7 @@ LIMITS_HOURS = {{ backup_stale_limits | to_json }}
 STATUS_FILE = {{ backup_status_file | to_json }}
 ALERT_SH = {{ (scripts_dir ~ '/alert.sh') | to_json }}
 FAILED_DUMPS = {{ (stack_dumps_dir ~ '/.failed-dumps') | to_json }}
+UNLOCKED_JOBS = {{ backup_unlocked_jobs | to_json }}   # skipped, not failed, while an encrypted folder is locked
 
 try:
     with open(STATUS_FILE) as f:
@@ -75,6 +76,13 @@ if "--status" in sys.argv:
             print(f"{profile:10} {job:10} {run.get('time', 'never')[:19]}  {result}")
     for entry in late:
         print(f"LATE: {entry}, past its limit (docs/backups.md#no-run-within-its-limit)")
+    for unit in UNLOCKED_JOBS:
+        out = subprocess.run(["systemctl", "show", "-p", "ConditionResult", "-p", "ConditionTimestampMonotonic", unit + ".service"],
+                             capture_output=True, text=True).stdout
+        shown = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+        # A unit never started since the boot also reads ConditionResult=no, with a timestamp of 0.
+        if shown.get("ConditionResult") == "no" and shown.get("ConditionTimestampMonotonic", "0") != "0":
+            print(f"SKIPPED: {unit}, its last start found an encrypted folder locked; unlocking runs it")
     sys.exit(0)
 if late:
     message = "No run within its limit: " + ", ".join(late) + " (docs/backups.md#no-run-within-its-limit)"

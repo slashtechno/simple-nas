@@ -16,9 +16,10 @@ ext4 and the root drive keep no checksum, so nothing notices changed bytes there
 ```mermaid
 flowchart LR
   E["ext4 error count"] --> C
-  K["kernel log, last 25 hours"] --> C
+  K["kernel log since the last check"] --> C
   B["btrfs error counters"] --> C
   S["monthly scrub reads every btrfs file"] --> K
+  C -- "counters, no file named" --> S2["one scrub now"] --> K
   C["daily check, 07:30"] --> R["damaged btrfs file: put back from the newest local backup"]
   C --> A["alert: host: drive problems"]
   M["SMART counters"] --> SC["Scrutiny"] --> A2["its own alert"]
@@ -120,13 +121,13 @@ The alert "`<host>`: drive problems" repeats every morning until its cause is go
 
 The drive is at least `drive_full_percent` full. Find what fills it with `sdu <mount>` ([terminal tools](./host.md#use-the-terminal-tools)). On the backup drive, the backup's pruning frees space only as old snapshots expire ([backups.md](./backups.md)); on the root drive, look at `/var/lib/docker` (`docker system df`). On a btrfs drive, the weekly [defragment](#defragment-a-btrfs-drive) frees what rewritten files hold; run it now if the drive filled within the week.
 
-### `A USB device disconnected since yesterday`
+### `A USB device disconnected since the last check`
 
 A drive left while it was in use, and the writes in flight failed. Switching a drive off or unplugging it does this; a loose cable or a weak power supply does too. If no one did, see [a drive drops out](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only). Then [check the host's drives](#check-a-hosts-drives); if a backup was running, the next one finishes its work and the monthly check confirms the repository. Before switching a drive off, [detach it](./drives.md#detach-a-drive).
 
-### `<N> disk errors on <drives> in the kernel log since yesterday`
+### `<N> disk errors on <drives> in the kernel log since the last check`
 
-`<drives>` are the kernel's names, which can change at a reboot; `lsblk -o NAME,MODEL,SERIAL,MOUNTPOINT` on the host shows which drive each is. When the alert names no filesystem error as well, the drive, its cable, its USB bridge or its power misbehaved and no filesystem recorded damage. Nothing needs repair. Read the [SMART counters](#read-a-drives-smart-counters) and check the [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only). The alert stops a day after the errors do.
+`<drives>` are the kernel's names, which can change at a reboot; `lsblk -o NAME,MODEL,SERIAL,MOUNTPOINT` on the host shows which drive each is. When the alert names no filesystem error as well, the drive, its cable, its USB bridge or its power misbehaved and no filesystem recorded damage. Nothing needs repair. Read the [SMART counters](#read-a-drives-smart-counters) and check the [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only). The alert stops at the first check after the errors do.
 
 ### `Repaired <N> damaged files from the backup`
 
@@ -149,9 +150,17 @@ A path under a `.<name>.gocryptfs` folder is listed when that folder was locked 
 echo '<encrypted path>' | sudo gocryptfs-xray -decrypt-paths /run/gocryptfs<unlocked folder>.sock
 ```
 
-### `btrfs on <mount> has recorded errors ... and the kernel log names no damaged file`
+### `btrfs on <mount> has recorded errors ... and the kernel log names no damaged file, so a scrub started`
 
-The counters rose but the log entry naming the file is older than a day. [Run a scrub](#run-a-scrub-now) to name the files again.
+The counters rose, and no log entry since the last check names a file. The check started one scrub, which reads every block and logs each damaged file; the next check after it finishes repairs them or lists them for you. Nothing to do. When the alert says to run one instead, the scrub could not start: [run it by hand](#run-a-scrub-now).
+
+### `btrfs on <mount> had recorded errors ...; a scrub read every block and found no damage`
+
+The errors left nothing damaged (a write cut short when a USB drive dropped out is the usual case), so the check cleared the counters. If they come back, check the drive's [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) and [SMART counters](#read-a-drives-smart-counters).
+
+### `btrfs on <mount> has recorded errors ..., and a scrub found <N> errors in no file the kernel log names`
+
+The scrub found damage outside any file: btrfs's own metadata. No second scrub starts for the same counters. `sudo btrfs scrub status <mount>` shows the counts; copy off anything newer than the last backup, then treat the drive as [lost](#a-drive-will-not-mount).
 
 ### `<partition> has recorded <N> filesystem errors`
 
@@ -206,6 +215,6 @@ sudo mkfs.btrfs -f -L <label> -U <uuid> /dev/sdX1                  # -f: overwri
 <details>
 <summary>How the scrub and the check fit together</summary>
 
-Debian's `btrfsmaintenance` runs the scrub on the 1st of each month: a few hours per TB on a USB hard drive, so it can overlap the nightly backup. Its job ends as succeeded whatever it finds, so the daily check (`disk-check.sh`) reads the kernel log and `btrfs device stats`. It treats a block the drive cannot read like one that fails its checksum. The check restores each file with `--verify`, and clears a drive's counters once it has repaired every damaged file on it that the kernel log named since the day before.
+Debian's `btrfsmaintenance` runs the scrub on the 1st of each month: a few hours per TB on a USB hard drive, so it can overlap the nightly backup. Its job ends as succeeded whatever it finds, so the daily check (`disk-check.sh`) reads the kernel log and `btrfs device stats`. It treats a block the drive cannot read like one that fails its checksum. The check restores each file with `--verify`, and clears a drive's counters once it has repaired every damaged file on it that the kernel log named since the last check. Counters that rise with no file named start one scrub (as a separate systemd unit, so it outlives the check); the check remembers in `/var/lib/disk-check` which counters it scrubbed for, and clears them only after a newer scrub finished clean.
 
 </details>

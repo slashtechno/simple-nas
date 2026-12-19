@@ -1,6 +1,6 @@
 # Alerts
 
-Push messages to your phone, through [ntfy](https://ntfy.sh), when a backup, a drive or the network needs you. Optional: every fact an alert carries is also in a `just` recipe or the system log (the last column below). Switch: each sender's `<sender>_alert_to` (default `""`, off). Settings: `just settings alert`, `just settings ntfy`. Needs: a topic on any ntfy server: ntfy.sh, one you run elsewhere, or the `ntfy` stack here.
+Push messages to your phone, through [ntfy](https://ntfy.sh), when a backup, a drive or the network needs you. Optional: every fact an alert carries is also in a `just` recipe or the system log (the last column below). Switch: each sender's `<sender>_alert_to` (default `""`, off). Settings: `just settings alert`, `just settings ntfy`. Needs: a topic on any ntfy server: ntfy.sh, one you run elsewhere, or the `ntfy` stack here (it needs no other stack).
 
 ## How it works
 
@@ -54,14 +54,14 @@ A stack of your own gets a sender the same way: [extending.md](./extending.md#se
 
 ## Run your own ntfy server
 
-1. Add `ntfy` to the host's `stacks`. It needs `caddy` and a private domain ([web-access.md](./web-access.md#give-the-host-a-private-domain)). `just setup pinas` made `vault_ntfy_password` in the host's vault and `vault_ntfy_token` in the shared one; add `vault_ntfy_user`, the login's name, with `just edit vault`.
+1. Add `ntfy` to the host's `stacks`. `just setup pinas` made `vault_ntfy_password` in the host's vault and `vault_ntfy_token` in the shared one; add `vault_ntfy_user`, the login's name, with `just edit vault`.
 2. Deploy:
 
    ```bash
    just deploy ntfy --limit pinas
    ```
 
-Phones subscribe at `ntfy_base_url` (iPhone push is keyed by it). The server admits only the logins in `ntfy_logins`, each to its own topics. By default there are two: you, with the vault's `vault_ntfy_user` and password, who may read and write every topic, and `hosts`, the token every host sends with, which may post but not read. Replace the list in the host's `vars.yml` to add a login or narrow one, with its secrets in the vault:
+Phones subscribe at `ntfy_base_url` (iPhone push is keyed by it). With `caddy` and a private domain ([web-access.md](./web-access.md#give-the-host-a-private-domain)) it is `https://ntfy.<first private domain>`; without, the host port, `http://<host>:<ntfy_port>`, which is unencrypted: use it over the tailnet or your own network only. The server admits only the logins in `ntfy_logins`, each to its own topics. By default there are two: you, with the vault's `vault_ntfy_user` and password, who may read and write every topic, and `hosts`, the token every host sends with, which may post but not read. Replace the list in the host's `vars.yml` to add a login or narrow one, with its secrets in the vault:
 
 ```yaml
 ntfy_logins:

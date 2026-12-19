@@ -25,4 +25,5 @@
   loop: >-
     {{ [restic_copy_path, '/usr/local/bin/resticprofile']
        + ['backup-stacks.sh', 'restore-stacks.sh', 'backup-before.sh', 'backup-after.sh', 'backup-stale.py', 'profiles.yaml',
-          'restic-excludes-local.txt', 'restic-excludes-cloud.txt'] | map('regex_replace', '^', scripts_dir ~ '/') | list }}
+          'restic-excludes-local.txt', 'restic-excludes-cloud.txt'] | map('regex_replace', '^', scripts_dir ~ '/') | list
+       + [encryption_hooks_dir ~ '/50-backups.sh'] }}

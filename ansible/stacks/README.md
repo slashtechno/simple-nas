@@ -7,7 +7,7 @@ A host runs the stacks named in its `stacks` setting, in that order ([deploy.md]
 | `backups` | Read-only web viewer of the backups | `caddy`, `tinyauth` | [backups.md](../../docs/backups.md#add-the-backup-viewer) |
 | `caddy` | Reverse proxy: HTTPS names for apps, from container labels | | [web-access.md](../../docs/web-access.md#give-the-host-a-private-domain) |
 | `cloudflared` | Cloudflare Tunnel: public hostnames without port forwarding | | [web-access.md](../../docs/web-access.md#publish-a-public-hostname) |
-| `copyparty` | File sharing in the browser, over WebDAV and in apps | `caddy` | [README](copyparty/README.md) |
+| `copyparty` | File sharing in the browser, over WebDAV and in apps | | [README](copyparty/README.md) |
 | `crafty` | Crafty Controller: Minecraft servers | `caddy`, `tinyauth` | [README](crafty/README.md) |
 | `dockge` | Web UI for your own Compose stacks | `caddy`, `tinyauth` | [README](dockge/README.md) |
 | `dozzle` | Every container's logs in a browser, read-only | `caddy`, `tinyauth` | [README](dozzle/README.md) |
@@ -17,7 +17,7 @@ A host runs the stacks named in its `stacks` setting, in that order ([deploy.md]
 | `homebridge` | HomeKit bridge | | [README](homebridge/README.md) |
 | `homepage` | Start page with a tile per web app on every host | `caddy`, `tinyauth` | [README](homepage/README.md) |
 | `immich` | Photo and video library | | [README](immich/README.md) |
-| `ntfy` | Push alerts to your phone | `caddy` | [alerts.md](../../docs/alerts.md#run-your-own-ntfy-server) |
+| `ntfy` | Push alerts to your phone | | [alerts.md](../../docs/alerts.md#run-your-own-ntfy-server) |
 | `scrutiny` | Drive health (SMART) dashboard and alerts | `caddy`, `tinyauth` | [README](scrutiny/README.md) |
 | `tinyauth` | Login page in front of the apps without one | `caddy` | [login.md](../../docs/login.md) |
 | `unlock-page` | Unlock and lock the encrypted folders from a browser | `caddy`, `tinyauth` | [encryption.md](../../docs/encryption.md#add-the-unlock-page) |

@@ -7,11 +7,13 @@ An index: find what you see, follow the link to the page that explains it. If no
 | The alert says | Go to |
 |---|---|
 | `<mount> is <N>% full` | [drive-health.md](drive-health.md#mount-is-n-full) |
-| `A USB device disconnected since yesterday` | [drive-health.md](drive-health.md#a-usb-device-disconnected-since-yesterday) |
-| `<N> disk errors on <drives> in the kernel log since yesterday` | [drive-health.md](drive-health.md#n-disk-errors-on-drives-in-the-kernel-log-since-yesterday) |
+| `A USB device disconnected since the last check` | [drive-health.md](drive-health.md#a-usb-device-disconnected-since-the-last-check) |
+| `<N> disk errors on <drives> in the kernel log since the last check` | [drive-health.md](drive-health.md#n-disk-errors-on-drives-in-the-kernel-log-since-the-last-check) |
 | `Repaired <N> damaged files from the backup` | [drive-health.md](drive-health.md#repaired-n-damaged-files-from-the-backup) |
 | `<N> damaged files ... need you` | [drive-health.md](drive-health.md#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you) |
-| `btrfs on <mount> has recorded errors` | [drive-health.md](drive-health.md#btrfs-on-mount-has-recorded-errors--and-the-kernel-log-names-no-damaged-file) |
+| `btrfs on <mount> has recorded errors ... so a scrub started` | [drive-health.md](drive-health.md#btrfs-on-mount-has-recorded-errors--and-the-kernel-log-names-no-damaged-file-so-a-scrub-started) |
+| `btrfs on <mount> had recorded errors ...; a scrub read every block and found no damage` | [drive-health.md](drive-health.md#btrfs-on-mount-had-recorded-errors--a-scrub-read-every-block-and-found-no-damage) |
+| `btrfs on <mount> has recorded errors ..., and a scrub found <N> errors` | [drive-health.md](drive-health.md#btrfs-on-mount-has-recorded-errors--and-a-scrub-found-n-errors-in-no-file-the-kernel-log-names) |
 | `<partition> has recorded <N> filesystem errors` | [drive-health.md](drive-health.md#partition-has-recorded-n-filesystem-errors) |
 | `backup stale`: `No run within its limit` | [backups.md](backups.md#no-run-within-its-limit) |
 | `the drive holding <repository> is <N>% full` | [backups.md](backups.md#the-drive-holding-repository-is-n-full) |

@@ -1,0 +1,13 @@
+#!/bin/bash
+# Ansible-managed (roles/backup). unlock.sh runs this after it mounts encrypted folders (docs/encryption.md). Each backup
+# whose last start was skipped because a folder was locked runs now, once: one that ran, failed for another reason or was
+# never started since the boot is left to its timer, so an unlock never adds a backup of a state already saved.
+jobs=({{ backup_unlocked_jobs | map('quote') | join(' ') }})
+for job in "${jobs[@]}"; do
+  # A unit never started since the boot also reads ConditionResult=no, with a timestamp of 0.
+  if [ "$(systemctl show -P ConditionResult "$job.service")" = no ] \
+     && [ "$(systemctl show -P ConditionTimestampMonotonic "$job.service")" != 0 ]; then
+    echo "Starting $job, skipped while a folder was locked"
+    systemctl start --no-block "$job.service"
+  fi
+done

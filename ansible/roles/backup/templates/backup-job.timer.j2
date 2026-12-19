@@ -4,9 +4,8 @@ Description={{ job.description }} ({{ job.when }})
 
 [Timer]
 OnCalendar={{ job.when }}
-{% if job.catch_up | bool %}
+# A run missed while the host was off starts at the next boot.
 Persistent=true
-{% endif %}
 
 [Install]
 WantedBy=timers.target

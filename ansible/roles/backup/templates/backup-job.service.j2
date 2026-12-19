@@ -2,6 +2,13 @@
 [Unit]
 Description={{ job.description }}
 OnFailure=backup-alert@%N.service
+{% if job.name in backup_unlocked_jobs %}
+# While an encrypted folder is locked the job is skipped, which is no failure and sends no alert (the unlock alert and
+# backup-stale report it); unlocking runs it once (after-unlock.d/50-backups.sh).
+{% for folder in encrypted_pairs %}
+ConditionPathIsMountPoint={{ folder.mount }}
+{% endfor %}
+{% endif %}
 
 [Service]
 Type=oneshot

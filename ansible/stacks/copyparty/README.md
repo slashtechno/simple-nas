@@ -1,6 +1,6 @@
 # Copyparty
 
-File sharing in the browser, over WebDAV and in apps, with thumbnails for photos, video and RAW files ([Copyparty](https://github.com/9001/copyparty)), at `https://copyparty.<each private domain>` and on a host port.
+File sharing in the browser, over WebDAV and in apps, with thumbnails for photos, video and RAW files ([Copyparty](https://github.com/9001/copyparty)), on a host port, with its own logins. Caddy is optional: with `caddy` and a private domain it adds `https://copyparty.<each private domain>`, and single sign-on needs it.
 
 ## Turn it on
 
@@ -49,7 +49,7 @@ copyparty_folders:                                                    # your lis
 
 ### Sign in with Tinyauth
 
-`copyparty_sso_enabled: true` puts the private name behind the Tinyauth login, on the first private domain only ([why](../../../docs/web-access.md)). It needs `tinyauth` in `stacks` and `vault_copyparty_idp_key` (`just setup pinas` fills it); deploy `tinyauth,copyparty`. `app_users` then limits who reaches the private name ([login.md](../../../docs/login.md#decide-who-may-open-an-app)). Which login applies depends on where you connect:
+`copyparty_sso_enabled: true` puts the private name behind the Tinyauth login, on the first private domain only ([why](../../../docs/web-access.md)). It needs `caddy` and `tinyauth` in `stacks`, a private domain, and `vault_copyparty_idp_key` (`just setup pinas` fills it); deploy `tinyauth,copyparty`. `app_users` then limits who reaches the private name ([login.md](../../../docs/login.md#decide-who-may-open-an-app)). Which login applies depends on where you connect:
 
 | You connect to | Login |
 |---|---|

@@ -22,3 +22,27 @@
   loop_control:
     loop_var: stack_dir
     label: "{{ stack_dir | basename }}"
+
+# The stacks with their own login and a host port run on a host without Caddy. A Caddy name left outside its branch
+# (a label, a tile's address, a ${CADDY_HOSTS:?}) shows only in a render without the caddy stack.
+- name: Take Caddy and what needs it off the host
+  ansible.builtin.set_fact:
+    stacks: [immich, ntfy, copyparty]
+    immich_port: 2283
+    copyparty_sso_enabled: false
+    copyparty_admins: [yourusername]
+
+- name: Render the stacks that run without Caddy into {{ out_dir }}/no-caddy
+  ansible.builtin.include_tasks: stack_render.yml
+  vars:
+    stack_out: "{{ out_dir }}/no-caddy/{{ stack_dir | basename }}"
+  loop: "{{ stacks | map('regex_replace', '^', repo ~ '/stacks/') | list }}"
+  loop_control:
+    loop_var: stack_dir
+    label: "{{ stack_dir | basename }}"
+
+# With no proxy in front, ntfy would take the address a client writes in X-Forwarded-For as the visitor's.
+- name: Without Caddy, ntfy trusts no forwarded address
+  ansible.builtin.assert:
+    that: "'NTFY_BEHIND_PROXY' not in lookup('ansible.builtin.file', out_dir ~ '/no-caddy/ntfy/compose.yml')"
+    quiet: true

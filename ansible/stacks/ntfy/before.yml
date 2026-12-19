@@ -1,10 +1,4 @@
 ---
-- name: Check Caddy serves ntfy's names
-  ansible.builtin.assert:
-    that: caddy_https_enabled | bool
-    fail_msg: ntfy is served through Caddy; add the caddy stack to `stacks` and an entry to caddy_private_domains on this host.
-    quiet: true
-
 # The messages name a login by its place in the list, not its user: users may come from the vault.
 - name: Check ntfy_logins
   vars:

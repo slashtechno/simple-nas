@@ -1,5 +1,5 @@
 # ntfy: push notifications, which the backups and the other alerts send (docs/alerts.md). Its users, access and
-# token come from .env at every start; it denies everyone else.
+# token come from .env at every start; it denies everyone else. A template only for the lines Caddy adds.
 services:
   ntfy:
     image: binwiederhier/ntfy:v2.33.1
@@ -14,8 +14,11 @@ services:
       TZ: ${TZ:?}
       NTFY_BASE_URL: ${NTFY_BASE_URL:?}
       NTFY_LISTEN_HTTP: ":80"
+{% if caddy_https_enabled | bool %}
       # Behind Caddy: the visitor is the rightmost X-Forwarded-For address, which Caddy sets, so rate limits are per client.
+      # Only then: without a proxy in front, a client could write that header itself.
       NTFY_BEHIND_PROXY: "true"
+{% endif %}
       NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
       NTFY_AUTH_FILE: /var/lib/ntfy/user.db
       NTFY_AUTH_DEFAULT_ACCESS: deny-all
@@ -24,12 +27,14 @@ services:
       NTFY_AUTH_TOKENS: ${AUTH_TOKENS:?}
       NTFY_UPSTREAM_BASE_URL: ${NTFY_UPSTREAM_BASE_URL:-}
     labels:
+{% if caddy_https_enabled | bool %}
       caddy: ${CADDY_HOSTS:?}
       caddy.reverse_proxy: ntfy:80
+{% endif %}
       homepage.group: ${HOST:?}
       homepage.name: ntfy
       homepage.icon: ntfy
-      homepage.href: ${NTFY_BASE_URL}
+      homepage.href: ${NTFY_BASE_URL:?}
       homepage.description: Alerts
 
 networks:

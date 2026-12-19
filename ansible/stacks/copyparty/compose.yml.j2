@@ -1,5 +1,5 @@
 # Copyparty: your files in the browser, over WebDAV and in apps. Rendered by Ansible (a template for its mounts, one
-# host folder per entry of copyparty_folders, and its tile's address); the paths and secrets are in .env. Its own config, copyparty.conf, is
+# host folder per entry of copyparty_folders, and its Caddy labels); the paths and secrets are in .env. Its own config, copyparty.conf, is
 # rendered into COPYPARTY_CONFIG_DIR by before.yml. It stays on the shared network: the tunnel reaches it as copyparty:3923, and
 # with single sign-on it trusts Remote-User only next to the secret header Caddy adds (copyparty.conf).
 services:
@@ -29,8 +29,10 @@ services:
     ports:
       - "${COPYPARTY_PORT:?}:3923"
     labels:
+{% if caddy_https_enabled | bool %}
       caddy: ${CADDY_HOSTS:?}
       caddy.reverse_proxy: copyparty:3923
+{% endif %}
 {% if copyparty_sso_enabled | bool %}
       # Behind Tinyauth, which names the user in a header Copyparty trusts when the secret header comes with it.
       caddy.import: tinyauth_forwarder
@@ -39,7 +41,7 @@ services:
       homepage.group: ${HOST:?}
       homepage.name: Copyparty
       homepage.icon: copyparty
-      homepage.href: https://copyparty.{{ caddy_private_domains[0] }}
+      homepage.href: ${COPYPARTY_URL:?}
       homepage.description: Files
 
 {% for name, remote in copyparty_remotes.items() %}
