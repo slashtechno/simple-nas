@@ -4,6 +4,16 @@
 # ntfy's message history and user database; little is lost without it.
 ntfy_data_dir: "{{ fast_appdata_dir }}/ntfy"
 
+# Who may use the ntfy server, and which topics: [{user, password, token, access}]. Each login needs a user, a password
+# or a token or both, and access, {topic pattern: rw | ro | wo | deny} (* matches every topic). Everyone else is refused.
+# Secrets stay in the vault: write "{{ vault_<name> }}". A login with only a token signs in with that token as its
+# password. A host's own value replaces this list whole (docs/alerts.md#run-your-own-ntfy-server).
+ntfy_logins:
+  # You, in the ntfy app: read and write every topic.
+  - {user: "{{ vault_ntfy_user }}", password: "{{ vault_ntfy_password }}", access: {"*": rw}}
+  # The alerts every host sends (ntfy_destinations' token): post to any topic, read none.
+  - {user: hosts, token: "{{ vault_ntfy_token }}", access: {"*": wo}}
+
 # ntfy's port on the host. Alerts from every host use it: see ntfy_destinations.
 ntfy_port: 8090
 

@@ -239,6 +239,22 @@ def copyparty_parents(volumes):
     return parents
 
 
+def ntfy_access(logins):
+    """ntfy's access rules, one "user:topic:permission" per topic of each login (ntfy's NTFY_AUTH_ACCESS).
+
+    [{'user': 'me', 'access': {'*': 'rw'}}, {'user': 'hosts', 'access': {'*': 'wo'}}] gives ['me:*:rw', 'hosts:*:wo'].
+    """
+    return [f"{login['user']}:{topic}:{permission}" for login in logins for topic, permission in login["access"].items()]
+
+
+def ntfy_tokens(logins):
+    """ntfy's tokens, one "user:token" per login that has one (ntfy's NTFY_AUTH_TOKENS).
+
+    [{'user': 'me', 'password': 'x'}, {'user': 'hosts', 'token': 'tk_a'}] gives ['hosts:tk_a'].
+    """
+    return [f"{login['user']}:{login['token']}" for login in logins if login.get("token")]
+
+
 class FilterModule:
     """Tells Ansible the filters this file adds."""
 
@@ -258,6 +274,8 @@ class FilterModule:
             "stacks_without_login": stacks_without_login,
             "sorted_by_key": sorted_by_key,
             "copyparty_volumes": copyparty_volumes,
+            "ntfy_access": ntfy_access,
+            "ntfy_tokens": ntfy_tokens,
             "copyparty_folder_vars": copyparty_folder_vars,
             "copyparty_parents": copyparty_parents,
         }

@@ -61,7 +61,16 @@ A stack of your own gets a sender the same way: [extending.md](./extending.md#se
    just deploy ntfy --limit pinas
    ```
 
-The server admits only its one user, which may use any topic; phones subscribe at `ntfy_base_url` (iPhone push is keyed by it).
+Phones subscribe at `ntfy_base_url` (iPhone push is keyed by it). The server admits only the logins in `ntfy_logins`, each to its own topics. By default there are two: you, with the vault's `vault_ntfy_user` and password, who may read and write every topic, and `hosts`, the token every host sends with, which may post but not read. Replace the list in the host's `vars.yml` to add a login or narrow one, with its secrets in the vault:
+
+```yaml
+ntfy_logins:
+  - {user: "{{ vault_ntfy_user }}", password: "{{ vault_ntfy_password }}", access: {"*": rw}}             # you
+  - {user: hosts, token: "{{ vault_ntfy_token }}", access: {"*": wo}}                                      # every host's alerts
+  - {user: "{{ vault_ntfy_family_user }}", password: "{{ vault_ntfy_family_password }}", access: {alerts: ro}}   # read one topic
+```
+
+`access` maps a topic, or `*` for every topic, to `rw` (read and write), `ro` (read), `wo` (post) or `deny`. Deploy `ntfy` after a change.
 
 ## Set up the phone
 

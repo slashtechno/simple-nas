@@ -10,7 +10,7 @@ vault_cloudflared_api_token: "your_cloudflare_api_token"
 vault_caddy_dns_api_token: "your_dns_only_token"
 # ID of the Cloudflare account that owns the tunnel.
 vault_cloudflared_account_id: "your_cloudflare_account_id"
-# Login token for the ntfy server (ansible/stacks/ntfy), used by the server and by every host that sends alerts.
+# The token every host sends alerts with: the ntfy stack's `hosts` login (ntfy_logins), which may post but not read.
 # Referenced as "{{ vault_ntfy_token }}" by a destination in ntfy_destinations (docs/alerts.md). A topic with no login needs no token.
 # A destination on a public server keeps its secret topic address here too, as vault_<name> (docs/alerts.md).
 # "tk_" and 29 letters or digits: `docker run --rm binwiederhier/ntfy token generate`.
