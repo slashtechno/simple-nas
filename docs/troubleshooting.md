@@ -2,7 +2,7 @@
 
 An index: find what you see, follow the link to the page that explains it. If nothing fits, the page of the part involved has an "If it breaks" section; [overview.md](overview.md#the-parts) lists the parts.
 
-## An alert on your phone
+## An alert, or the same text in `just backups`, `just disks` or the system log
 
 | The alert says | Go to |
 |---|---|

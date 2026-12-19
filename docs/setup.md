@@ -104,6 +104,6 @@ just deploy '' --limit pinas -e docker_recreate=always     # only on a Pi
    just backups pinas   # each job's last run and result, and the next runs
    ```
 
-4. Send a test alert ([alerts.md](./alerts.md)).
+4. If you set up alerts, send a test alert ([alerts.md](./alerts.md#send-a-test-alert)).
 
 When a step fails: [deploy problems](./deploy.md#if-it-breaks), then [troubleshooting.md](./troubleshooting.md).
