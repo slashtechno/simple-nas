@@ -57,7 +57,7 @@ On the host (`rp` is the alias from [recover.md](./recover.md#before-you-start))
 ```bash
 journalctl -u backup-local -n 100    # a job's full log; also backup-cloud, backup-check, backup-stale
 rp local.snapshots --tag daily       # the snapshots themselves; cloud: rp cloud-1.snapshots --tag weekly
-sudo systemctl start backup-cloud    # run a whole job now, with its alert
+sudo systemctl start backup-cloud    # run a whole job now, with its alert (skipped while a folder is locked)
 ```
 
 ## Inspect a snapshot
@@ -170,7 +170,7 @@ restic -r /mnt/offline/restic-repo copy \
 
 ## If it breaks
 
-A failed job alerts "backup failed" and names its log: `journalctl -u <job>`. `just backups pinas` shows restic's first error. `is not a mounted filesystem` is a missing drive ([drives.md](./drives.md#if-it-breaks)); with `it is locked` added (a backup started by hand), run `just unlock pinas`.
+A failed job alerts "backup failed" and names its log: `journalctl -u <job>`. `just backups pinas` shows restic's first error. `is not a mounted filesystem` is a missing drive ([drives.md](./drives.md#if-it-breaks)); with `it is locked` added (resticprofile run by hand), run `just unlock pinas`. A job started with `systemctl start` while a folder is locked is skipped without a message: `just backups pinas` shows it as `SKIPPED`.
 
 ### `ERROR: dump script <name> failed`
 

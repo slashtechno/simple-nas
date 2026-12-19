@@ -69,6 +69,16 @@ for profile, jobs in LIMITS_HOURS.items():
         last = profiles.get(profile, {}).get(job, {}).get("time")
         if not last or now - parse_time(last) > datetime.timedelta(hours=hours):
             late.append(f"{profile} {job} (last run: {last or 'never'})")
+# The jobs whose last start found an encrypted folder locked, so systemd skipped them (backup-job.service.j2).
+skipped = []
+for unit in UNLOCKED_JOBS:
+    out = subprocess.run(["systemctl", "show", "-p", "ConditionResult", "-p", "ConditionTimestampMonotonic", unit + ".service"],
+                         capture_output=True, text=True).stdout
+    shown = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+    # A unit never started since the boot also reads ConditionResult=no, with a timestamp of 0.
+    if shown.get("ConditionResult") == "no" and shown.get("ConditionTimestampMonotonic", "0") != "0":
+        skipped.append(unit)
+LOCKED_NOTE = "skipped while an encrypted folder is locked; unlocking runs it (docs/encryption.md#unlock-after-a-boot)"
 if "--status" in sys.argv:
     for profile, jobs in sorted(profiles.items()):
         for job, run in jobs.items():
@@ -76,15 +86,12 @@ if "--status" in sys.argv:
             print(f"{profile:10} {job:10} {run.get('time', 'never')[:19]}  {result}")
     for entry in late:
         print(f"LATE: {entry}, past its limit (docs/backups.md#no-run-within-its-limit)")
-    for unit in UNLOCKED_JOBS:
-        out = subprocess.run(["systemctl", "show", "-p", "ConditionResult", "-p", "ConditionTimestampMonotonic", unit + ".service"],
-                             capture_output=True, text=True).stdout
-        shown = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
-        # A unit never started since the boot also reads ConditionResult=no, with a timestamp of 0.
-        if shown.get("ConditionResult") == "no" and shown.get("ConditionTimestampMonotonic", "0") != "0":
-            print(f"SKIPPED: {unit}, its last start found an encrypted folder locked; unlocking runs it")
+    for unit in skipped:
+        print(f"SKIPPED: {unit}, {LOCKED_NOTE}")
     sys.exit(0)
 if late:
     message = "No run within its limit: " + ", ".join(late) + " (docs/backups.md#no-run-within-its-limit)"
+    if skipped:
+        message += ". " + ", ".join(skipped) + f": {LOCKED_NOTE}"
     print(message)
     subprocess.run(["/bin/bash", ALERT_SH, "system", "backup", "backup stale", message], check=False)
