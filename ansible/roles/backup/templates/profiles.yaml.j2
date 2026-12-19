@@ -23,10 +23,12 @@ local:
   inherit: base
   repository: "local:{{ restic_repo_path }}"
   backup:
-    # The mount checks, the free-space check, then the database dumps; a failure stops the backup. In this section, not
-    # the profile, so the monthly check does not run it.
+    # The mount checks and the free-space check, whose failure stops the backup, then the database dumps, whose failure
+    # fails the job after it (run-after). In this section, not the profile, so the monthly check does not run them.
     run-before:
       - "{{ scripts_dir }}/backup-before.sh local"
+    run-after:
+      - "{{ scripts_dir }}/backup-after.sh"
     # Keep this list stable: restic groups snapshots by host and paths, so a change starts a new group (docs/backups.md).
     source:
 {% for path in backup_local_paths %}
@@ -65,6 +67,8 @@ cloud-{{ loop.index }}:
 {% if loop.first %}
     run-before:
       - "{{ scripts_dir }}/backup-before.sh cloud"
+    run-after:
+      - "{{ scripts_dir }}/backup-after.sh"
 {% endif %}
     source: [{{ path | to_json }}]
     exclude-file: {{ scripts_dir }}/restic-excludes-cloud.txt

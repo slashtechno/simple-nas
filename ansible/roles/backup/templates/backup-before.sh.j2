@@ -2,6 +2,9 @@
 # Ansible-managed. resticprofile runs this before a backup (profiles.yaml, run-before); a non-zero exit stops the backup.
 # Usage: backup-before.sh local|cloud
 set -euo pipefail
+# The last run's list of failed dump scripts (backup-stacks.sh) goes first, so a job that stops before the dumps is not
+# reported as a dump failure. `|| true`: on a missing drive the mount check below says so.
+rm -f {{ (stack_dumps_dir ~ '/.failed-dumps') | quote }} 2>/dev/null || true
 
 # require_mounted <path> <what would go wrong> [<what to do>]
 # The trailing /. opens the path, which mounts the drive (automount) or fails when it is missing; `mountpoint -q`
@@ -38,5 +41,6 @@ if [ "${1:-}" = local ]; then
 fi
 
 {% endif %}
-# The database dumps, which the backup then copies.
-bash {{ (scripts_dir ~ '/backup-stacks.sh') | quote }}
+# The database dumps, which the backup then copies. A failed one does not stop the backup: everything else, and that
+# stack's older dumps, are still saved. backup-after.sh fails the job once the backup has run, so it still alerts.
+bash {{ (scripts_dir ~ '/backup-stacks.sh') | quote }} || echo "Backing up anyway; the job fails at the end." >&2

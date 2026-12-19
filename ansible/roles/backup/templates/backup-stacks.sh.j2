@@ -16,6 +16,9 @@ set -euo pipefail
 DUMP_DIR={{ stack_dumps_dir | quote }}
 SCRIPTS_DIR="{{ stack_dump_scripts_dir }}"
 
+# The names of the scripts that failed, which backup-after.sh reads to fail the job once the backup has run.
+FAILED_LIST="$DUMP_DIR/.failed-dumps"
+
 mkdir -p "$DUMP_DIR"
 shopt -s nullglob
 
@@ -28,6 +31,7 @@ for script in "$SCRIPTS_DIR"/*.sh; do
   echo "Running dump script: $name"
   if ! bash "$script" "$DUMP_DIR"; then
     echo "ERROR: dump script $name failed" >&2
+    echo "$name" >>"$FAILED_LIST"
     failed=true
     continue   # keep the old dumps: they may be the only good ones
   fi

@@ -34,6 +34,7 @@
   loop: >-
     {{ [{'src': 'profiles.yaml.j2', 'dest': 'profiles.yaml', 'mode': '0644'},
         {'src': 'backup-before.sh.j2', 'dest': 'backup-before.sh', 'mode': '0755'},
+        {'src': 'backup-after.sh.j2', 'dest': 'backup-after.sh', 'mode': '0755'},
         {'src': 'backup-stale.py.j2', 'dest': 'backup-stale.py', 'mode': '0755'}]
        + ([{'src': 'restic-excludes-local.txt.j2', 'dest': 'restic-excludes-local.txt', 'mode': '0644'}] if backup_local_enabled | bool else [])
        + ([{'src': 'restic-excludes-cloud.txt.j2', 'dest': 'restic-excludes-cloud.txt', 'mode': '0644'}] if backup_cloud_enabled | bool else []) }}

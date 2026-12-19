@@ -174,7 +174,7 @@ A failed job alerts "backup failed" and names its log: `journalctl -u <job>`. `j
 
 ### `ERROR: dump script <name> failed`
 
-A stack's dump failed, usually because its container is stopped, and the whole backup stopped with it so the last good dump is kept. Start the stack again, or take it out of `stacks`.
+A stack's dump failed, usually because its container is stopped. The backup still ran and saved everything else, with that stack's older dumps; the job then failed so it alerts. Start the stack again, or take it out of `stacks`.
 
 ### `the drive holding <repository> is <N>% full`
 

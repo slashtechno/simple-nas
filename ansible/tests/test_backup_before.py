@@ -33,7 +33,7 @@ tool("mountpoint", f'[[ "$2" == */. ]] || exit 0\ngrep -qxF "${{2%/.}}" {work}/m
 tool("df", 'echo Use%; echo " 50%"\n')
 tool("backup-stacks.sh", f"touch {dumped}\n")
 
-script, n = re.subn(r"(?m)^bash \S+/backup-stacks\.sh'?$", f"bash {bin_dir}/backup-stacks.sh", (Path(sys.argv[1]) / "backup/backup-before.sh").read_text())
+script, n = re.subn(r"(?m)^bash \S+/backup-stacks\.sh'?", f"bash {bin_dir}/backup-stacks.sh", (Path(sys.argv[1]) / "backup/backup-before.sh").read_text())
 assert n == 1, "the script ends by running backup-stacks.sh"
 (work / "backup-before.sh").write_text(script)
 

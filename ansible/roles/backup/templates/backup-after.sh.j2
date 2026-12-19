@@ -1,0 +1,8 @@
+#!/bin/bash
+# Ansible-managed (roles/backup). resticprofile runs this after a backup that ran the dumps (profiles.yaml, run-after).
+# backup-before.sh lets the backup go on when a dump script fails; this fails the job then, so it alerts and shows FAILED.
+failed_list={{ (stack_dumps_dir ~ '/.failed-dumps') | quote }}
+if [ -s "$failed_list" ]; then
+  echo "ERROR: dump script $(paste -sd, "$failed_list") failed; the backup saved everything else and its older dumps (docs/backups.md#error-dump-script-name-failed)" >&2
+  exit 1
+fi
