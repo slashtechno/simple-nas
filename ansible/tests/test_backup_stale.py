@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""backup-stale.py alerts on a profile with no backup within its limit, and on one that never ran, and on nothing else;
+"""backup-stale.py alerts on a job (a profile's backup, or the local check) with no run within its limit, and on one that
+never ran, and on nothing else;
 --failed names the failed unit's own error, not an older one of another job.
 
 Runs the rendered script (the argument is the folder tests/render.yml rendered into) against status files written here, with a fake alert.sh.
@@ -34,31 +35,39 @@ def ago(hours, fraction=""):
     return t.strftime("%Y-%m-%dT%H:%M:%S") + fraction + "+01:00"
 
 
+# Every (profile, job) the script checks, with its limit in hours.
+jobs = {(p, j): h for p, limit in limits.items() for j, h in limit.items()}
+
+
 def run(times, *args):
-    status.write_text(json.dumps({"profiles": {p: {"backup": {"time": t, "success": True}} for p, t in times.items()}}))
+    """Write a status file with a successful run at each {(profile, job): time}, then run the script."""
+    profiles = {}
+    for (p, j), t in times.items():
+        profiles.setdefault(p, {})[j] = {"time": t, "success": True}
+    status.write_text(json.dumps({"profiles": profiles}))
     alerts.unlink(missing_ok=True)
     done = subprocess.run([sys.executable, "-I", str(script), *args], capture_output=True, text=True, timeout=30)
     assert done.returncode == 0, done.stderr
     return done.stdout, (alerts.read_text() if alerts.exists() else "")
 
 
-# Every profile backed up an hour ago, with nanoseconds as resticprofile writes them: no alert.
-_, sent = run({p: ago(1, ".123456789") for p in limits})
+# Every job ran an hour ago, with nanoseconds as resticprofile writes them: no alert.
+_, sent = run({k: ago(1, ".123456789") for k in jobs})
 assert sent == "", sent
 
-# One profile past its limit: one alert, from the system sender, naming only that profile.
-late = next(iter(limits))
-_, sent = run({p: ago(limits[p] + 1 if p == late else 1) for p in limits})
-assert sent.startswith("system|backup|backup stale|") and late in sent, sent
-assert all(p not in sent for p in limits if p != late), sent
+# The local check past its limit while its backup is on time: one alert, from the system sender, naming only the check.
+assert ("local", "check") in jobs, jobs
+_, sent = run({k: ago(h + 1 if k == ("local", "check") else 1) for k, h in jobs.items()})
+assert sent.startswith("system|backup|backup stale|") and "local check" in sent, sent
+assert "local backup" not in sent, sent
 
-# A profile that never ran counts as late.
-_, sent = run({p: ago(1) for p in list(limits)[1:]})
-assert sent.startswith("system|backup|backup stale|") and late in sent, sent
+# A job that never ran counts as late.
+_, sent = run({k: ago(1) for k in jobs if k != ("local", "backup")})
+assert sent.startswith("system|backup|backup stale|") and "local backup" in sent, sent
 
 # --status prints each run and sends nothing.
-out, sent = run({late: ago(1)}, "--status")
-assert late in out and "ok" in out and sent == "", (out, sent)
+out, sent = run({("local", "backup"): ago(1)}, "--status")
+assert "local" in out and "ok" in out and sent == "", (out, sent)
 
 # --failed (backup-alert@.service): one alert that names the unit and restic's first error, the file it could not read,
 # not its closing "at least one source file could not be read", nor the older failure of the cloud job.

@@ -7,7 +7,7 @@ What notices a failing drive or a damaged file, and what to do about each report
 | What goes wrong | What notices | What fixes it |
 |---|---|---|
 | A drive dies or drops out | Its errors, in the daily check; the nightly backup stops | [Replace the drive](./recover.md#3-replace-a-lost-drive) |
-| A drive returns changed bytes | A checksum, when the block is read: btrfs for files, restic for the local backup, each read in full monthly | The other copy: the daily check puts back a file unchanged since its backup; [the backup stores a damaged piece again](./backups.md#backup-check-failed) |
+| A drive returns changed bytes | A checksum, when the block is read: btrfs for files, restic for the local backup, each read in full monthly | The other copy: the daily check puts back a file unchanged since its backup; [the backup stores a damaged piece again](./backups.md#backup-check-failed) from the files still on the data drive; older versions in it are lost |
 | A file is deleted or overwritten | Nothing | [An older snapshot](./recover.md#1-restore-files-or-a-folder), while `restic_local_keep` keeps one |
 | Both drives are lost | | [The cloud or an offline copy](./recover.md#5-restore-from-the-cloud-or-an-offline-copy), for what it holds |
 

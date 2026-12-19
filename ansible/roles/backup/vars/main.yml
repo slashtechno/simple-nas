@@ -16,11 +16,12 @@ backup_all_jobs:
 backup_jobs: "{{ backup_all_jobs | selectattr('enabled') | list }}"
 backup_all_job_names: "{{ backup_all_jobs | map(attribute='name') | list }}"
 resticprofile_command: "/usr/local/bin/resticprofile --no-ansi -c {{ (scripts_dir ~ '/profiles.yaml') | quote }}"
-# The hours each profile may go without a backup before backup-stale alerts: a day and a few hours for the daily one,
-# a week and a day for the weekly ones.
+# The hours each profile's jobs may go without a run before backup-stale alerts, {profile: {job: hours}}: a day and a few
+# hours for the daily backup, five weeks for the monthly check (a host off on the 15th skips it), a week and a day for
+# the weekly cloud backups.
 backup_stale_limits: >-
-  {{ ({'local': 30} if backup_local_enabled | bool else {})
-     | combine(dict(backup_cloud_profile_names | product([192]))) }}
+  {{ ({'local': {'backup': 30, 'check': 840}} if backup_local_enabled | bool else {})
+     | combine(dict(backup_cloud_profile_names | product([{'backup': 192}]))) }}
 # What the local profile copies (profiles.yaml.j2): each path of restic_local_rules, then the dumps.
 backup_local_paths: "{{ (restic_local_rules | reject('match', '^- ') | list + [stack_dumps_dir]) | unique }}"
 # One cloud profile per path, in order: the dumps first, then each path of restic_cloud_rules.

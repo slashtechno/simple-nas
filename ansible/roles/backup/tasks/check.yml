@@ -8,6 +8,14 @@
       vault_restic_password is missing from config/group_vars/all/vault.yml (see config.example/group_vars/all/vault.yml).
     quiet: true
 
+# Not an assert: backups work without alerts, but then a failure is silent until someone reads the log.
+- name: Say that a failed or missed backup is not alerted
+  ansible.builtin.debug:
+    msg: >-
+      system_alert_to is unset, so a failed or missed backup, or a damaged one the monthly check finds, reaches only the
+      system log. Set it to a name in ntfy_destinations (docs/alerts.md).
+  when: system_alert_to | length == 0
+
 - name: Check the local backup has a drive
   ansible.builtin.assert:
     that: "'backup' in drive_mounts"

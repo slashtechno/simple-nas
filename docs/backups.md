@@ -14,9 +14,9 @@ flowchart LR
   L -->|"the 15th, 05:00"| K["check: reads all of it"]
 ```
 
-The two backups are not nested. The local one holds the data drives, so it restores a file or a drive. The cloud one is small by default: the dumps and the rendered files, enough to rebuild the apps but not your photos, until you add paths to it. A live database server is never copied as files; its stack's `dump.sh` writes a dump first and the backup takes that.
+The two backups are not nested. The local one holds the data drives, so it restores a file or a drive. It sits in the same box as the data: theft, fire, a power fault or a bad batch of drives takes both, and only the cloud or an [offline copy](#keep-an-offline-copy) survives that. The cloud one is small by default: the dumps and the rendered files, enough to rebuild the apps but not your photos, until you add paths to it. A live database server is never copied as files; its stack's `dump.sh` writes a dump first and the backup takes that.
 
-Every backup first checks that each data drive is mounted and each [encrypted folder](./encryption.md) unlocked, and stops otherwise: a snapshot of an empty folder would push good ones out. Old snapshots are forgotten only after a backup that succeeded. `backup-stale` (daily 09:00) alerts when the local backup has not run for 30 hours, or a cloud one for 8 days.
+Every backup first checks that each data drive is mounted and each [encrypted folder](./encryption.md) unlocked, and stops otherwise: a snapshot of an empty folder would push good ones out. Old snapshots are forgotten only after a backup that succeeded. `backup-stale` (daily 09:00) alerts when the local backup has not run for 30 hours, its check for 5 weeks, or a cloud backup for 8 days. With `system_alert_to` unset, every one of these alerts reaches only the system log.
 
 ## Switch backups on
 
@@ -35,11 +35,12 @@ Every backup first checks that each data drive is mounted and each [encrypted fo
    just deploy '' --limit pinas
    ```
 
-4. Start the first backups by hand on the host, or `backup-stale` reports a backup that never ran. The local one reads and hashes everything: hours for hundreds of GB over USB. The timer does not start a second copy while one runs.
+4. Start the first backups and the check by hand on the host, or `backup-stale` reports a job that never ran. The local one reads and hashes everything: hours for hundreds of GB over USB. The timer does not start a second copy while one runs.
 
    ```bash
    sudo systemctl start --no-block backup-local   # --no-block: return at once; the job keeps going after you log out
    sudo systemctl start --no-block backup-cloud   # with backup_cloud_enabled
+   sudo systemctl start --no-block backup-check   # waits for the backup, then reads all of it back
    journalctl -u backup-local -f                  # -f: follow its output; Ctrl-C stops following, not the backup
    ```
 
@@ -161,7 +162,8 @@ restic -r /mnt/offline/restic-repo copy \
 ## Limits
 
 - Lose `vault_restic_password` and no repository opens: keep a copy in your password manager, since no backup holds it.
-- A run missed while the host was off is not made up; `backup-stale` reports it. Times are in the host's `timezone`.
+- A run missed while the host was off is not made up; `backup-stale` reports it.
+- The local repository is one copy on one drive. A damaged piece is found by the monthly check, up to a month later, and is rebuilt only from files still on the data drive. Times are in the host's `timezone`.
 - A cloud-only host keeps its dumps and logs in `/var/lib/backup-work` on the root drive, and nothing checks its repository.
 - A job is stopped after `restic_command_timeout`, so a stalled drive or network cannot hold the repository lock past the next run.
 - Job times are not settings: they are the `when` fields of `backup_all_jobs` in `ansible/roles/backup/vars/main.yml`, in systemd's calendar format (`systemd-analyze calendar "Sun 04:00"` checks one).
@@ -184,7 +186,7 @@ restic could not read some files. The snapshot is saved, nothing is pruned, and 
 
 ### `backup-check failed`
 
-A piece of the local repository is damaged; the alert comes only on the day of the check. Drop the piece from the index; the next backup stores the files that used it again, from the data drive, and ends with one exit 3. Then check again:
+A piece of the local repository is damaged; the alert comes only on the day of the check. Drop the piece from the index; the next backup stores again the files still on the data drive unchanged, and ends with one exit 3. Older versions and deleted files that lived only in that piece are gone: the repository keeps one copy of each piece. Then check again:
 
 ```bash
 journalctl -u backup-check                     # the damaged pack's ID
@@ -194,9 +196,9 @@ sudo systemctl start --no-block backup-check   # after the next backup: read all
 
 If that check fails too, only old snapshots held the file: step 5 of restic's [troubleshooting page](https://restic.readthedocs.io/en/stable/077_troubleshooting.html) takes it out of them.
 
-### `No backup within its limit`
+### `No run within its limit`
 
-The "backup stale" alert: a job did not run, so it sent no failure of its own. The host was off, the timers are stopped (a restore stops them; a deploy that includes the `backup` role starts them), or the first backup was never started. [Start one now](#check-backup-status); the alert repeats each morning until it has run.
+The "backup stale" alert: a job (a backup, or the local check) did not run, so it sent no failure of its own. The host was off, the timers are stopped (a restore stops them; a deploy that includes the `backup` role starts them), or the first run was never started. [Start the job now](#check-backup-status) (the check is `backup-check`); the alert repeats each morning until it has run.
 
 ### `403 RATE_LIMIT_EXCEEDED` from Google Drive
 

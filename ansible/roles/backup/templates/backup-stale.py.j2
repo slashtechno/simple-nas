@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Ansible-managed (roles/backup). Reads resticprofile's status file, in one of three ways:
-#   (no argument)    alerts when a backup has not run for longer than its limit (backup-stale.timer), which a failed
+#   (no argument)    alerts when a backup or check has not run for longer than its limit (backup-stale.timer), which a failed
 #                    run's own alert cannot catch: a stopped timer, a host that was off, a job that hangs;
 #   --status         prints each job's last run and result (`just backups <host>`);
 #   --failed <unit>  sends the alert that a backup unit failed, with restic's error (backup-alert@.service).
@@ -61,11 +61,12 @@ if "--status" in sys.argv:
     sys.exit(0)
 now = datetime.datetime.now(datetime.timezone.utc)
 late = []
-for profile, hours in LIMITS_HOURS.items():
-    last = profiles.get(profile, {}).get("backup", {}).get("time")
-    if not last or now - parse_time(last) > datetime.timedelta(hours=hours):
-        late.append(f"{profile} (last run: {last or 'never'})")
+for profile, jobs in LIMITS_HOURS.items():
+    for job, hours in jobs.items():
+        last = profiles.get(profile, {}).get(job, {}).get("time")
+        if not last or now - parse_time(last) > datetime.timedelta(hours=hours):
+            late.append(f"{profile} {job} (last run: {last or 'never'})")
 if late:
-    message = "No backup within its limit: " + ", ".join(late) + " (docs/backups.md#no-backup-within-its-limit)"
+    message = "No run within its limit: " + ", ".join(late) + " (docs/backups.md#no-run-within-its-limit)"
     print(message)
     subprocess.run(["/bin/bash", ALERT_SH, "system", "backup", "backup stale", message], check=False)

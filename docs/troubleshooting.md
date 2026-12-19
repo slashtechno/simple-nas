@@ -13,7 +13,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `<N> damaged files ... need you` | [drive-health.md](drive-health.md#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you) |
 | `btrfs on <mount> has recorded errors` | [drive-health.md](drive-health.md#btrfs-on-mount-has-recorded-errors--and-the-kernel-log-names-no-damaged-file) |
 | `<partition> has recorded <N> filesystem errors` | [drive-health.md](drive-health.md#partition-has-recorded-n-filesystem-errors) |
-| `backup stale`: `No backup within its limit` | [backups.md](backups.md#no-backup-within-its-limit) |
+| `backup stale`: `No run within its limit` | [backups.md](backups.md#no-run-within-its-limit) |
 | `the drive holding <repository> is <N>% full` | [backups.md](backups.md#the-drive-holding-repository-is-n-full) |
 | `backup failed` | [backups.md](backups.md#if-it-breaks) |
 | `backup-check failed` | [backups.md](backups.md#backup-check-failed) |
