@@ -110,3 +110,15 @@ journalctl -t test -n 5   # the message, and below it "the alert could not be se
 | Only the message, and the sender has a destination | It was sent. Check the phone: on the tailnet, subscribed to the same topic at the same server address. On an iPhone, that address must equal `ntfy_base_url` |
 | `403` | The token or login is wrong |
 | A timeout or a name that does not resolve | The host cannot reach the url: the ntfy server is down, or off the tailnet |
+
+### ntfy restarts with `failed to provision tokens: UNIQUE constraint failed`
+
+A token moved to another login in `ntfy_logins`, and ntfy's user database still gives it to the old one. Everything in that database comes from `ntfy_logins` at each start, so set it aside and let ntfy write it again:
+
+```bash
+docker stop ntfy
+sudo mv <ntfy_data_dir>/user.db <ntfy_data_dir>/user.db.old   # rebuilt at the next start
+sudo rm -f <ntfy_data_dir>/user.db-wal <ntfy_data_dir>/user.db-shm
+docker start ntfy
+```
+
