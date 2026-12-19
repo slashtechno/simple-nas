@@ -1,6 +1,6 @@
 # btrfs gaps: repair inside encrypted folders, no in-place conversion, weekly defragment, pi4's stick
 
-> **Status: active plan. Parts 1 to 4 are done and deployed to both hosts. pi4's rewrite ended 2026-12-18: 12 GB freed (77 to 65 GB used); Set shared 1.4 GiB and a 4.2 GiB gap between used and file sizes remain, above part 3's targets, with no snapshots holding them: read both again after the first weekly defragment (2026-12-21). Backups, retention and the full check passed on pi4 the same day. Left: that reading, then part 5. Delete this file when part 5 is done; git history keeps it.** It records one owner's decisions and steps, not conventions: the rules are in AGENTS.md and the code.
+> **Status: active plan. Parts 1 to 4 are done and deployed to both hosts. pi4's rewrite ended 2026-12-18: 12 GB freed (77 to 65 GB used); Set shared 1.4 GiB and a 4.2 GiB gap between used and file sizes remain, above part 3's targets, with no snapshots holding them: read both again after the first weekly defragment (2026-12-21). Backups, retention and the full check passed on pi4 the same day. Part 5's goal was met by a real failure on 2026-12-19: four 4 KiB blocks of a movie in pi4's encrypted stacks folder failed their checksums, and the 07:30 check restored it from the backup under its readable name (the region reads clean after). Left: that reading; delete this file after it; git history keeps it.** It records one owner's decisions and steps, not conventions: the rules are in AGENTS.md and the code.
 
 ## Goal
 
