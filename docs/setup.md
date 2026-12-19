@@ -15,7 +15,7 @@ uv tool install ansible --with-executables-from ansible-core --with passlib --wi
 
 Python 3 is needed too. `rclone` is only for a Google Drive backup, and the Docker CLI only for `just check` and `just platforms`.
 
-You also need a Tailscale account and a password manager, and for `https://` names a domain on Cloudflare ([web-access.md](./web-access.md)).
+You also need a password manager; a Tailscale account, unless the host sets `tailscale_enabled: false` ([network.md](./network.md)); and for `https://` names a domain on Cloudflare, which also needs Tailscale ([web-access.md](./web-access.md)).
 
 ## 2. Install the OS on the host
 
@@ -63,7 +63,7 @@ just deploy storage,base,tailscale --limit pinas -K   # -K: ask for the sudo pas
 ssh <user>@<LAN address> sudo tailscale up            # open the link it prints to join the tailnet
 ```
 
-Then set `ansible_host` in `config/inventory.yml` to the host's tailnet name (`pinas.<tailnet>.ts.net`), and turn off the host's key expiry in the Tailscale admin console ([network.md](./network.md#join-the-tailnet)).
+Without Tailscale, leave `tailscale` out of the first line, skip the second and keep the LAN address. Otherwise set `ansible_host` in `config/inventory.yml` to the host's tailnet name (`pinas.<tailnet>.ts.net`), and turn off the host's key expiry in the Tailscale admin console ([network.md](./network.md#join-the-tailnet)).
 
 ## 6. Create the encrypted folders
 

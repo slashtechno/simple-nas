@@ -15,7 +15,9 @@ esac
 auth=()
 [ -z "$token" ] || auth=(-H "Authorization: Bearer $token")
 # The send must never fail the job or hang it: --max-time stops a stuck connection. --fail makes a refused alert (a wrong
-# token is HTTP 403) an error, and the `||` writes that to the system log beside the alert, so it does not vanish.
-curl --silent --show-error --fail --max-time 15 "${auth[@]}" \
+# token is HTTP 403) an error, and the `||` writes it, with curl's reason, to the system log beside the alert.
+if ! error=$(curl --silent --show-error --fail --max-time 15 "${auth[@]}" \
   -H "Title: {{ inventory_hostname }}: $title" -H "Priority: high" \
-  --data-raw "$message" "$url" || logger -t "$tag" "the alert could not be sent to ntfy"
+  --data-raw "$message" "$url" 2>&1 >/dev/null); then
+  logger -t "$tag" "the alert could not be sent to ntfy: $error"
+fi

@@ -20,7 +20,7 @@ Each sender's `<sender>_alert_to` names one topic in `ntfy_destinations`. The ho
 |---|---|---|---|
 | `system_alert_to` | A backup job failed | `backup failed` | `just backups <host>` (FAILED and why), `journalctl -t backup` |
 | | A backup or check did not run within its limit ([backups.md](./backups.md)) | `backup stale` | `just backups <host>` (LATE), `journalctl -t backup` |
-| | A drive is full or has errors ([drive-health.md](./drive-health.md)) | `drive problems` | `just disks <host>`; a repair only in `journalctl -t drives` |
+| | A drive is full or has errors ([drive-health.md](./drive-health.md)) | `drive problems` | `just disks <host>` |
 | | The network is back after an outage ([network.md](./network.md#turn-on-the-connectivity-watchdog)) | `connectivity restored` | `journalctl -t connectivity` |
 | `unlock_alert_to` | A folder is still locked two minutes after boot ([encryption.md](./encryption.md)) | `encrypted folders need attention` | `just encryption-status <host>` |
 | `scrutiny_alert_to` | A drive's SMART status fails ([Scrutiny](../ansible/stacks/scrutiny/README.md)) | Scrutiny's own | Scrutiny's dashboard |

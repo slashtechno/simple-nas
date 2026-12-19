@@ -241,7 +241,11 @@ The drive is missing, and the containers that use it are down. Plug it in, then 
 
 ### Every access to a drive returns an I/O error
 
-A process still held the drive when it was pulled. Run `sudo umount -l <mount>` (`-l`: detach now, clean up when the last user lets go) or reboot, then deploy.
+A process still held the drive when it was pulled. Detach it, or reboot, then deploy:
+
+```bash
+sudo umount -l <mount>   # -l: detach now, clean up when the last user lets go
+```
 
 ### A backup job's log says the backup drive `is not a mounted filesystem`
 

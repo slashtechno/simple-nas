@@ -123,9 +123,10 @@ lock host:
 backups host:
     target="$(just _ssh_target {{ host }})" && ssh "$target" 'sudo {{ scripts_dir }}/backup-stale.py --status; systemctl list-timers "backup-*" --no-pager'
 
-# Each drive's errors, the damaged files the daily check could not repair, and the last and next run of that check, the btrfs scrub and the defragment; repairs nothing
+# Each drive's errors, the damaged files the daily check could not repair, what the check reported and repaired this week,
+# and the last and next run of that check, the btrfs scrub and the defragment; repairs nothing
 disks host:
-    target="$(just _ssh_target {{ host }})" && ssh "$target" 'sudo {{ scripts_dir }}/disk-check.sh --status; systemctl list-timers disk-check.timer "btrfs-scrub*" "btrfs-defrag*" --no-pager --no-legend'
+    target="$(just _ssh_target {{ host }})" && ssh "$target" 'sudo {{ scripts_dir }}/disk-check.sh --status; echo; journalctl -t drives --since -7d --no-pager -q -o short; systemctl list-timers disk-check.timer "btrfs-scrub*" "btrfs-defrag*" --no-pager --no-legend'
 
 # Show which encrypted folders are locked and which containers wait for them: `just encryption-status pinas`
 encryption-status host:

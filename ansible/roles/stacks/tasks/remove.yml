@@ -3,9 +3,7 @@
 # Its data folders and named volumes stay. The dump script goes with the other unused ones (main.yml).
 - name: Find the {{ stack }} stack's files
   ansible.builtin.set_fact:
-    stack_src: "{{ shipped if shipped is directory else stacks_owner_dir ~ '/' ~ stack }}"
-  vars:
-    shipped: "{{ stacks_shipped_dir }}/{{ stack }}"
+    stack_src: "{{ ([stack] | stack_dirs(stacks_shipped_dir, stacks_owner_dir))[stack] }}"
 
 - name: Clean up after {{ stack }}
   ansible.builtin.include_tasks: "{{ stack_src }}/remove.yml"

@@ -37,11 +37,15 @@ for file in "$sys"/*/errors_count; do
   fi
 done
 
-# How full each drive is. A missing drive fails after its mount timeout and is skipped: the kernel log below (when writes
-# failed) and the nightly backup's mount check report it.
+# How full each drive is. A missing drive fails after its mount timeout (opening "$mount/." mounts an automounted drive)
+# and is reported, so a host without backups hears of it too.
 for mount in "${mounts[@]}"; do
   used=$(df --output=pcent "$mount/." 2> /dev/null | tail -n 1 | tr -dc 0-9)
-  [ -n "$used" ] || continue
+  if [ -z "$used" ]; then
+    $status && echo "space $mount: NOT MOUNTED"
+    problems+="$mount is not mounted. "
+    continue
+  fi
   $status && echo "space $mount: $used% used"
   if [ "$used" -ge "$full_percent" ]; then
     problems+="$mount is $used% full. "

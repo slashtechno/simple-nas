@@ -210,7 +210,11 @@ Without the conf or the master key nothing opens the folder. Per folder, easiest
    just deploy encryption,backup --limit pinas   # encryption: removes the folder's scripts; backup: its checks forget it
    ```
 
-4. When everything works, delete what is left: `sudo rm -r /mnt/data/.appdata.gocryptfs`.
+4. When everything works, delete what is left:
+
+   ```bash
+   sudo rm -r /mnt/data/.appdata.gocryptfs   # the empty encrypted folder and its gocryptfs.conf; -r: with its folders
+   ```
 
 With no folder listed, the deploy removes what the role wrote; gocryptfs stays installed ([deploy.md](./deploy.md)).
 
@@ -244,7 +248,12 @@ Nothing is deleted. Files may be split between the folder and `<folder>.plain`: 
 
 ### The unlock page refuses to connect
 
-Caddy is not running (`docker ps -a --filter name=caddy`); the page goes through Caddy and Tinyauth. Start them with `just deploy caddy,tinyauth --limit pinas`, or unlock over SSH meanwhile: `just unlock pinas`.
+Caddy is not running (`docker ps -a --filter name=caddy`); the page goes through Caddy and Tinyauth. Start them, or unlock over SSH meanwhile:
+
+```bash
+just deploy caddy,tinyauth --limit pinas   # starts Caddy and Tinyauth
+just unlock pinas                          # or: unlock without the page
+```
 
 ### The unlock page cannot reach the host
 

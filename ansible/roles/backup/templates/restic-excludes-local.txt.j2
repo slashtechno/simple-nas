@@ -6,7 +6,6 @@
 # re-include files inside a directory that is excluded as a whole.
 
 # Defaults: caches and files that can't be copied cleanly or can be rebuilt.
-{{ restic_cache_dir }}
 # The repository itself, for a drive that holds both the data and the backup.
 {{ restic_repo_path }}
 {% for mount in data_drive_mounts %}

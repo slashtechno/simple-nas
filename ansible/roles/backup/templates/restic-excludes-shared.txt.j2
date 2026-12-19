@@ -1,4 +1,6 @@
 # Patterns shared by the local and cloud exclude lists (included by both).
+# restic's own cache: it changes while the backup reads it, and restic rebuilds it.
+{{ restic_cache_dir }}
 {% for folder in encrypted_pairs %}
 # The encrypted copy of {{ folder.mount }}: restic backs up the decrypted files, so saving these too would store everything twice.
 # Only gocryptfs.conf is kept: it is small, holds the cipher and the master key (encrypted under the passphrase), and is

@@ -111,7 +111,7 @@ The backup runs as the Ansible user, which cannot read root-only files such as a
 
 ## Set up the cloud repository
 
-`restic_cloud_repository` picks the backend by its prefix. Google Drive (`rclone:gdrive:/<path>`) goes through rclone, whose login needs a browser, so the token comes from the vault.
+`restic_cloud_repository` takes one of two backends: Google Drive (`rclone:gdrive:/<path>`) or SFTP (`sftp:<user>@<host>:/<path>`). Google Drive goes through rclone, whose login needs a browser, so the token comes from the vault.
 
 ```bash
 rclone authorize "drive" --drive-scope drive.file   # on your laptop: sign in; it prints a JSON token. drive.file: only files rclone made
@@ -170,7 +170,7 @@ restic -r /mnt/offline/restic-repo copy \
 
 ## If it breaks
 
-A failed job alerts "backup failed" and names its log: `journalctl -u <job>`. `just backups pinas` shows the last line of the error. Two messages state their fix: `is not a mounted filesystem` is a missing drive ([drives.md](./drives.md#if-it-breaks)), and with `it is locked` added, run `just unlock pinas`.
+A failed job alerts "backup failed" and names its log: `journalctl -u <job>`. `just backups pinas` shows restic's first error. Two messages state their fix: `is not a mounted filesystem` is a missing drive ([drives.md](./drives.md#if-it-breaks)), and with `it is locked` added, run `just unlock pinas`.
 
 ### `ERROR: dump script <name> failed`
 

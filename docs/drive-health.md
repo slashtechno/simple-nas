@@ -187,7 +187,12 @@ grep ' / ' /etc/fstab; cat /proc/cmdline
    ls <mount>
    ```
 
-4. Start the stacks with `just deploy '' --limit pinas`. Files they wrote to the root drive meanwhile sit under the mount point: [detach the drive](./drives.md#detach-a-drive) to see and remove them, then start its automount again (`sudo systemctl start mnt-<name>.automount`).
+4. Start the stacks. Files they wrote to the root drive meanwhile sit under the mount point: [detach the drive](./drives.md#detach-a-drive) to see and remove them, then start its automount again.
+
+   ```bash
+   just deploy '' --limit pinas                  # starts the stacks
+   sudo systemctl start mnt-<name>.automount     # after removing the stray files: mount the drive on next use again
+   ```
 
 A btrfs drive that logs `parent transid verify failed`, or will not mount, lost writes it had confirmed, usually in a power cut. Mount it read-only, copy off anything newer than the last backup (the checksums are skipped, so those copies are unverified), reformat it with its old UUID as below, then follow [replace a lost drive](./recover.md#3-replace-a-lost-drive); in its step 2 only the deploy is left, since the `drives` entry is still right.
 

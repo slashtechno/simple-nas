@@ -21,7 +21,7 @@
     mode: "0600"
     force: false
   no_log: true   # the rendered file holds the OAuth token and would show in --diff
-  when: vault_rclone_gdrive_token | default('') | length > 0
+  when: backup_uses_rclone | bool and vault_rclone_gdrive_token | default('') | length > 0
 
 # The offsite list is short on purpose (photos and files are large), so say what it leaves out instead of letting
 # the owner assume everything is offsite. Read-only: it also runs under --check.

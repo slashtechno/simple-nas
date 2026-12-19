@@ -1,6 +1,6 @@
 # Network
 
-How you and Ansible reach a host: its LAN address, its tailnet name, or a cable. Switch: `tailscale_enabled`, `direct_link_enabled`, `wifi_powersave_off_enabled`, `connectivity_watchdog_enabled`. Settings: `just settings tailscale`, `just settings direct_link`, `just settings connectivity`. Needs: a Tailscale account; NetworkManager on the host for the Wi-Fi setting and for the watchdog to reconnect.
+How you and Ansible reach a host: its LAN address, its tailnet name, or a cable. Switch: `tailscale_enabled`, `direct_link_enabled`, `wifi_powersave_off_enabled`, `connectivity_watchdog_enabled`. Settings: `just settings tailscale`, `just settings direct_link`, `just settings connectivity`. Needs: a Tailscale account for the tailnet; NetworkManager on the host for the Wi-Fi setting and for the watchdog to reconnect.
 
 ## How it works
 
