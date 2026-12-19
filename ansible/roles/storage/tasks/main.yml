@@ -91,29 +91,13 @@
     state: present
   when: btrfs_mounts | length > 0
 
-# With no btrfs drive the package stays (a deploy removes no package) and its jobs are set back to do nothing.
-- name: Check for the btrfs maintenance service
-  ansible.builtin.stat:
-    path: /lib/systemd/system/btrfsmaintenance-refresh.service
-  register: storage_btrfsmaintenance
-  when: btrfs_mounts | length == 0
-
-- name: Scrub and defragment no drive
-  ansible.builtin.lineinfile:
-    path: /etc/default/btrfsmaintenance
-    regexp: "^{{ item.name }}="
-    line: '{{ item.name }}="{{ item.value }}"'
-  loop:
-    - {name: BTRFS_SCRUB_MOUNTPOINTS, value: ""}
-    - {name: BTRFS_DEFRAG_PERIOD, value: none}   # none: its timer is off, so its paths are never read
-  when: btrfs_mounts | length == 0 and storage_btrfsmaintenance.stat.exists
-  notify: Apply the btrfs maintenance schedule
-
+# Each line the deploy writes ends in this tag, so a host whose btrfs drives left `drives` sets back only those lines,
+# and a btrfsmaintenance you set up yourself keeps its settings. The package stays (a deploy removes no package).
 - name: Scrub and defragment every btrfs drive
   ansible.builtin.lineinfile:
     path: /etc/default/btrfsmaintenance
     regexp: "^{{ item.name }}="
-    line: '{{ item.name }}="{{ item.value }}"'
+    line: '{{ item.name }}="{{ item.value }}"  # roles/storage'
     create: true   # a preview installs nothing, so the package's file is not there yet
     mode: "0644"
   loop:
@@ -121,6 +105,24 @@
     - {name: BTRFS_DEFRAG_PATHS, value: "{{ btrfs_mounts | join(':') }}"}
     - {name: BTRFS_DEFRAG_PERIOD, value: weekly}
   when: btrfs_mounts | length > 0
+  notify: Apply the btrfs maintenance schedule
+
+- name: Check for the btrfs maintenance settings
+  ansible.builtin.stat:
+    path: /etc/default/btrfsmaintenance
+  register: storage_btrfsmaintenance
+  when: btrfs_mounts | length == 0
+
+# replace, not lineinfile: a line without the tag is yours and is left as it is.
+- name: Scrub and defragment no drive
+  ansible.builtin.replace:
+    path: /etc/default/btrfsmaintenance
+    regexp: '^{{ item.name }}=.*# roles/storage$'
+    replace: '{{ item.name }}="{{ item.value }}"  # roles/storage'
+  loop:
+    - {name: BTRFS_SCRUB_MOUNTPOINTS, value: ""}
+    - {name: BTRFS_DEFRAG_PERIOD, value: none}   # none: its timer is off, so its paths are never read
+  when: btrfs_mounts | length == 0 and storage_btrfsmaintenance.stat.exists
   notify: Apply the btrfs maintenance schedule
 
 - name: Create each drive's folder and give it to the Ansible user  # noqa: risky-file-permissions (mode is left as the filesystem's)

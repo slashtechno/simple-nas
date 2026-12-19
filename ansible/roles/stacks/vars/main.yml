@@ -60,3 +60,7 @@ copyparty_parents: "{{ copyparty_volumes | copyparty_parents }}"
 tinyauth_url: "https://{{ tinyauth_subdomain }}.{{ login_domain }}"
 
 cloudflare_api_url: https://api.cloudflare.com/client/v4
+
+# The file a deploy writes in each stack folder it creates (tasks/stack.yml). A deploy removes only folders that hold it, so
+# a Compose project you keep in stacks_dir yourself is never stopped or deleted.
+stack_marker: .deployed-by-ansible

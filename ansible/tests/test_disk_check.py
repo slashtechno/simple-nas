@@ -2,8 +2,8 @@
 """disk-check.sh: alerts on filesystem and disk errors, repairs damaged btrfs files from the backup, and is quiet otherwise.
 
 Runs the script with a fake /sys/fs/ext4, kernel log, alert.sh (records its arguments), findmnt, btrfs (error counters
-in a file), resticprofile (restores from a folder) and gocryptfs-xray (answers per socket and encrypted name). A damaged
-file is one that cannot be read. Standard library only.
+in a file, the scrub's status in another), systemd-run (runs the command), resticprofile (restores from a folder) and
+gocryptfs-xray (answers per socket and encrypted name). A damaged file is one that cannot be read. Standard library only.
 """
 import os
 import re
@@ -16,6 +16,8 @@ from pathlib import Path
 template = Path(__file__).resolve().parent.parent / "roles/base/templates/disk-check.sh.j2"   # disk-check.sh.j2: its five settings are replaced below
 work = Path(tempfile.mkdtemp(dir="/tmp")).resolve()
 bin_dir, mnt, backup, sent, counters = work / "bin", work / "mnt", work / "backup", work / "sent", work / "counters"
+scrub, scrubs, state = work / "scrub", work / "scrubs", work / "state"   # the scrub's status, each scrub started, the check's state
+state.mkdir()
 bin_dir.mkdir()
 sockets = work / "s"   # short: macOS allows 104 bytes in a socket path
 log = work / "kernel.log"
@@ -48,6 +50,8 @@ tool("btrfs", f'''case "$1 $2" in
                   n=$(cat {counters}); echo "[/dev/sda1].corruption_errs $n"; echo "[/dev/sda1].read_io_errs 0"
                   [ "$n" = 0 ] || exit 64 ;;
   "inspect-internal inode-resolve") [ "$3" = 257 ] && echo {mnt}/photos/b.jpg ;;
+  "scrub status") cat {scrub} 2> /dev/null ;;
+  "scrub start") echo "$@" >> {scrubs} ;;
 esac
 ''')
 # gocryptfs-xray -decrypt-paths SOCKET, the encrypted name on stdin. Two folders encrypt the same name to different files,
@@ -60,6 +64,7 @@ case "$2|$name" in
 esac
 ''')
 # resticprofile -c P local.restore latest --no-cache --include F --target T --verify
+tool("systemd-run", 'while [ "$1" != btrfs ]; do shift; done; "$@"\n')
 tool("resticprofile", f'[ -f "{backup}$7" ] || exit 0; mkdir -p "$(dirname "$9$7")"; cp -p "{backup}$7" "$9$7"\n')
 
 
@@ -88,7 +93,7 @@ def run(kernel_log, ext4=None, btrfs_errors=0, has_backup=True, status=False, us
     tool("df", f'echo Use%; echo " {used}%"\n')
     profiles.write_text("") if has_backup else profiles.unlink(missing_ok=True)
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "DISK_CHECK_SYS": str(work / "sys"), "DISK_CHECK_LOG": f"cat {log}",
-           "DISK_CHECK_BTRFS_MOUNTS": str(mnt)}
+           "DISK_CHECK_BTRFS_MOUNTS": str(mnt), "DISK_CHECK_STATE": str(state)}
     args = ["bash", str(script)] + (["--status"] if status else [])
     result = subprocess.run(args, env=env, capture_output=True, text=True)
     alerts = sent.read_text().splitlines() if sent.exists() else []
@@ -112,7 +117,7 @@ assert code == 1 and "2 disk errors" in alerts[0] and "sector 42" in alerts[0], 
 # The drive vanished (here: switched off) and the writes in flight failed: the alert names the disconnect as the likely cause.
 code, alerts, _ = run("usb 2-1: USB disconnect, device number 2\ndevice offline error, dev sdb, sector 0\n"
                       "Buffer I/O error on dev sdb1, logical block 7, lost sync page write\n")
-assert code == 1 and "disconnected since yesterday (1 times)" in alerts[0] and "1 disk errors followed" in alerts[0], alerts
+assert code == 1 and "disconnected" in alerts[0] and "1 disk errors followed" in alerts[0], alerts
 
 code, alerts, _ = run("BTRFS warning (device sda1): space cache v1 is being deprecated\n")   # harmless
 assert code == 0 and alerts == [], alerts
@@ -144,8 +149,23 @@ assert counters.read_text().strip() == "3", "counters cleared while new.pdf is s
 
 (mnt / "new.pdf").chmod(0o644)
 (mnt / "new.pdf").unlink()   # the owner restored or deleted it by hand
+# A count, and no damaged file named: one scrub starts, and none while it runs.
+scrub.write_text("Scrub started:    Thu Dec 10 22:01:15 2026\nStatus:           finished\n\tcsum_errors: 0\n")
 code, alerts, _ = run(scrub_log, btrfs_errors=3)
-assert code == 1 and "no damaged file" in alerts[0] and "scrub" in alerts[0], alerts
+assert code == 1 and "no damaged file" in alerts[0] and scrubs.read_text().count("start") == 1, alerts
+scrub.write_text("Scrub started:    Sat Dec 19 06:00:00 2026\nStatus:           running\n")
+code, alerts, _ = run(scrub_log, btrfs_errors=3)
+assert code == 0 and alerts == [] and scrubs.read_text().count("start") == 1, alerts
+
+# It found errors it names no file for: they need the owner, and no second scrub starts.
+scrub.write_text("Scrub started:    Sat Dec 19 06:00:00 2026\nStatus:           finished\n\tcsum_errors: 2\n")
+code, alerts, _ = run(scrub_log, btrfs_errors=3)
+assert code == 1 and "2 errors" in alerts[0] and scrubs.read_text().count("start") == 1 and counters.read_text().strip() == "3"
+
+# It read every block and found nothing: the errors left no damage, so the count is cleared.
+scrub.write_text("Scrub started:    Sat Dec 19 06:00:00 2026\nStatus:           finished\n\tcsum_errors: 0\n")
+code, alerts, _ = run(scrub_log, btrfs_errors=3)
+assert code == 1 and counters.read_text().strip() == "0" and scrubs.read_text().count("start") == 1, alerts
 
 damaged(mnt / "photos" / "a.jpg", backed_up=True)
 code, alerts, _ = run(scrub_log, btrfs_errors=1)   # every damaged file repaired: the counters are cleared

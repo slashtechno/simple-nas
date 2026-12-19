@@ -2,8 +2,8 @@
 # Deploys each stack in `stacks`. The files a stack can hold, and what a deploy does with each: docs/extending.md#the-files-a-stack-can-hold.
 # include_tasks, not import_tasks (AGENTS.md exception): import cannot loop. The loop carries `always` so --tags reaches it,
 # and `apply` tags the stack's tasks: --tags ntfy deploys one stack, --tags stacks all of them.
-# A folder in stacks_dir with a compose.yml is a stack a deploy put there (Dockge keeps its own stacks elsewhere).
-# One whose name is not in `stacks` is removed, before the others deploy so a replacement can take its names and ports.
+# A folder in stacks_dir holding stack_marker is a stack a deploy put there. One whose name is not in `stacks` is removed,
+# before the others deploy so a replacement can take its names and ports. Any other folder there is left alone.
 # Before the removal below: with a misspelt name (`imich`), the real stack would be removed before its deploy failed.
 - name: Check each stack in `stacks` exists
   ansible.builtin.assert:
@@ -17,7 +17,8 @@
 - name: Find the stacks on the host
   ansible.builtin.find:
     paths: "{{ stacks_dir }}"
-    patterns: [compose.yml]
+    patterns: ["{{ stack_marker }}"]
+    hidden: true
     recurse: true
     depth: 2
   register: stacks_on_host

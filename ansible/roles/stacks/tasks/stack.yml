@@ -17,6 +17,16 @@
     mode: "0755"
   register: stack_folder
 
+- name: Mark the {{ stack }} folder as the deploy's
+  ansible.builtin.copy:
+    content: |
+      This folder is deployed by Ansible (roles/stacks) from the {{ stack }} stack. A deploy overwrites its files, and
+      removes the folder once {{ stack }} leaves the host's `stacks`. Data in the stack's data folders stays.
+    dest: "{{ stack_dest }}/{{ stack_marker }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
 - name: Prepare {{ stack }}
   ansible.builtin.include_tasks: "{{ stack_src }}/before.yml"
   when: (stack_src ~ '/before.yml') is file
