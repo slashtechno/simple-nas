@@ -140,7 +140,7 @@ just deploy tinyauth,backups --limit pinas   # tinyauth: the rules; backups: the
 
 The deploy stops for an app here whose files neither import `tinyauth_forwarder` nor read `app_access.<stack>`. It also stops for a name that is no user, no stack and no `caddy_sites` address; for an empty list; and for a named app that no user may open. Its message starts `Who may open what`.
 
-The rules are part of Tinyauth's settings: with a new stack or site behind the login, deploy everything or add the tag (`just deploy tinyauth,dozzle`). A stack made in Dockge says who may open it in its own labels ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)).
+The rules are part of Tinyauth's settings: with a new stack or site behind the login, deploy everything or add the tags (`just deploy caddy,tinyauth,dozzle`: Caddy joins a new stack's network). A stack made in Dockge says who may open it in its own labels ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)).
 
 ## Put the login in front of a public name
 
@@ -209,7 +209,7 @@ Meanwhile, an app with a host port opens at `http://pinas:<port>` with its own l
 A stack is new behind the login and was deployed without Caddy, which joins its network only at its own deploy:
 
 ```bash
-just deploy caddy,dozzle --limit pinas   # Caddy joins dozzle's network; add tinyauth if the stack is new, for its rule
+just deploy caddy,tinyauth,dozzle --limit pinas   # Caddy joins dozzle's network, Tinyauth writes its rule
 ```
 
 ### A signed-in user is refused an app

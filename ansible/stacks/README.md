@@ -28,7 +28,7 @@ Add its name to the host's `stacks`, after the stacks in its Needs column. A sta
 
 ```bash
 just deploy immich --limit pinas            # this one stack, on the host pinas
-just deploy tinyauth,dozzle --limit pinas   # a stack that needs tinyauth: Tinyauth opens the new name only when it is deployed too
+just deploy caddy,tinyauth,dozzle --limit pinas   # behind the login: Caddy joins its network, Tinyauth opens its name
 ```
 
 - Settings: the stack's file in [`ansible/roles/stacks/defaults/main/`](../roles/stacks/defaults/main), printed by `just settings <name>`.

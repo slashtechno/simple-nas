@@ -16,3 +16,17 @@
   loop_control:
     label: "{{ item.key }}"
   when: item.value is mapping and (item.value.import | default('')) == 'tinyauth_forwarder'
+
+# Every caddy_sites site drops Tinyauth's cookies (strip_login_cookie in Caddyfile.j2), so a sign-in on one that serves
+# Tinyauth's page would never stick: a lockout for every name behind the login.
+- name: Check no caddy_sites address serves Tinyauth's login page
+  ansible.builtin.assert:
+    that: "'tinyauth:' not in (item.value.reverse_proxy | default('') | string)"
+    fail_msg: >-
+      {{ item.key }} in caddy_sites sends its requests to Tinyauth. Its page has one address, tinyauth_url, which the
+      tinyauth stack serves itself: remove the entry and set tinyauth_url (docs/login.md#put-the-login-in-front-of-a-public-name).
+    quiet: true
+  loop: "{{ caddy_sites | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: item.value is mapping

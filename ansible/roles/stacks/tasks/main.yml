@@ -44,7 +44,8 @@
   loop: "{{ login_networks }}"
   tags: [always]
 
-# Not labelled and never removed by the deploy: the stacks made in Dockge that use it are yours, and outlive Dockge.
+# Not labelled, so the clean-up below never removes it from under the stacks made in Dockge, which are yours. Caddy
+# joins it only while dockge is in `stacks`.
 - name: Create the network the stacks made in Dockge share with Caddy
   community.docker.docker_network:
     name: "{{ dockge_login_network }}"

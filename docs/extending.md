@@ -32,8 +32,8 @@ The template `config.example/stacks/example` is a working stack: a small web app
 5. Add `myapp` to the host's `stacks` in `config/host_vars/pinas/vars.yml` (anywhere before `homepage`, which stays last), then preview and deploy:
 
    ```bash
-   just preview tinyauth,myapp            # the files that would change; a preview starts no new container
-   just deploy tinyauth,myapp,homepage    # tinyauth opens the new name; homepage reads the new tile
+   just preview caddy,tinyauth,myapp            # the files that would change; a preview starts no new container
+   just deploy caddy,tinyauth,myapp,homepage    # caddy joins its network; tinyauth opens the new name; homepage reads the new tile
    ```
 
    Every deploy also updates what the backup copies and leaves out.

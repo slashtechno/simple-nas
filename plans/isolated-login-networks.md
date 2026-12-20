@@ -16,7 +16,7 @@
 
 ## Steps, per host (pinas first, then pi4)
 
-1. Preview, and read it for anything beyond the expected: networks created, stacks recreated, daemon.json changed.
+1. On a host with encrypted folders, check they are unlocked (`just encryption-status pi4`): the Docker restart starts every container again. Preview, and read it for anything beyond the expected: networks created, stacks recreated, daemon.json changed.
 
    ```bash
    just preview '' --limit pinas
