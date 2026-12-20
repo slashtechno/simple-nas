@@ -286,7 +286,9 @@
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
             in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')
           # Caddy: a caddy_sites entry is served, and a name no site has gets a 404.
-          - "'\\nhomepage.pi.example.com {\\n\\treverse_proxy homepage:3000\\n}\\n' in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
+          - >-
+            '\nhomepage.pi.example.com {\n\timport strip_login_cookie\n\treverse_proxy homepage:3000\n}\n'
+            in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')
           - "'\\n*.pi.example.com {\\n\\trespond 404\\n}\\n' in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
           # The admin login has a password. A login with no pass is not an account: only the Tinyauth header can name it.
           - "'  yourusername: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
@@ -359,6 +361,8 @@
         src: "{{ repo }}/{{ item.src }}"
         dest: "{{ out_dir }}/sso-off/own-{{ item.dest }}"
         mode: "0644"
+      vars:
+        stack: scrutiny
       loop:
         - {src: stacks/scrutiny/.env.j2, dest: scrutiny.env}
         - {src: roles/base/templates/alert.sh.j2, dest: alert.sh}

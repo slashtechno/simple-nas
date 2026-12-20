@@ -9,8 +9,12 @@ wifi_powersave_dropin: /etc/NetworkManager/conf.d/wifi-powersave-off.conf
 # geerlingguy.docker writes this one variable to /etc/docker/daemon.json. A dict set in a host's
 # host_vars replaces the same dict from group_vars instead of merging, so the options owners edit
 # stay separate settings in vars.yml and are combined here.
+# default-address-pools: each new network gets a /24 (254 addresses) from 172.16.0.0/12, room for 4096 networks.
+# Docker's own pools hand out /16s and run out near 31 networks, and every stack behind the login has one
+# (login_networks). A network made before keeps its range; Docker skips the ranges in use.
 docker_daemon_options: >-
-  {{ {'log-driver': 'json-file', 'log-opts': docker_log_opts}
+  {{ {'log-driver': 'json-file', 'log-opts': docker_log_opts,
+      'default-address-pools': [{'base': '172.16.0.0/12', 'size': 24}]}
      | combine({'data-root': docker_data_root} if docker_data_root | length > 0 else {}) }}
 
 # The alert senders that alert.sh sends for: backup jobs, the daily disk check and the connectivity watchdog (system) and unlock.sh (unlock). The

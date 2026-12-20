@@ -188,6 +188,21 @@ def stacks_without_login(stacks, folders, owner_dir):
     return without
 
 
+def stacks_behind_login(stacks, folders):
+    """The `stacks` (`folders` is {stack: folder}, as stack_dirs gives it) whose .env.j2 has a LOGIN_NETWORK line.
+
+    The file is searched as written, not rendered: a line under an {% if %} counts.
+    """
+    behind = []
+    for stack in stacks:
+        env = f"{folders[stack]}/.env.j2"
+        if os.path.isfile(env):
+            with open(env, encoding="utf-8") as handle:
+                if re.search(r"^LOGIN_NETWORK=", handle.read(), re.MULTILINE):
+                    behind.append(stack)
+    return behind
+
+
 def sorted_by_key(dicts, key):
     """The dicts in the order of their value for `key`. Jinja's sort(attribute='homepage.name') would read the dot as a nested key.
 
@@ -271,6 +286,7 @@ class FilterModule:
             "access_not_lists": access_not_lists,
             "access_contradictions": access_contradictions,
             "apps_not_found": apps_not_found,
+            "stacks_behind_login": stacks_behind_login,
             "stacks_without_login": stacks_without_login,
             "sorted_by_key": sorted_by_key,
             "copyparty_volumes": copyparty_volumes,

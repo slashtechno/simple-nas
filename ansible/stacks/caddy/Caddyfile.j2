@@ -7,6 +7,17 @@
 {
 	acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
 }
+{% endif %}
+
+# A snippet every site imports except Tinyauth's own: the app gets the request without Tinyauth's cookies
+# (tinyauth-session-..., -csrf-, -redirect-), which a browser sends to every name under the login's domain. With the
+# session, an app could open every name behind the login as this user, Dockge's included. The second line drops the
+# "; " the first can leave in front.
+(strip_login_cookie) {
+	request_header Cookie "(?:^|; )tinyauth-[^=;]*=[^;]*" ""
+	request_header Cookie "^; " ""
+}
+{% if caddy_private_domains | length > 0 %}
 {% if tinyauth_enabled | bool %}
 
 # A snippet: a site that imports it sends each request to Tinyauth first and passes the user on as headers.
@@ -16,11 +27,8 @@
 		uri /api/auth/caddy
 		copy_headers Remote-User Remote-Name Remote-Email Remote-Groups
 	}
-	# Then the app gets the request without Tinyauth's cookies (tinyauth-session-..., -csrf-, -redirect-): with the
-	# session it could open every other name behind the login as this user. Caddy runs forward_auth before
-	# request_header, so Tinyauth still reads them. The second line drops the "; " the first can leave in front.
-	request_header Cookie "(?:^|; )tinyauth-[^=;]*=[^;]*" ""
-	request_header Cookie "^; " ""
+	# Caddy runs forward_auth before request_header, so Tinyauth still reads its cookies.
+	import strip_login_cookie
 }
 {% endif %}
 
@@ -41,6 +49,7 @@ http://{{ inventory_hostname }} {
 # Your own sites (caddy_sites).
 {% for address, directives in caddy_sites.items() %}
 {{ address }} {
+	import strip_login_cookie
 {% for directive, arguments in directives.items() %}
 	{{ directive }} {{ arguments }}
 {% endfor %}

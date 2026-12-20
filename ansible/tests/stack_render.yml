@@ -37,6 +37,8 @@
     src: "{{ stack_dir }}/.env.j2"
     dest: "{{ stack_out }}/.env"
     mode: "0600"
+  vars:
+    stack: "{{ stack_dir | basename }}"   # as the stacks role sets it
   when: (stack_dir ~ '/.env.j2') is file
 
 # A `$` in a value (a password hash, a token) that Compose reads as a variable gives this warning and a wrong value.

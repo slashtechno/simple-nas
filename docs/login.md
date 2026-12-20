@@ -22,7 +22,7 @@ sequenceDiagram
   C->>A: request + Remote-User, Remote-Name, Remote-Email, Remote-Groups
 ```
 
-Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them, and never Tinyauth's cookies, which Caddy removes so that an app cannot reuse your session elsewhere. That is safe because the app is on the login network, which it shares only with Caddy and the other apps behind the login, and it publishes no port.
+Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them. That is safe because only Caddy can reach it: each app behind the login has a network of its own, `login-<stack>`, shared with Caddy alone, and publishes no port. Caddy also removes Tinyauth's cookies from every request but Tinyauth's own, so no app gets your session to reuse elsewhere.
 
 Tinyauth also decides which apps each user may open. Each deploy of `tinyauth` writes it one rule for every stack and `caddy_sites` address of the host ([Decide who may open an app](#decide-who-may-open-an-app)). On a host that runs Dockge, any other name (a stack made in Dockge) takes its rule from the container's `tinyauth.apps.*` labels, which Tinyauth reads through a socket proxy: it can read every container, secrets in their settings included, and change none. A name with no rule is closed to everyone.
 
@@ -179,11 +179,13 @@ docker start tinyauth
 
 ## Limits
 
-- **One cookie domain.** A browser sends Tinyauth's cookie only to names under the parent of `tinyauth_url`, so every name behind the login is there. Caddy removes it before an app behind the login, but an app with its own login there (Immich, Gitea, Copyparty, ntfy, a Dockge stack without `tinyauth_forwarder`) receives it and could reuse your session: run only apps you trust under that domain. With the login page one level under a zone, the cookie goes to every name in that zone, including sites outside this repo: keep such a zone for your own. Each host's login page has its own cookie name, so hosts in one zone do not log each other out.
+- **One cookie domain.** A browser sends Tinyauth's cookie only to names under the parent of `tinyauth_url`, so every name behind the login is there. Caddy removes it from every site's requests, `caddy_sites` included, but a site from labels you write yourself needs `caddy.import: tinyauth_forwarder` or `strip_login_cookie` ([extending.md](./extending.md#choose-how-people-sign-in)). A server under that domain that Caddy does not serve receives it: with the login page one level under a zone, keep that zone for your own. Each host's login page has its own cookie name, so hosts in one zone do not log each other out.
 - **A public login page is seen by Cloudflare.** Cloudflare ends the TLS of every public name, so it sees the passwords and codes typed there.
 - **A public login page signs in through Cloudflare.** The tunnel carries every sign-in, also for a private name or the unlock page. That adds little: a private name already needs the internet, for its DNS record in Cloudflare and for the tailnet. A device already signed in keeps its session, which Caddy checks with Tinyauth on the host; `just unlock <host>` works over SSH ([encryption.md](./encryption.md#unlock-after-a-boot)).
 - **Made-up emails follow the cookie domain.** A user without an `email` gets `<name>@<cookie domain>`; moving the login page changes it, and Immich, which matches accounts by email, then sees a new person.
 - **Clients that cannot show a web page** (phone apps, git, WebDAV, webhooks) get a 401 from a name behind the login. Such an app keeps its own login on the `stacks` network, as Gitea and Immich do.
+- **The Docker socket.** Caddy, Dockge, Dozzle, Glances and Gitea's runner have it, and with it control every container, whatever their network; `:ro` on the socket does not limit what they may ask. Tinyauth reads labels through a proxy that allows reading only.
+- **Stacks made in Dockge share a network.** They join `tinyauth-apps` ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)), so they can reach each other; none of the deploy's stacks is on it. A compose file you run can also claim any name, `tinyauth` included, on a network it shares with Caddy: run only compose files you trust.
 - **No recovery codes.** For a lost phone, delete the user's `totp` line, deploy, and enrol with a new secret. Keep the vault password somewhere other than the phone.
 - **One person, several names.** A password login gives apps the user's `name`. A provider login gives them the name at the provider: the GitHub login name, or for Google, which sends none, the email with `_` for `@` (`alice_example.com`). The two match only for a user named after a GitHub login of lower-case letters, digits and `-`. To Immich and Gitea another name, or a renamed user, is another person until you link the account by hand. Never give an `email` to someone whose provider login name equals another user's name: they would be that user in every app.
 - **Provider emails are not checked.** A provider where anyone may register any address lets anyone in.
@@ -201,6 +203,14 @@ just deploy tinyauth --limit pinas     # on the laptop
 ```
 
 Meanwhile, an app with a host port opens at `http://pinas:<port>` with its own login ([which apps](./web-access.md#choose-how-to-expose-an-app)), and `just unlock pinas` stands in for the unlock page.
+
+### Caddy is not on login-\<stack\>, so the stacks there do not open
+
+A stack is new behind the login and was deployed without Caddy, which joins its network only at its own deploy:
+
+```bash
+just deploy caddy,dozzle --limit pinas   # Caddy joins dozzle's network; add tinyauth if the stack is new, for its rule
+```
 
 ### A signed-in user is refused an app
 

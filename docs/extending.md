@@ -62,7 +62,7 @@ What the app does about logins decides its network, its labels and who may open 
 
 | The app | Do | Example |
 |---|---|---|
-| Has no login, or can trust the proxy's user (a header such as `Remote-User` or `Remote-Email`), or can sign everyone in as one account | Keep the template as it is: behind the login, on the login network, no port. Switch the app's own login off, or point it at the header. | Dozzle (`Remote-User`), Dockge (one account), Glances (no login) |
+| Has no login, or can trust the proxy's user (a header such as `Remote-User` or `Remote-Email`), or can sign everyone in as one account | Keep the template as it is: behind the login, on its own network with Caddy, no port. Switch the app's own login off, or point it at the header. | Dozzle (`Remote-User`), Dockge (one account), Glances (no login) |
 | Has accounts of its own | Its own login, on every private domain: the code below. Add "Sign in with Tinyauth" if it speaks OpenID Connect. | Gitea, Immich |
 | Has accounts of its own you cannot switch off, and must not be open to everyone on the tailnet | Keep the template; people sign in twice, at Tinyauth and then in the app. | Crafty |
 
@@ -73,13 +73,14 @@ What the app does about logins decides its network, its labels and who may open 
 - Never publish a port. A port skips the login, and an app that trusts a header would believe anyone who sends one.
 - Tinyauth sends four headers: `Remote-User`, `Remote-Name`, `Remote-Email` (the user's `email`, or `<name>@<the parent of tinyauth_url>`) and `Remote-Groups` (a provider login's groups; empty for a password login).
 
-**Its own login**: in `compose.yml` drop the `caddy.import` line and use the network every app shares:
+**Its own login**: in `compose.yml` import `strip_login_cookie` instead of `tinyauth_forwarder`, so the app never gets the Tinyauth session your browser sends to every name ([login.md](./login.md#how-it-works)), and use the network every app shares:
 
 ```yaml
 # compose.yml
     labels:
       caddy: ${CADDY_HOSTS:?}            # every private domain
       caddy.reverse_proxy: myapp:8080
+      caddy.import: strip_login_cookie
 networks:
   default:
     name: ${DOCKER_NETWORK:?}

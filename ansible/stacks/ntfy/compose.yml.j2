@@ -30,6 +30,7 @@ services:
 {% if caddy_https_enabled | bool %}
       caddy: ${CADDY_HOSTS:?}
       caddy.reverse_proxy: ntfy:80
+      caddy.import: strip_login_cookie   # its own login: it never needs Tinyauth's cookies (Caddyfile.j2)
 {% endif %}
       homepage.group: ${HOST:?}
       homepage.name: ntfy

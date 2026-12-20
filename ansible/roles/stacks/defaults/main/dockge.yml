@@ -6,3 +6,7 @@ dockge_stacks_dir: "{{ fast_drive }}/stacks"
 
 # Dockge's own database (users, settings).
 dockge_data_dir: "{{ fast_appdata_dir }}/dockge"
+
+# The network a stack you make in Dockge joins to sit behind the login (ansible/stacks/dockge/README.md). Caddy and every
+# such stack share it, and no stack the deploy runs. Other projects may name it, so a new name breaks them until they follow.
+dockge_login_network: tinyauth-apps

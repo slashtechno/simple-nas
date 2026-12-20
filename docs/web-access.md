@@ -11,12 +11,12 @@ flowchart LR
   lan[Device on the home network] -->|"http://LAN address:port"| port
   inet[Device on the internet] --> cf[Cloudflare] -->|tunnel| cfd[cloudflared]
   caddy -->|"asks first, for a name behind the login"| ta[Tinyauth]
-  caddy --> login["Apps on tinyauth-apps and tinyauth-admin (no login of their own)"]
+  caddy --> login["Apps behind the login, each on its own network with Caddy"]
   caddy --> svc["Apps on stacks (their own login)"]
   cfd --> svc
 ```
 
-A private name resolves, for everyone, to the host's Tailscale address, which only tailnet devices can reach. Caddy answers there and passes each name to its container. It builds that list from container labels, added to a base Caddyfile the deploy writes from your settings, and sees a container only on the three Docker networks it joins: `stacks`, `tinyauth-apps` (apps whose only login is Tinyauth, [login.md](./login.md)) and `tinyauth-admin` (Dockge alone).
+A private name resolves, for everyone, to the host's Tailscale address, which only tailnet devices can reach. Caddy answers there and passes each name to its container. It builds that list from container labels, added to a base Caddyfile the deploy writes from your settings, and sees a container only on a Docker network it joins: `stacks`, shared by the apps with their own login, and one `login-<stack>` network per app behind the login, shared with Caddy alone ([login.md](./login.md#how-it-works)).
 
 The tunnel is an outbound connection from the `cloudflared` container to Cloudflare, so no router port is opened. That container joins `stacks` only: it reaches apps with their own login, and Caddy, and nothing else.
 
@@ -91,7 +91,7 @@ To take a hostname down, delete its entry and deploy `cloudflared` again: the tu
 |---|---|---|---|---|
 | Own login, on `stacks` | Immich, Gitea, ntfy, Copyparty without single sign-on | Yes | Under every private domain | Yes, pointed at the container |
 | Own login on its port, Tinyauth on its name | Copyparty with single sign-on | Yes | Under the first private domain, behind the login | Yes, pointed at the container: the app's own login |
-| Behind the login only, on `tinyauth-apps` or `tinyauth-admin` | Dozzle, Glances, Scrutiny, Homepage, Dockge, the backup viewer, the unlock page, Garage's web UI; Crafty, whose own login comes second | No | Under the first private domain, behind the login | Only [through Caddy](#reach-an-app-from-a-device-off-the-tailnet) |
+| Behind the login only, on its own `login-<stack>` network | Dozzle, Glances, Scrutiny, Homepage, Dockge, the backup viewer, the unlock page, Garage's web UI; Crafty, whose own login comes second | No | Under the first private domain, behind the login | Only [through Caddy](#reach-an-app-from-a-device-off-the-tailnet) |
 | An API with its own keys | Garage's S3 API | Yes | No | Yes (`garage-cors-proxy`) |
 | Host network | Homebridge | Yes | No | No |
 
@@ -140,7 +140,7 @@ Caddy has no site for it. Read the config Caddy built, on the host:
 docker exec caddy cat /config/caddy/Caddyfile.autosave   # every site: the base Caddyfile plus the labels
 ```
 
-A missing site means the container is not running, has no `caddy` label, or is on none of Caddy's three networks. If the names behind the login fail and the others open, see [login.md](./login.md#the-names-behind-the-login-do-not-open).
+A missing site means the container is not running, has no `caddy` label, or is on no network Caddy joins. If the names behind the login fail and the others open, see [login.md](./login.md#the-names-behind-the-login-do-not-open).
 
 ### No zone found with name example.com
 

@@ -107,7 +107,7 @@ Set `unlock_alert_to` to an `ntfy_destinations` name ([alerts.md](./alerts.md)) 
 
 ## Add the unlock page
 
-A web page that shows, unlocks and locks the host's folders, at `https://unlock-page.<first caddy_private_domains entry>` behind Tinyauth. Unlock asks for the passphrase, which nothing stores. Every Tinyauth user may open it, and so lock the folders, unless `app_users` names its users ([login.md](./login.md#decide-who-may-open-an-app)). Any container on the login network can reach it too, without signing in. A request that another website makes your browser send is refused.
+A web page that shows, unlocks and locks the host's folders, at `https://unlock-page.<first caddy_private_domains entry>` behind Tinyauth. Unlock asks for the passphrase, which nothing stores. Every Tinyauth user may open it, and so lock the folders, unless `app_users` names its users ([login.md](./login.md#decide-who-may-open-an-app)). A request that another website makes your browser send is refused.
 
 1. Keep `caddy_data_dir` and `tinyauth_data_dir` outside every listed folder. The deploy refuses otherwise.
 2. Add `unlock-page` to the host's `stacks` and deploy.

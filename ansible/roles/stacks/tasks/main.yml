@@ -35,6 +35,40 @@
     loop_var: stack
   tags: [stacks]
 
+# Before any stack starts, whatever the order of `stacks`: each joins its network as an external one. The label marks
+# the networks the deploy made, so the clean-up below removes no other.
+- name: Create the network each stack behind the login shares with Caddy
+  community.docker.docker_network:
+    name: "{{ item }}"
+    labels: {simple-nas.login-network: "true"}
+  loop: "{{ login_networks }}"
+  tags: [always]
+
+# Not labelled and never removed by the deploy: the stacks made in Dockge that use it are yours, and outlive Dockge.
+- name: Create the network the stacks made in Dockge share with Caddy
+  community.docker.docker_network:
+    name: "{{ dockge_login_network }}"
+  when: "'dockge' in stacks"
+  tags: [always]
+
+- name: Find the login networks on the host
+  community.docker.docker_host_info:
+    networks: true
+    networks_filters: {label: simple-nas.login-network}
+  register: login_networks_on_host
+  check_mode: false
+  tags: [stacks]
+
+# After the stacks above are removed, so only Caddy may still be on such a network: force takes it off. Caddy's own
+# deploy below then drops the network from its compose file.
+- name: Remove the network of each stack no longer behind the login
+  community.docker.docker_network:
+    name: "{{ item }}"
+    state: absent
+    force: true
+  loop: "{{ login_networks_on_host.networks | map(attribute='Name') | reject('in', login_networks) | list }}"
+  tags: [stacks]
+
 - name: Deploy the stacks
   ansible.builtin.include_tasks:
     file: stack.yml
@@ -43,6 +77,27 @@
   loop: "{{ stacks }}"
   loop_control:
     loop_var: stack   # not `item`: the stack's own loops would collide with it
+  tags: [always]
+
+# Caddy reaches only the containers on its networks: a stack deployed alone (`just deploy dozzle`) that is new behind the
+# login would get a 404 until Caddy's next deploy joins its network.
+- name: Look up Caddy's networks
+  community.docker.docker_container_info:
+    name: caddy
+  register: caddy_container
+  when: "'caddy' in stacks and not ansible_check_mode"
+  tags: [always]
+
+- name: Check Caddy is on the network of every stack behind the login
+  ansible.builtin.assert:
+    that: missing | length == 0
+    fail_msg: >-
+      Caddy is not on {{ missing | join(', ') }}, so the stacks there do not open. Deploy caddy with them:
+      just deploy caddy,<stack> --limit {{ inventory_hostname }}.
+    quiet: true
+  when: caddy_container.exists | default(false)
+  vars:
+    missing: "{{ caddy_login_networks | reject('in', caddy_container.container.NetworkSettings.Networks) | list }}"
   tags: [always]
 
 # Each dump runs before every backup (docs/backups.md), so one left behind by a stack this host no longer runs, or whose
