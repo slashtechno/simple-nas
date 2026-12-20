@@ -56,8 +56,8 @@ copyparty_folder_vars: "{{ copyparty_folders | copyparty_folder_vars }}"
 # read-only volume so the parent address opens and lists its children. The logins are those named in the children's access.
 copyparty_parents: "{{ copyparty_volumes | copyparty_parents }}"
 
-# The address of the Tinyauth login page; Tinyauth and every app that signs in through it read it.
-tinyauth_url: "https://{{ tinyauth_subdomain }}.{{ login_domain }}"
+# The domain Tinyauth's session cookie is set for: tinyauth_url's host less its first label (auth.a.example.com: a.example.com).
+tinyauth_cookie_domain: "{{ (tinyauth_url | urlsplit('hostname')).split('.')[1:] | join('.') }}"
 
 cloudflare_api_url: https://api.cloudflare.com/client/v4
 

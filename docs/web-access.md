@@ -115,23 +115,7 @@ A private name does not open on such a device: its DNS record points at a Tailsc
 
 1. **Put the device on the tailnet.** Install Tailscale on it and sign in. Nothing changes on the host.
 2. **Publish the app's own login** ([above](#publish-a-public-hostname)), for an app that has one. Its "Sign in with Tinyauth" button ([login.md](./login.md#let-an-app-sign-in-through-tinyauth)) opens the login page, so off the tailnet it works only with option 3's login page published; the app's password login works either way.
-3. **Publish a protected name through Caddy**, under the first private domain ([login.md](./login.md#limits)), with the login page:
-
-   ```yaml
-   stacks: [caddy, tinyauth, cloudflared, dockge]
-   cloudflared_ingress:                                    # the tunnel hands both names to Caddy
-     - {hostname: dockge.pinas.example.com, service: "http://caddy:80"}
-     - {hostname: auth.pinas.example.com, service: "http://caddy:80"}
-   caddy_sites:                                            # http:// sites, because Cloudflare ends the TLS
-     http://dockge.pinas.example.com: {import: tinyauth_forwarder, reverse_proxy: "dockge:5001"}
-     http://auth.pinas.example.com: {reverse_proxy: "tinyauth:3000"}
-   ```
-
-   ```bash
-   just deploy caddy,tinyauth,cloudflared --limit pinas   # Caddy gets the two sites, Tinyauth the new name's rule, Cloudflare the two hostnames
-   ```
-
-   The two hostnames' own DNS records win over the wildcard, so tailnet devices reach them through Cloudflare too. A `caddy_sites` address is an app of its own: if `app_users` limits Dockge, list the address there too ([login.md](./login.md#decide-who-may-open-an-app)). This puts the login page on the internet: give every user a `totp` secret first ([login.md](./login.md#add-two-factor-codes)).
+3. **Publish a name behind the login**: the tunnel hands it to Caddy, which asks Tinyauth first. On a free Cloudflare plan the name is one level under the zone, and the login page then moves there too: [login.md](./login.md#put-the-login-in-front-of-a-public-name).
 
 ## Change or replace a tunnel
 

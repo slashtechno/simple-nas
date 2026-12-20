@@ -142,6 +142,26 @@ The deploy stops for an app here whose files neither import `tinyauth_forwarder`
 
 The rules are part of Tinyauth's settings: with a new stack or site behind the login, deploy everything or add the tag (`just deploy tinyauth,dozzle`). A stack made in Dockge says who may open it in its own labels ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)).
 
+## Put the login in front of a public name
+
+Tinyauth's session cookie covers the names under the parent of `tinyauth_url`, the login page's address. By default that is `auth.<first private domain>`, so the cookie covers the private names only. A public name through the [tunnel](./web-access.md#publish-a-public-hostname) is at most one level under a zone on a free Cloudflare plan (its certificate covers `*.example.com`, not `*.pinas.example.com`), so it needs a login page one level under the zone too: the cookie then covers the whole zone, the private names included. Name it after the host, so each host keeps its own login page and cookie:
+
+```yaml
+tinyauth_url: https://auth-pinas.example.com            # its parent, example.com, holds every name behind the login
+cloudflared_ingress:                                    # the tunnel hands both names to Caddy
+  - {hostname: auth-pinas.example.com, service: "http://caddy:80"}
+  - {hostname: dockge.example.com, service: "http://caddy:80"}
+caddy_sites:                                            # http:// sites, because Cloudflare ends the TLS
+  http://auth-pinas.example.com: {reverse_proxy: "tinyauth:3000"}
+  http://dockge.example.com: {import: tinyauth_forwarder, reverse_proxy: "dockge:5001"}
+```
+
+```bash
+just deploy caddy,tinyauth,cloudflared --limit pinas   # Caddy gets the two sites, Tinyauth the new address, Cloudflare the two hostnames
+```
+
+Also deploy each app that [signs in through Tinyauth](#let-an-app-sign-in-through-tinyauth) (`immich`, `gitea`): they read the login's address. The deploy stops when a name behind the login is outside the cookie's domain. Before you publish the login page, give every user a `totp` secret ([above](#add-two-factor-codes)). The private names keep working: their login is the public page, reached through Cloudflare. A `caddy_sites` address is an app of its own in `app_users`.
+
 ## Change how long a session lasts
 
 `tinyauth_session_expiry` is the number of seconds you can stay away before signing in again; each visit pushes it out. Set it and deploy `tinyauth`. `TINYAUTH_AUTH_SESSIONEXPIRY` in `tinyauth_environment` wins over it. `TINYAUTH_AUTH_SESSIONMAXLIFETIME` there, a number of seconds no smaller, ends a session at that age whatever the visits.
@@ -158,7 +178,8 @@ docker start tinyauth
 
 ## Limits
 
-- **One domain.** Tinyauth keeps a session in a cookie set for the first private domain, and a browser sends a cookie only to names under the domain it was set for. Every name behind the login is therefore under the first private domain, wherever it is reached from.
+- **One cookie domain.** A browser sends Tinyauth's cookie only to names under the parent of `tinyauth_url`, so every name behind the login is there. With the login page one level under a zone, the cookie goes to every name in that zone, including sites that are not yours: keep such a zone for your own. Each host's login page has its own cookie name, so hosts in one zone do not log each other out.
+- **Made-up emails follow the cookie domain.** A user without an `email` gets `<name>@<cookie domain>`; moving the login page changes it, and Immich, which matches accounts by email, then sees a new person.
 - **Clients that cannot show a web page** (phone apps, git, WebDAV, webhooks) get a 401 from a name behind the login. Such an app keeps its own login on the `stacks` network, as Gitea and Immich do.
 - **No recovery codes.** For a lost phone, delete the user's `totp` line, deploy, and enrol with a new secret. Keep the vault password somewhere other than the phone.
 - **One person, several names.** A password login gives apps the user's `name`. A provider login gives them the name at the provider: the GitHub login name, or for Google, which sends none, the email with `_` for `@` (`alice_example.com`). The two match only for a user named after a GitHub login of lower-case letters, digits and `-`. To Immich and Gitea another name, or a renamed user, is another person until you link the account by hand. Never give an `email` to someone whose provider login name equals another user's name: they would be that user in every app.

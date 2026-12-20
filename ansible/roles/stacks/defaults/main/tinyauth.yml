@@ -1,8 +1,15 @@
 ---
 # Settings of the tinyauth stack (ansible/stacks/tinyauth). `just settings tinyauth` prints them with their values.
 
-# Tinyauth's login page.
+# Tinyauth's login page: its name under each of caddy_private_domains.
 tinyauth_subdomain: auth
+
+# The address the login sends people to, which Tinyauth and every app that signs in through it read. Tinyauth's session
+# cookie covers the names under this address's parent, so every name behind the login is there; the default's parent is
+# the first private domain. For public names one level under a zone (all a free Cloudflare certificate covers), set a
+# name one level under that zone, published through the tunnel: https://auth-pi4.example.com
+# (docs/login.md#put-the-login-in-front-of-a-public-name).
+tinyauth_url: "https://{{ tinyauth_subdomain }}.{{ login_domain }}"
 
 # Tinyauth's sessions.
 tinyauth_data_dir: "{{ fast_appdata_dir }}/tinyauth"
