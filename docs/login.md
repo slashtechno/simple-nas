@@ -181,6 +181,7 @@ docker start tinyauth
 
 - **One cookie domain.** A browser sends Tinyauth's cookie only to names under the parent of `tinyauth_url`, so every name behind the login is there. With the login page one level under a zone, the cookie goes to every name in that zone, including sites that are not yours: keep such a zone for your own. Each host's login page has its own cookie name, so hosts in one zone do not log each other out.
 - **A public login page is seen by Cloudflare.** Cloudflare ends the TLS of every public name, so it sees the passwords and codes typed there.
+- **A public login page needs the internet.** Every name behind the login, private ones and the unlock page included, signs in through Cloudflare and the tunnel; with either down, nobody signs in. `just unlock <host>` works over SSH regardless ([encryption.md](./encryption.md#unlock-after-a-boot)).
 - **Made-up emails follow the cookie domain.** A user without an `email` gets `<name>@<cookie domain>`; moving the login page changes it, and Immich, which matches accounts by email, then sees a new person.
 - **Clients that cannot show a web page** (phone apps, git, WebDAV, webhooks) get a 401 from a name behind the login. Such an app keeps its own login on the `stacks` network, as Gitea and Immich do.
 - **No recovery codes.** For a lost phone, delete the user's `totp` line, deploy, and enrol with a new secret. Keep the vault password somewhere other than the phone.
