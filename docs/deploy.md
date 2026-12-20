@@ -102,7 +102,7 @@ just deploy stacks --limit pinas   # removes the stacks taken out of `stacks`, d
 - The deploy stops the stack's containers, deletes `/opt/stacks/<stack>` and removes its dump script.
 - Its data folders, named volumes and the dumps already written stay. The data paths are the `*_DIR` lines of the stack's `.env`, which goes with the folder: note them first, and delete the data yourself once you are sure.
 - A deploy of other tags (`just deploy immich`) removes nothing. A preview shows the removal.
-- Stacks made in Dockge are never removed.
+- Stacks made in Dockge are never removed, nor is any folder in `/opt/stacks` without the `.deployed-by-ansible` file a deploy writes once a stack's compose file is in place: a Compose project you keep there yourself stays.
 
 Two stacks keep something outside their folder, which their `remove.yml` cleans up:
 

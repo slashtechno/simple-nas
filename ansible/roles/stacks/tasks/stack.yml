@@ -17,16 +17,6 @@
     mode: "0755"
   register: stack_folder
 
-- name: Mark the {{ stack }} folder as the deploy's
-  ansible.builtin.copy:
-    content: |
-      This folder is deployed by Ansible (roles/stacks) from the {{ stack }} stack. A deploy overwrites its files, and
-      removes the folder once {{ stack }} leaves the host's `stacks`. Data in the stack's data folders stays.
-    dest: "{{ stack_dest }}/{{ stack_marker }}"
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0644"
-
 - name: Prepare {{ stack }}
   ansible.builtin.include_tasks: "{{ stack_src }}/before.yml"
   when: (stack_src ~ '/before.yml') is file
@@ -93,6 +83,18 @@
     group: "{{ ansible_user }}"
     mode: "0755"
   when: (stack_src ~ '/dump.sh') is file
+
+# Once its compose file is in place: a folder marked earlier, by a first deploy that failed, would fail every later
+# deploy's removal of it (compose finds no project there).
+- name: Mark the {{ stack }} folder as the deploy's
+  ansible.builtin.copy:
+    content: |
+      This folder is deployed by Ansible (roles/stacks) from the {{ stack }} stack. A deploy overwrites its files, and
+      removes the folder once {{ stack }} leaves the host's `stacks`. Data in the stack's data folders stays.
+    dest: "{{ stack_dest }}/{{ stack_marker }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
 
 # `build: always` only for a stack that builds an image: Docker's cache makes an unchanged build quick.
 # remove_orphans: a service taken out of compose.yml (a Copyparty remote) would keep running.

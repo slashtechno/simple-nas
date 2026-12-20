@@ -15,6 +15,12 @@ if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" != "tr
   exit 1
 fi
 
+# Just after a start (an unlock restarts the containers, then runs the skipped backup) Postgres may still be starting.
+for _ in $(seq 60); do
+  docker exec "$CONTAINER" pg_isready --quiet --username="$DB_USER" && break
+  sleep 2
+done
+
 echo "Dumping Immich DB..."
 # Only the `immich` database (POSTGRES_DB in compose.yml.j2). pg_dumpall would also drop and recreate the
 # role and the maintenance database, which the restore cannot do while connected as that role.

@@ -5,5 +5,3 @@ Description=Daily disk check
 [Service]
 Type=oneshot
 ExecStart={{ (scripts_dir ~ '/disk-check.sh') | quote }}
-# /var/lib/disk-check: when the last check ran, and the scrubs it started (disk-check.sh).
-StateDirectory=disk-check

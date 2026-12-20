@@ -147,6 +147,12 @@ assert (mnt / "photos" / "a.jpg").read_text() == "good!!" and (mnt / "photos" / 
 assert not (mnt / ".disk-check-restore").exists()
 assert counters.read_text().strip() == "3", "counters cleared while new.pdf is still damaged"
 
+# The kernel log names a file once; it is still reported, and no scrub starts, until someone deals with it.
+code, alerts, out = run("", btrfs_errors=3)
+assert code == 1 and "1 damaged files are not in the local backup" in alerts[0] and not scrubs.exists(), alerts
+_, _, out = run("", btrfs_errors=3, status=True)
+assert "new.pdf" in out, out
+
 (mnt / "new.pdf").chmod(0o644)
 (mnt / "new.pdf").unlink()   # the owner restored or deleted it by hand
 # A count, and no damaged file named: one scrub starts, and none while it runs.
@@ -158,14 +164,20 @@ code, alerts, _ = run(scrub_log, btrfs_errors=3)
 assert code == 0 and alerts == [] and scrubs.read_text().count("start") == 1, alerts
 
 # It found errors it names no file for: they need the owner, and no second scrub starts.
-scrub.write_text("Scrub started:    Sat Dec 19 06:00:00 2026\nStatus:           finished\n\tcsum_errors: 2\n")
+scrub.write_text("Scrub started:    Sat Dec 19 06:00:00 2026\nStatus:           finished\n"
+                 "\tcsum_errors: 2\n\tuncorrectable_errors: 2\n\tcorrected_errors: 0\n")
 code, alerts, _ = run(scrub_log, btrfs_errors=3)
-assert code == 1 and "2 errors" in alerts[0] and scrubs.read_text().count("start") == 1 and counters.read_text().strip() == "3"
+assert code == 1 and "found 2" in alerts[0] and scrubs.read_text().count("start") == 1 and counters.read_text().strip() == "3"
 
-# It read every block and found nothing: the errors left no damage, so the count is cleared.
-scrub.write_text("Scrub started:    Sat Dec 19 06:00:00 2026\nStatus:           finished\n\tcsum_errors: 0\n")
+# It read every block and fixed what it found (a second copy of the metadata): no damage is left, so the count is cleared.
+scrub.write_text("Scrub started:    Sat Dec 19 06:00:00 2026\nStatus:           finished\n"
+                 "\tcsum_errors: 1\n\tuncorrectable_errors: 0\n\tcorrected_errors: 1\n")
 code, alerts, _ = run(scrub_log, btrfs_errors=3)
 assert code == 1 and counters.read_text().strip() == "0" and scrubs.read_text().count("start") == 1, alerts
+
+# The count comes back after that clean scrub (a flaky cable): the owner hears of it, and no second scrub starts.
+code, alerts, _ = run("", btrfs_errors=1)
+assert code == 1 and "cable" in alerts[0] and scrubs.read_text().count("start") == 1, alerts
 
 damaged(mnt / "photos" / "a.jpg", backed_up=True)
 code, alerts, _ = run(scrub_log, btrfs_errors=1)   # every damaged file repaired: the counters are cleared

@@ -78,7 +78,8 @@ for unit in UNLOCKED_JOBS:
     # A unit never started since the boot also reads ConditionResult=no, with a timestamp of 0.
     if shown.get("ConditionResult") == "no" and shown.get("ConditionTimestampMonotonic", "0") != "0":
         skipped.append(unit)
-LOCKED_NOTE = "skipped while an encrypted folder is locked; unlocking runs it (docs/encryption.md#unlock-after-a-boot)"
+LOCKED_NOTE = ("skipped: an encrypted folder is locked or its drive is missing (just encryption-status); unlocking runs it "
+               "(docs/encryption.md#unlock-after-a-boot)")
 if "--status" in sys.argv:
     for profile, jobs in sorted(profiles.items()):
         for job, run in jobs.items():

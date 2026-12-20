@@ -26,9 +26,10 @@ mounts=({{ (['/'] + drives | selectattr('uuid', 'defined') | map(attribute='moun
 # Below, plain bash: raw keeps Jinja from reading bash array lengths as a Jinja comment.
 {% raw %}
 sys="${DISK_CHECK_SYS:-/sys/fs/ext4}"
-# What the next run needs to know: last-run, when the last check started, and scrub_<mount>, the btrfs counts a scrub was
-# started for and the start time of the scrub before it. disk-check.service creates the folder (StateDirectory=).
+# What the next run needs to know: last-run, when the last check started; damaged, the damaged files not yet repaired
+# (the kernel log names each only once); scrub_<mount>, the scrub this check started or found clean for a drive.
 state="${DISK_CHECK_STATE:-/var/lib/disk-check}"
+$status || mkdir -p "$state"
 problems=""
 
 # The kernel counts each error it finds on an ext4 filesystem, root drive included, and keeps the count on the drive
@@ -80,7 +81,8 @@ elif [ -n "$errors" ]; then
 fi
 $status && echo "kernel: $(printf '%s\n' "$errors" | grep -c .) disk errors on ${devices:-no drive}, $disconnects USB disconnects since the last check"
 
-# The files on a btrfs drive that a scrub or a read found damaged, and that still fail to read (a repaired one reads).
+# The files on a btrfs drive that a scrub or a read found damaged, since the last check or still listed from an earlier
+# one, and that still fail to read (a repaired, restored or deleted one drops off).
 # A scrub logs the path from the drive's top folder, for a block that fails its checksum ("checksum error") and for one the
 # drive cannot read ("i/o error"); a read logs only the inode number, which btrfs turns into a path.
 damaged_files() {
@@ -93,7 +95,7 @@ damaged_files() {
     else
       btrfs inspect-internal inode-resolve "$(sed -n 's/.* ino \([0-9]*\) .*/\1/p' <<< "$line")" "$mount" 2> /dev/null
     fi
-  done | sort -u | while read -r file; do
+  done | cat - "$state/damaged" 2> /dev/null | sort -u | while read -r file; do
     if [ -f "$file" ] && ! cat -- "$file" > /dev/null 2>&1; then echo "$file"; fi
   done
 }
@@ -147,13 +149,14 @@ done <<< "$(damaged_files)"
 under() { local mount=$1; shift; printf '%s\n' "$@" | awk -v p="${mount%/}/" 'index($0, p) == 1 { n++ } END { print n + 0 }'; }
 
 # btrfs keeps a count of each drive's read, write and checksum errors until `btrfs device stats -z` clears it. Once every
-# damaged file the kernel log names on a drive is repaired its count is cleared, so a count stands for damage that still
-# needs someone. A count with no damaged file named starts one scrub. A finished scrub that found nothing clears the count:
-# it read every block, so the errors left no damage (a write cut short by a USB disconnect, say). One that found errors it
-# names no file for (damaged btrfs metadata) is left for you; no second scrub starts for the same count.
+# damaged file on a drive is repaired its count is cleared, so a count stands for damage that still needs someone. A count
+# with no damaged file starts one scrub, which reads every block and logs each damaged file for the next check. A scrub
+# that finished and could fix everything clears the count: the errors left no damage (a write cut short by a USB
+# disconnect, say). Counts that come back after that start no second scrub (the monthly one reads every block again); one
+# with damage it could not fix and ties to no file (btrfs's own metadata) is left for you.
 while read -r mount; do
   [ -n "$mount" ] || continue
-  stamp="$state/scrub${mount//\//_}"
+  stamp="$state/scrub${mount//\//_}"   # line 1: started or clean; line 2: that scrub's start time, or the one before it
   if stats=$(btrfs device stats --check "$mount" 2>&1); then
     $status && echo "btrfs $mount: no recorded errors"
     $status || rm -f "$stamp"
@@ -162,11 +165,12 @@ while read -r mount; do
   counts=$(printf '%s\n' "$stats" | grep -v ' 0$' | tr '\n' ' ')
   scrub=$(btrfs scrub status -R "$mount" 2> /dev/null)
   scrub_state=$(sed -n 's/^Status: *//p' <<< "$scrub")
-  scrub_errors=$(awk '/_errors:/ { n += $2 } END { print n + 0 }' <<< "$scrub")
   scrub_started=$(sed -n 's/^Scrub started: *//p' <<< "$scrub")
-  # The scrub this check started has finished: a newer one than the last before it.
-  scrubbed=false
-  [ -f "$stamp" ] && [ "$scrub_state" = finished ] && [ "$(sed -n 2p "$stamp")" != "$scrub_started" ] && scrubbed=true
+  unfixed=$(sed -n 's/^[[:space:]]*uncorrectable_errors: *//p' <<< "$scrub")
+  stamp_kind=$(sed -n 1p "$stamp" 2> /dev/null)
+  # A scrub newer than the one the stamp names has finished: the one this check started, or the monthly one.
+  newer=false
+  [ -f "$stamp" ] && [ "$scrub_state" = finished ] && [ "$(sed -n 2p "$stamp")" != "$scrub_started" ] && newer=true
   $status && echo "btrfs $mount: $counts(last scrub: ${scrub_state:-none})"
   # ${a[@]+...}: an empty array is "unset" to bash before 4.4 (macOS runs the tests with 3.2).
   left=$(under "$mount" ${unrepaired[@]+"${unrepaired[@]}"})
@@ -175,20 +179,21 @@ while read -r mount; do
     $status || { btrfs device stats -z "$mount" > /dev/null; rm -f "$stamp"; }
   elif [ "$left" -gt 0 ] || [ "$scrub_state" = running ]; then
     :   # the damaged files are reported below; a running scrub logs what it finds for the next check
-  elif $scrubbed && [ "$scrub_errors" -gt 0 ]; then
-    problems+="btrfs on $mount has recorded errors (${counts}), and a scrub found $scrub_errors errors in no file the kernel log names: see 'sudo btrfs scrub status $mount' and docs/drive-health.md. "
-  elif $scrubbed && [ "$(sed -n 1p "$stamp")" = "$counts" ]; then
-    $status || { btrfs device stats -z "$mount" > /dev/null; rm -f "$stamp"; }
-    problems+="btrfs on $mount had recorded errors (${counts}); a scrub read every block and found no damage, so the count is cleared. If it comes back, check the drive's cable, power and SMART. "
+  elif $newer && [ "${unfixed:-0}" -gt 0 ]; then
+    problems+="btrfs on $mount has recorded errors (${counts}), and a scrub found $unfixed it could not fix in no file the kernel log names (btrfs metadata): see 'sudo btrfs scrub status $mount'. "
+  elif $newer; then
+    $status || { btrfs device stats -z "$mount" > /dev/null; printf 'clean\n%s\n' "$scrub_started" > "$stamp"; }
+    problems+="btrfs on $mount had recorded errors (${counts}); a scrub read every block and found no damage left, so the count is cleared. If it comes back, check the drive's cable, power and SMART. "
+  elif [ "$stamp_kind" = clean ]; then
+    problems+="btrfs on $mount has recorded errors again (${counts}) since a scrub found it clean, and the kernel log names no damaged file: check the drive's cable, power and SMART. The monthly scrub reads every block again. "
+  # systemd-run: the scrub outlives this job, whose processes systemd stops when it ends; --collect removes a failed
+  # scrub's unit too, so a later one can start; idle, as btrfsmaintenance's scrub, so the apps go first.
+  elif ! $status && systemd-run --quiet --collect -p IOSchedulingClass=idle --description "btrfs scrub of $mount (disk-check)" \
+         btrfs scrub start -B "$mount"; then
+    printf 'started\n%s\n' "$scrub_started" > "$stamp"
+    problems+="btrfs on $mount has recorded errors (${counts}) and the kernel log names no damaged file, so a scrub started to read every block; the next check repairs what it finds. "
   else
-    # systemd-run: a scrub outlives this job, whose processes systemd stops when it ends. --collect: a failed scrub's unit
-    # is removed too, so the next one can start.
-    if ! $status && systemd-run --quiet --collect --description "btrfs scrub of $mount (disk-check)" btrfs scrub start -B "$mount"; then
-      printf '%s\n%s\n' "$counts" "$scrub_started" > "$stamp"
-      problems+="btrfs on $mount has recorded errors (${counts}) and the kernel log names no damaged file, so a scrub started to read every block; the next check repairs what it finds. "
-    else
-      problems+="btrfs on $mount has recorded errors (${counts}) and the kernel log names no damaged file: run 'sudo btrfs scrub start -B $mount' to find them. "
-    fi
+    problems+="btrfs on $mount has recorded errors (${counts}) and the kernel log names no damaged file: run 'sudo btrfs scrub start -B $mount' to find them. "
   fi
 done <<< "${DISK_CHECK_BTRFS_MOUNTS-$(findmnt -rn -t btrfs -o TARGET)}"
 
@@ -206,6 +211,7 @@ fi
 
 $status && exit 0
 printf '%s' "$started" > "$state/last-run"
+printf '%s\n' ${unrepaired[@]+"${unrepaired[@]}"} > "$state/damaged"
 if [ -z "$problems" ]; then
   echo "No full drive, filesystem or disk errors."
   exit 0

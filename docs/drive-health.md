@@ -135,13 +135,7 @@ Nothing to do, and nothing was lost: each file had not changed since that backup
 
 ### `<N> damaged files are not in the local backup, or changed since it, and need you`
 
-`just disks pinas` lists them all. For each: stop the app that uses it, then [restore it by hand](./recover.md#1-restore-files-or-a-folder) from an older snapshot, take it from another copy, or delete it. The alert is the same when the backup could not be read (its drive missing, or the repository locked by a running job). The counters and the alert stay until the check repairs another file on that drive, or until you clear them:
-
-```bash
-sudo btrfs device stats -z <mount>    # -z: print the counters, then reset them
-```
-
-The next monthly scrub names a file that is still damaged again.
+`just disks pinas` lists them all. For each: stop the app that uses it, then [restore it by hand](./recover.md#1-restore-files-or-a-folder) from an older snapshot, take it from another copy, or delete it. The alert is the same when the backup could not be read (its drive missing, or the repository locked by a running job), and the next check tries again. The check keeps the list in `/var/lib/disk-check/damaged` and reads each file again every morning: one that reads, or is gone, drops off, and once none is left on a drive its counters are cleared.
 
 A path under a `.<name>.gocryptfs` folder is listed when that folder was locked at the check: unlock it, and the next morning's check repairs the file. To see its readable name now, with the folder unlocked:
 
@@ -158,9 +152,13 @@ The counters rose, and no log entry since the last check names a file. The check
 
 The errors left nothing damaged (a write cut short when a USB drive dropped out is the usual case), so the check cleared the counters. If they come back, check the drive's [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) and [SMART counters](#read-a-drives-smart-counters).
 
-### `btrfs on <mount> has recorded errors ..., and a scrub found <N> errors in no file the kernel log names`
+### `btrfs on <mount> has recorded errors again ... since a scrub found it clean`
 
-The scrub found damage outside any file: btrfs's own metadata. No second scrub starts for the same counters. `sudo btrfs scrub status <mount>` shows the counts; copy off anything newer than the last backup, then treat the drive as [lost](#a-drive-will-not-mount).
+Something keeps failing reads or writes without damaging a file, most often a loose cable or weak power. No second scrub starts; the monthly one reads every block again. Check the drive's [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) and [SMART counters](#read-a-drives-smart-counters).
+
+### `btrfs on <mount> has recorded errors ..., and a scrub found <N> it could not fix in no file the kernel log names`
+
+The scrub found damage outside any file that it could not fix: btrfs's own metadata. No second scrub starts for it. `sudo btrfs scrub status <mount>` shows the counts; copy off anything newer than the last backup, then treat the drive as [lost](#a-drive-will-not-mount).
 
 ### `<partition> has recorded <N> filesystem errors`
 
@@ -215,6 +213,6 @@ sudo mkfs.btrfs -f -L <label> -U <uuid> /dev/sdX1                  # -f: overwri
 <details>
 <summary>How the scrub and the check fit together</summary>
 
-Debian's `btrfsmaintenance` runs the scrub on the 1st of each month: a few hours per TB on a USB hard drive, so it can overlap the nightly backup. Its job ends as succeeded whatever it finds, so the daily check (`disk-check.sh`) reads the kernel log and `btrfs device stats`. It treats a block the drive cannot read like one that fails its checksum. The check restores each file with `--verify`, and clears a drive's counters once it has repaired every damaged file on it that the kernel log named since the last check. Counters that rise with no file named start one scrub (as a separate systemd unit, so it outlives the check); the check remembers in `/var/lib/disk-check` which counters it scrubbed for, and clears them only after a newer scrub finished clean.
+Debian's `btrfsmaintenance` runs the scrub on the 1st of each month: a few hours per TB on a USB hard drive, so it can overlap the nightly backup. Its job ends as succeeded whatever it finds, so the daily check (`disk-check.sh`) reads the kernel log and `btrfs device stats`. It treats a block the drive cannot read like one that fails its checksum. The check restores each file with `--verify`, and clears a drive's counters once it has repaired every damaged file it knows of on it. Counters that rise with no file named start one scrub (as a separate systemd unit, so it outlives the check); the check remembers in `/var/lib/disk-check` which counters it scrubbed for, and clears them only after a newer scrub finished with nothing it could not fix.
 
 </details>

@@ -40,7 +40,7 @@ flowchart LR
 `ansible/site.yml` runs on every host, in this order:
 
 1. The host roles: `storage`, `base`, `pi`, `zram`, `tailscale`, `encryption`, `connectivity_watchdog`, `backup`. On, a role sets its part up; off, it removes the files it wrote.
-2. The stacks: those taken out of `stacks` are removed, then the listed ones are deployed in list order. Each deployed stack is a folder in `/opt/stacks` holding a `.deployed-by-ansible` file; a deploy stops and deletes only such folders, so a Compose project you keep there yourself stays.
+2. The stacks: those taken out of `stacks` are removed, then the listed ones are deployed in list order.
 
 ## The parts
 

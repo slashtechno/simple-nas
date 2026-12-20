@@ -20,9 +20,12 @@
   theme: 2
   # The tunnel and Caddy reach Copyparty over the Docker network and send X-Forwarded-For and -Proto, which Copyparty
   # trusts only from private addresses (lan). rproxy -1 takes the rightmost address, the one the nearest proxy added,
-  # which a client cannot forge. Without these headers it sees plain http and rejects logins as cross-origin.
+  # which a client cannot forge. Without these headers it sees plain http and rejects logins as cross-origin. Only with a
+  # proxy in front: on the host port alone, a client could write the header itself.
+{% if caddy_https_enabled | bool or 'cloudflared' in stacks %}
   xff-src: lan
   rproxy: -1
+{% endif %}
   shr: /shares
 {% if copyparty_sso_enabled | bool %}
   # The user Tinyauth's login names in the Remote-User header is the Copyparty user, without a second login. Copyparty
