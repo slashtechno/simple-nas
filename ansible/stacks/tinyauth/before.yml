@@ -3,10 +3,9 @@
 - name: Check Tinyauth has a login name and users
   ansible.builtin.assert:
     that:
-      - tinyauth_subdomain | length > 0
       - vault_tinyauth_users | length > 0
     fail_msg: >-
-      Tinyauth needs a tinyauth_subdomain, and at least one user in vault_tinyauth_users in config/group_vars/all/vault.yml
+      Tinyauth needs at least one user in vault_tinyauth_users in config/group_vars/all/vault.yml
       (or this host's vault.yml, for users of its own; config.example/group_vars/all/vault.yml says how to make it).
     quiet: true
 
@@ -21,22 +20,6 @@
 
 - name: Check who may open what
   ansible.builtin.import_tasks: check.yml
-
-# A browser sends the cookie only to names under its domain: a name outside it would ask for the login on every visit.
-- name: Check every name behind the login is under its cookie domain
-  ansible.builtin.assert:
-    that: outside | length == 0
-    fail_msg: >-
-      Tinyauth's cookie covers the names under {{ tinyauth_cookie_domain }} (the parent of tinyauth_url, {{ tinyauth_url }}),
-      but these names behind the login are not: {{ outside }}. Set tinyauth_url to a name whose parent holds them all
-      (docs/login.md#put-the-login-in-front-of-a-public-name).
-    quiet: true
-  vars:
-    protected_sites: "{{ caddy_sites | dict2items | selectattr('value.import', 'defined')
-                         | selectattr('value.import', 'equalto', 'tinyauth_forwarder') | map(attribute='key')
-                         | map('regex_replace', '^https?://', '') | map('regex_replace', '[:/].*$', '') | list }}"
-    outside: "{{ ([login_domain] + protected_sites) | reject('equalto', tinyauth_cookie_domain)
-                 | reject('search', '[.]' ~ (tinyauth_cookie_domain | regex_escape) ~ '$') | list }}"
 
 # An OAuth login accepts every account at the provider unless a whitelist names the allowed emails (an empty one allows
 # all), and Tinyauth then lets it into every name behind the login. The whitelists are made from the users' emails.

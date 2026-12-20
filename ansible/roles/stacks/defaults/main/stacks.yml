@@ -25,6 +25,6 @@ caddy_private_domains: []
 
 # Who may open an app: {app: [Tinyauth user names]}, an app being a stack's name or a caddy_sites address. A listed app is
 # open only to those users; an app not listed is open to every user, within each user's own `apps` in vault_tinyauth_users.
-# The backup viewer can download any backed-up file, so a host running it must list it by name: the deploy stops until
-# app_users names who may open `backups` (docs/login.md#decide-who-may-open-an-app). Example: {backups: [alice], myapp: [alice, bob]}
+# List the ones a new user should not get: Dockge is root on the host, the backup viewer downloads any backed-up file
+# (docs/login.md#decide-who-may-open-an-app). Example: {backups: [alice], dockge: [alice], myapp: [alice, bob]}
 app_users: {}

@@ -1,5 +1,6 @@
 ---
-# Who may open what is checked before Tinyauth's .env is written (before.yml); tests/access.yml runs it with good and bad lists.
+# Who may open what, and whether the login's cookie reaches every name behind it, is checked before Tinyauth's .env is
+# written (before.yml); tests/access.yml runs it with good and bad cases.
 # app_users and the users' own `apps` decide who may open each app (roles/stacks/vars/main.yml: app_access). A wrong name
 # would restrict nothing, and an app nobody may open would be shut by mistake, so both stop the deploy here.
 - name: Check app_users and the users' apps
@@ -10,7 +11,6 @@
       - unknown_users | length == 0
       - unknown_apps | length == 0
       - closed | length == 0
-      - "'backups' not in stacks or 'backups' in app_users"
       - unenforced | length == 0
       - contradictions | length == 0
     fail_msg: >-
@@ -19,8 +19,6 @@
       {{ ('Not users in vault_tinyauth_users: ' ~ unknown_users ~ '. ') if unknown_users else '' -}}
       {{ ('Not a stack or a caddy_sites address: ' ~ unknown_apps ~ '. ') if unknown_apps else '' -}}
       {{ ('No user may open: ' ~ closed ~ '. ') if closed else '' -}}
-      {{ 'app_users must name who may open the backup viewer (backups: [you]): it can download any backed-up file. '
-         if 'backups' in stacks and 'backups' not in app_users else '' -}}
       {{ ('Named, but its files neither import tinyauth_forwarder nor read app_access.<stack> (an app with its own accounts '
           ~ 'keeps them), so the limit would not apply: ' ~ unenforced ~ '. ') if unenforced else '' -}}
       {{ ("A user's apps name an app app_users keeps them out of: " ~ contradictions ~ '.') if contradictions else '' }}
@@ -41,3 +39,29 @@
     # rather than a limit that does nothing.
     unenforced: "{{ named_apps | select('in', stacks) | stacks_without_login(stack_dirs, stacks_owner_dir) }}"
     contradictions: "{{ vault_tinyauth_users | access_contradictions(app_users) }}"
+
+# A browser sends the cookie only to names under its domain: a name outside it would ask for the login on every visit.
+- name: Check every name behind the login is under its cookie domain
+  ansible.builtin.assert:
+    that: outside | length == 0
+    fail_msg: >-
+      Tinyauth's cookie covers the names under {{ tinyauth_cookie_domain }} (the parent of tinyauth_url, {{ tinyauth_url }}),
+      but these names behind the login are not: {{ outside }}. Set tinyauth_url to a name whose parent holds them all
+      (docs/login.md#put-the-login-in-front-of-a-public-name).
+    quiet: true
+  vars:
+    protected_sites: "{{ caddy_sites | dict2items | selectattr('value.import', 'defined')
+                         | selectattr('value.import', 'equalto', 'tinyauth_forwarder') | map(attribute='key')
+                         | map('regex_replace', '^https?://', '') | map('regex_replace', '[:/].*$', '') | list }}"
+    outside: "{{ ([login_domain] + protected_sites) | reject('equalto', tinyauth_cookie_domain)
+                 | reject('search', '[.]' ~ (tinyauth_cookie_domain | regex_escape) ~ '$') | list }}"
+
+# A public login page that the tunnel does not publish answers nowhere, and nobody can sign in.
+- name: Check the tunnel publishes a public login page
+  ansible.builtin.assert:
+    that: tinyauth_private | bool or tinyauth_host in cloudflared_ingress | map(attribute='hostname')
+    fail_msg: >-
+      tinyauth_url, {{ tinyauth_url }}, is not on a private domain, so the tunnel must publish it: add
+      {hostname: {{ tinyauth_host }}, service: "http://caddy:80"} to cloudflared_ingress
+      (docs/login.md#put-the-login-in-front-of-a-public-name).
+    quiet: true

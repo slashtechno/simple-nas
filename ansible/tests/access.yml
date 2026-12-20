@@ -43,6 +43,39 @@
         - {app_users: {backups: [alice], garage: [alice]}, bob_apps: [dozzle]}
       loop_control: {loop_var: case}
 
+    # The login page one level under the zone: its cookie covers the private names and a public one-level name alike.
+    - name: Private and public names behind one login pass
+      ansible.builtin.include_tasks: ../stacks/tinyauth/check.yml
+      vars:
+        stacks_shipped_dir: "{{ repo }}/stacks"
+        stacks: "{{ test_stacks }}"
+        caddy_private_domains: [pinas.example.com]
+        vault_tinyauth_users: "{{ people }}"
+        tinyauth_url: https://auth-pinas.example.com
+        cloudflared_ingress: [{hostname: auth-pinas.example.com, service: "http://caddy:80"}]
+        caddy_sites: {"http://dockge.example.com": {import: tinyauth_forwarder, reverse_proxy: "dockge:5001"}}
+        app_users: {backups: [alice]}
+
+    - name: A name behind the login outside the cookie's domain is refused
+      ansible.builtin.include_tasks: expect_failure.yml
+      vars:
+        check: ../stacks/tinyauth/check.yml
+        stacks_shipped_dir: "{{ repo }}/stacks"
+        stacks: "{{ test_stacks }}"
+        caddy_private_domains: [pinas.example.com]
+        vault_tinyauth_users: "{{ people }}"
+        app_users: {backups: [alice]}
+        tinyauth_url: "{{ case.url }}"
+        caddy_sites: "{{ dict([[case.site, {'import': 'tinyauth_forwarder', 'reverse_proxy': 'dockge:5001'}]]) }}"
+        expect: "{{ case.expect }}"
+      loop:
+        # The default login page: its cookie covers pinas.example.com only, not a public name one level up.
+        - {url: https://auth.pinas.example.com, site: http://dockge.example.com, expect: "are not: ['dockge.example.com']"}
+        - {url: https://auth-pinas.example.com, site: http://dockge.other.org, expect: "are not: ['dockge.other.org']"}
+        # Public, but the tunnel does not publish it: nobody could sign in.
+        - {url: https://auth-pinas.example.com, site: http://dockge.example.com, expect: "the tunnel must publish it"}
+      loop_control: {loop_var: case}
+
     - name: Bad lists are refused, and the message names the problem
       ansible.builtin.include_tasks: expect_failure.yml
       vars:
@@ -58,7 +91,6 @@
         - {app_users: {backups: [alice], garage: []}, expect: "must be a non-empty list: ['garage']"}
         - {app_users: {backups: [alice]}, bob_apps: [], expect: "must be a non-empty list: ['bob.apps']"}
         - {app_users: {backups: [alice], nosuchapp: [alice]}, expect: "Not a stack or a caddy_sites address: ['nosuchapp']"}
-        - {app_users: {garage: [alice]}, expect: "must name who may open the backup viewer"}
         - {app_users: {backups: [alice], immich: [alice]}, expect: "the limit would not apply: ['immich']"}
         - {app_users: {backups: [alice], garage: [alice]}, bob_apps: [garage], expect: "keeps them out of: ['bob -> garage']"}
         # Alice may not open Dozzle, and Bob's own list leaves it out too: nobody may open it.

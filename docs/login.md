@@ -107,7 +107,7 @@ To change a secret, put the new value in the vault and run the same deploy. The 
 
 Two lists decide it, and a user gets into an app only when both allow it:
 
-- **The app's list,** `app_users` in `vars.yml`: an app listed there is open only to the users it names. An app not listed is open to everyone.
+- **The app's list,** `app_users` in `vars.yml`: an app listed there is open only to the users it names. An app not listed is open to every user, Dockge (root on the host) and the backup viewer (every backed-up file) included: list those before you add a user who should not have them.
 - **The user's list,** `apps` on the user in `vault_tinyauth_users`: a user with one may open only those apps. A user without one may open every app.
 
 An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forwarder`, written as it is there. An address that is a stack's own name (`http://dockge.<first private domain>`) is that stack, so `dockge` in `app_users` covers both.
@@ -115,7 +115,7 @@ An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forw
 ```yaml
 # config/group_vars/all/vars.yml, or a host's vars.yml
 app_users:
-  backups: [alice]        # required on a host that runs the backup viewer: it can download any backed-up file
+  backups: [alice]        # the backup viewer can download any backed-up file
   myapp: [alice, bob]
 ```
 
@@ -138,21 +138,20 @@ just deploy tinyauth,backups --limit pinas   # tinyauth: the rules; backups: the
 - **Apps that sign in through Tinyauth's OIDC** (your own stack, say): Tinyauth signs in any user, so the app must apply the list itself. Its `.env.j2` passes `app_access.<stack>`, the worked-out list of users who may open it, to the app. The deploy stops if such an app is limited but its `.env.j2` does not read it.
 - **Apps with their own accounts** (Gitea, Immich, Copyparty's folder rules): whoever has an account there gets in. Neither list can limit them.
 
-The deploy stops for an app here whose files neither import `tinyauth_forwarder` nor read `app_access.<stack>`. It also stops for a name that is no user, no stack and no `caddy_sites` address; for an empty list; for a named app that no user may open; and when `app_users` leaves out `backups` on a host that runs it. Its message starts `Who may open what`.
+The deploy stops for an app here whose files neither import `tinyauth_forwarder` nor read `app_access.<stack>`. It also stops for a name that is no user, no stack and no `caddy_sites` address; for an empty list; and for a named app that no user may open. Its message starts `Who may open what`.
 
 The rules are part of Tinyauth's settings: with a new stack or site behind the login, deploy everything or add the tag (`just deploy tinyauth,dozzle`). A stack made in Dockge says who may open it in its own labels ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)).
 
 ## Put the login in front of a public name
 
-Tinyauth's session cookie covers the names under the parent of `tinyauth_url`, the login page's address. By default that is `auth.<first private domain>`, so the cookie covers the private names only. A public name through the [tunnel](./web-access.md#publish-a-public-hostname) is at most one level under a zone on a free Cloudflare plan (its certificate covers `*.example.com`, not `*.pinas.example.com`), so it needs a login page one level under the zone too: the cookie then covers the whole zone, the private names included. Name it after the host, so each host keeps its own login page and cookie:
+Tinyauth's session cookie covers the names under the parent of `tinyauth_url`, the login page's one address. By default that is `auth.<first private domain>`, so the cookie covers the private names only. A public name through the [tunnel](./web-access.md#publish-a-public-hostname) is at most one level under a zone on a free Cloudflare plan (its certificate covers `*.example.com`, not `*.pinas.example.com`), so it needs a login page one level under the zone too: the cookie then covers the whole zone, so private names (`dockge.pinas.example.com`) and public ones (`dockge.example.com`) sit behind the same login. Name it after the host, so each host keeps its own login page and cookie:
 
 ```yaml
 tinyauth_url: https://auth-pinas.example.com            # its parent, example.com, holds every name behind the login
-cloudflared_ingress:                                    # the tunnel hands both names to Caddy
+cloudflared_ingress:                                    # the tunnel hands both names to Caddy; Tinyauth serves its own
   - {hostname: auth-pinas.example.com, service: "http://caddy:80"}
   - {hostname: dockge.example.com, service: "http://caddy:80"}
-caddy_sites:                                            # http:// sites, because Cloudflare ends the TLS
-  http://auth-pinas.example.com: {reverse_proxy: "tinyauth:3000"}
+caddy_sites:                                            # an http:// site, because Cloudflare ends the TLS
   http://dockge.example.com: {import: tinyauth_forwarder, reverse_proxy: "dockge:5001"}
 ```
 
@@ -160,7 +159,7 @@ caddy_sites:                                            # http:// sites, because
 just deploy caddy,tinyauth,cloudflared --limit pinas   # Caddy gets the two sites, Tinyauth the new address, Cloudflare the two hostnames
 ```
 
-Also deploy each app that [signs in through Tinyauth](#let-an-app-sign-in-through-tinyauth) (`immich`, `gitea`): they read the login's address. The deploy stops when a name behind the login is outside the cookie's domain. Before you publish the login page, give every user a `totp` secret ([above](#add-two-factor-codes)). The private names keep working: their login is the public page, reached through Cloudflare. A `caddy_sites` address is an app of its own in `app_users`.
+Also deploy each app that [signs in through Tinyauth](#let-an-app-sign-in-through-tinyauth) (`immich`, `gitea`): they read the login's address. The deploy stops when a name behind the login is outside the cookie's domain, or the tunnel does not publish the login page. The login is then only at the public address, so tailnet devices sign in through Cloudflare too. Before you publish the login page, give every user a `totp` secret ([above](#add-two-factor-codes)). A `caddy_sites` address is an app of its own in `app_users`.
 
 ## Change how long a session lasts
 

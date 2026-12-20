@@ -56,8 +56,13 @@ copyparty_folder_vars: "{{ copyparty_folders | copyparty_folder_vars }}"
 # read-only volume so the parent address opens and lists its children. The logins are those named in the children's access.
 copyparty_parents: "{{ copyparty_volumes | copyparty_parents }}"
 
-# The domain Tinyauth's session cookie is set for: tinyauth_url's host less its first label (auth.a.example.com: a.example.com).
-tinyauth_cookie_domain: "{{ (tinyauth_url | urlsplit('hostname')).split('.')[1:] | join('.') }}"
+# The login page's name, and the domain Tinyauth's session cookie is set for: that name less its first label
+# (auth.a.example.com: a.example.com).
+tinyauth_host: "{{ tinyauth_url | urlsplit('hostname') }}"
+tinyauth_cookie_domain: "{{ tinyauth_host.split('.')[1:] | join('.') }}"
+# Whether the login page is a private name, served over the tailnet with Caddy's certificate; otherwise it is a public
+# name the tunnel hands to Caddy as plain http.
+tinyauth_private: "{{ caddy_private_domains | select('in', [tinyauth_host.split('.', 1)[1]]) | list | length > 0 }}"
 
 cloudflare_api_url: https://api.cloudflare.com/client/v4
 

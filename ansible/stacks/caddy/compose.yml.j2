@@ -33,13 +33,12 @@ services:
       - ${CADDY_DATA_DIR:?}:/data
     networks:
       shared:
-{% if tinyauth_enabled | bool and caddy_private_domains | length > 0 %}
-        # The login page's names, which Docker's DNS resolves to this container for every other container on the
-        # network: Gitea and Immich read Tinyauth's settings from inside their own containers.
+{% if tinyauth_enabled | bool and caddy_private_domains | length > 0 and tinyauth_private | bool %}
+        # The login page's private name, which Docker's DNS resolves to this container for every other container on the
+        # network: Gitea and Immich read Tinyauth's settings from inside their own containers. A public name they reach
+        # through Cloudflare.
         aliases:
-{% for domain in caddy_private_domains %}
-          - "{{ tinyauth_subdomain }}.{{ domain }}"
-{% endfor %}
+          - "{{ tinyauth_host }}"
 {% endif %}
       login:
       admin:

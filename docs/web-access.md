@@ -40,7 +40,7 @@ Apps get `https://<stack>.pinas.example.com`, with a certificate, on the tailnet
    just deploy caddy --limit pinas   # --limit: this host only
    ```
 
-Each stack is named after its folder (`dozzle.pinas.example.com`); `gitea_subdomain`, `immich_subdomain` and `tinyauth_subdomain` change three. `http://pinas` redirects to `https://pinas.example.com`: `pinas` is the host's inventory name, so make it its MagicDNS short name. With several private domains, an app with its own login gets a name under each.
+Each stack is named after its folder (`dozzle.pinas.example.com`); `gitea_subdomain` and `immich_subdomain` change two, and the login page is `tinyauth_url` ([login.md](./login.md#put-the-login-in-front-of-a-public-name)). `http://pinas` redirects to `https://pinas.example.com`: `pinas` is the host's inventory name, so make it its MagicDNS short name. With several private domains, an app with its own login gets a name under each.
 
 ## Add a name of your own
 
