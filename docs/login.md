@@ -28,7 +28,7 @@ Tinyauth also decides which apps each user may open. Each deploy of `tinyauth` w
 
 Gitea and Immich work the other way round: they keep their own accounts and add a "Sign in with Tinyauth" button (OpenID Connect, OIDC).
 
-Each host runs its own Tinyauth with its own sessions.
+Each host runs its own Tinyauth with its own sessions, at one address: private by default, or public to [cover public names too](#put-the-login-in-front-of-a-public-name).
 
 ## Add a user or change a password
 
@@ -71,7 +71,7 @@ A provider login skips the code.
 
 ## Add a provider login
 
-1. Make an OAuth app at the provider. Its callback URL is `https://auth.pinas.example.com/api/oauth/callback/github` (or `google`).
+1. Make an OAuth app at the provider. Its callback URL is `tinyauth_url` plus `/api/oauth/callback/github` (or `google`): `https://auth.pinas.example.com/api/oauth/callback/github` by default.
 2. Put the client secret in the vault, and the client in the host's `vars.yml`:
 
    ```yaml
@@ -81,7 +81,7 @@ A provider login skips the code.
      TINYAUTH_OAUTH_AUTOREDIRECT: github   # optional: skip the login page and go straight to GitHub
    ```
 
-3. Give each person who may sign in this way an `email` in `vault_tinyauth_users`, the address of their account at the provider, and deploy `tinyauth`. Apps see another user name for such a login ([Limits](#limits)).
+3. Give each person who may sign in this way an `email` in `vault_tinyauth_users`, the address of their account at the provider, and deploy `tinyauth`. Apps see another user name for such a login ([Limits](#limits)). The user keeps a password too, which the login page still accepts.
 
 A provider accepts any of its accounts, so the deploy lets in only the emails of the users in `vault_tinyauth_users`. It stops if no user has one, or if `tinyauth_environment` sets a whitelist itself. Another provider (Pocket ID, Authentik, Keycloak) takes its own id in place of `GITHUB`, plus its URLs ([Tinyauth's guide](https://tinyauth.app/docs/guides/other-oauth/)).
 
@@ -98,7 +98,7 @@ For Gitea and Immich. The app's password login stays, so a Tinyauth problem does
    ```
 
 4. Create each person's account in the app: neither app creates accounts on its own.
-   - Immich finds the account by email: the user's `email`, otherwise `<name>@<first private domain>`.
+   - Immich finds the account by email: the user's `email`, otherwise `<name>@<the parent of tinyauth_url>` (`alice@pinas.example.com` by default).
    - Gitea asks, at the first Tinyauth sign-in, for an existing Gitea name and password, and links the two.
 
 To change a secret, put the new value in the vault and run the same deploy. The deploy writes it into the app, so do not edit it there.
@@ -144,22 +144,24 @@ The rules are part of Tinyauth's settings: with a new stack or site behind the l
 
 ## Put the login in front of a public name
 
-Tinyauth's session cookie covers the names under the parent of `tinyauth_url`, the login page's one address. By default that is `auth.<first private domain>`, so the cookie covers the private names only. A public name through the [tunnel](./web-access.md#publish-a-public-hostname) is at most one level under a zone on a free Cloudflare plan (its certificate covers `*.example.com`, not `*.pinas.example.com`), so it needs a login page one level under the zone too: the cookie then covers the whole zone, so private names (`dockge.pinas.example.com`) and public ones (`dockge.example.com`) sit behind the same login. Name it after the host, so each host keeps its own login page and cookie:
+Where a name opens is decided by DNS: a private name on the tailnet, a public one through the [tunnel](./web-access.md#publish-a-public-hostname). Who may open it is decided by [the two lists](#decide-who-may-open-an-app), whichever way it is reached. The login only has to be able to see the name: its cookie goes to the names under the parent of `tinyauth_url`, the login page's one address. The default, `auth.<first private domain>`, covers the private names only. On a free Cloudflare plan a public name is one level under a zone (its certificate covers `*.example.com`, not `*.pinas.example.com`), so move the login page there too, named after the host. Its cookie then covers the whole zone, and one sign-in opens private and public names alike:
 
 ```yaml
 tinyauth_url: https://auth-pinas.example.com            # its parent, example.com, holds every name behind the login
 cloudflared_ingress:                                    # the tunnel hands both names to Caddy; Tinyauth serves its own
   - {hostname: auth-pinas.example.com, service: "http://caddy:80"}
-  - {hostname: dockge.example.com, service: "http://caddy:80"}
+  - {hostname: myapp.example.com, service: "http://caddy:80"}
 caddy_sites:                                            # an http:// site, because Cloudflare ends the TLS
-  http://dockge.example.com: {import: tinyauth_forwarder, reverse_proxy: "dockge:5001"}
+  http://myapp.example.com: {import: tinyauth_forwarder, reverse_proxy: "myapp:8080"}
+app_users:                                              # optional: a caddy_sites address is an app of its own
+  http://myapp.example.com: [alice]
 ```
 
 ```bash
-just deploy caddy,tinyauth,cloudflared --limit pinas   # Caddy gets the two sites, Tinyauth the new address, Cloudflare the two hostnames
+just deploy caddy,tinyauth,cloudflared --limit pinas   # Caddy gets the site, Tinyauth the new address, Cloudflare the two hostnames
 ```
 
-Also deploy each app that [signs in through Tinyauth](#let-an-app-sign-in-through-tinyauth) (`immich`, `gitea`): they read the login's address. The deploy stops when a name behind the login is outside the cookie's domain, or the tunnel does not publish the login page. The login is then only at the public address, so tailnet devices sign in through Cloudflare too. Before you publish the login page, give every user a `totp` secret ([above](#add-two-factor-codes)). A `caddy_sites` address is an app of its own in `app_users`.
+Deploy too each app that [signs in through Tinyauth](#let-an-app-sign-in-through-tinyauth) and any [provider login](#add-a-provider-login) whose callback URL names the old address. The page is now on the internet, and tailnet devices sign in on it too, through Cloudflare. Tinyauth locks a user name for 5 minutes after 3 wrong passwords, so a stranger gets about 860 guesses a day per user: every user needs a [code](#add-two-factor-codes) or a password of at least 20 random characters from a password manager, and the deploy stops for one with neither. A code also protects a password that leaks; a provider login brings the provider's own two-factor. The deploy also stops for a name behind the login outside the cookie's domain, and when the tunnel does not publish the login page.
 
 ## Change how long a session lasts
 
@@ -178,6 +180,7 @@ docker start tinyauth
 ## Limits
 
 - **One cookie domain.** A browser sends Tinyauth's cookie only to names under the parent of `tinyauth_url`, so every name behind the login is there. With the login page one level under a zone, the cookie goes to every name in that zone, including sites that are not yours: keep such a zone for your own. Each host's login page has its own cookie name, so hosts in one zone do not log each other out.
+- **A public login page is seen by Cloudflare.** Cloudflare ends the TLS of every public name, so it sees the passwords and codes typed there.
 - **Made-up emails follow the cookie domain.** A user without an `email` gets `<name>@<cookie domain>`; moving the login page changes it, and Immich, which matches accounts by email, then sees a new person.
 - **Clients that cannot show a web page** (phone apps, git, WebDAV, webhooks) get a 401 from a name behind the login. Such an app keeps its own login on the `stacks` network, as Gitea and Immich do.
 - **No recovery codes.** For a lost phone, delete the user's `totp` line, deploy, and enrol with a new secret. Keep the vault password somewhere other than the phone.

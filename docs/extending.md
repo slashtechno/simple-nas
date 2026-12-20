@@ -71,7 +71,7 @@ What the app does about logins decides its network, its labels and who may open 
 - Tinyauth decides who may open it, from `app_users` and each user's `apps` ([login.md](./login.md#decide-who-may-open-an-app)).
 - Its name must be `<stack>.{{ login_domain }}`, as in the template's `.env.j2`: the name its rule is written for when `tinyauth` is deployed.
 - Never publish a port. A port skips the login, and an app that trusts a header would believe anyone who sends one.
-- Tinyauth sends four headers: `Remote-User`, `Remote-Name`, `Remote-Email` (the user's `email`, or `<name>@<first private domain>`) and `Remote-Groups` (a provider login's groups; empty for a password login).
+- Tinyauth sends four headers: `Remote-User`, `Remote-Name`, `Remote-Email` (the user's `email`, or `<name>@<the parent of tinyauth_url>`) and `Remote-Groups` (a provider login's groups; empty for a password login).
 
 **Its own login**: in `compose.yml` drop the `caddy.import` line and use the network every app shares:
 
