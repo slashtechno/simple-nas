@@ -57,28 +57,26 @@
                  | reject('search', '[.]' ~ (tinyauth_cookie_domain | regex_escape) ~ '$') | list }}"
 
 # A public login page can be tried from anywhere: 3 wrong passwords per user name, then 5 minutes locked, so about 860 a day.
-# A long random password outlasts that; a code also covers a password that leaks. The messages name a user by place, not
-# name: users come from the vault.
+# A long random password outlasts that; a code also covers a password that leaks.
 - name: Check every user can face a public login page
   ansible.builtin.assert:
     that: weak | length == 0
     fail_msg: >-
       tinyauth_url, {{ tinyauth_url }}, is a public page, so each user in vault_tinyauth_users needs a totp code or a
-      password of at least 20 characters (docs/login.md#put-the-login-in-front-of-a-public-name). Users, by place in the
-      list, with neither: {{ weak }}.
+      password of at least 20 characters (docs/login.md#put-the-login-in-front-of-a-public-name). Users with neither:
+      {{ weak | join(', ') }}.
     quiet: true
   when: not tinyauth_private | bool
   vars:
-    numbered: "{{ range(1, 1 + vault_tinyauth_users | length) | zip(vault_tinyauth_users) | list }}"
-    weak: "{{ numbered | rejectattr('1.totp', 'defined') | selectattr('1.password', 'defined')
-              | rejectattr('1.password', 'match', '^.{20,}$') | map('first') | list }}"
+    weak: "{{ vault_tinyauth_users | rejectattr('totp', 'defined') | selectattr('password', 'defined')
+              | rejectattr('password', 'match', '^.{20,}$') | map(attribute='name') | list }}"
 
 # A public login page that the tunnel does not publish answers nowhere, and nobody can sign in.
 - name: Check the tunnel publishes a public login page
   ansible.builtin.assert:
-    that: tinyauth_private | bool or tinyauth_host in cloudflared_ingress | map(attribute='hostname')
+    that: tinyauth_private | bool or (cloudflared_enabled | bool and tinyauth_host in cloudflared_ingress | map(attribute='hostname'))
     fail_msg: >-
-      tinyauth_url, {{ tinyauth_url }}, is not on a private domain, so the tunnel must publish it: add
+      tinyauth_url, {{ tinyauth_url }}, is not on a private domain, so the tunnel must publish it: put cloudflared in `stacks` and add
       {hostname: {{ tinyauth_host }}, service: "http://caddy:80"} to cloudflared_ingress
       (docs/login.md#put-the-login-in-front-of-a-public-name).
     quiet: true

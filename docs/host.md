@@ -87,7 +87,7 @@ zram costs some RAM. It writes nothing to a drive, except on Raspberry Pi OS, wh
 ## Limits
 
 - `docker_log_opts` applies to containers created after the change.
-- Docker gives each new network 254 addresses (`default-address-pools` in `roles/base/vars/main.yml`), room for 4096 networks; a network made before keeps its range.
+- Caddy, Dockge, Dozzle, Glances and Gitea's runner have the Docker socket, and with it control every container, whatever their network; `:ro` on the socket does not limit what they may ask. Tinyauth reads labels through a proxy that allows reading only.
 - eza needs Debian 13 or Ubuntu 24.04; an older host keeps the real `ls`. zellij is installed on arm64 and x64 only.
 
 ## If it breaks

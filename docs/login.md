@@ -22,7 +22,7 @@ sequenceDiagram
   C->>A: request + Remote-User, Remote-Name, Remote-Email, Remote-Groups
 ```
 
-Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them. That is safe because only Caddy can reach it: each app whose only login is Tinyauth has a network of its own, `login-<stack>`, shared with Caddy alone, and publishes no port. Copyparty with single sign-on keeps its port and the `stacks` network, and believes the header only with a secret that Caddy adds. Caddy also removes Tinyauth's cookies from every request but Tinyauth's own, so no app gets your session to reuse elsewhere.
+Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them. That is safe because only Caddy can reach it: each app whose only login is Tinyauth has a network of its own, `login-<stack>`, shared with Caddy alone, and publishes no port. Caddy also removes Tinyauth's cookies from every request but Tinyauth's own, so no app gets your session.
 
 Tinyauth also decides which apps each user may open. Each deploy of `tinyauth` writes it one rule for every stack and `caddy_sites` address of the host ([Decide who may open an app](#decide-who-may-open-an-app)). On a host that runs Dockge, any other name (a stack made in Dockge) takes its rule from the container's `tinyauth.apps.*` labels, which Tinyauth reads through a socket proxy: it can read every container, secrets in their settings included, and change none. A name with no rule is closed to everyone.
 
@@ -140,7 +140,7 @@ just deploy tinyauth,backups --limit pinas   # tinyauth: the rules; backups: the
 
 The deploy stops for an app here whose files neither import `tinyauth_forwarder` nor read `app_access.<stack>`. It also stops for a name that is no user, no stack and no `caddy_sites` address; for an empty list; and for a named app that no user may open. Its message starts `Who may open what`.
 
-The rules are part of Tinyauth's settings: with a new stack or site behind the login, deploy everything or add the tags (`just deploy caddy,tinyauth,dozzle`: Caddy joins a new stack's network). A stack made in Dockge says who may open it in its own labels ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)).
+The rules are part of Tinyauth's settings: with a new stack or site behind the login, deploy everything or [deploy caddy and tinyauth with it](../ansible/stacks/README.md#turn-a-stack-on). A stack made in Dockge says who may open it in its own labels ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)).
 
 ## Put the login in front of a public name
 
@@ -161,7 +161,9 @@ app_users:                                              # optional: a caddy_site
 just deploy caddy,tinyauth,cloudflared --limit pinas   # Caddy gets the site, Tinyauth the new address, Cloudflare the two hostnames
 ```
 
-Deploy too each app that [signs in through Tinyauth](#let-an-app-sign-in-through-tinyauth) and any [provider login](#add-a-provider-login) whose callback URL names the old address. The page is now on the internet, and tailnet devices sign in on it too, through Cloudflare. Tinyauth locks a user name for 5 minutes after 3 wrong passwords, so a stranger gets about 860 guesses a day per user: every user needs a [code](#add-two-factor-codes) or a password of at least 20 random characters from a password manager, and the deploy stops for one with neither. A code also protects a password that leaks; a provider login brings the provider's own two-factor. The deploy also stops for a name behind the login outside the cookie's domain, and when the tunnel does not publish the login page.
+Deploy too each app that [signs in through Tinyauth](#let-an-app-sign-in-through-tinyauth), and change the callback URL of any [provider login](#add-a-provider-login): both follow `tinyauth_url`. Every device, on the tailnet too, then signs in on the public page.
+
+A public page can be tried from anywhere. Tinyauth locks a user name for 5 minutes after 3 wrong passwords, about 860 guesses a day, so every user needs a [code](#add-two-factor-codes) or a password of at least 20 random characters from a password manager; the deploy stops for one with neither. A code also protects a password that leaks; a provider login brings the provider's own two-factor.
 
 ## Change how long a session lasts
 
@@ -184,7 +186,6 @@ docker start tinyauth
 - **A public login page signs in through Cloudflare.** The tunnel carries every sign-in, also for a private name or the unlock page. That adds little: a private name already needs the internet, for its DNS record in Cloudflare and for the tailnet. A device already signed in keeps its session, which Caddy checks with Tinyauth on the host; `just unlock <host>` works over SSH ([encryption.md](./encryption.md#unlock-after-a-boot)).
 - **Made-up emails follow the cookie domain.** A user without an `email` gets `<name>@<cookie domain>`; moving the login page changes it, and Immich, which matches accounts by email, then sees a new person.
 - **Clients that cannot show a web page** (phone apps, git, WebDAV, webhooks) get a 401 from a name behind the login. Such an app keeps its own login on the `stacks` network, as Gitea and Immich do.
-- **The Docker socket.** Caddy, Dockge, Dozzle, Glances and Gitea's runner have it, and with it control every container, whatever their network; `:ro` on the socket does not limit what they may ask. Tinyauth reads labels through a proxy that allows reading only.
 - **Stacks made in Dockge share a network.** They join `tinyauth-apps` ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)), so they can reach each other; none of the deploy's stacks is on it. A compose file you run can also claim any name, `tinyauth` included, on a network it shares with Caddy: run only compose files you trust.
 - **No recovery codes.** For a lost phone, delete the user's `totp` line, deploy, and enrol with a new secret. Keep the vault password somewhere other than the phone.
 - **One person, several names.** A password login gives apps the user's `name`. A provider login gives them the name at the provider: the GitHub login name, or for Google, which sends none, the email with `_` for `@` (`alice_example.com`). The two match only for a user named after a GitHub login of lower-case letters, digits and `-`. To Immich and Gitea another name, or a renamed user, is another person until you link the account by hand. Never give an `email` to someone whose provider login name equals another user's name: they would be that user in every app.
@@ -203,14 +204,6 @@ just deploy tinyauth --limit pinas     # on the laptop
 ```
 
 Meanwhile, an app with a host port opens at `http://pinas:<port>` with its own login ([which apps](./web-access.md#choose-how-to-expose-an-app)), and `just unlock pinas` stands in for the unlock page.
-
-### Caddy is not on login-\<stack\>, so the stacks there do not open
-
-A stack is new behind the login and was deployed without Caddy, which joins its network only at its own deploy:
-
-```bash
-just deploy caddy,tinyauth,dozzle --limit pinas   # Caddy joins dozzle's network, Tinyauth writes its rule
-```
 
 ### A signed-in user is refused an app
 

@@ -37,6 +37,9 @@ login_network: "login-{{ stack }}"
 login_networks: "{{ stacks | stacks_behind_login(stack_dirs) | map('regex_replace', '^', 'login-') | list }}"
 # The networks Caddy joins besides docker_network: each login network, and with Dockge the one stacks made in it share.
 caddy_login_networks: "{{ login_networks + ([dockge_login_network] if 'dockge' in stacks else []) }}"
+# The network a stack made in Dockge joins to sit behind the login, shared with Caddy and the other such stacks
+# (ansible/stacks/dockge/README.md). Compose files outside this repo name it, so it stays this name.
+dockge_login_network: tinyauth-apps
 
 # Not a setting: whether the cloudflared stack is in `stacks`.
 cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
@@ -71,7 +74,7 @@ tinyauth_host: "{{ tinyauth_url | urlsplit('hostname') }}"
 tinyauth_cookie_domain: "{{ tinyauth_host.split('.')[1:] | join('.') }}"
 # Whether the login page is a private name, served over the tailnet with Caddy's certificate; otherwise it is a public
 # name the tunnel hands to Caddy as plain http.
-tinyauth_private: "{{ caddy_private_domains | select('in', [tinyauth_host.split('.', 1)[1]]) | list | length > 0 }}"
+tinyauth_private: "{{ tinyauth_cookie_domain in caddy_private_domains }}"
 
 cloudflare_api_url: https://api.cloudflare.com/client/v4
 

@@ -19,7 +19,7 @@ Dockge has the Docker socket, so whoever opens it controls every container on th
 ### Give a stack made in Dockge a name or a tile
 
 - A private name for an app with its own login: join the `stacks` network and add `caddy` labels ([web-access.md](../../../docs/web-access.md)), with `caddy.import: strip_login_cookie` so the app never gets your Tinyauth session. Anyone who can make a stack can give it one.
-- A private name behind the login: join `dockge_login_network` (`tinyauth-apps`) instead, name it under the first private domain, and add two labels to the `caddy` ones. Tinyauth reads the second from the container, so no deploy is needed. The stacks made in Dockge share that network, so they can reach each other; one that must not, make a stack of your own in `config/stacks` ([extending.md](../../../docs/extending.md)), which gets a network of its own:
+- A private name behind the login: join `dockge_login_network` (`tinyauth-apps`) instead, name it under the first private domain, and add two labels to the `caddy` ones. Tinyauth reads the second from the container, so no deploy is needed. The stacks made in Dockge share that network, so they can reach each other; one that must not, make a stack of your own in `config/stacks` ([extending.md](../../../docs/extending.md)), which gets a network of its own. `tinyauth-apps` stays when Dockge is switched off, for the stacks still using it (`docker network rm tinyauth-apps` once none does):
 
   ```yaml
   labels:

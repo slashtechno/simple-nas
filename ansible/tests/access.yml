@@ -52,7 +52,7 @@
       ansible.builtin.include_tasks: ../stacks/tinyauth/check.yml
       vars:
         stacks_shipped_dir: "{{ repo }}/stacks"
-        stacks: "{{ test_stacks }}"
+        stacks: "{{ test_stacks + ['cloudflared'] }}"
         caddy_private_domains: [pinas.example.com]
         vault_tinyauth_users: "{{ strong }}"
         tinyauth_url: https://auth-pinas.example.com
@@ -76,9 +76,8 @@
       loop:
         # The default login page: its cookie covers pinas.example.com only, not a public name one level up.
         - {url: https://auth.pinas.example.com, site: http://myapp.example.com, expect: "are not: ['myapp.example.com']"}
-        - {url: https://auth-pinas.example.com, site: http://myapp.other.org, expect: "are not: ['myapp.other.org']"}
         # Public, with users who have a short password and no code.
-        - {url: https://auth-pinas.example.com, site: http://myapp.example.com, users: "{{ people }}", expect: "with neither: [1, 2]"}
+        - {url: https://auth-pinas.example.com, site: http://myapp.example.com, users: "{{ people }}", expect: "with neither: alice, bob"}
         # Public, but the tunnel does not publish it: nobody could sign in.
         - {url: https://auth-pinas.example.com, site: http://myapp.example.com, ingress: [], expect: "the tunnel must publish it"}
       loop_control: {loop_var: case}

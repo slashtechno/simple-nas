@@ -55,7 +55,6 @@ An index: find what you see, follow the link to the page that explains it. If no
 | What you see | Go to |
 |---|---|
 | A name does not open, or answers 404 | [web-access.md](web-access.md#a-name-does-not-open-or-answers-404) |
-| `Caddy is not on login-<stack>, so the stacks there do not open` | [login.md](login.md#caddy-is-not-on-login-stack-so-the-stacks-there-do-not-open) |
 | Every app behind the login fails | [login.md](login.md#the-names-behind-the-login-do-not-open) |
 | Tinyauth refuses you an app after you signed in, or a new app is closed to everyone | [login.md](login.md#a-signed-in-user-is-refused-an-app) |
 | The host does not answer at all | [network.md](network.md#the-host-is-off-the-network) |

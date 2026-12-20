@@ -140,7 +140,7 @@ Caddy has no site for it. Read the config Caddy built, on the host:
 docker exec caddy cat /config/caddy/Caddyfile.autosave   # every site: the base Caddyfile plus the labels
 ```
 
-A missing site means the container is not running, has no `caddy` label, or is on no network Caddy joins. If the names behind the login fail and the others open, see [login.md](./login.md#the-names-behind-the-login-do-not-open).
+A missing site means the container is not running, has no `caddy` label, or is on no network Caddy joins: a new stack behind the login needs a deploy of `caddy` with it. If the names behind the login fail and the others open, see [login.md](./login.md#the-names-behind-the-login-do-not-open).
 
 ### No zone found with name example.com
 
