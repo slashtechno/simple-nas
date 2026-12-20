@@ -29,7 +29,8 @@ sys="${DISK_CHECK_SYS:-/sys/fs/ext4}"
 # What the next run needs to know: last-run, when the last check started; damaged, the damaged files not yet repaired
 # (the kernel log names each only once); scrub_<mount>, the scrub this check started or found clean for a drive.
 state="${DISK_CHECK_STATE:-/var/lib/disk-check}"
-$status || mkdir -p "$state"
+# Root only: the list of damaged files names files inside encrypted folders, though only by their encrypted names.
+$status || (umask 077 && mkdir -p "$state")
 problems=""
 
 # The kernel counts each error it finds on an ext4 filesystem, root drive included, and keeps the count on the drive
@@ -133,15 +134,17 @@ restore_file() {
   return $result
 }
 
-repaired=() unrepaired=()
+# kept: each damaged file not repaired, as the kernel log names it. A file in an encrypted folder keeps its encrypted
+# name there, so its readable name is never written to the root drive.
+repaired=() unrepaired=() kept=()
 while read -r file; do
   [ -n "$file" ] || continue
   plain=$(plain_file "$file")
-  file=${plain:-$file}
-  if ! $status && [ -r "$profiles" ] && restore_file "$file"; then
-    repaired+=("$file")
+  if ! $status && [ -r "$profiles" ] && restore_file "${plain:-$file}"; then
+    repaired+=("${plain:-$file}")
   else
-    unrepaired+=("$file")
+    unrepaired+=("${plain:-$file}")
+    kept+=("$file")
   fi
 done <<< "$(damaged_files)"
 
@@ -211,7 +214,7 @@ fi
 
 $status && exit 0
 printf '%s' "$started" > "$state/last-run"
-printf '%s\n' ${unrepaired[@]+"${unrepaired[@]}"} > "$state/damaged"
+printf '%s\n' ${kept[@]+"${kept[@]}"} > "$state/damaged"
 if [ -z "$problems" ]; then
   echo "No full drive, filesystem or disk errors."
   exit 0

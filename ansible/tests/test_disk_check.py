@@ -207,6 +207,14 @@ code, alerts, _ = run(vault_log, btrfs_errors=1)
 assert f"Repaired 1 damaged files from the backup: {mnt}/vault/reports/2026.pdf" in alerts[0], alerts
 assert (mnt / "vault" / "reports" / "2026.pdf").read_text() == "good!!" and not (mnt / "notes" / "wrong.txt").exists()
 
+# Not in the backup: reported under its readable name, but the list the check keeps names only the encrypted file.
+Path(str(backup) + str(mnt / "vault" / "reports" / "2026.pdf")).unlink()
+damaged(mnt / "vault" / "reports" / "2026.pdf", backed_up=False)
+code, alerts, _ = run(vault_log, btrfs_errors=1)
+assert f"{mnt}/vault/reports/2026.pdf" in alerts[0], alerts
+assert "2026.pdf" not in (state / "damaged").read_text() and "Qa9" in (state / "damaged").read_text()
+(mnt / "vault" / "reports" / "2026.pdf").chmod(0o644)
+
 damaged(mnt / "vault" / "reports" / "2026.pdf", backed_up=True)
 for listener in listeners:
     listener.close()
