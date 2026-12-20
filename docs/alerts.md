@@ -74,7 +74,7 @@ ntfy_logins:
 
 ## Set up the phone
 
-1. For the `ntfy` stack here, put the phone on the tailnet; ntfy.sh needs nothing.
+1. For the `ntfy` stack here, put the phone on a network that reaches `ntfy_base_url` (the tailnet, or for a host port the home network); ntfy.sh needs nothing.
 2. In the ntfy app, add the server: `ntfy_base_url` with the user and password from the host's vault, or ntfy.sh (with your account, for a paid topic).
 3. Subscribe to the topic in the destination's url.
 
@@ -107,9 +107,9 @@ journalctl -t test -n 5   # the message, and below it "the alert could not be se
 | The log shows | Cause |
 |---|---|
 | Only the message, and the sender has no destination | `just settings alert_to` shows who sets what; deploy `base` after a change |
-| Only the message, and the sender has a destination | It was sent. Check the phone: on the tailnet, subscribed to the same topic at the same server address. On an iPhone, that address must equal `ntfy_base_url` |
+| Only the message, and the sender has a destination | It was sent. Check the phone: on a network that reaches the server, subscribed to the same topic at the same server address. On an iPhone, that address must equal `ntfy_base_url` |
 | `403` | The token or login is wrong |
-| A timeout or a name that does not resolve | The host cannot reach the url: the ntfy server is down, or off the tailnet |
+| A timeout or a name that does not resolve | The host cannot reach the url: the ntfy server is down, or on a network the host cannot reach |
 
 ### ntfy restarts with `failed to provision tokens: UNIQUE constraint failed`
 

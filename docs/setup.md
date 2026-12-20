@@ -96,7 +96,7 @@ just deploy '' --limit pinas -e docker_recreate=always     # only on a Pi
 
 ## 9. Check it
 
-1. From a device on the tailnet, open `https://<stack>.pinas.example.com`. Tinyauth asks for a login first ([login.md](./login.md)).
+1. From a device on the tailnet, open `https://<stack>.pinas.example.com`. An app behind the login asks for a Tinyauth login first ([login.md](./login.md)); one with its own login shows it.
 2. With Dockge, finish its first sign-in ([its notes](../ansible/stacks/dockge/README.md)).
 3. List the backup jobs, run the first backup and practise a restore ([backups.md](./backups.md), [recover.md](./recover.md)).
 

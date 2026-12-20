@@ -113,7 +113,7 @@ A web page that shows, unlocks and locks the host's folders, at `https://unlock-
 2. Add `unlock-page` to the host's `stacks` and deploy.
 
    ```bash
-   just deploy encryption,tinyauth,unlock-page --limit pinas   # encryption: the host's socket; tinyauth: the rule that opens the page's name; unlock-page: the page
+   just deploy encryption,caddy,tinyauth,unlock-page --limit pinas   # encryption: the host's socket; caddy: joins the page's network; tinyauth: the rule that opens its name; unlock-page: the page
    ```
 
 3. Check it from the host.

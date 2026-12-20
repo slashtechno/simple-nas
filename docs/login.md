@@ -163,7 +163,7 @@ just deploy caddy,tinyauth,cloudflared --limit pinas   # Caddy gets the site, Ti
 
 Deploy too each app that [signs in through Tinyauth](#let-an-app-sign-in-through-tinyauth), and change the callback URL of any [provider login](#add-a-provider-login): both follow `tinyauth_url`. Every device, on the tailnet too, then signs in on the public page.
 
-A public page can be tried from anywhere. Tinyauth locks a user name for 5 minutes after 3 wrong passwords, about 860 guesses a day, so every user needs a [code](#add-two-factor-codes) or a password of at least 20 random characters from a password manager; the deploy stops for one with neither. A code also protects a password that leaks; a provider login brings the provider's own two-factor.
+A public page can be tried from anywhere. Tinyauth locks a user name for 5 minutes after 3 wrong passwords, about 860 guesses a day, so every user needs a [code](#add-two-factor-codes) or a password of at least 20 random characters from a password manager; the deploy stops for one with neither. A code also protects a password that leaks; a provider login brings the provider's own two-factor. Point every public hostname under the cookie's domain at `http://caddy:80` with an `http://` site in `caddy_sites`, as above: a tunnel rule straight to a container skips Caddy, so that app would receive your session.
 
 ## Change how long a session lasts
 
@@ -210,6 +210,6 @@ Meanwhile, an app with a host port opens at `http://pinas:<port>` with its own l
 Tinyauth has no rule that lets the user into that name.
 
 - The lists leave the user out ([Decide who may open an app](#decide-who-may-open-an-app)).
-- The stack or site is new and `tinyauth` was not deployed since: deploy `tinyauth`.
+- The stack or site is new and `caddy` and `tinyauth` were not deployed since: deploy `caddy,tinyauth`.
 - The stack's name is not `<stack>.<first private domain>`, the name its rule is written for.
 - A stack made in Dockge has no `tinyauth.apps.<name>.users.allow` label, or `<name>` is not the first part of its private name.

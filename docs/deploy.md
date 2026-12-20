@@ -111,7 +111,7 @@ Two stacks keep something outside their folder, which their `remove.yml` cleans 
 | `caddy` | this host's DNS records for its private domains | certificates in `caddy_data_dir` |
 | `cloudflared` | the tunnel's rules and its DNS records | the empty tunnel, in the Cloudflare dashboard until you delete it there |
 
-The unlock page's socket on the host is removed by the `encryption` role, so remove that stack with a full deploy. A stack with a public hostname also has a rule in `cloudflared_ingress`: take the rule out in the same change; its DNS record stays ([web-access.md](./web-access.md#limits)).
+Before taking out `tinyauth`, remove `caddy.import: tinyauth_forwarder` from containers the deploy does not run (stacks made in Dockge): Caddy refuses its whole config while a site imports a snippet that is gone. The unlock page's socket on the host is removed by the `encryption` role, so remove that stack with a full deploy. A stack with a public hostname also has a rule in `cloudflared_ingress`: take the rule out in the same change; its DNS record stays ([web-access.md](./web-access.md#limits)).
 
 ## Retire a host
 
@@ -121,13 +121,13 @@ The unlock page's socket on the host is removed by the `encryption` role, so rem
    just deploy '' --limit pinas   # removes every stack, with Caddy's and the tunnel's DNS records
    ```
 
-2. Take the host out of `config/inventory.yml`, delete `config/host_vars/pinas/`, and remove the machine in the Tailscale admin console.
+2. Take the host out of `config/inventory.yml`, delete `config/host_vars/pinas/`, and, on a tailnet, remove the machine in the Tailscale admin console.
 
 The data on its drives is untouched. To move it to a new host first: [recover.md](./recover.md).
 
 ## Deploy from CI
 
-No workflow ships. A CI job needs four things, each from a CI secret: a way onto the tailnet (Tailscale's GitHub Action with an OAuth client), an SSH key the hosts accept, the vault password in `config/.vault-pass`, and `config/` checked out from [its git repository](./config.md#keep-config-in-git). It installs `ansible`, `just` and `uv`, then runs:
+No workflow ships. A CI job needs four things, each from a CI secret: a way to reach the hosts (on a tailnet, Tailscale's GitHub Action with an OAuth client), an SSH key the hosts accept, the vault password in `config/.vault-pass`, and `config/` checked out from [its git repository](./config.md#keep-config-in-git). It installs `ansible`, `just` and `uv`, then runs:
 
 ```bash
 just deps     # the Ansible collections and roles

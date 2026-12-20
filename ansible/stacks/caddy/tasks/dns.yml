@@ -21,7 +21,9 @@
 - name: Check Tailscale gave one IPv4 address
   ansible.builtin.assert:
     that: caddy_tailscale_ip.stdout | trim is match('^[0-9]+([.][0-9]+){3}$')
-    fail_msg: "`tailscale ip -4` did not print one address. Join the host to your tailnet first (`sudo tailscale up`)."
+    fail_msg: >-
+      `tailscale ip -4` did not print one address, and a private domain points at it. With tailscale_enabled, deploy
+      `tailscale` and join the host to your tailnet (`sudo tailscale up`); without Tailscale, leave caddy_private_domains empty.
     quiet: true
 
 # DNS only (proxied: false): Cloudflare cannot proxy traffic to a Tailscale address, and the name must not work for anyone

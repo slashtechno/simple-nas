@@ -152,7 +152,7 @@ You need the vault password and `config/` ([section 6](#6-replace-a-lost-laptop-
 
 For a move, add the new host to `config/inventory.yml` under a new name and copy the whole `config/host_vars/<old>/` folder, `vault.yml` included. Do not run `just setup` for it: its new database passwords would not match the data you restore.
 
-1. Install the OS and bring the host up as far as SSH and the tailnet ([setup.md](./setup.md)).
+1. Install the OS and bring the host up as far as SSH, and the tailnet if it uses Tailscale ([setup.md](./setup.md)).
 2. Plug in the data drives that survived, one at a time so you can tell them apart. [Prepare](./drives.md#prepare-a-drive) new ones for the rest and put their `uuid` values in `drives`.
 3. Deploy, and run `just unlock pinas` if you use encrypted folders (on new drives, [set them up](./encryption.md#set-up-a-folder) first). Stacks whose drive is new start empty.
 
