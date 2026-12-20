@@ -115,7 +115,7 @@ An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forw
 ```yaml
 # config/group_vars/all/vars.yml, or a host's vars.yml
 app_users:
-  backups: [alice]        # the backup viewer can download any backed-up file; setting app_users replaces its default
+  backups: [alice]        # required on a host that runs the backup viewer: it can download any backed-up file
   myapp: [alice, bob]
 ```
 
