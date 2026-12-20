@@ -22,7 +22,7 @@ sequenceDiagram
   C->>A: request + Remote-User, Remote-Name, Remote-Email, Remote-Groups
 ```
 
-Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them. That is safe because the app is on the login network, which it shares only with Caddy and the other apps behind the login, and it publishes no port.
+Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them, and never Tinyauth's cookies, which Caddy removes so that an app cannot reuse your session elsewhere. That is safe because the app is on the login network, which it shares only with Caddy and the other apps behind the login, and it publishes no port.
 
 Tinyauth also decides which apps each user may open. Each deploy of `tinyauth` writes it one rule for every stack and `caddy_sites` address of the host ([Decide who may open an app](#decide-who-may-open-an-app)). On a host that runs Dockge, any other name (a stack made in Dockge) takes its rule from the container's `tinyauth.apps.*` labels, which Tinyauth reads through a socket proxy: it can read every container, secrets in their settings included, and change none. A name with no rule is closed to everyone.
 
@@ -179,7 +179,7 @@ docker start tinyauth
 
 ## Limits
 
-- **One cookie domain.** A browser sends Tinyauth's cookie only to names under the parent of `tinyauth_url`, so every name behind the login is there. With the login page one level under a zone, the cookie goes to every name in that zone, including sites that are not yours: keep such a zone for your own. Each host's login page has its own cookie name, so hosts in one zone do not log each other out.
+- **One cookie domain.** A browser sends Tinyauth's cookie only to names under the parent of `tinyauth_url`, so every name behind the login is there. Caddy removes it before an app behind the login, but an app with its own login there (Immich, Gitea, Copyparty, ntfy, a Dockge stack without `tinyauth_forwarder`) receives it and could reuse your session: run only apps you trust under that domain. With the login page one level under a zone, the cookie goes to every name in that zone, including sites outside this repo: keep such a zone for your own. Each host's login page has its own cookie name, so hosts in one zone do not log each other out.
 - **A public login page is seen by Cloudflare.** Cloudflare ends the TLS of every public name, so it sees the passwords and codes typed there.
 - **A public login page signs in through Cloudflare.** The tunnel carries every sign-in, also for a private name or the unlock page. That adds little: a private name already needs the internet, for its DNS record in Cloudflare and for the tailnet. A device already signed in keeps its session, which Caddy checks with Tinyauth on the host; `just unlock <host>` works over SSH ([encryption.md](./encryption.md#unlock-after-a-boot)).
 - **Made-up emails follow the cookie domain.** A user without an `email` gets `<name>@<cookie domain>`; moving the login page changes it, and Immich, which matches accounts by email, then sees a new person.

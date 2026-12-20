@@ -16,6 +16,11 @@
 		uri /api/auth/caddy
 		copy_headers Remote-User Remote-Name Remote-Email Remote-Groups
 	}
+	# Then the app gets the request without Tinyauth's cookies (tinyauth-session-..., -csrf-, -redirect-): with the
+	# session it could open every other name behind the login as this user. Caddy runs forward_auth before
+	# request_header, so Tinyauth still reads them. The second line drops the "; " the first can leave in front.
+	request_header Cookie "(?:^|; )tinyauth-[^=;]*=[^;]*" ""
+	request_header Cookie "^; " ""
 }
 {% endif %}
 
