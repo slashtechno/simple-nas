@@ -12,10 +12,11 @@
 # A snippet every site imports except Tinyauth's own: the app gets the request without Tinyauth's cookies
 # (tinyauth-session-..., -csrf-, -redirect-), which a browser sends to every name under the login's domain. With the
 # session, an app could open every name behind the login as this user, Dockge's included. The second line drops the
-# "; " the first can leave in front.
+# "; " the first can leave in front. Each pattern ends in an empty group, replaced by $1: caddy-docker-proxy reprints
+# this file and drops an empty quoted argument, which would turn the line into one that sets the whole header.
 (strip_login_cookie) {
-	request_header Cookie "(?:^|; )tinyauth-[^=;]*=[^;]*" ""
-	request_header Cookie "^; " ""
+	request_header Cookie "(?:^|; )tinyauth-[^=;]*=[^;]*()" "$1"
+	request_header Cookie "^; ()" "$1"
 }
 {% if caddy_private_domains | length > 0 %}
 {% if tinyauth_enabled | bool %}
