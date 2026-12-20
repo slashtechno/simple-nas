@@ -22,7 +22,7 @@
    just preview '' --limit pinas
    ```
 
-2. Deploy everything: base restarts Docker; the stacks role creates the `login-*` networks, Caddy joins them, each stack behind the login moves onto its own.
+2. Deploy everything, not one stack: Immich, Gitea, ntfy and Copyparty import `strip_login_cookie`, which Caddy has only after its own deploy (first in `stacks` on both hosts), and Caddy ignores a config that imports a missing snippet. Base restarts Docker; the stacks role creates the `login-*` networks, Caddy joins them, each stack behind the login moves onto its own.
 
    ```bash
    just deploy '' --limit pinas

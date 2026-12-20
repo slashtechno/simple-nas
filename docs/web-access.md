@@ -16,7 +16,7 @@ flowchart LR
   cfd --> svc
 ```
 
-A private name resolves, for everyone, to the host's Tailscale address, which only tailnet devices can reach. Caddy answers there and passes each name to its container. It builds that list from container labels, added to a base Caddyfile the deploy writes from your settings, and sees a container only on a Docker network it joins: `stacks`, shared by the apps with their own login, and one `login-<stack>` network per app behind the login, shared with Caddy alone ([login.md](./login.md#how-it-works)).
+A private name resolves, for everyone, to the host's Tailscale address, which only tailnet devices can reach. Caddy answers there and passes each name to its container. It builds that list from container labels, added to a base Caddyfile the deploy writes from your settings, and sees a container only on a Docker network it joins: `stacks`, shared by the apps with their own login, one `login-<stack>` network per app whose only login is Tinyauth, shared with Caddy alone ([login.md](./login.md#how-it-works)), and on a host with Dockge `tinyauth-apps`, shared by the stacks made in it.
 
 The tunnel is an outbound connection from the `cloudflared` container to Cloudflare, so no router port is opened. That container joins `stacks` only: it reaches apps with their own login, and Caddy, and nothing else.
 

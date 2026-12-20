@@ -22,7 +22,7 @@ sequenceDiagram
   C->>A: request + Remote-User, Remote-Name, Remote-Email, Remote-Groups
 ```
 
-Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them. That is safe because only Caddy can reach it: each app behind the login has a network of its own, `login-<stack>`, shared with Caddy alone, and publishes no port. Caddy also removes Tinyauth's cookies from every request but Tinyauth's own, so no app gets your session to reuse elsewhere.
+Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them. That is safe because only Caddy can reach it: each app whose only login is Tinyauth has a network of its own, `login-<stack>`, shared with Caddy alone, and publishes no port. Copyparty with single sign-on keeps its port and the `stacks` network, and believes the header only with a secret that Caddy adds. Caddy also removes Tinyauth's cookies from every request but Tinyauth's own, so no app gets your session to reuse elsewhere.
 
 Tinyauth also decides which apps each user may open. Each deploy of `tinyauth` writes it one rule for every stack and `caddy_sites` address of the host ([Decide who may open an app](#decide-who-may-open-an-app)). On a host that runs Dockge, any other name (a stack made in Dockge) takes its rule from the container's `tinyauth.apps.*` labels, which Tinyauth reads through a socket proxy: it can read every container, secrets in their settings included, and change none. A name with no rule is closed to everyone.
 
