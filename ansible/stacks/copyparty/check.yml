@@ -11,10 +11,10 @@
       - copyparty_everywhere.keys() | select('in', ['*', '@acct']) | list | length == 0
       - missing | length == 0
     fail_msg: >-
-      copyparty_folders needs a "*" entry, {access: {you: A}}, giving at least one login its permissions in every folder
+      copyparty_folders needs a "*" entry, {access: {you-dav: A}}, giving at least one login its permissions in every folder
       (not * or @acct there), and each name in copyparty_folders and copyparty_drives_access is a vault_users entry with a
-      Copyparty password (a program's password, a person's app_passwords.copyparty) or, with copyparty_sso_enabled, a
-      person with `login: true`. Not a login: {{ missing }} (ansible/stacks/copyparty/README.md#folders-and-logins).
+      password, or with copyparty_sso_enabled one with `tinyauth_login: true`, who reaches Copyparty through the login
+      page. Not a login: {{ missing }} (ansible/stacks/copyparty/README.md#folders-and-logins).
     quiet: true
   vars:
     missing: "{{ copyparty_named_logins | difference(copyparty_logins) }}"

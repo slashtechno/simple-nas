@@ -24,7 +24,7 @@
       ansible.builtin.include_tasks: ../stacks/copyparty/check.yml
       vars:
         stacks: [caddy, tinyauth, copyparty]
-        vault_users: [{user: owner, password: o, login: true}, {user: adm, password: p}, {user: f1, password: p}]
+        vault_users: {owner: {password: o, tinyauth_login: true}, adm: {password: p}, f1: {password: p}}
         copyparty_folders: {"*": {access: {adm: A}}, c: {dir: /d, access: {f1: rw}}}
         copyparty_shared_dir: /s   # its default needs a primary drive, which this host does not have
         copyparty_sso_enabled: false
@@ -35,9 +35,7 @@
       vars:
         check: ../stacks/copyparty/check.yml
         stacks: [caddy, tinyauth, copyparty]
-        vault_users: "{{ [case.owner | default(owner)] + logins }}"
-        owner: {user: owner, password: o, login: true}
-        logins: [{user: adm, password: p}, {user: f1, password: p}]
+        vault_users: {owner: {password: o, tinyauth_login: true}, adm: {password: p}, f1: {password: p}}
         folders: "{{ case.folders | default({'c': {'dir': '/d', 'access': {'f1': 'rw'}}}) }}"
         copyparty_folders: "{{ folders | combine({'*': {'access': case.everywhere | default({'adm': 'A'})}}) }}"
         copyparty_shared_dir: /s

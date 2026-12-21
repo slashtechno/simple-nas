@@ -96,18 +96,17 @@
         "{{ item }}_enabled": true
       loop: [backup_local, backup_cloud]
 
-    # Before the set_facts below, which resolve the `hosts` entry of vault_users that reads it.
     - name: Give ntfy's token a $, to check the escaping
       ansible.builtin.set_fact:
-        vault_ntfy_token: "tk_a$b"
+        vault_users: "{{ vault_users | combine({'hosts': {'token': 'tk_a$b'}}) }}"
 
     - name: Turn on Copyparty's optional volumes and listeners
       ansible.builtin.set_fact:
-        # an app's login, a program with no `login`; owner, a person, has everything beside you
-        vault_users: "{{ vault_users + [{'user': 'myapp', 'password': 'app-login-password'}] }}"
+        # an app's login, a plain password login; owner, a login page person, has everything beside you-dav
+        vault_users: "{{ vault_users | combine({'myapp': {'password': 'app-login-password'}}) }}"
         # people and an app in one model: friend1 and friend2 write in collab, friend1 only reads team, and myapp has its two folders
         copyparty_folders:
-          "*": {access: {you: A, owner: A}}
+          "*": {access: {you-dav: A, owner: A}}
           files: {root: true, access: {friend2: r}}
           collab: {access: {friend1: rwmd, friend2: rwmd}}
           team: {access: {friend2: A, friend1: r}}
@@ -132,8 +131,8 @@
           "gh.pi.example.com": {redir: "https://github.com{uri}"}
         # owner opens every app, you and second Garage too; Copyparty takes the people its folders name.
         vault_users: >-
-          {{ vault_users + [{'user': 'owner', 'password': 'pass$word', 'email': 'owner@real.example', 'totp': 'GEZDGNBVGY3TQOJQ', 'login': true},
-                            {'user': 'second', 'password': 'second-password', 'totp': 'JBSWY3DPEHPK3PXP', 'login': true}] }}
+          {{ vault_users | combine({'owner': {'password': 'pass$word', 'email': 'owner@real.example', 'totp': 'GEZDGNBVGY3TQOJQ', 'tinyauth_login': true},
+                                    'second': {'password': 'second-password', 'totp': 'JBSWY3DPEHPK3PXP', 'tinyauth_login': true}}) }}
         app_users: {"*": [owner], garage: [you, second], backups: [owner]}   # backups: rendered here though not in stacks
         tinyauth_environment: {TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET: "s$ecret"}
         immich_port: ""
@@ -153,7 +152,7 @@
     - name: Send every alert to the ntfy on this host
       ansible.builtin.set_fact:
         ntfy_destinations:
-          home: {url: "http://pi:8090/alerts", token: "{{ vault_ntfy_token }}"}
+          home: {url: "http://pi:8090/alerts", token: "{{ vault_users.hosts.token }}"}
         system_alert_to: home
         scrutiny_alert_to: home
         fixture_alert_to: home
@@ -296,21 +295,20 @@
           - "'\\n*.pi.example.com {\\n\\trespond 404\\n}\\n' in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
           # caddy-docker-proxy reprints the base Caddyfile and drops an empty "" argument: a replace becomes a set.
           - "'\"\"' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
-          # A person named in Copyparty gets an account only with app_passwords.copyparty: you has one, owner none, so only
-          # the Tinyauth header can name owner.
-          - "'  you: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
+          # A login page person gets no Copyparty account, so only the Tinyauth header can name owner; you-dav has one.
+          - "'  you-dav: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'  owner: ' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           # One login can have different letters in different folders: friend1 only reads team, and A gives friend2 everything there.
           - >-
-            '[/team]\n  /vol/team\n  accs:\n    A: you\n    A: owner\n    A: friend2\n    r: friend1\n\n'
+            '[/team]\n  /vol/team\n  accs:\n    A: you-dav\n    A: owner\n    A: friend2\n    r: friend1\n\n'
             in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
           # apps and apps/myapp are no folders, so each is a read-only volume for the logins in its children's access.
           - >-
-            '[/apps]\n  /vol/apps\n  accs:\n    r: you\n    r: owner\n    r: myapp\n  flags:\n    -e2d\n'
+            '[/apps]\n  /vol/apps\n  accs:\n    r: you-dav\n    r: owner\n    r: myapp\n  flags:\n    -e2d\n'
             in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
           # Who may open an app reaches its rule: Copyparty its folders' people, Garage the "*" people and its own, the unlock
           # page the "*" people only; a provider login is let in by the owner's email.
-          - tinyauth_env is search("_DOMAIN='copyparty.pi.example.com'\n\S+_USERS_ALLOW='you,owner'\n\S+_OAUTH_WHITELIST='owner@real.example'\n")
+          - tinyauth_env is search("_DOMAIN='copyparty.pi.example.com'\n\S+_USERS_ALLOW='owner'\n\S+_OAUTH_WHITELIST='owner@real.example'\n")
           - tinyauth_env is search("_DOMAIN='garage.pi.example.com'\n\S+_USERS_ALLOW='you,owner,second'\n")
           - tinyauth_env is search("_DOMAIN='unlock-page.pi.example.com'\n\S+_USERS_ALLOW='owner'\n")
           # Homepage: the labelled container on this host is the one tile; the peer is down in the fixture, so it has none.
@@ -404,7 +402,7 @@
     - name: Put the senders back on the shared ntfy
       ansible.builtin.set_fact:
         ntfy_destinations:
-          home: {url: "http://pi:8090/alerts", token: "{{ vault_ntfy_token }}"}
+          home: {url: "http://pi:8090/alerts", token: "{{ vault_users.hosts.token }}"}
         scrutiny_alert_to: home
         fixture_alert_to: home
         system_alert_to: home

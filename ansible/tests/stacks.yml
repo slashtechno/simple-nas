@@ -30,7 +30,7 @@
     stacks: [immich, ntfy, copyparty]
     immich_port: 2283
     copyparty_sso_enabled: false
-    copyparty_folders: "{{ copyparty_folders | combine({'*': {'access': {'you': 'A'}}}) }}"
+    copyparty_folders: "{{ copyparty_folders | combine({'*': {'access': {'you-dav': 'A'}}}) }}"
 
 - name: Render the stacks that run without Caddy into {{ out_dir }}/no-caddy
   ansible.builtin.include_tasks: stack_render.yml

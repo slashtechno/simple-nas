@@ -6,8 +6,8 @@ ntfy_data_dir: "{{ fast_appdata_dir }}/ntfy"
 
 # Who may use the ntfy server, and which topics: {user: {topic pattern: rw | ro | wo | deny}} (* matches every topic). Each
 # user is a vault_users entry and signs in with its password, or its token. Everyone else is refused. The default lets
-# the `hosts` entry, whose token every host sends its alerts with, post to any topic and read none; add yourself, for
-# the ntfy app (docs/alerts.md#run-your-own-ntfy-server). A host's own value replaces this whole.
+# the `hosts` entry, whose token every host sends its alerts with, post to any topic and read none; add a login for
+# the ntfy app, such as you-phone (docs/alerts.md#run-your-own-ntfy-server). A host's own value replaces this whole.
 ntfy_access:
   hosts: {"*": wo}
 

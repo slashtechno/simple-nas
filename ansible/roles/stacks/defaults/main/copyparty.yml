@@ -10,18 +10,18 @@ copyparty_shared_dir: "{{ primary_drive }}/shared"
 # it is served at / instead. A folder inside it named like another folder, shares or drives is hidden.
 # dir is the folder on the host (created; default: <copyparty_shared_dir>/<name>, so apps/myapp/photos is
 # <copyparty_shared_dir>/apps/myapp/photos). access is {login: permissions}: a login is a vault_users entry with a
-# Copyparty password or, with copyparty_sso_enabled, a person with `login: true`, or * for everyone and @acct for every
+# password or, with copyparty_sso_enabled, a person with `tinyauth_login: true`, or * for everyone and @acct for every
 # login (in a folder only, never in "*"). Permissions are letters: A everything, or r read, w write, m move, d delete (g, G,
 # h and a: see Copyparty's docs). A name is letters, digits, - and _, with / between levels (apps/myapp/photos; the
 # parent opens read-only and lists its children). The first level is not drives or shares. A host's own value replaces
 # the default whole, and needs a "*" entry with at least one login. Example:
 #   copyparty_folders:
-#     "*": {access: {you: A}}
+#     "*": {access: {you-dav: A}}
 #     files: {}
 #     collab: {access: {friend1: rwmd}}
 #     apps/myapp/photos: {dir: /mnt/data/appdata/myapp/photos, access: {myapp: rwm}}
 copyparty_folders: >-
-  {{ undef(hint='Set copyparty_folders in config/host_vars/<host>/vars.yml, with a "*" entry such as {access: {you: A}}
+  {{ undef(hint='Set copyparty_folders in config/host_vars/<host>/vars.yml, with a "*" entry such as {access: {you-dav: A}}
   (ansible/stacks/copyparty/README.md#folders-and-logins).') }}
 
 # Who else may open the plugged-in drives at /drives (usb_automount_enabled), beside the "*" entry's logins: {login: permissions}, as in
@@ -36,7 +36,7 @@ copyparty_drives_access: {}
 #   copyparty_remotes:
 #     pinas:
 #       writable: false
-#       rclone: {type: webdav, vendor: owncloud, url: "http://pinas:3923", headers: "Cookie,cppwd={{ vault_copyparty_remote_password }}"}
+#       rclone: {type: webdav, vendor: owncloud, url: "http://pinas:3923", headers: "Cookie,cppwd={{ vault_users.otherhost.password }}"}
 copyparty_remotes: {}
 
 # Where the remotes are mounted (mounts/<name>), and where a file waits on its way to one (cache). The backup leaves it out.

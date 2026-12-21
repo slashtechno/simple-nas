@@ -5,14 +5,19 @@
 # A folder in stacks_dir holding stack_marker is a stack a deploy put there. One whose name is not in `stacks` is removed,
 # before the others deploy so a replacement can take its names and ports. Any other folder there is left alone.
 # Before the removal below: with a misspelt name (`imich`), the real stack would be removed before its deploy failed.
-# Tinyauth, Copyparty and ntfy each take entries by name, so a second entry with the same name is a login nobody sees.
-- name: Check no two vault_users entries share a name
+# A name written twice in vault_users stops the deploy as YAML (duplicate_dict_key in ansible.cfg).
+- name: Check vault_users is a mapping of names to their secrets
   ansible.builtin.assert:
-    that: repeated | length == 0
-    fail_msg: "vault_users has more than one entry named {{ repeated }} (docs/login.md#add-a-user-or-change-a-password)."
+    that:
+      - vault_users is mapping
+      - not_mappings | length == 0
+    fail_msg: >-
+      vault_users is {name: {password: ...}} (docs/login.md#add-a-user-or-change-a-password){{
+      ('; not a mapping: ' ~ not_mappings) if not_mappings else '' }}.
     quiet: true
   vars:
-    repeated: "{{ vault_users | map(attribute='user') | repeated }}"
+    not_mappings: "{{ vault_users | dict2items | rejectattr('value', 'mapping') | map(attribute='key') | list
+      if vault_users is mapping else [] }}"
   when: vault_users is defined
   tags: [always]
 

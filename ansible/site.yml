@@ -35,7 +35,7 @@
         secret_values: "{{ dict(secret_names | zip(query('ansible.builtin.vars', *secret_names))) }}"
         text_secrets: "{{ secret_values | dict2items | selectattr('value', 'string') }}"
         examples_left: "{{ text_secrets | selectattr('value', 'search', '(?i)change-?me') | map(attribute='key') | list }}"
-        example_logins: "{{ vault_users | default([]) | logins_matching('(?i)change-?me') }}"
+        example_logins: "{{ vault_users | default({}) | login_list | logins_matching('(?i)change-?me') }}"
       tags: [always]
 
     # The Docker role installs Docker Engine from Docker's apt repo; a snap Docker next to it

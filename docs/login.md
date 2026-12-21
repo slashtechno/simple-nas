@@ -32,15 +32,15 @@ Each host runs its own Tinyauth with its own sessions, at one address: private b
 
 ## Add a user or change a password
 
-`vault_users`, in the shared vault, says who exists and with which passwords: every person and program, for every host. What each may do is said by an app's own setting in a host's `vars.yml`: `app_users`, `copyparty_folders`, `ntfy_access`. In each, the key `"*"` stands for every one of that list's keys (every app, every folder, every topic), and nobody gets anything they are not named for.
+`vault_users`, in the shared vault, holds every name and its secret, for every host, and nothing else. What a name may open is said only by an app's own list in a host's `vars.yml`. In each list the key `"*"` stands for every one of its keys (every app, every folder, every topic), and nobody gets anything they are not named for.
 
-| App | Takes the entries | A person signs in with | A program signs in with |
-|---|---|---|---|
-| The login page (Tinyauth) | with `login: true` | `password`, and the `totp` code if they have one | nothing: it is refused |
-| Copyparty | named in `copyparty_folders` or `copyparty_drives_access` ([its README](../ansible/stacks/copyparty/README.md#folders-and-logins)) | `app_passwords.copyparty`, or the login page with `copyparty_sso_enabled` | `password` |
-| ntfy | named in `ntfy_access` ([alerts.md](./alerts.md#run-your-own-ntfy-server)) | `app_passwords.ntfy` | `password` or `token` |
+| Entry | Signs in | Named in |
+|---|---|---|
+| With `tinyauth_login: true` | On the login page, with its `password` and, if it has one, its `totp` code. The page lets it through to each app that names it, Copyparty's browser view included (`copyparty_sso_enabled`) | [`app_users`](#decide-who-may-open-an-app), and `copyparty_folders` for Copyparty |
+| Plain: a name and a `password` | In Copyparty itself: a WebDAV client, its host port, a tunnel hostname | `copyparty_folders`, `copyparty_drives_access` ([its README](../ansible/stacks/copyparty/README.md#folders-and-logins)) |
+| Plain: a name and a `password` or a `token` | In ntfy itself: the phone app, a host's alerts | `ntfy_access` ([alerts.md](./alerts.md#run-your-own-ntfy-server)) |
 
-A person's `password` works on the login page and nowhere else. WebDAV, Copyparty's host port and the ntfy phone app cannot show that page, so each takes an app password: a second random password that opens that one app, without a code, like an app password at Google. Give one only to a person who needs it. A program (an app writing to its Copyparty folder, the hosts' alerts) is an entry without `login`. `just setup` starts the list with `you`, with both app passwords, and `hosts`.
+Only Tinyauth ever checks a `tinyauth_login` password, so its code always applies. A WebDAV client, Copyparty's host port and the ntfy phone app cannot show that page: they check a name and a password themselves. So a person has one plain entry more for each of them, with a random password saved in that client, like an app password at Google: `you-dav` for Copyparty, `you-phone` for ntfy. The endings are a habit, not a rule. A program (an app writing to its Copyparty folder, the hosts' alerts) is a plain entry too. ntfy refuses a `tinyauth_login` entry, and Copyparty gives it no password. `just setup` starts the vault with `you`, `you-dav`, `you-phone` and `hosts`.
 
 1. Open the shared vault:
 
@@ -48,29 +48,34 @@ A person's `password` works on the login page and nowhere else. WebDAV, Copypart
    just edit vault --all
    ```
 
-2. Add or change an entry of `vault_users`:
+2. Add or change an entry of `vault_users`, a mapping from each name to its secrets:
 
    ```yaml
    vault_users:
-     - user: alice
-       password: "a long random password"   # the login page only
-       login: true                # a person; leave it out for a program
+     alice:                       # alice on the login page
+       password: "a long random password"
+       tinyauth_login: true
        email: alice@example.com   # optional: the address apps see, and what a provider login is matched by
-       app_passwords:             # optional: one for each app alice uses without the login page
-         copyparty: "a second long random password"
-         ntfy: "a third long random password"
-     - user: myapp                # a program: opens only what names it, such as a Copyparty folder
+     alice-dav:                   # alice in a WebDAV client or on Copyparty's host port
+       password: "a second long random password"
+     alice-phone:                 # alice in the ntfy app
+       password: "a third long random password"
+     myapp:                       # a program: opens only what names it, such as a Copyparty folder
        password: "another long random password"
+     hosts:                       # every host's alerts; ntfy also takes a token
+       token: "tk_ and 29 letters or digits"
    ```
 
-3. Name a new entry in each setting that should let it in: [`app_users`](#decide-who-may-open-an-app), `copyparty_folders` or `ntfy_access`. Until then it opens nothing.
+3. Name a new entry in each list that should let it in: [`app_users`](#decide-who-may-open-an-app), `copyparty_folders` or `ntfy_access`. Until then it opens nothing.
 4. Deploy each app that takes the entry, on each host that runs it:
 
    ```bash
    just deploy tinyauth,copyparty,ntfy --limit pinas   # --limit: this host only; leave out an app the host does not run
    ```
 
-A user with an `email` needs a `user` of lower-case letters, digits and `-` only; the deploy stops otherwise. Two entries with one `user` stop it too. Other [Tinyauth settings](https://tinyauth.app/docs/reference/configuration/) go in `tinyauth_environment`; a secret among them goes in the vault and is written as `"{{ vault_my_secret }}"`.
+A setting, or a stack of your own, reads a secret from the entry by name: `"{{ vault_users.hosts.token }}"`, `'{{ vault_users.myapp.password }}'`.
+
+An entry with an `email` needs a name of lower-case letters, digits and `-` only; the deploy stops otherwise. A name written twice stops every command that reads the vault. Other [Tinyauth settings](https://tinyauth.app/docs/reference/configuration/) go in `tinyauth_environment`; a secret among them goes in the vault and is written as `"{{ vault_my_secret }}"`.
 
 ## Add two-factor codes
 
@@ -80,10 +85,10 @@ A user with an `email` needs a `user` of lower-case letters, digits and `-` only
    python3 -c "import base64, os; print(base64.b32encode(os.urandom(20)).decode())"   # 32 random base32 letters
    ```
 
-2. Add `totp: "THE32LETTERSECRET"` to the person in `vault_users` and deploy `tinyauth`.
+2. Add `totp: "THE32LETTERSECRET"` to the person's `tinyauth_login` entry in `vault_users` and deploy `tinyauth`.
 3. In an authenticator app, choose "enter a setup key" and paste the secret. The app's defaults (time-based, 6 digits, 30 seconds) are right.
 
-Only the login page asks for the code. A provider login skips it, and an [app password](#add-a-user-or-change-a-password) opens its one app without it.
+Only the login page asks for the code, and only a `tinyauth_login` entry takes one. A provider login skips it.
 
 ## Add a provider login
 
@@ -131,7 +136,7 @@ app_users:
   myapp: [friend, partner]
 ```
 
-The people are `vault_users` entries with `login: true`. An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forwarder`, written as it is there. An address that is a stack's own name (`http://dockge.<first private domain>`) is that stack, so `dockge` in `app_users` covers both.
+The people are `vault_users` entries with `tinyauth_login: true`. An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forwarder`, written as it is there. An address that is a stack's own name (`http://dockge.<first private domain>`) is that stack, so `dockge` in `app_users` covers both.
 
 Then deploy Tinyauth, and any app that reads its list:
 
@@ -144,7 +149,7 @@ just deploy tinyauth,backups --limit pinas   # tinyauth: the rules; backups: the
 - **Apps behind the login** (Dozzle, Scrutiny, the backup viewer, the unlock page, your own with `tinyauth_forwarder`): Tinyauth refuses anyone the list leaves out, before the app sees the request. A GitHub or Google login counts as the user with that email.
 - **Copyparty** is never in `app_users`. Its folders name its people, and with `copyparty_sso_enabled` the login page lets through those people and the `"*"` ones ([its README](../ansible/stacks/copyparty/README.md#sign-in-with-tinyauth)).
 - **Apps that sign in through Tinyauth's OIDC** (your own stack, say): Tinyauth signs in any user, so the app must apply the list itself. Its `.env.j2` passes `app_access.<stack>`, the worked-out list of users who may open it, to the app.
-- **Apps with their own accounts** (Gitea, Immich): whoever has an account there gets in, and `app_users` cannot name them. For a friend who only uses Immich, make the Immich account. To let them use its "Sign in with Tinyauth" button too, add a `vault_users` entry with `login: true` and name it nowhere.
+- **Apps with their own accounts** (Gitea, Immich): whoever has an account there gets in, and `app_users` cannot name them. For a friend who only uses Immich, make the Immich account. To let them use its "Sign in with Tinyauth" button too, add a `vault_users` entry with `tinyauth_login: true` and name it nowhere.
 - **Stacks made in Dockge** say who may open them in their own labels ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)).
 
 The deploy stops, with a message that starts `Who may open what`, for a list without `"*"`; for a name that is no person, no stack and no `caddy_sites` address; for an empty list; and for a named app whose files neither import `tinyauth_forwarder` nor read `app_access.<stack>`.
@@ -200,7 +205,7 @@ docker start tinyauth
 - **Clients that cannot show a web page** (phone apps, git, WebDAV, webhooks) get a 401 from a name behind the login. Such an app keeps its own login on the `stacks` network, as Gitea and Immich do.
 - **Stacks made in Dockge share a network.** They join `tinyauth-apps` ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)), so they can reach each other; none of the deploy's stacks is on it. A compose file you run can also claim any name, `tinyauth` included, on a network it shares with Caddy: run only compose files you trust.
 - **No recovery codes.** For a lost phone, delete the user's `totp` line, deploy, and enrol with a new secret. Keep the vault password somewhere other than the phone.
-- **One person, several names.** A password login gives apps the entry's `user`. A provider login gives them the name at the provider: the GitHub login name, or for Google, which sends none, the email with `_` for `@` (`alice_example.com`). The two match only for a user named after a GitHub login of lower-case letters, digits and `-`. To Immich and Gitea another name, or a renamed user, is another person until you link the account by hand. Never give an `email` to someone whose provider login name equals another entry's `user`: they would be that user in every app.
+- **One person, several names.** A password login gives apps the entry's name. A provider login gives them the name at the provider: the GitHub login name, or for Google, which sends none, the email with `_` for `@` (`alice_example.com`). The two match only for a user named after a GitHub login of lower-case letters, digits and `-`. To Immich and Gitea another name, or a renamed user, is another person until you link the account by hand. Never give an `email` to someone whose provider login name equals another entry's name: they would be that user in every app.
 - **Provider emails are not checked.** A provider where anyone may register any address lets anyone in.
 
 ## If it breaks

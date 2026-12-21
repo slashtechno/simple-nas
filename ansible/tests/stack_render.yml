@@ -20,7 +20,7 @@
     # vault.
     vault_names: "{{ query('ansible.builtin.varnames', '^vault_') | reject('search', '_users?$') }}"
     login_secrets: >-
-      {{ vault_users | map(attribute='password', default='') | list + vault_users | map(attribute='token', default='') | list }}
+      {{ logins | map(attribute='password', default='') | list + logins | map(attribute='token', default='') | list }}
     secrets: >-
       {{ (query('ansible.builtin.vars', *vault_names) + login_secrets + [caddy_dns_api_token])
          | select('string') | select('match', '.{6}') | list }}
