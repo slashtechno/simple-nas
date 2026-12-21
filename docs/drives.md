@@ -32,7 +32,7 @@ Containers keep their data in bind mounts on these drives, where the backup read
 |---|---|
 | `mount` | The mount point (required) |
 | `uuid` | The ID written when the drive was formatted. `/dev/sdb1` changes with plug order; the UUID changes only on a reformat. Without it the entry is a folder on the root drive |
-| `fstype` | `ext4` unless set (no checksums), or `btrfs` ([which to pick](./drive-health.md#choose-btrfs-or-ext4)) |
+| `fstype` | The filesystem the drive was formatted with, `btrfs` or `ext4` (required with a `uuid`; [which to pick](./drive-health.md#choose-btrfs-or-ext4)) |
 | `reserved_percent` | ext4 only: the share kept for root ([below](#set-an-ext4-drives-reserved-space)) |
 | `options` | Mount options, `defaults` unless set |
 | `roles` | Any of `fast`, `primary`, `backup`. None: the drive is only mounted |
@@ -53,7 +53,7 @@ An SSD for apps and files, and a backup drive. A bulk drive of its own would tak
 ```yaml
 drives:
   - { uuid: "...", mount: /mnt/data,   fstype: btrfs, roles: [fast, primary] }
-  - { uuid: "...", mount: /mnt/backup, roles: [backup] }
+  - { uuid: "...", mount: /mnt/backup, fstype: ext4,  roles: [backup] }
 ```
 
 An entry without `uuid`, such as `{ mount: /srv/data, roles: [fast, primary] }`, is a folder on the root drive. One root drive failure then loses the OS and the data together, and a database wears out an SD card. The deploy refuses the `backup` role on such an entry.
@@ -214,7 +214,7 @@ To go back, set `docker_data_root: ""` and repeat, then delete the folder on the
 
 ## Mount plugged-in USB drives
 
-With `usb_automount_enabled: true` and `just deploy storage,copyparty`, a USB drive or card reader you plug in is mounted at `/run/media/system/<label>`, where Copyparty's admins, and the logins in `copyparty_drives_access`, see it under `/drives`. Nothing on it can run. It is read-only unless `usb_automount_writable_enabled: true`; a writable drive is repaired first (`fsck -y`) and appears when that ends.
+With `usb_automount_enabled: true` and `just deploy storage,copyparty`, a USB drive or card reader you plug in is mounted at `/run/media/system/<label>`, where the logins of Copyparty's `"*"` entry, and those in `copyparty_drives_access`, see it under `/drives`. Nothing on it can run. It is read-only unless `usb_automount_writable_enabled: true`; a writable drive is repaired first (`fsck -y`) and appears when that ends.
 
 Before unplugging one, stop its mount, then check and power it off as in [Detach a drive](#detach-a-drive), steps 3 and 4. A writable drive pulled while mounted can be corrupted.
 

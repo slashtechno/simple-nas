@@ -25,7 +25,7 @@ services:
 {% endif %}
     depends_on: [immich_postgres, immich_redis, immich_machine_learning]
     labels:
-{% if caddy_https_enabled | bool and immich_subdomain | length > 0 %}
+{% if has_private_names | bool and immich_subdomain | length > 0 %}
       caddy: ${CADDY_HOSTS:?}
       caddy.reverse_proxy: immich_server:2283
       caddy.import: strip_login_cookie   # its own login: it never needs Tinyauth's cookies (Caddyfile.j2)

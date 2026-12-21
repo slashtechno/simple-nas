@@ -19,7 +19,7 @@
 	request_header Cookie "^; ()" "$1"
 }
 {% if caddy_private_domains | length > 0 %}
-{% if tinyauth_enabled | bool %}
+{% if 'tinyauth' in stacks %}
 
 # A snippet: a site that imports it sends each request to Tinyauth first and passes the user on as headers.
 # An app opts in with one label: caddy.import: tinyauth_forwarder

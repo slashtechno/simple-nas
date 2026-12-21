@@ -29,7 +29,7 @@ services:
     ports:
       - "${COPYPARTY_PORT:?}:3923"
     labels:
-{% if caddy_https_enabled | bool %}
+{% if has_private_names | bool %}
       caddy: ${CADDY_HOSTS:?}
       caddy.reverse_proxy: copyparty:3923
 {% endif %}
@@ -37,7 +37,7 @@ services:
       # Behind Tinyauth, which names the user in a header Copyparty trusts when the secret header comes with it.
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy.header_up: ${IDP_HEADER:?}
-{% elif caddy_https_enabled | bool %}
+{% elif has_private_names | bool %}
       caddy.import: strip_login_cookie   # its own login: it never needs Tinyauth's cookies (Caddyfile.j2)
 {% endif %}
       homepage.group: ${HOST:?}

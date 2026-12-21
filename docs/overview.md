@@ -63,7 +63,7 @@ Switches go in `config/host_vars/<host>/vars.yml`. What off removes: [deploy.md]
 | Phone alerts | `system_alert_to`, `unlock_alert_to`, `scrutiny_alert_to` | `""` (off) | [alerts.md](./alerts.md) |
 | Apps | `stacks` (a list) | `[]` | [ansible/stacks/README.md](../ansible/stacks/README.md) |
 | App sign-in through Tinyauth | `copyparty_sso_enabled`, `gitea_sso_enabled`, `immich_sso_enabled` | `false` | [login.md](./login.md) |
-| Who may open each app | `app_users`, and `apps` on a user | every user, every app | [login.md](./login.md#decide-who-may-open-an-app) |
+| Who may open each app | `app_users` | `{}` (nobody) | [login.md](./login.md#decide-who-may-open-an-app) |
 
 ## Pick what you use
 
@@ -75,18 +75,19 @@ Every part works with the others off. Two hosts' `vars.yml`:
 pi_enabled: false   # on a Pi: leave the kernel command line alone
 backup_local_enabled: true
 drives:
-  - { uuid: "1111-AAAA", mount: /mnt/data, roles: [fast, primary] }
-  - { uuid: "2222-BBBB", mount: /mnt/backup, roles: [backup] }
+  - { uuid: "1111-AAAA", mount: /mnt/data, fstype: btrfs, roles: [fast, primary] }
+  - { uuid: "2222-BBBB", mount: /mnt/backup, fstype: ext4, roles: [backup] }
 ```
 
 **Dockge and Cloudflare:** your Compose stacks in Dockge, public names through the tunnel. Dockge has no port of its own, so Caddy and Tinyauth come too.
 
 ```yaml
 stacks: [caddy, tinyauth, cloudflared, dockge]
+app_users: {"*": [you]}   # who opens the apps behind the login
 caddy_private_domains: [pinas.example.com]
 cloudflared_ingress:
   - hostname: app.example.com
     service: "http://myapp:8080"   # an app on the `stacks` Docker network
 drives:
-  - { uuid: "1111-AAAA", mount: /mnt/data, roles: [fast, primary] }
+  - { uuid: "1111-AAAA", mount: /mnt/data, fstype: btrfs, roles: [fast, primary] }
 ```

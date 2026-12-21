@@ -18,7 +18,7 @@
 # Removing it takes Caddy off it too; Caddy's next deploy drops it from its compose file. A stack with its own login has none.
 - name: Remove the network {{ stack }} shared with Caddy
   community.docker.docker_network:
-    name: "login-{{ stack }}"
+    name: "{{ login_network }}"
     state: absent
 
 - name: Delete the {{ stack }} folder

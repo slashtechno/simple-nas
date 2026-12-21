@@ -7,6 +7,10 @@ gitea_data_dir: "{{ fast_appdata_dir }}/gitea/data"
 # The Gitea runner's registration (.runner); in appdata so it is backed up.
 gitea_runner_data_dir: "{{ fast_appdata_dir }}/gitea/runner"
 
+# The Actions runner's registration token from Gitea, kept in the vault as vault_gitea_runner_token. Empty (no vault entry)
+# runs no runner.
+gitea_runner_token: "{{ vault_gitea_runner_token | default('') }}"
+
 # The host port of Gitea's web UI.
 gitea_port: 3000
 
@@ -18,7 +22,7 @@ gitea_subdomain: git
 # caddy_private_domains entry. Set it when Gitea's address is something else, for example a public name through a tunnel.
 gitea_root_url: >-
   {{ ('https://' ~ gitea_subdomain ~ '.' ~ caddy_private_domains[0] ~ '/')
-     if gitea_subdomain != '' and caddy_https_enabled | bool
+     if gitea_subdomain != '' and has_private_names | bool
      else undef(hint='Set gitea_root_url (Gitea\'s address, e.g. https://git.example.com/) in config/group_vars/all/vars.yml, '
                      ~ 'or put caddy in `stacks` with caddy_private_domains') }}
 
@@ -30,7 +34,7 @@ gitea_domain: "{{ gitea_root_url | urlsplit('hostname') }}"
 gitea_ssh_domain: "{{ gitea_domain }}"
 
 # SSH port for git clones, published on the host.
-gitea_ssh_port: "2222"
+gitea_ssh_port: 2222
 
 # Gitea's login also accepts a Tinyauth login (docs/login.md#let-an-app-sign-in-through-tinyauth).
 gitea_sso_enabled: false

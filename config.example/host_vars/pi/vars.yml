@@ -2,8 +2,8 @@
 # Secrets for one host (a wifi password) go in vault.yml beside this file.
 
 # The stacks this host runs, in order (ansible/stacks/ holds the shipped ones; your own go in config/stacks/).
-# Caddy first, tinyauth before the apps behind it, homepage last. One taken out is removed at the next full deploy or
-# `just deploy stacks`; its data stays (docs/deploy.md#switch-a-part-off).
+# Caddy first, tinyauth before the apps that sign in through it (Gitea, Immich), homepage last. One taken out is
+# removed at the next full deploy or `just deploy stacks`; its data stays (docs/deploy.md#switch-a-part-off).
 stacks: [caddy, tinyauth, ntfy, dozzle, homepage]
 # The domain Caddy serves this host's stacks under (dozzle.pi.example.com, ...): a domain or subdomain of one in
 # cloudflare_zones, which gets DNS records pointing at this host and Let's Encrypt certificates (docs/web-access.md#give-the-host-a-private-domain).
@@ -12,8 +12,8 @@ caddy_private_domains: [pi.example.com]
 # Direct Ethernet link, a cable from the Pi to a laptop (its address and port settings are in roles/base/defaults/main.yml).
 # direct_link_enabled: true
 
-# Host parts (zram, backups, the watchdog): turn one on for this host with `<name>_enabled: true`; each flag is in its
-# role's defaults/main.yml.
+# Host parts, off by default: zram_enabled, connectivity_watchdog_enabled, backup_local_enabled, backup_cloud_enabled.
+# Turn one on for this host with `true`; every switch: docs/overview.md#the-parts.
 
 # --- Memory (docs/host.md#cap-an-apps-memory) ---
 # A Raspberry Pi gets its memory cgroup by default (pi_enabled: auto); false skips it. For a host short of RAM:
@@ -42,10 +42,25 @@ drives:
 # backup_cloud_enabled: true
 # restic_cloud_repository: "rclone:gdrive:/<host>-backups"
 
+# --- Login page (tinyauth) ---
+# Who may open which app behind the login, each a vault_users person with `login: true`: "*" every app, including ones
+# added later; anyone else only the apps that name them (docs/login.md#decide-who-may-open-an-app).
+app_users:
+  "*": [you]
+
+# --- ntfy ---
+# Who may use this host's ntfy server, each a vault_users entry: you in the ntfy app, and every host's alerts
+# (docs/alerts.md#run-your-own-ntfy-server).
+ntfy_access:
+  you: {"*": rw}
+  hosts: {"*": wo}
+
 # --- Copyparty ---
-# The logins with full access to every folder (ansible/stacks/copyparty/README.md#folders-and-logins).
-copyparty_admins: [yourusername]
-# copyparty_folders, copyparty_remotes and copyparty_extra_conf: the same README.
+# The folders Copyparty serves, read once copyparty is in `stacks` ("*": what you get in every folder;
+# ansible/stacks/copyparty/README.md#folders-and-logins). copyparty_remotes and copyparty_extra_conf: the same README.
+copyparty_folders:
+  "*": {access: {you: A}}
+  files: {}
 
 # --- Cloudflare Tunnel ---
 # Public hostnames this host's tunnel serves (the cloudflared stack; docs/web-access.md#publish-a-public-hostname).

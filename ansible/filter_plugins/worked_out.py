@@ -24,6 +24,29 @@ def mounts_by_role(drives):
     return mounts
 
 
+def prefix_each(items, prefix):
+    """Each item with prefix put in front, as a list: ['a.com', 'b.com'] | prefix_each('git.') gives ['git.a.com', 'git.b.com']."""
+    return [f"{prefix}{item}" for item in items]
+
+
+def oauth_providers(environment):
+    """The OAuth providers a Tinyauth environment sets up, by name, each once and in lower case.
+
+    {'TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTID': 'x', 'TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET': 'y'} gives ['github'].
+    """
+    providers = []
+    for name in environment:
+        match = re.match(r"TINYAUTH_OAUTH_PROVIDERS_([A-Z0-9]+)_", name)
+        if match and match.group(1).lower() not in providers:
+            providers.append(match.group(1).lower())
+    return providers
+
+
+def each_mapped_to(keys, value):
+    """A dict giving every key the same value: ['cloud-1', 'cloud-2'] | each_mapped_to(5) gives {'cloud-1': 5, 'cloud-2': 5}."""
+    return {key: value for key in keys}
+
+
 def data_mounts(drives):
     """The mount points of the drives that hold app data (role fast or primary), each once, in the order of `drives`."""
     mounts = []
@@ -65,6 +88,15 @@ def zones_of(zones, name):
     return [zone for zone in zones if name == zone or name.endswith("." + zone)]
 
 
+def names_outside(addresses, domain):
+    """The names of `addresses` that are neither `domain` nor under it, each without its scheme, port or path.
+
+    ['https://git.example.com:8443/x', 'nas.other.org'] and domain 'example.com' give ['nas.other.org'].
+    """
+    names = [re.sub(r"[:/].*$", "", re.sub(r"^https?://", "", address)) for address in addresses]
+    return [name for name in names if not zones_of([domain], name)]
+
+
 def paths_outside(dirs, paths):
     """The `dirs` that are neither one of `paths` nor inside one. No path ends in a slash.
 
@@ -91,16 +123,19 @@ def dir_settings(env_text):
     return dirs
 
 
-def app_access(users, app_users, stacks, caddy_sites, private_domains):
+def app_access(users, app_users, stacks, caddy_sites, private_domains, named_by_app):
     """Who may open each app: {app: [user names]} (docs/login.md#decide-who-may-open-an-app).
 
-    The apps are every stack of the host, every app named in app_users or in a user's `apps`, and every caddy_sites
-    address behind the login. A user may open an app when their own `apps` has it (no `apps`: every app) and app_users
-    lists either no one for it or that user.
+    The apps are every stack of the host, every app named in app_users, and every caddy_sites address behind the login.
+    An app opens to the people app_users lists under "*" (every app) and under its own name, and to the people
+    named_by_app gives it: {'copyparty': [...]} for an app whose own settings say who may use it. Nobody else; a name in
+    app_users that is not one of `users` is left out (stacks/tinyauth/check.yml reports it).
     """
-    apps = list(stacks) + list(app_users)
-    for user in users:
-        apps += user.get("apps", [])
+    def listed(name):   # a value that is not a list is reported by stacks/tinyauth/check.yml
+        return app_users[name] if is_filled_list(app_users.get(name)) else []
+
+    everything = listed("*")
+    apps = list(stacks) + [app for app in app_users if app != "*"]
 
     # A site that is an app's own name (http://dockge.<first private domain>) is that app: one domain, one rule.
     first_domain = private_domains[0] if private_domains else ""
@@ -111,14 +146,20 @@ def app_access(users, app_users, stacks, caddy_sites, private_domains):
             apps.append(address)
 
     access = {}
-    for app in apps:
-        access[app] = []
-        for user in users:
-            in_own_apps = "apps" not in user or app in user["apps"]
-            in_app_users = app not in app_users or user["name"] in app_users[app]
-            if in_own_apps and in_app_users:
-                access[app].append(user["name"])
+    for app in dict.fromkeys(apps):
+        allowed = everything + listed(app) + list(named_by_app.get(app, []))
+        access[app] = [user["user"] for user in users if user["user"] in allowed]
     return access
+
+
+def logins_matching(users, pattern):
+    """The names of the `users` (vault_users) with a secret, app_passwords included, that matches `pattern`."""
+    names = []
+    for user in users:
+        secrets = [user.get("password"), user.get("token"), *(user.get("app_passwords") or {}).values()]
+        if any(isinstance(secret, str) and re.search(pattern, secret) for secret in secrets):
+            names.append(user["user"])
+    return names
 
 
 def is_filled_list(value):
@@ -126,33 +167,9 @@ def is_filled_list(value):
     return isinstance(value, list) and len(value) > 0
 
 
-def access_not_lists(app_users, users):
-    """The names of the app_users entries and the users' `apps` that are not a list with something in it.
-
-    app_users {'garage': []} and a user bob with apps: garage give ['garage', 'bob.apps'].
-    """
-    names = []
-    for app, allowed in app_users.items():
-        if not is_filled_list(allowed):
-            names.append(app)
-    for user in users:
-        if "apps" in user and not is_filled_list(user["apps"]):
-            names.append(user["name"] + ".apps")
-    return names
-
-
-def access_contradictions(users, app_users):
-    """'user -> app' for each app a user's own `apps` names but app_users keeps that user out of."""
-    contradictions = []
-    for user in users:
-        own_apps = user.get("apps", [])
-        if not isinstance(own_apps, list):
-            continue
-        for app in own_apps:
-            allowed = app_users.get(app)
-            if isinstance(allowed, list) and user["name"] not in allowed:
-                contradictions.append(f"{user['name']} -> {app}")
-    return contradictions
+def access_not_lists(app_users):
+    """The app_users entries whose value is not a list with something in it: {'garage': []} gives ['garage']."""
+    return [app for app, allowed in app_users.items() if not is_filled_list(allowed)]
 
 
 def apps_not_found(apps, sites, stack_folders):
@@ -203,6 +220,16 @@ def stacks_behind_login(stacks, folders):
     return behind
 
 
+def repeated(items):
+    """The items that appear more than once, each once: ['a', 'b', 'a'] gives ['a']."""
+    items = list(items)
+    found = []
+    for item in items:
+        if items.count(item) > 1 and item not in found:
+            found.append(item)
+    return found
+
+
 def sorted_by_key(dicts, key):
     """The dicts in the order of their value for `key`. Jinja's sort(attribute='homepage.name') would read the dot as a nested key.
 
@@ -212,9 +239,14 @@ def sorted_by_key(dicts, key):
 
 
 def copyparty_volumes(folders, shared_dir):
-    """copyparty_folders with every dir, access and root filled in: {name: {dir, access, root}}."""
+    """copyparty_folders with every dir, access and root filled in: {name: {dir, access, root}}.
+
+    The "*" entry is no folder: it gives its access in every folder (copyparty_everywhere), so it is left out.
+    """
     volumes = {}
     for name, folder in folders.items():
+        if name == "*":
+            continue
         folder = folder or {}
         volumes[name] = {
             "dir": folder.get("dir") or f"{shared_dir}/{name}",
@@ -254,7 +286,87 @@ def copyparty_parents(volumes):
     return parents
 
 
-def ntfy_access(logins):
+def app_login(user, app):
+    """How `user`, a vault_users entry, signs in to `app` (copyparty or ntfy): {'password': x}, {'token': x} or {} for not.
+
+    A person (`login: true`) uses only their app_passwords entry for the app: their login page password stays on the
+    login page, as it would open the app without the page or its code. A program uses its password, or else its token.
+    """
+    if user.get("login"):
+        app_passwords = user.get("app_passwords") or {}
+        return {"password": app_passwords[app]} if app in app_passwords else {}
+    if "password" in user:
+        return {"password": user["password"]}
+    return {"token": user["token"]} if "token" in user else {}
+
+
+def copyparty_accounts(users, named):
+    """Copyparty's password logins, [{'user', 'password'}]: each entry of `users` whose name is in `named` and that has a
+    Copyparty password (app_login)."""
+    accounts = []
+    for user in users:
+        login = app_login(user, "copyparty")
+        if user["user"] in named and "password" in login:
+            accounts.append({"user": user["user"], "password": login["password"]})
+    return accounts
+
+
+def ntfy_logins(users, access):
+    """ntfy's logins: each user `access` names, from `users` (vault_users), with its password or token and its topics.
+
+    users [{'user': 'me', 'password': 'x'}] and access {'me': {'*': 'rw'}} give [{'user': 'me', 'password': 'x',
+    'access': {'*': 'rw'}}]; a person's password is their app_passwords.ntfy (app_login). A name with no entry in users,
+    or no ntfy secret, is left out; the ntfy stack's before.yml reports it.
+    """
+    logins = []
+    for user in users:
+        secret = app_login(user, "ntfy")
+        if user["user"] in access and secret:
+            logins.append({"user": user["user"], "access": access[user["user"]], **secret})
+    return logins
+
+
+def copyparty_named_logins(everywhere, volumes, drives_access):
+    """Every login Copyparty's settings name: those of the "*" entry and of each folder's and the drives' access.
+
+    * (everyone) and @acct (every login) are no login and are left out.
+    """
+    names = list(everywhere)
+    for folder in volumes.values():
+        names += list(folder["access"])
+    names += list(drives_access)
+    return [name for name in dict.fromkeys(names) if name not in ("*", "@acct")]
+
+
+def ntfy_access_problems(access, users):
+    """What is wrong with ntfy_access, one sentence each; [] when nothing is.
+
+    access is ntfy_access, {user: {topic: permission}}, and users is vault_users. Each user needs an entry there with an
+    ntfy secret (app_login), and a token is "tk_" and 29 letters or digits, or ntfy refuses to start.
+    """
+    if not isinstance(access, dict) or not access:
+        return ["it is not a mapping of at least one user"]
+    entries = {user["user"]: user for user in users}
+    problems = []
+    for name, topics in access.items():
+        user = entries.get(name)
+        if user is None:
+            problems.append(f"{name} is not in vault_users")
+        elif not app_login(user, "ntfy"):
+            problems.append(f"{name} has no ntfy password in vault_users: a person needs app_passwords: {{ntfy: ...}}, a "
+                            "program a password or a token")
+        elif not re.fullmatch(r"tk_[A-Za-z0-9]{29}", str(app_login(user, "ntfy").get("token", "tk_" + "0" * 29))):
+            problems.append(f'the token of {name} is not "tk_" and 29 letters or digits')
+        if not isinstance(topics, dict) or not topics:
+            problems.append(f"{name} lists no topics")
+            continue
+        for topic, permission in topics.items():
+            if permission not in ("rw", "ro", "wo", "deny"):
+                problems.append(f"{name} has {permission} on {topic}, not rw, ro, wo or deny")
+    return problems
+
+
+def ntfy_access_rules(logins):
     """ntfy's access rules, one "user:topic:permission" per topic of each login (ntfy's NTFY_AUTH_ACCESS).
 
     [{'user': 'me', 'access': {'*': 'rw'}}, {'user': 'hosts', 'access': {'*': 'wo'}}] gives ['me:*:rw', 'hosts:*:wo'].
@@ -276,21 +388,30 @@ class FilterModule:
     def filters(self):
         return {
             "mounts_by_role": mounts_by_role,
+            "prefix_each": prefix_each,
+            "oauth_providers": oauth_providers,
+            "each_mapped_to": each_mapped_to,
             "data_mounts": data_mounts,
             "encrypted_pairs": encrypted_pairs,
             "stack_dirs": stack_dirs,
             "zones_of": zones_of,
+            "names_outside": names_outside,
             "paths_outside": paths_outside,
             "dir_settings": dir_settings,
             "app_access": app_access,
             "access_not_lists": access_not_lists,
-            "access_contradictions": access_contradictions,
+            "logins_matching": logins_matching,
             "apps_not_found": apps_not_found,
             "stacks_behind_login": stacks_behind_login,
             "stacks_without_login": stacks_without_login,
+            "repeated": repeated,
             "sorted_by_key": sorted_by_key,
             "copyparty_volumes": copyparty_volumes,
-            "ntfy_access": ntfy_access,
+            "copyparty_accounts": copyparty_accounts,
+            "ntfy_logins": ntfy_logins,
+            "copyparty_named_logins": copyparty_named_logins,
+            "ntfy_access_problems": ntfy_access_problems,
+            "ntfy_access_rules": ntfy_access_rules,
             "ntfy_tokens": ntfy_tokens,
             "copyparty_folder_vars": copyparty_folder_vars,
             "copyparty_parents": copyparty_parents,

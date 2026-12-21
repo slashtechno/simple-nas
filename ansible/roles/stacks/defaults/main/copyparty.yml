@@ -4,31 +4,31 @@
 # Your files in Copyparty: each folder of copyparty_folders that names no dir is inside this directory (primary drive).
 copyparty_shared_dir: "{{ primary_drive }}/shared"
 
-# The folders Copyparty serves, for people and apps alike: {name: {dir, access, root}}. Each is served at /<name>, and / lists the folders a login may open.
-# One folder may have root: true: it is served at / instead. A folder inside it named like another folder, shares or drives is hidden.
+# The folders Copyparty serves, for people and apps alike: {name: {dir, access, root}}, and one "*" entry, {access},
+# whose logins get their permissions in every folder, on the plugged-in drives and on copyparty_remotes (read-only where
+# those are). Each folder is served at /<name>, and / lists the folders a login may open. One folder may have root: true:
+# it is served at / instead. A folder inside it named like another folder, shares or drives is hidden.
 # dir is the folder on the host (created; default: <copyparty_shared_dir>/<name>, so apps/myapp/photos is
-# <copyparty_shared_dir>/apps/myapp/photos). access is {login: permissions}, where a login is a user of
-# vault_copyparty_accounts or, with copyparty_sso_enabled, a Tinyauth user (or * for everyone, @acct for every login), and
-# permissions are letters: A everything, or r read, w write, m move, d delete (g, G, h and a: see Copyparty's docs).
-# Every copyparty_admins login has full access to every folder. A name is letters, digits, - and _, with / between levels (apps/myapp/photos; the
-# parent opens read-only and lists its children). The first level is not drives or shares. The default is one folder for
-# the admins' files; a host's own value replaces it whole. {} serves no folder. Example:
+# <copyparty_shared_dir>/apps/myapp/photos). access is {login: permissions}: a login is a vault_users entry with a
+# Copyparty password or, with copyparty_sso_enabled, a person with `login: true`, or * for everyone and @acct for every
+# login (in a folder only, never in "*"). Permissions are letters: A everything, or r read, w write, m move, d delete (g, G,
+# h and a: see Copyparty's docs). A name is letters, digits, - and _, with / between levels (apps/myapp/photos; the
+# parent opens read-only and lists its children). The first level is not drives or shares. A host's own value replaces
+# the default whole, and needs a "*" entry with at least one login. Example:
 #   copyparty_folders:
+#     "*": {access: {you: A}}
 #     files: {}
 #     collab: {access: {friend1: rwmd}}
-#     apps/myapp/photos: {dir: "{{ myapp_photos_dir }}", access: {myapp: rwm}}
-copyparty_folders:
-  files: {}
+#     apps/myapp/photos: {dir: /mnt/data/appdata/myapp/photos, access: {myapp: rwm}}
+copyparty_folders: >-
+  {{ undef(hint='Set copyparty_folders in config/host_vars/<host>/vars.yml, with a "*" entry such as {access: {you: A}}
+  (ansible/stacks/copyparty/README.md#folders-and-logins).') }}
 
-# The logins with full access to every folder and to plugged-in drives: names from vault_copyparty_accounts or, with
-# copyparty_sso_enabled, Tinyauth users (ansible/stacks/copyparty/README.md#folders-and-logins). Example: [alice]
-copyparty_admins: "{{ undef(hint='Set copyparty_admins: the Copyparty logins with full access, such as [you].') }}"
-
-# Who else may open the plugged-in drives at /drives (usb_automount_enabled), beside the admins: {login: permissions}, as in
+# Who else may open the plugged-in drives at /drives (usb_automount_enabled), beside the "*" entry's logins: {login: permissions}, as in
 # a folder's access. Write letters work only with usb_automount_writable_enabled. Example: {otherhost: r}
 copyparty_drives_access: {}
 
-# Storage elsewhere, shown in Copyparty for the admins: {name: {writable, rclone}}, both keys written out. Each is mounted
+# Storage elsewhere, shown in Copyparty to the "*" entry's logins: {name: {writable, rclone}}, both keys written out. Each is mounted
 # with rclone and served at /<name>. rclone is the remote's section of an rclone config, key by key, so anything rclone
 # reaches works (https://rclone.org/overview/); put a password in the vault and write "{{ vault_<name> }}" here.
 # writable: false offers no upload or delete here; true does, as far as the remote's own login allows. Example, another

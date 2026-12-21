@@ -1,6 +1,6 @@
 ---
-# Each way app_users and a user's own apps can be wrong must fail the deploy with a message naming it, and good lists must
-# pass (stacks/tinyauth/check.yml). Run by `just _test`.
+# Each way app_users can be wrong must fail the deploy with a message naming it, good lists must pass
+# (stacks/tinyauth/check.yml), and a person app_users does not name must open nothing. Run by `just _test`.
 - name: Check the access asserts
   hosts: render-full
   become: false
@@ -11,12 +11,12 @@
     # garage and dozzle are behind the login; immich keeps its own accounts.
     test_stacks: [caddy, tinyauth, garage, dozzle, immich, backups]
     people:
-      - {name: alice, password: a}
-      - {name: bob, password: b}
+      - {user: alice, password: a, login: true}
+      - {user: bob, password: b, login: true}
     # Fit for a public login page: one with a code, one with a long password; either is enough.
     strong:
-      - {name: alice, password: a, totp: ABCDEFGHIJKLMNOPQRSTUVWXYZ234567}
-      - {name: bob, password: "01234567890123456789"}
+      - {user: alice, password: a, totp: ABCDEFGHIJKLMNOPQRSTUVWXYZ234567, login: true}
+      - {user: bob, password: "01234567890123456789", login: true}
   tasks:
     # The include_tasks below pass their values as include parameters, which outrank include_vars.
     - name: Load the defaults and worked-out values the checks read
@@ -36,16 +36,26 @@
         stacks_shipped_dir: "{{ repo }}/stacks"   # its default is relative to the playbook, which is in tests/
         stacks: "{{ test_stacks }}"
         caddy_private_domains: [pinas.example.com]
-        vault_tinyauth_users: "{{ people[:1] + [people[1] | combine({'apps': case.bob_apps})] if case.bob_apps else people }}"
-        app_users: "{{ case.app_users }}"
+        vault_users: "{{ people }}"
+        app_users: "{{ case }}"
       loop:
-        # Everyone everywhere, except the backup viewer.
-        - {app_users: {backups: [alice]}, bob_apps: []}
-        # Bob may open Dozzle only: the stacks he does not name (caddy, immich) are no error.
-        - {app_users: {backups: [alice]}, bob_apps: [dozzle]}
-        # Garage only for Alice, and Bob's own list agrees with it.
-        - {app_users: {backups: [alice], garage: [alice]}, bob_apps: [dozzle]}
+        - {"*": [alice]}
+        - {"*": [alice], dozzle: [bob]}
+        - {"*": [alice, bob], garage: [bob]}
       loop_control: {loop_var: case}
+
+    # Closed by default: a new person signs in but opens only what names them, Dockge and the backup viewer included.
+    - name: A person opens only the apps that name them, and the "*" people every app
+      ansible.builtin.assert:
+        that:
+          - access.dozzle == ['alice', 'bob']
+          - access.dockge == ['alice']
+          - access.backups == ['alice']
+          - access['http://myapp.example.com'] == ['alice']
+      vars:
+        access: >-
+          {{ people | app_access({'*': ['alice'], 'dozzle': ['bob']}, test_stacks + ['dockge'],
+             {'http://myapp.example.com': {'import': 'tinyauth_forwarder'}}, ['pinas.example.com'], {}) }}
 
     # The login page one level under the zone: its cookie covers the private names and a public one-level name alike.
     - name: Private and public names behind one login pass
@@ -54,11 +64,11 @@
         stacks_shipped_dir: "{{ repo }}/stacks"
         stacks: "{{ test_stacks + ['cloudflared'] }}"
         caddy_private_domains: [pinas.example.com]
-        vault_tinyauth_users: "{{ strong }}"
+        vault_users: "{{ strong }}"
         tinyauth_url: https://auth-pinas.example.com
         cloudflared_ingress: [{hostname: auth-pinas.example.com, service: "http://caddy:80"}]
         caddy_sites: {"http://myapp.example.com": {import: tinyauth_forwarder, reverse_proxy: "myapp:8080"}}
-        app_users: {backups: [alice]}
+        app_users: {"*": [alice, bob]}
 
     - name: A public name or login page that would not work, or would be weak, is refused
       ansible.builtin.include_tasks: expect_failure.yml
@@ -67,17 +77,17 @@
         stacks_shipped_dir: "{{ repo }}/stacks"
         stacks: "{{ test_stacks }}"
         caddy_private_domains: [pinas.example.com]
-        vault_tinyauth_users: "{{ case.users | default(strong) }}"
-        app_users: {backups: [alice]}
+        vault_users: "{{ case.users | default(strong) }}"
+        app_users: {"*": [alice, bob]}
         tinyauth_url: "{{ case.url }}"
         cloudflared_ingress: "{{ case.ingress | default([{'hostname': 'auth-pinas.example.com', 'service': 'http://caddy:80'}]) }}"
         caddy_sites: "{{ dict([[case.site, {'import': 'tinyauth_forwarder', 'reverse_proxy': 'myapp:8080'}]]) }}"
         expect: "{{ case.expect }}"
       loop:
         # The default login page: its cookie covers pinas.example.com only, not a public name one level up.
-        - {url: https://auth.pinas.example.com, site: http://myapp.example.com, expect: "are not: ['myapp.example.com']"}
+        - {url: https://auth.pinas.example.com, site: http://myapp.example.com, expect: "['myapp.example.com']"}
         # Public, with users who have a short password and no code.
-        - {url: https://auth-pinas.example.com, site: http://myapp.example.com, users: "{{ people }}", expect: "with neither: alice, bob"}
+        - {url: https://auth-pinas.example.com, site: http://myapp.example.com, users: "{{ people }}", expect: "alice, bob"}
         # Public, but the tunnel does not publish it: nobody could sign in.
         - {url: https://auth-pinas.example.com, site: http://myapp.example.com, ingress: [], expect: "the tunnel must publish it"}
       loop_control: {loop_var: case}
@@ -89,16 +99,14 @@
         stacks_shipped_dir: "{{ repo }}/stacks"   # its default is relative to the playbook, which is in tests/
         stacks: "{{ test_stacks }}"
         caddy_private_domains: [pinas.example.com]
-        vault_tinyauth_users: "{{ people[:1] + [people[1] | combine({'apps': case.bob_apps})] if case.bob_apps is defined else people }}"
+        vault_users: "{{ people }}"
         app_users: "{{ case.app_users }}"
         expect: "{{ case.expect }}"
       loop:
-        - {app_users: {backups: [alice], garage: [alice, carol]}, expect: "Not users in vault_tinyauth_users: ['carol']"}
-        - {app_users: {backups: [alice], garage: []}, expect: "must be a non-empty list: ['garage']"}
-        - {app_users: {backups: [alice]}, bob_apps: [], expect: "must be a non-empty list: ['bob.apps']"}
-        - {app_users: {backups: [alice], nosuchapp: [alice]}, expect: "Not a stack or a caddy_sites address: ['nosuchapp']"}
-        - {app_users: {backups: [alice], immich: [alice]}, expect: "the limit would not apply: ['immich']"}
-        - {app_users: {backups: [alice], garage: [alice]}, bob_apps: [garage], expect: "keeps them out of: ['bob -> garage']"}
-        # Alice may not open Dozzle, and Bob's own list leaves it out too: nobody may open it.
-        - {app_users: {backups: [alice], dozzle: [bob]}, bob_apps: [garage], expect: "No user may open: ['dozzle']"}
+        - {app_users: {"*": [alice], garage: [alice, carol]}, expect: "['carol']"}
+        - {app_users: {"*": [alice], garage: []}, expect: "['garage']"}
+        # Nobody would open the apps nothing else names.
+        - {app_users: {dozzle: [bob]}, expect: "\"*\": [you]"}
+        - {app_users: {"*": [alice], nosuchapp: [alice]}, expect: "['nosuchapp']"}
+        - {app_users: {"*": [alice], immich: [alice]}, expect: "['immich']"}
       loop_control: {loop_var: case}

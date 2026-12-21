@@ -6,7 +6,7 @@
 
 The repo holds the code and every default; `config/` holds only your values, and the repo's git ignores it. `just setup <host>` creates it from `config.example/`.
 
-A setting's default and comment are in `ansible/roles/<role>/defaults/main.yml`; a shipped stack's are in its own file, `ansible/roles/stacks/defaults/main/<stack>.yml`. You never edit those files. A value in a host's `vars.yml` beats the shared `vars.yml`, which beats the default.
+A setting's default and comment are in `ansible/roles/<role>/defaults/main.yml`; a shipped stack's are in its own file, `ansible/roles/stacks/defaults/main/<stack>.yml`, and the settings several stacks share are in `stacks.yml` and `cloudflare.yml` beside it. You never edit those files. A value in a host's `vars.yml` beats the shared `vars.yml`, which beats the default.
 
 Secrets are in vault files: one shared, one per host, all encrypted with the password in `config/.vault-pass`. That file stays on your laptops and in your password manager, never in git.
 
@@ -43,10 +43,11 @@ just edit vault --host pinas   # one host's vault
 
 The vault is encrypted again when the editor closes. The comments in `config.example/`'s vaults say what each secret is for.
 
-- A login is two names in the same vault: `vault_<app>_user` and `vault_<app>_password`.
+- The people and programs that sign in to Tinyauth, Copyparty or ntfy are entries of `vault_users` ([login.md](./login.md#add-a-user-or-change-a-password)). Any other app's login is two names in the same vault: `vault_<app>_user` and `vault_<app>_password`.
 - Names are flat (`vault_gitea_oidc_secret`, not a nested `vault_gitea`): Ansible replaces a dictionary whole and never merges two.
 - A name in both vaults takes the host's value, so move a secret between vaults; do not copy it.
 - `just setup <host>` adds missing random secrets and never changes an existing one.
+- Every deploy stops while a secret is still an example's `change-me-…` value: this repo, and so each example, is public.
 
 Without `just edit`, from the repo root:
 

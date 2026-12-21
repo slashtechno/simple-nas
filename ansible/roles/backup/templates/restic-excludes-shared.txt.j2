@@ -13,7 +13,7 @@
 # copy a deploy keeps when it replaces the password file (.restic-password.<pid>.<date>~).
 {{ restic_password_file }}*
 {{ rclone_config_dir }}
-# The Cloudflare tunnel token: a deploy writes it again from Cloudflare. A line for it stays when cloudflared_enabled is off.
+# The Cloudflare tunnel token: a deploy writes it again from Cloudflare. A line for it stays when cloudflared is not in `stacks`.
 {{ cloudflared_token_file }}
 # The alert script holds the destinations and their tokens; a deploy writes it again from the vault.
 {{ scripts_dir }}/alert.sh

@@ -136,7 +136,7 @@ rp cloud-1.check --read-data-subset=5%    # the structure, plus a 5% sample of t
 Add `backups` to the host's `stacks` and deploy `caddy,tinyauth,backups` for a read-only page at `https://backups.<first caddy_private_domains entry>`: job results, snapshots, diffs, file search and downloads. Beside each file it shows the command that restores it, to run on the host.
 
 - It needs `backup_local_enabled` and the `caddy` and `tinyauth` stacks: it has no login of its own.
-- Whoever gets in can download any backed-up file. Every Tinyauth user does unless `app_users` lists `backups` ([login.md](./login.md#decide-who-may-open-an-app)).
+- Whoever gets in can download any backed-up file. Only the people `app_users` names for `backups`, or under `"*"`, do ([login.md](./login.md#decide-who-may-open-an-app)).
 - It mounts the repository read-only and never locks it, so it cannot change or block a backup.
 
 ## Keep an offline copy

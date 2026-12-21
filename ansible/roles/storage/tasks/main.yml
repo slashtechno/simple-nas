@@ -1,10 +1,22 @@
 ---
+# fstab must name the filesystem that is on the drive, and no one choice suits every drive (docs/drive-health.md#choose-btrfs-or-ext4).
+- name: Check every drive names its filesystem
+  ansible.builtin.assert:
+    that: item.fstype is defined
+    fail_msg: >-
+      The drive at {{ item.mount }} has no fstype. Set the filesystem it was formatted with, fstype: btrfs or fstype: ext4
+      (`sudo blkid` shows it as TYPE; docs/drives.md#write-the-drives-list).
+    quiet: true
+  loop: "{{ mounted_drives }}"
+  loop_control:
+    label: "{{ item.mount }}"
+
 # reserved_percent (tune2fs -m) works only on an ext2/3/4 drive that is in fstab, so a `uuid` is required, and tune2fs allows 0 to 50.
 - name: Validate reserved_percent on the drives that set it
   ansible.builtin.assert:
     that:
       - item.uuid is defined
-      - item.fstype | default('ext4') in ['ext2', 'ext3', 'ext4']
+      - item.fstype | default('') in ['ext2', 'ext3', 'ext4']
       - item.reserved_percent | float >= 0
       - item.reserved_percent | float <= 50
     fail_msg: >-
@@ -39,12 +51,12 @@
     nofail: "{{ '' if 'nofail' in drive_options else ',nofail' }}"
     # After the kernel finds damage on an ext4 filesystem it keeps writing by default, which can spread the damage;
     # errors=remount-ro makes it read-only instead (docs/drive-health.md#if-it-breaks). Added unless the options set errors=.
-    is_ext: "{{ item.fstype | default('ext4') in ['ext2', 'ext3', 'ext4'] }}"
+    is_ext: "{{ item.fstype in ['ext2', 'ext3', 'ext4'] }}"
     remount_ro: "{{ ',errors=remount-ro' if is_ext and 'errors=' not in drive_options else '' }}"
   ansible.posix.mount:
     path: "{{ item.mount }}"
     src: "UUID={{ item.uuid }}"
-    fstype: "{{ item.fstype | default('ext4') }}"
+    fstype: "{{ item.fstype }}"
     opts: "{{ drive_options }}{{ nofail }}{{ remount_ro }},x-systemd.automount,x-systemd.device-timeout=30s"
     state: mounted
   loop: "{{ mounted_drives }}"

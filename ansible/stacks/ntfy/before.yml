@@ -1,26 +1,12 @@
 ---
-# The messages name a login by its place in the list, not its user: users may come from the vault.
-- name: Check ntfy_logins
-  vars:
-    numbered: "{{ range(1, 1 + ntfy_logins | length) | zip(ntfy_logins) | list }}"
-    no_secret: "{{ numbered | rejectattr('1.password', 'defined') | rejectattr('1.token', 'defined') | map('first') | list }}"
-    no_access: "{{ numbered | rejectattr('1.access', 'mapping') | map('first') | list
-                   + numbered | selectattr('1.access', 'mapping') | selectattr('1.access', 'falsy') | map('first') | list }}"
-    bad_permissions: "{{ ntfy_logins | selectattr('access', 'mapping') | map(attribute='access') | map('dict2items')
-                         | flatten | map(attribute='value') | reject('in', ['rw', 'ro', 'wo', 'deny']) | unique | list }}"
-    bad_tokens: "{{ numbered | selectattr('1.token', 'defined') | rejectattr('1.token', 'match', '^tk_[A-Za-z0-9]{29}$') | map('first') | list }}"
+# ntfy refuses to start on a bad token, and a name with no vault_users entry or no secret would quietly get no login.
+- name: Check ntfy_access and its users
   ansible.builtin.assert:
-    that:
-      - ntfy_logins | length > 0
-      - ntfy_logins | rejectattr('user', 'defined') | list | length == 0
-      - ntfy_logins | map(attribute='user') | unique | list | length == ntfy_logins | length
-      - no_secret | length == 0
-      - no_access | length == 0
-      - bad_permissions | length == 0
-      - bad_tokens | length == 0
+    that: problems | length == 0
     fail_msg: >-
-      ntfy_logins (docs/alerts.md#run-your-own-ntfy-server): every login needs a user (each a different one), a password
-      or a token, and access {topic: rw | ro | wo | deny}. Entries with no password or token: {{ no_secret }}; with no
-      access: {{ no_access }}; unknown permissions: {{ bad_permissions }}; tokens that are not "tk_" plus 29 letters or
-      digits (ntfy refuses to start): {{ bad_tokens }}.
+      ntfy_access is {user: {topic: rw | ro | wo | deny}}, each user a vault_users entry: a person with
+      app_passwords.ntfy, a program with a password or a token (docs/alerts.md#run-your-own-ntfy-server):
+      {{ problems | join('; ') }}.
     quiet: true
+  vars:
+    problems: "{{ ntfy_access | ntfy_access_problems(vault_users) }}"

@@ -14,6 +14,7 @@
     fail_msg: >-
       {{ inventory_hostname }} has no /etc/NetworkManager/conf.d, so it does not run NetworkManager and
       this setting does nothing. Set wifi_powersave_off_enabled to false for this host.
+    quiet: true
 
 - name: Turn off Wi-Fi power saving
   ansible.builtin.copy:

@@ -22,7 +22,7 @@
   # trusts only from private addresses (lan). rproxy -1 takes the rightmost address, the one the nearest proxy added,
   # which a client cannot forge. Without these headers it sees plain http and rejects logins as cross-origin. Only with a
   # proxy in front: on the host port alone, a client could write the header itself.
-{% if caddy_https_enabled | bool or 'cloudflared' in stacks %}
+{% if has_private_names | bool or 'cloudflared' in stacks %}
   xff-src: lan
   rproxy: -1
 {% endif %}
@@ -38,18 +38,18 @@
 {% endif %}
 
 [accounts]
-{% for account in vault_copyparty_accounts %}
-  {{ account.user }}: {{ account.pass }}
+{% for account in copyparty_accounts %}
+  {{ account.user }}: {{ account.password }}
 {% endfor %}
 
-{# One volume per folder. The address is /<name>, or / for the folder with root: true; the container mounts the folder at /vol/<name> (compose.yml.j2). The admins have
-   full access, and each login in the folder's access gets the letters listed there. #}
+{# One volume per folder. The address is /<name>, or / for the folder with root: true; the container mounts the folder at /vol/<name> (compose.yml.j2). The logins of
+   copyparty_folders' "*" entry get their letters in every folder, and each login in the folder's access its own. #}
 {% for name, folder in copyparty_volumes.items() %}
 [/{{ '' if folder.root else name }}]
   /vol/{{ name }}
   accs:
-{% for admin in copyparty_admins %}
-    A: {{ admin }}
+{% for login, perms in copyparty_everywhere.items() %}
+    {{ perms }}: {{ login }}
 {% endfor %}
 {% for user, perms in folder.access.items() %}
     {{ perms }}: {{ user }}
@@ -61,10 +61,10 @@
 [/{{ parent }}]
   /vol/{{ parent }}
   accs:
-{% for admin in copyparty_admins %}
-    r: {{ admin }}
+{% for login in copyparty_everywhere %}
+    r: {{ login }}
 {% endfor %}
-{% for login in logins if login not in copyparty_admins %}
+{% for login in logins if login not in copyparty_everywhere %}
     r: {{ login }}
 {% endfor %}
   flags:
@@ -76,8 +76,8 @@
 [/drives]
   /host/usb
   accs:
-{% for admin in copyparty_admins %}
-    {{ 'A' if usb_automount_writable_enabled | bool else 'r' }}: {{ admin }}
+{% for login, perms in copyparty_everywhere.items() %}
+    {{ perms if usb_automount_writable_enabled | bool else 'r' }}: {{ login }}
 {% endfor %}
 {% for user, perms in copyparty_drives_access.items() %}
     {{ perms }}: {{ user }}
@@ -95,8 +95,8 @@
 [/{{ name }}]
   /host/remotes/{{ name }}
   accs:
-{% for admin in copyparty_admins %}
-    {{ 'A' if remote.writable | bool else 'r' }}: {{ admin }}
+{% for login, perms in copyparty_everywhere.items() %}
+    {{ perms if remote.writable | bool else 'r' }}: {{ login }}
 {% endfor %}
   flags:
     -e2d

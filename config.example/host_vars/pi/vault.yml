@@ -1,28 +1,14 @@
 # Secrets of one host's stacks: keep the keys its stacks use. `just setup <host>` encrypts it with the same password as
 # group_vars/all/vault.yml; `just edit vault --host <host>` edits it.
 
-# Your ntfy login (user name and password you type into the ntfy app), the first entry of ntfy_logins. The deploy hashes the password.
-vault_ntfy_user: "alerts"
-vault_ntfy_password: "change-me-generate-with-openssl-rand-base64-24"
 # Immich's Postgres password.
 vault_immich_db_password: "change-me-generate-with-openssl-rand-base64-32"
-# Copyparty's password logins, {user, pass}: people who use WebDAV, an app or the host port, and programs (an app writing
-# to a folder). With copyparty_sso_enabled a Tinyauth user is a login already and needs no entry; a name in both is one
-# login. [] when everyone signs in through Tinyauth. Which folders a login opens: copyparty_folders and copyparty_admins
-# (vars.yml, ansible/stacks/copyparty/README.md#folders-and-logins).
-vault_copyparty_accounts:
-  - user: "yourusername"
-    pass: "change-me-generate-with-openssl-rand-base64-32"
-  - user: "friend1"
-    pass: "change-me-generate-with-openssl-rand-base64-32"
-  - user: "friend2"
-    pass: "change-me-generate-with-openssl-rand-base64-32"
 # Who may use the folder /collab and with which permissions, {login: letters}, when a host's vars.yml reads it there
 # (copyparty_folders: collab: {access: "{{ vault_copyparty_collab_access }}"}) to keep user names out of the tracked file.
 vault_copyparty_collab_access: {friend1: rwmd, friend2: rwmd}
 # Only used if a copyparty_remotes entry reads it (vars.yml): the password of the login on the other server
 # (ansible/stacks/copyparty/README.md#show-another-servers-folders).
-vault_copyparty_remote_password: "the-password-of-that-login"
+vault_copyparty_remote_password: "change-me-paste-the-password-of-that-login"
 # Only used if copyparty_sso_enabled is true (vars.yml): the name of the header Caddy adds to the Copyparty web
 # address, which Copyparty expects (its idp-h-key setting). Hex only, because this becomes an HTTP header name and
 # base64's +, / and = are not allowed there: `openssl rand -hex 24`.
@@ -44,4 +30,4 @@ vault_garage_rpc_secret: "change-me-generate-with-openssl-rand-hex-32"
 # Token for Garage's admin API.
 vault_garage_admin_token: "change-me-generate-with-openssl-rand-hex-32"
 
-# Cloudflare and backup secrets every host shares are in ../../group_vars/all/vault.yml.
+# The logins (vault_users), and the Cloudflare and backup secrets every host shares, are in ../../group_vars/all/vault.yml.

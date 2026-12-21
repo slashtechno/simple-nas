@@ -30,9 +30,9 @@ assert "Created config/.vault-pass" in first.stdout, first.stdout
 assert "config/inventory.yml has no host 'nas'" in first.stdout, first.stdout   # the example names its host pi
 # A "change-me-generate..." or "tk_" example value is made at random; any other is left to the owner, who is told.
 made, _, left = first.stdout.partition("Secrets only you can supply")
-for name in ("vault_immich_db_password", "vault_ntfy_token", "vault_garage_rpc_secret"):
+for name in ("vault_immich_db_password", "vault_ntfy_token", "vault_garage_rpc_secret", "vault_users"):
     assert name in made and name not in left, (name, first.stdout)
-for name in ("vault_immich_api_key", "vault_ntfy_user"):
+for name in ("vault_immich_api_key",):
     assert name in left and name not in made, (name, first.stdout)
 
 # A rerun adds nothing and changes no file.

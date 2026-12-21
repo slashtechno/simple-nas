@@ -8,3 +8,8 @@ caddy_data_dir: "{{ fast_appdata_dir }}/caddy"
 # A directive with no arguments takes "". A name under a caddy_private_domains entry gets a Let's Encrypt certificate.
 # An app you run yourself takes a name with labels instead (docs/extending.md#choose-how-people-sign-in).
 caddy_sites: {}
+
+# The token Caddy gets on the host for its DNS challenge (a certificate for each private domain), from the vault. It is read only
+# on a host with caddy_private_domains. Caddy needs only Zone:DNS:Edit on the zone of caddy_private_domains, so a token with that
+# alone keeps a thief of the host from editing other zones or tunnels. cloudflare_api_token also works.
+caddy_dns_api_token: "{{ vault_caddy_dns_api_token }}"

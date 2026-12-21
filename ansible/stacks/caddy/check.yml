@@ -5,7 +5,7 @@
 - name: Check every site that imports Tinyauth's snippet has the snippet
   ansible.builtin.assert:
     that:
-      - tinyauth_enabled | bool
+      - "'tinyauth' in stacks"
       - caddy_private_domains | length > 0
     fail_msg: >-
       {{ item.key }} imports tinyauth_forwarder, which Caddy only gets when the tinyauth stack runs here and

@@ -6,16 +6,22 @@ Other paths: [a second laptop](./config.md#set-up-a-second-laptop); moving a hos
 
 ## 1. Install the tools on the laptop
 
+On macOS:
+
 ```bash
-brew install ansible just uv rclone   # macOS
-# Linux: Ansible this way; just, uv and rclone from your package manager.
+brew install ansible just uv rclone
+```
+
+On Linux, install just, uv and rclone from your package manager, then Ansible:
+
+```bash
 # --with-executables-from: also install ansible-playbook and ansible-vault; --with: the password hashing Tinyauth's users need
 uv tool install ansible --with-executables-from ansible-core --with passlib --with bcrypt
 ```
 
 Python 3 is needed too. `rclone` is only for a Google Drive backup, and the Docker CLI only for `just check` and `just platforms`.
 
-You also need a password manager; a Tailscale account, unless the host sets `tailscale_enabled: false` ([network.md](./network.md)); and for `https://` names a domain on Cloudflare, which also needs Tailscale ([web-access.md](./web-access.md)).
+You also need a password manager; a Tailscale account, unless the host sets `tailscale_enabled: false` ([network.md](./network.md)); and for `https://` names a domain on Cloudflare, plus Tailscale for private names ([web-access.md](./web-access.md)).
 
 ## 2. Install the OS on the host
 
@@ -29,7 +35,7 @@ just deps            # install the Ansible collections and roles
 just setup pinas     # pinas: the host's nickname, your choice
 ```
 
-`just setup` creates `config/` from `config.example/`, the host's `vars.yml`, both vaults with random secrets, and `config/.vault-pass`. It never touches the host; a rerun adds only what is missing.
+`just setup` creates `config/` from `config.example/`, the host's `vars.yml`, both vaults with random secrets, your first login (`you`, with random passwords), and `config/.vault-pass`. It never touches the host; a rerun adds only what is missing.
 
 1. Copy `config/.vault-pass` into your password manager. Without it neither the vaults nor the backups open.
 2. In `config/inventory.yml`, replace the example `pi` entry with your host, under the nickname you gave `just setup`. Set `ansible_host` to its LAN address for this first deploy.
@@ -43,13 +49,12 @@ What each file holds: [config.md](./config.md). `just settings <word>` finds a s
 2. In `config/host_vars/pinas/vars.yml`, set `drives` ([drives.md](./drives.md)) and the parts this host runs ([the parts](./overview.md#the-parts)):
 
    ```yaml
-   stacks: [caddy, tinyauth, ntfy, dozzle, immich, copyparty, homepage]   # caddy first, tinyauth before the apps, homepage last
+   stacks: [caddy, tinyauth, ntfy, dozzle, homepage]   # caddy first, tinyauth before the apps that sign in through it, homepage last
    caddy_private_domains: [pinas.example.com]
-   backup_local_enabled: true
    ```
 
-   Each part's page says what it needs; each app's notes are in [ansible/stacks/README.md](../ansible/stacks/README.md).
-3. Add the secrets `just setup` listed at its end that your stacks use. The comments in `config.example/`'s vaults explain each one.
+   Each part's page says what it needs, such as a second drive for the [local backup](./backups.md); each app's notes are in [ansible/stacks/README.md](../ansible/stacks/README.md).
+3. Add the secrets `just setup` listed at its end that your stacks use, such as the Cloudflare tokens for `caddy`. The comments in `config.example/`'s vaults explain each one. Your login is in `vault_users` in the shared vault; to sign in as someone other than `you`, rename it there and in the host's `app_users`, `ntfy_access` and `copyparty_folders` ([login.md](./login.md#add-a-user-or-change-a-password)).
 
    ```bash
    just edit vault --all          # secrets every host shares

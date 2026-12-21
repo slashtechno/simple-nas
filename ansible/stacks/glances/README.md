@@ -6,7 +6,7 @@ The host's CPU, memory, temperatures, processes, containers and how full each dr
 
 [Turn the stack on](../README.md#turn-a-stack-on).
 
-Glances has no login and keeps no data, like Dozzle: it is on a network only Caddy shares and publishes no port. Everyone who may open it (`app_users`, [login.md](../../../docs/login.md#decide-who-may-open-an-app)) sees every process and container; nothing in its page changes the host.
+Glances has no login and keeps no data, like Dozzle: it is on a network only Caddy shares and publishes no port. Everyone who may open it (the people `app_users` names for `glances` or under `"*"`, [login.md](../../../docs/login.md#decide-who-may-open-an-app)) sees every process and container; nothing in its page changes the host.
 
 ## Data
 
