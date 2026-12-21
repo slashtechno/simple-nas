@@ -133,7 +133,7 @@
         # second may open Garage only; the unlock page is the owner's only; every other app is open to both.
         vault_users: >-
           {{ vault_users + [{'user': 'owner', 'password': 'pass$word', 'email': 'owner@real.example', 'totp': 'GEZDGNBVGY3TQOJQ', 'login': true},
-                            {'user': 'second', 'password': 'second', 'totp': 'JBSWY3DPEHPK3PXP', 'apps': ['garage'], 'login': true}] }}
+                            {'user': 'second', 'password': 'second-password', 'totp': 'JBSWY3DPEHPK3PXP', 'apps': ['garage'], 'login': true}] }}
         app_users: {unlock-page: [owner], backups: [owner]}
         tinyauth_environment: {TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET: "s$ecret"}
         immich_port: ""

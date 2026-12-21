@@ -226,6 +226,16 @@ def stacks_behind_login(stacks, folders):
     return behind
 
 
+def repeated(items):
+    """The items that appear more than once, each once: ['a', 'b', 'a'] gives ['a']."""
+    items = list(items)
+    found = []
+    for item in items:
+        if items.count(item) > 1 and item not in found:
+            found.append(item)
+    return found
+
+
 def sorted_by_key(dicts, key):
     """The dicts in the order of their value for `key`. Jinja's sort(attribute='homepage.name') would read the dot as a nested key.
 
@@ -294,7 +304,7 @@ def ntfy_logins(users, access):
     return logins
 
 
-def copyparty_named(admins, volumes, drives_access):
+def copyparty_named_logins(admins, volumes, drives_access):
     """Every login Copyparty's settings name: the admins and the names in each folder's and the drives' access.
 
     * (everyone) and @acct (every login) are no login and are left out.
@@ -306,7 +316,34 @@ def copyparty_named(admins, volumes, drives_access):
     return [name for name in dict.fromkeys(names) if name not in ("*", "@acct")]
 
 
-def ntfy_access(logins):
+def ntfy_access_problems(access, users):
+    """What is wrong with ntfy_access, one sentence each; [] when nothing is.
+
+    access is ntfy_access, {user: {topic: permission}}, and users is vault_users. Each user needs an entry there with a
+    password or a token, and a token is "tk_" and 29 letters or digits, or ntfy refuses to start.
+    """
+    if not isinstance(access, dict) or not access:
+        return ["it is not a mapping of at least one user"]
+    entries = {user["user"]: user for user in users}
+    problems = []
+    for name, topics in access.items():
+        user = entries.get(name)
+        if user is None:
+            problems.append(f"{name} is not in vault_users")
+        elif "password" not in user and "token" not in user:
+            problems.append(f"{name} has no password or token in vault_users")
+        elif "token" in user and not re.fullmatch(r"tk_[A-Za-z0-9]{29}", str(user["token"])):
+            problems.append(f'the token of {name} is not "tk_" and 29 letters or digits')
+        if not isinstance(topics, dict) or not topics:
+            problems.append(f"{name} lists no topics")
+            continue
+        for topic, permission in topics.items():
+            if permission not in ("rw", "ro", "wo", "deny"):
+                problems.append(f"{name} has {permission} on {topic}, not rw, ro, wo or deny")
+    return problems
+
+
+def ntfy_access_rules(logins):
     """ntfy's access rules, one "user:topic:permission" per topic of each login (ntfy's NTFY_AUTH_ACCESS).
 
     [{'user': 'me', 'access': {'*': 'rw'}}, {'user': 'hosts', 'access': {'*': 'wo'}}] gives ['me:*:rw', 'hosts:*:wo'].
@@ -343,11 +380,13 @@ class FilterModule:
             "apps_not_found": apps_not_found,
             "stacks_behind_login": stacks_behind_login,
             "stacks_without_login": stacks_without_login,
+            "repeated": repeated,
             "sorted_by_key": sorted_by_key,
             "copyparty_volumes": copyparty_volumes,
             "ntfy_logins": ntfy_logins,
-            "copyparty_named": copyparty_named,
-            "ntfy_access": ntfy_access,
+            "copyparty_named_logins": copyparty_named_logins,
+            "ntfy_access_problems": ntfy_access_problems,
+            "ntfy_access_rules": ntfy_access_rules,
             "ntfy_tokens": ntfy_tokens,
             "copyparty_folder_vars": copyparty_folder_vars,
             "copyparty_parents": copyparty_parents,

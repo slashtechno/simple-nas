@@ -1,27 +1,18 @@
 ---
 # Run by before.yml, and by tests/copyparty.yml with good and bad input. Only what Copyparty would not report itself:
 # it refuses a bad config at its start and says why in `docker logs copyparty`.
-# With no admin, or one that is no login, nobody has the full access the folders are set up around.
-- name: Check every Copyparty admin is a login
+# With no admin nobody has the full access the folders are set up around, and a misspelt name would leave someone out
+# with no error.
+- name: Check every login Copyparty's settings name exists
   ansible.builtin.assert:
     that:
       - copyparty_admins | length > 0
-      - copyparty_admins | difference(copyparty_logins) | length == 0
+      - missing | length == 0
     fail_msg: >-
-      copyparty_admins is a list of at least one login: a vault_users entry with a password or, with copyparty_sso_enabled,
-      a person with `login: true`. Admins that are no login: {{ copyparty_admins | difference(copyparty_logins) }}
-      (ansible/stacks/copyparty/README.md#folders-and-logins).
-    quiet: true
-
-# A person who signs in on Tinyauth is a login only with copyparty_sso_enabled, and a misspelt name would leave someone
-# out with no error.
-- name: Check every login a folder names exists
-  ansible.builtin.assert:
-    that: missing | length == 0
-    fail_msg: >-
-      copyparty_folders or copyparty_drives_access names logins that are neither a vault_users entry with a password nor,
-      with copyparty_sso_enabled, a person with `login: true`: {{ missing }}. A user with a totp code has no Copyparty
-      password, so it signs in only through Tinyauth. * (everyone) and @acct (every login) need no login.
+      copyparty_admins needs at least one login, and each name in copyparty_admins, copyparty_folders and
+      copyparty_drives_access is a vault_users entry with a password or, with copyparty_sso_enabled, a person with
+      `login: true`. A person with a totp code has no Copyparty password, so they are a login only with
+      copyparty_sso_enabled. Not a login: {{ missing }} (ansible/stacks/copyparty/README.md#folders-and-logins).
     quiet: true
   vars:
     missing: "{{ copyparty_named_logins | difference(copyparty_logins) }}"

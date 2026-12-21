@@ -49,7 +49,7 @@ app_access: "{{ tinyauth_users | app_access(app_users, stacks, caddy_sites, cadd
 tinyauth_oauth_providers: "{{ tinyauth_environment | oauth_providers }}"
 
 # Every login Copyparty's settings name: copyparty_admins and the names in the folders' and the drives' access.
-copyparty_named_logins: "{{ copyparty_admins | copyparty_named(copyparty_volumes, copyparty_drives_access) }}"
+copyparty_named_logins: "{{ copyparty_admins | copyparty_named_logins(copyparty_volumes, copyparty_drives_access) }}"
 # Copyparty's password logins: the vault_users entries it names that have a password. Only these reach this host's
 # copyparty.conf. A user with a totp code gets none: the password would open Copyparty's port and tunnel without the
 # code, so that user signs in through Tinyauth (copyparty_sso_enabled).

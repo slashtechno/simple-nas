@@ -1,27 +1,11 @@
 ---
 # ntfy refuses to start on a bad token, and a name with no vault_users entry or no secret would quietly get no login.
 - name: Check ntfy_access and its users
-  vars:
-    user_names: "{{ vault_users | map(attribute='user') | list }}"
-    not_users: "{{ ntfy_access | list | difference(user_names) }}"
-    no_secret: "{{ ntfy_logins | rejectattr('password', 'defined') | rejectattr('token', 'defined') | map(attribute='user') | list }}"
-    no_topics: "{{ ntfy_logins | rejectattr('access', 'mapping') | map(attribute='user') | list
-                   + ntfy_logins | selectattr('access', 'mapping') | selectattr('access', 'falsy') | map(attribute='user') | list }}"
-    permissions: "{{ ntfy_logins | selectattr('access', 'mapping') | map(attribute='access') | map('dict2items') | flatten }}"
-    bad_permissions: "{{ permissions | map(attribute='value') | reject('in', ['rw', 'ro', 'wo', 'deny']) | unique | list }}"
-    bad_tokens: "{{ ntfy_logins | selectattr('token', 'defined') | rejectattr('token', 'match', '^tk_[A-Za-z0-9]{29}$') | map(attribute='user') | list }}"
   ansible.builtin.assert:
-    that:
-      - ntfy_access is mapping
-      - ntfy_access | length > 0
-      - not_users | length == 0
-      - no_secret | length == 0
-      - no_topics | length == 0
-      - bad_permissions | length == 0
-      - bad_tokens | length == 0
+    that: problems | length == 0
     fail_msg: >-
-      ntfy_access (docs/alerts.md#run-your-own-ntfy-server) is {user: {topic: rw | ro | wo | deny}}, each user a vault_users
-      entry with a password or a token. Not in vault_users: {{ not_users }}; with no password or token: {{ no_secret }};
-      with no topics: {{ no_topics }}; unknown permissions: {{ bad_permissions }}; tokens that are not "tk_" plus 29
-      letters or digits (ntfy refuses to start): {{ bad_tokens }}.
+      ntfy_access is {user: {topic: rw | ro | wo | deny}}, each user a vault_users entry with a password or a token
+      (docs/alerts.md#run-your-own-ntfy-server): {{ problems | join('; ') }}.
     quiet: true
+  vars:
+    problems: "{{ ntfy_access | ntfy_access_problems(vault_users) }}"

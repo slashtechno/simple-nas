@@ -5,6 +5,17 @@
 # A folder in stacks_dir holding stack_marker is a stack a deploy put there. One whose name is not in `stacks` is removed,
 # before the others deploy so a replacement can take its names and ports. Any other folder there is left alone.
 # Before the removal below: with a misspelt name (`imich`), the real stack would be removed before its deploy failed.
+# Tinyauth, Copyparty and ntfy each take entries by name, so a second entry with the same name is a login nobody sees.
+- name: Check no two vault_users entries share a name
+  ansible.builtin.assert:
+    that: repeated | length == 0
+    fail_msg: "vault_users has more than one entry named {{ repeated }} (docs/login.md#add-a-user-or-change-a-password)."
+    quiet: true
+  vars:
+    repeated: "{{ vault_users | map(attribute='user') | repeated }}"
+  when: vault_users is defined
+  tags: [always]
+
 - name: Check each stack in `stacks` exists
   ansible.builtin.assert:
     that: (stack_dirs[item] ~ '/compose.yml') is file or (stack_dirs[item] ~ '/compose.yml.j2') is file

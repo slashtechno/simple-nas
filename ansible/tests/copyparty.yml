@@ -45,15 +45,15 @@
         copyparty_sso_enabled: "{{ case.sso | default(false) }}"
         expect: "{{ case.expect }}"
       loop:
-        - {name: an admin that is no login, admins: [ghost], expect: "no login: ['ghost']"}
-        - {name: a folder names a login that does not exist, folders: {c: {dir: /d, access: {ghost: r}}}, expect: "`login: true`: ['ghost']"}
-        - {name: two names with one .env variable, folders: {my-app: {dir: /d}, my_app: {dir: /e}}, expect: same host folder}
+        - {name: an admin that is no login, admins: [ghost], expect: "['ghost']"}
+        - {name: a folder names a login that does not exist, folders: {c: {dir: /d, access: {ghost: r}}}, expect: "['ghost']"}
+        - {name: two names with one .env variable, folders: {my-app: {dir: /d}, my_app: {dir: /e}}, expect: "'my-app'"}
         # Their Copyparty password would open the host port that the login page keeps them out of.
         - name: a person the login page keeps out of copyparty is named in a folder
           sso: true
           owner: {user: owner, password: o, login: true, apps: [dozzle]}
           folders: {c: {dir: /d, access: {owner: r}}}
-          expect: "keep them out of copyparty on the login page: ['owner']"
+          expect: "['owner']"
       loop_control:
         loop_var: case
         label: "{{ case.name }}"

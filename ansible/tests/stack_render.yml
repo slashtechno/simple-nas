@@ -16,10 +16,14 @@
 - name: "{{ stack_dir | basename }}'s compose.yml holds no vault value"
   vars:
     compose_text: "{{ lookup('ansible.builtin.file', stack_out ~ '/compose.yml') }}"
-    # Every vault value, and Caddy's DNS token, which a host may set without the vault.
+    # Every vault value, the passwords and tokens in vault_users, and Caddy's DNS token, which a host may set without the
+    # vault.
+    vault_names: "{{ query('ansible.builtin.varnames', '^vault_') | reject('search', '_users?$') }}"
+    login_secrets: >-
+      {{ vault_users | map(attribute='password', default='') | list + vault_users | map(attribute='token', default='') | list }}
     secrets: >-
-      {{ (query('ansible.builtin.vars', *query('ansible.builtin.varnames', '^vault_') | reject('search', '_users?$'))
-          + [caddy_dns_api_token]) | select('string') | select('match', '.{6}') | list }}
+      {{ (query('ansible.builtin.vars', *vault_names) + login_secrets + [caddy_dns_api_token])
+         | select('string') | select('match', '.{6}') | list }}
     # The users' emails are not secrets but are personal, and a password hash is made here, not stored in the vault.
     emails: "{{ tinyauth_users | selectattr('email', 'defined') | map(attribute='email') | list }}"
   ansible.builtin.assert:
