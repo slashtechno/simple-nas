@@ -4,9 +4,8 @@
 # or backup_drive, which stop the deploy naming the missing role.
 drive_mounts: "{{ drives | mounts_by_role }}"
 
-# The `drives` entries that have a `uuid`: the ones mounted through fstab. An entry without one is only a folder. Each has
-# its fstype and options, the defaults filled in.
-mounted_drives: "{{ drives | with_drive_defaults | selectattr('uuid', 'defined') | list }}"
+# The `drives` entries that have a `uuid`: the ones mounted through fstab. An entry without one is only a folder.
+mounted_drives: "{{ drives | selectattr('uuid', 'defined') | list }}"
 
 # The mount points of the btrfs drives, which the monthly scrub (the package's default period) reads and the weekly
 # defragment tidies (docs/drive-health.md#choose-btrfs-or-ext4).
