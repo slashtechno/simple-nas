@@ -147,9 +147,9 @@ The rules are part of Tinyauth's settings: with a new stack or site behind the l
 Where a name opens is decided by DNS: a private name on the tailnet, a public one through the [tunnel](./web-access.md#publish-a-public-hostname). Who may open it is decided by [the two lists](#decide-who-may-open-an-app), whichever way it is reached. The login only has to be able to see the name: its cookie goes to the names under the parent of `tinyauth_url`, the login page's one address. The default, `auth.<first private domain>`, covers the private names only. On a free Cloudflare plan a public name is one level under a zone (its certificate covers `*.example.com`, not `*.pinas.example.com`), so move the login page there too, named after the host. Its cookie then covers the whole zone, and one sign-in opens private and public names alike:
 
 ```yaml
-tinyauth_url: https://auth-pinas.example.com            # its parent, example.com, holds every name behind the login
+tinyauth_url: https://auth-pi.example.com            # its parent, example.com, holds every name behind the login
 cloudflared_ingress:                                    # the tunnel hands both names to Caddy; Tinyauth serves its own
-  - {hostname: auth-pinas.example.com, service: "http://caddy:80"}
+  - {hostname: auth-pi.example.com, service: "http://caddy:80"}
   - {hostname: myapp.example.com, service: "http://caddy:80"}
 caddy_sites:                                            # an http:// site, because Cloudflare ends the TLS
   http://myapp.example.com: {import: tinyauth_forwarder, reverse_proxy: "myapp:8080"}

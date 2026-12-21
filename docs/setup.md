@@ -15,7 +15,7 @@ uv tool install ansible --with-executables-from ansible-core --with passlib --wi
 
 Python 3 is needed too. `rclone` is only for a Google Drive backup, and the Docker CLI only for `just check` and `just platforms`.
 
-You also need a password manager; a Tailscale account, unless the host sets `tailscale_enabled: false` ([network.md](./network.md)); and for `https://` names a domain on Cloudflare, which also needs Tailscale ([web-access.md](./web-access.md)).
+You also need a password manager; a Tailscale account, unless the host sets `tailscale_enabled: false` ([network.md](./network.md)); and for `https://` names a domain on Cloudflare, plus Tailscale for private names ([web-access.md](./web-access.md)).
 
 ## 2. Install the OS on the host
 

@@ -99,7 +99,7 @@ A host port has no TLS of its own: Tailscale encrypts it on the tailnet, but on 
 
 ## Publish an app on a host port
 
-A shipped stack with a host port has a `<stack>_port` setting (`just settings port`); set another number in the host's `vars.yml` to move it. To give a port to a stack that has none, or to one you made in Dockge, add `ports:` to its service, `"host:container"`, through a `compose.override.yml` in `config/stacks/<name>/` for a shipped stack:
+A shipped stack that publishes a host port has a setting for it (`just settings port`); set another number in the host's `vars.yml` to move it. To give a port to a stack that has none, or to one you made in Dockge, add `ports:` to its service, `"host:container"`, through a `compose.override.yml` in `config/stacks/<name>/` for a shipped stack:
 
 ```yaml
 services:
