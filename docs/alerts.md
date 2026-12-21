@@ -54,14 +54,7 @@ A stack of your own gets a sender the same way: [extending.md](./extending.md#se
 
 ## Run your own ntfy server
 
-1. Check that `vault_users` has the logins the server admits (`just edit vault --all`; `just setup` made both, and [login.md](./login.md#add-a-user-or-change-a-password) explains the list):
-
-   ```yaml
-   vault_users:
-     - {user: you, password: "...", login: true}    # you, in the ntfy app
-     - {user: hosts, token: "{{ vault_ntfy_token }}"}   # every host's alerts; just setup made the token
-   ```
-
+1. Check that [`vault_users`](./login.md#add-a-user-or-change-a-password) has each login the server admits: `just setup` made `you`, with a password, and `hosts`, every host's alerts with the token `vault_ntfy_token`.
 2. Add `ntfy` to the host's `stacks`, and set who may use which topics in its `vars.yml`:
 
    ```yaml

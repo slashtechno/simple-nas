@@ -24,7 +24,7 @@ sequenceDiagram
 
 Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them. That is safe because only Caddy can reach it: each app whose only login is Tinyauth has a network of its own, `login-<stack>`, shared with Caddy alone, and publishes no port. Caddy also removes Tinyauth's cookies from every request but Tinyauth's own, so no app gets your session.
 
-Tinyauth also decides which apps each user may open. Each deploy of `tinyauth` writes it one rule for every stack and `caddy_sites` address of the host ([Decide who may open an app](#decide-who-may-open-an-app)). On a host that runs Dockge, any other name (a stack made in Dockge) takes its rule from the container's `tinyauth.apps.*` labels, which Tinyauth reads through a socket proxy: it can read every container, secrets in their settings included, and change none. A name with no rule is closed to everyone.
+Tinyauth also decides which apps each user may open. Each deploy of `tinyauth` writes it one rule for every stack and `caddy_sites` address of the host ([Decide who may open an app](#decide-who-may-open-an-app)). On a host that runs Dockge, a stack made in Dockge takes its rule from its labels ([Dockge](../ansible/stacks/dockge/README.md#settings-worth-knowing)). A name with no rule is closed to everyone.
 
 Gitea and Immich work the other way round: they keep their own accounts and add a "Sign in with Tinyauth" button (OpenID Connect, OIDC).
 
@@ -148,7 +148,7 @@ just deploy tinyauth,backups --limit pinas   # tinyauth: the rules; backups: the
 
 - **Apps behind the login** (Dozzle, Scrutiny, the backup viewer, the unlock page, Copyparty's private name with `copyparty_sso_enabled`, your own with `tinyauth_forwarder`): Tinyauth refuses anyone the lists leave out, before the app sees the request. A GitHub or Google login counts as the user with that email.
 - **Apps that sign in through Tinyauth's OIDC** (your own stack, say): Tinyauth signs in any user, so the app must apply the list itself. Its `.env.j2` passes `app_access.<stack>`, the worked-out list of users who may open it, to the app. The deploy stops if such an app is limited but its `.env.j2` does not read it.
-- **Apps with their own accounts** (Gitea, Immich, Copyparty without single sign-on): whoever has an account there gets in. Neither list can limit them.
+- **Apps with their own accounts** (Gitea, Immich, Copyparty without single sign-on): whoever has an account there gets in. Neither list can limit them, so for a person who should open only such an app, make them an account in it and no `vault_users` entry with `login: true`: an entry there opens the other apps too.
 
 The deploy stops for an app here whose files neither import `tinyauth_forwarder` nor read `app_access.<stack>`. It also stops for a name that is no user, no stack and no `caddy_sites` address; for an empty list; and for a named app that no user may open. Its message starts `Who may open what`.
 

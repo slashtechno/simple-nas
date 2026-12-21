@@ -19,13 +19,18 @@
   loop_control: {label: "{{ item.user }}"}
 
 # .env.j2 writes each value in single quotes, which a value cannot hold.
-- name: Check no tinyauth_environment setting holds a single quote
+- name: Check no Tinyauth setting or email holds a single quote
   ansible.builtin.assert:
-    that: quoted | length == 0
-    fail_msg: "These tinyauth_environment settings hold a ' , which Tinyauth's .env cannot carry: {{ quoted }}."
+    that: (quoted_settings + quoted_emails) | length == 0
+    fail_msg: >-
+      Tinyauth's .env cannot carry a ' . These tinyauth_environment settings hold one: {{ quoted_settings }}; and the
+      emails of these vault_users entries: {{ quoted_emails }}.
     quiet: true
   vars:
-    quoted: "{{ tinyauth_environment | dict2items | selectattr('value', 'string') | selectattr('value', 'search', \"'\") | map(attribute='key') | list }}"
+    text_settings: "{{ tinyauth_environment | dict2items | selectattr('value', 'string') }}"
+    quoted_settings: "{{ text_settings | selectattr('value', 'search', \"'\") | map(attribute='key') | list }}"
+    people_with_email: "{{ tinyauth_users | selectattr('email', 'defined') }}"
+    quoted_emails: "{{ people_with_email | selectattr('email', 'search', \"'\") | map(attribute='user') | list }}"
 
 - name: Check who may open what
   ansible.builtin.import_tasks: check.yml

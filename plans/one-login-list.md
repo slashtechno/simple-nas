@@ -5,7 +5,7 @@
 Waiting on the owner. The branch `consistency-audit` renames settings and vault keys, and `config/` is already migrated to it (its commits, unpushed, say what changed): one `vault_users` list in the shared vault, `ntfy_access` in place of `ntfy_logins`, the `vault_cloudflare_*` names, a required `fstype` on every drive. `main` does not match `config/`, so merge before any deploy.
 
 1. Merge the branch into `main`, then push the `config/` repo.
-2. On each host, preview and read the diff: the `.env` files of Tinyauth, Copyparty and ntfy should change only in order and hashes, and `copyparty.conf` gains your own password login (you are named in its folders).
+2. On each host, preview and read the diff: the `.env` files of Tinyauth, Copyparty and ntfy should change only in order and hashes, and `copyparty.conf` gains your own password login, since you are named in its folders: it opens Copyparty's host port and tunnel too. To keep it to the login page, add a `totp` code to your entry first ([login.md](../docs/login.md#add-two-factor-codes)).
 
    ```bash
    just preview stacks --limit pinas   # stacks: every stack's files; --limit: one host, then repeat for pi4
