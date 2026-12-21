@@ -8,7 +8,7 @@ vault_immich_db_password: "change-me-generate-with-openssl-rand-base64-32"
 vault_copyparty_collab_access: {friend1: rwmd, friend2: rwmd}
 # Only used if a copyparty_remotes entry reads it (vars.yml): the password of the login on the other server
 # (ansible/stacks/copyparty/README.md#show-another-servers-folders).
-vault_copyparty_remote_password: "the-password-of-that-login"
+vault_copyparty_remote_password: "change-me-paste-the-password-of-that-login"
 # Only used if copyparty_sso_enabled is true (vars.yml): the name of the header Caddy adds to the Copyparty web
 # address, which Copyparty expects (its idp-h-key setting). Hex only, because this becomes an HTTP header name and
 # base64's +, / and = are not allowed there: `openssl rand -hex 24`.

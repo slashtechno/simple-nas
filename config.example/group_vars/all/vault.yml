@@ -3,13 +3,13 @@
 # A key defined in both files takes the host's value, so move a key here, do not copy it.
 
 # Cloudflare API token with Zone:DNS:Edit on every zone in cloudflare_zones and Account:Cloudflare Tunnel:Edit.
-vault_cloudflare_api_token: "your_cloudflare_api_token"
+vault_cloudflare_api_token: "change-me-paste-your-cloudflare-api-token"
 # The token that Caddy (caddy_private_domains) puts in its .env on the host: Zone:DNS:Edit on the zone of
 # caddy_private_domains and nothing else, so a thief of the host cannot edit other zones or tunnels. The same value as the
 # line above also works. Needed only on a host with caddy_private_domains.
-vault_caddy_dns_api_token: "your_dns_only_token"
+vault_caddy_dns_api_token: "change-me-paste-your-dns-only-token"
 # ID of the Cloudflare account that owns the tunnel.
-vault_cloudflare_account_id: "your_cloudflare_account_id"
+vault_cloudflare_account_id: "change-me-paste-your-cloudflare-account-id"
 # The token every host sends alerts with: the `hosts` entry of vault_users, which ntfy_access lets post but not read.
 # Referenced as "{{ vault_ntfy_token }}" by a destination in ntfy_destinations (docs/alerts.md). A topic with no login needs no token.
 # A destination on a public server keeps its secret topic address here too, as vault_<name> (docs/alerts.md).

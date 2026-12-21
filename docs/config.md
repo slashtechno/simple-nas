@@ -47,6 +47,7 @@ The vault is encrypted again when the editor closes. The comments in `config.exa
 - Names are flat (`vault_gitea_oidc_secret`, not a nested `vault_gitea`): Ansible replaces a dictionary whole and never merges two.
 - A name in both vaults takes the host's value, so move a secret between vaults; do not copy it.
 - `just setup <host>` adds missing random secrets and never changes an existing one.
+- Every deploy stops while a secret is still an example's `change-me-…` value: this repo, and so each example, is public.
 
 Without `just edit`, from the repo root:
 
