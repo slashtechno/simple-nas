@@ -25,7 +25,7 @@ resticprofile_command: "/usr/local/bin/resticprofile --no-ansi -c {{ (scripts_di
 # the weekly cloud backups.
 backup_stale_limits: >-
   {{ ({'local': {'backup': 30, 'check': 840}} if backup_local_enabled | bool else {})
-     | combine(dict(backup_cloud_profile_names | product([{'backup': 192}]))) }}
+     | combine(backup_cloud_profile_names | each_mapped_to({'backup': 192})) }}
 # What the local profile copies (profiles.yaml.j2): each path of restic_local_rules, then the dumps.
 backup_local_paths: "{{ (restic_local_rules | reject('match', '^- ') | list + [stack_dumps_dir]) | unique }}"
 # One cloud profile per path, in order: the dumps first, then each path of restic_cloud_rules.

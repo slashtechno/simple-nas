@@ -29,6 +29,11 @@ def prefix_each(items, prefix):
     return [f"{prefix}{item}" for item in items]
 
 
+def each_mapped_to(keys, value):
+    """A dict giving every key the same value: ['cloud-1', 'cloud-2'] | each_mapped_to(5) gives {'cloud-1': 5, 'cloud-2': 5}."""
+    return {key: value for key in keys}
+
+
 def with_drive_defaults(drives):
     """Each `drives` entry with fstype and options filled in where it leaves them out: ext4 and defaults (docs/drives.md).
 
@@ -290,6 +295,7 @@ class FilterModule:
         return {
             "mounts_by_role": mounts_by_role,
             "prefix_each": prefix_each,
+            "each_mapped_to": each_mapped_to,
             "with_drive_defaults": with_drive_defaults,
             "data_mounts": data_mounts,
             "encrypted_pairs": encrypted_pairs,

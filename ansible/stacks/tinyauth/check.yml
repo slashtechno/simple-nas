@@ -27,7 +27,9 @@
     user_names: "{{ vault_tinyauth_users | map(attribute='name') | list }}"
     named_apps: "{{ (app_users.keys() | list + vault_tinyauth_users | map(attribute='apps', default=[]) | flatten) | unique }}"
     not_lists: "{{ app_users | access_not_lists(vault_tinyauth_users) }}"
-    unknown_users: "{{ app_users.values() | select('sequence') | reject('string') | flatten | unique | difference(user_names) }}"
+    # The users in app_users' lists; a value that is not a list is reported by not_lists.
+    listed_users: "{{ app_users.values() | select('sequence') | reject('string') | flatten | unique }}"
+    unknown_users: "{{ listed_users | difference(user_names) }}"
     # An app may be on another host: a stack in either stacks folder, or a caddy_sites address of any host.
     every_hosts_sites: "{{ groups['servers'] | map('extract', hostvars) | map(attribute='caddy_sites', default={}) | map('list') | flatten }}"
     sites: "{{ every_hosts_sites + caddy_sites.keys() | list }}"
@@ -50,9 +52,10 @@
       (docs/login.md#put-the-login-in-front-of-a-public-name).
     quiet: true
   vars:
-    protected_sites: "{{ caddy_sites | dict2items | selectattr('value.import', 'defined')
-                         | selectattr('value.import', 'equalto', 'tinyauth_forwarder') | map(attribute='key')
-                         | map('regex_replace', '^https?://', '') | map('regex_replace', '[:/].*$', '') | list }}"
+    sites_with_import: "{{ caddy_sites | dict2items | selectattr('value.import', 'defined') }}"
+    protected_addresses: "{{ sites_with_import | selectattr('value.import', 'equalto', 'tinyauth_forwarder') | map(attribute='key') }}"
+    # Only the name: an address may carry a scheme, a port or a path (https://name:8443/path).
+    protected_sites: "{{ protected_addresses | map('regex_replace', '^https?://', '') | map('regex_replace', '[:/].*$', '') | list }}"
     outside: "{{ ([login_domain] + protected_sites) | reject('equalto', tinyauth_cookie_domain)
                  | reject('search', '[.]' ~ (tinyauth_cookie_domain | regex_escape) ~ '$') | list }}"
 
