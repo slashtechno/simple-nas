@@ -22,7 +22,7 @@ gitea_subdomain: git
 # caddy_private_domains entry. Set it when Gitea's address is something else, for example a public name through a tunnel.
 gitea_root_url: >-
   {{ ('https://' ~ gitea_subdomain ~ '.' ~ caddy_private_domains[0] ~ '/')
-     if gitea_subdomain != '' and caddy_serves_https | bool
+     if gitea_subdomain != '' and has_private_names | bool
      else undef(hint='Set gitea_root_url (Gitea\'s address, e.g. https://git.example.com/) in config/group_vars/all/vars.yml, '
                      ~ 'or put caddy in `stacks` with caddy_private_domains') }}
 

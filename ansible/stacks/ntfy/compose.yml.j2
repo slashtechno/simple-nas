@@ -14,7 +14,7 @@ services:
       TZ: ${TZ:?}
       NTFY_BASE_URL: ${NTFY_BASE_URL:?}
       NTFY_LISTEN_HTTP: ":80"
-{% if caddy_serves_https | bool %}
+{% if has_private_names | bool %}
       # Behind Caddy: the visitor is the rightmost X-Forwarded-For address, which Caddy sets, so rate limits are per client.
       # Only then: without a proxy in front, a client could write that header itself.
       NTFY_BEHIND_PROXY: "true"
@@ -27,7 +27,7 @@ services:
       NTFY_AUTH_TOKENS: ${AUTH_TOKENS:?}
       NTFY_UPSTREAM_BASE_URL: ${NTFY_UPSTREAM_BASE_URL:-}
     labels:
-{% if caddy_serves_https | bool %}
+{% if has_private_names | bool %}
       caddy: ${CADDY_HOSTS:?}
       caddy.reverse_proxy: ntfy:80
       caddy.import: strip_login_cookie   # its own login: it never needs Tinyauth's cookies (Caddyfile.j2)

@@ -22,7 +22,7 @@
   # trusts only from private addresses (lan). rproxy -1 takes the rightmost address, the one the nearest proxy added,
   # which a client cannot forge. Without these headers it sees plain http and rejects logins as cross-origin. Only with a
   # proxy in front: on the host port alone, a client could write the header itself.
-{% if caddy_serves_https | bool or 'cloudflared' in stacks %}
+{% if has_private_names | bool or 'cloudflared' in stacks %}
   xff-src: lan
   rproxy: -1
 {% endif %}

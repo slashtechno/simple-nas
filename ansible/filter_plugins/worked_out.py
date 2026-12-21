@@ -29,6 +29,19 @@ def prefix_each(items, prefix):
     return [f"{prefix}{item}" for item in items]
 
 
+def oauth_providers(environment):
+    """The OAuth providers a Tinyauth environment sets up, by name, each once and in lower case.
+
+    {'TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTID': 'x', 'TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET': 'y'} gives ['github'].
+    """
+    providers = []
+    for name in environment:
+        match = re.match(r"TINYAUTH_OAUTH_PROVIDERS_([A-Z0-9]+)_", name)
+        if match and match.group(1).lower() not in providers:
+            providers.append(match.group(1).lower())
+    return providers
+
+
 def each_mapped_to(keys, value):
     """A dict giving every key the same value: ['cloud-1', 'cloud-2'] | each_mapped_to(5) gives {'cloud-1': 5, 'cloud-2': 5}."""
     return {key: value for key in keys}
@@ -287,6 +300,7 @@ class FilterModule:
         return {
             "mounts_by_role": mounts_by_role,
             "prefix_each": prefix_each,
+            "oauth_providers": oauth_providers,
             "each_mapped_to": each_mapped_to,
             "data_mounts": data_mounts,
             "encrypted_pairs": encrypted_pairs,
