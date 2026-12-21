@@ -33,7 +33,7 @@ Apps get `https://<stack>.pinas.example.com`, with a certificate, on the tailnet
    caddy_private_domains: [pinas.example.com]
    ```
 
-2. Put the domain's zone in `cloudflare_zones` (`config/group_vars/all/vars.yml`), and both Cloudflare tokens in the shared vault: `vault_cloudflared_api_token` and `vault_caddy_dns_api_token` (what each may do is in the details at the end of this page).
+2. Put the domain's zone in `cloudflare_zones` (`config/group_vars/all/vars.yml`), and both Cloudflare tokens in the shared vault: `vault_cloudflare_api_token` and `vault_caddy_dns_api_token` (what each may do is in the details at the end of this page).
 3. Deploy. It writes two DNS records per domain, `pinas.example.com` and `*.pinas.example.com`; a preview shows each one it would write as a changed item:
 
    ```bash
@@ -74,7 +74,7 @@ just deploy caddy,tinyauth --limit pinas   # caddy: the sites; tinyauth: the rul
        service: "http://immich_server:2283"   # container name and the port it listens on, on the stacks network
    ```
 
-2. Check `cloudflare_zones` holds the hostname's zone, and the shared vault holds `vault_cloudflared_account_id` and `vault_cloudflared_api_token` (`Zone:DNS:Edit` on the zones and `Account:Cloudflare Tunnel:Edit`).
+2. Check `cloudflare_zones` holds the hostname's zone, and the shared vault holds `vault_cloudflare_account_id` and `vault_cloudflare_api_token` (`Zone:DNS:Edit` on the zones and `Account:Cloudflare Tunnel:Edit`).
 3. Deploy. It creates the tunnel if missing, sets its rules and points each hostname's DNS record at it (a preview shows the rules plan, and each record it would write as a changed item):
 
    ```bash
@@ -144,7 +144,7 @@ A missing site means the container is not running, has no `caddy` label, or is o
 
 ### No zone found with name example.com
 
-The deploy asks Cloudflare for the zone by the domain's name in `cloudflare_zones`. Check the name's spelling there, and that `vault_cloudflared_api_token` has `Zone:DNS:Edit` on that zone.
+The deploy asks Cloudflare for the zone by the domain's name in `cloudflare_zones`. Check the name's spelling there, and that `vault_cloudflare_api_token` has `Zone:DNS:Edit` on that zone.
 
 ### The deploy fails at "Point each hostname at the tunnel"
 
@@ -160,7 +160,7 @@ The hostname holds a record that is not a CNAME (an A record, say), and Cloudfla
 - **Certificates:** one wildcard certificate per private domain, through the DNS challenge (a DNS record proves you own the domain, so no port is opened). Public certificate logs show only `*.pinas.example.com`.
 - **DNS records:** written by [community.general.cloudflare_dns](https://docs.ansible.com/ansible/latest/collections/community/general/cloudflare_dns_module.html). Each carries a comment that starts `managed by simple-nas`, so you can tell them apart in the dashboard; the deploy does not read it.
 - **Tunnel:** its rules live at Cloudflare; the host holds only the tunnel's own token.
-- **Two tokens:** every Cloudflare API call runs on your laptop with `vault_cloudflared_api_token`, which never reaches a host. `vault_caddy_dns_api_token` is on the host, in Caddy's `.env`, for the DNS challenge. Give it only `Zone:DNS:Edit` on the private domain's zone, so a stolen host cannot edit other zones or tunnels.
+- **Two tokens:** every Cloudflare API call runs on your laptop with `vault_cloudflare_api_token`, which never reaches a host. `vault_caddy_dns_api_token` is on the host, in Caddy's `.env`, for the DNS challenge. Give it only `Zone:DNS:Edit` on the private domain's zone, so a stolen host cannot edit other zones or tunnels.
 - **Labels:** Caddy's config comes from [caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy#labels-to-caddyfile-conversion): dots nest directives, and `caddy_0`, `caddy_1` give one container several sites. The sites that follow settings (the 404 for an unknown name, the login snippet, `caddy_sites`) are in `/opt/stacks/caddy/base/Caddyfile`, rendered from `ansible/stacks/caddy/Caddyfile.j2`; Caddy reads a changed one within 30 seconds, with no restart.
 
 </details>

@@ -50,7 +50,7 @@
 # An account with an empty password is written as `name:` in Copyparty's config.
 - name: Check every Copyparty account has a password
   ansible.builtin.assert:
-    that: item.pass | default('', true) | string | length > 0
+    that: item.password | default('', true) | string | length > 0
     fail_msg: "The Copyparty account {{ item.user }} has no password (vault_copyparty_accounts)."
     quiet: true
   loop: "{{ vault_copyparty_accounts }}"

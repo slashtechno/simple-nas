@@ -20,7 +20,7 @@ Copyparty serves each entry of `copyparty_folders` (the host's `vars.yml`) at `/
 
 A login is either kind:
 
-- **A password login,** an entry `{user, pass}` in `vault_copyparty_accounts`: a person who uses WebDAV, an app or the host port, and every program (an app writing to its folder).
+- **A password login,** an entry `{user, password}` in `vault_copyparty_accounts`: a person who uses WebDAV, an app or the host port, and every program (an app writing to its folder).
 - **A Tinyauth user,** with `copyparty_sso_enabled`: signed in by the login page, so it needs no entry and no second password.
 
 A name in both is one login: the same folders whichever way it signs in, which is how one person gets both the browser and WebDAV. So give a program, or a different person, a name no Tinyauth user has; the deploy cannot tell two people apart by name.
@@ -82,7 +82,7 @@ Then deploy `copyparty`. The other server needs no setting: it sees a normal log
 - **Which login.** The mount shows what the login may open. For one of its own, add it on the other server:
 
   ```yaml
-  # vault.yml:  vault_copyparty_accounts: [..., {user: otherhost, pass: "..."}]
+  # vault.yml:  vault_copyparty_accounts: [..., {user: otherhost, password: "..."}]
   copyparty_folders:
     files: {access: {otherhost: r}}         # rwmd to let it change files
   copyparty_drives_access: {otherhost: r}   # plugged-in drives too

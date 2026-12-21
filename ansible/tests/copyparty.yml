@@ -25,7 +25,7 @@
       vars:
         stacks: [caddy, tinyauth, copyparty]
         vault_tinyauth_users: [{name: owner}]
-        vault_copyparty_accounts: [{user: adm, pass: p}, {user: f1, pass: p}]
+        vault_copyparty_accounts: [{user: adm, password: p}, {user: f1, password: p}]
         copyparty_admins: [adm]
         copyparty_folders: {c: {dir: /d, access: {f1: rw}}}
         copyparty_shared_dir: /s   # its default needs a primary drive, which this host does not have
@@ -38,7 +38,7 @@
         check: ../stacks/copyparty/check.yml
         stacks: [caddy, tinyauth, copyparty]
         vault_tinyauth_users: [{name: owner}]
-        vault_copyparty_accounts: [{user: adm, pass: p}, {user: f1, pass: p}]
+        vault_copyparty_accounts: [{user: adm, password: p}, {user: f1, password: p}]
         copyparty_admins: "{{ case.admins | default(['adm']) }}"
         copyparty_folders: "{{ case.folders | default({'c': {'dir': '/d', 'access': {'f1': 'rw'}}}) }}"
         copyparty_shared_dir: /s

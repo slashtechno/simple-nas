@@ -99,7 +99,7 @@
     - name: Turn on Copyparty's optional volumes and listeners
       ansible.builtin.set_fact:
         # the people and the app have a password; owner is a Tinyauth user with no entry, and admin beside yourusername
-        vault_copyparty_accounts: "{{ vault_copyparty_accounts + [{'user': 'myapp', 'pass': 'app-login-password'}] }}"
+        vault_copyparty_accounts: "{{ vault_copyparty_accounts + [{'user': 'myapp', 'password': 'app-login-password'}] }}"
         copyparty_admins: [yourusername, owner]
         # people and an app in one model: friend1 and friend2 write in collab, friend1 only reads team, and myapp has its two folders
         copyparty_folders:
@@ -292,7 +292,7 @@
           - "'\\n*.pi.example.com {\\n\\trespond 404\\n}\\n' in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
           # caddy-docker-proxy reprints the base Caddyfile and drops an empty "" argument: a replace becomes a set.
           - "'\"\"' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
-          # The admin login has a password. A login with no pass is not an account: only the Tinyauth header can name it.
+          # The admin login has a password. A login with no password is not an account: only the Tinyauth header can name it.
           - "'  yourusername: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'  owner: ' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           # One login can have different letters in different folders: friend1 only reads team, and A gives friend2 everything there.
