@@ -11,12 +11,12 @@
     # garage and dozzle are behind the login; immich keeps its own accounts.
     test_stacks: [caddy, tinyauth, garage, dozzle, immich, backups]
     people:
-      - {name: alice, password: a}
-      - {name: bob, password: b}
+      - {user: alice, password: a, login: true}
+      - {user: bob, password: b, login: true}
     # Fit for a public login page: one with a code, one with a long password; either is enough.
     strong:
-      - {name: alice, password: a, totp: ABCDEFGHIJKLMNOPQRSTUVWXYZ234567}
-      - {name: bob, password: "01234567890123456789"}
+      - {user: alice, password: a, totp: ABCDEFGHIJKLMNOPQRSTUVWXYZ234567, login: true}
+      - {user: bob, password: "01234567890123456789", login: true}
   tasks:
     # The include_tasks below pass their values as include parameters, which outrank include_vars.
     - name: Load the defaults and worked-out values the checks read
@@ -36,7 +36,7 @@
         stacks_shipped_dir: "{{ repo }}/stacks"   # its default is relative to the playbook, which is in tests/
         stacks: "{{ test_stacks }}"
         caddy_private_domains: [pinas.example.com]
-        vault_tinyauth_users: "{{ people[:1] + [people[1] | combine({'apps': case.bob_apps})] if case.bob_apps else people }}"
+        vault_users: "{{ people[:1] + [people[1] | combine({'apps': case.bob_apps})] if case.bob_apps else people }}"
         app_users: "{{ case.app_users }}"
       loop:
         # Everyone everywhere, except the backup viewer.
@@ -54,7 +54,7 @@
         stacks_shipped_dir: "{{ repo }}/stacks"
         stacks: "{{ test_stacks + ['cloudflared'] }}"
         caddy_private_domains: [pinas.example.com]
-        vault_tinyauth_users: "{{ strong }}"
+        vault_users: "{{ strong }}"
         tinyauth_url: https://auth-pinas.example.com
         cloudflared_ingress: [{hostname: auth-pinas.example.com, service: "http://caddy:80"}]
         caddy_sites: {"http://myapp.example.com": {import: tinyauth_forwarder, reverse_proxy: "myapp:8080"}}
@@ -67,7 +67,7 @@
         stacks_shipped_dir: "{{ repo }}/stacks"
         stacks: "{{ test_stacks }}"
         caddy_private_domains: [pinas.example.com]
-        vault_tinyauth_users: "{{ case.users | default(strong) }}"
+        vault_users: "{{ case.users | default(strong) }}"
         app_users: {backups: [alice]}
         tinyauth_url: "{{ case.url }}"
         cloudflared_ingress: "{{ case.ingress | default([{'hostname': 'auth-pinas.example.com', 'service': 'http://caddy:80'}]) }}"
@@ -89,11 +89,11 @@
         stacks_shipped_dir: "{{ repo }}/stacks"   # its default is relative to the playbook, which is in tests/
         stacks: "{{ test_stacks }}"
         caddy_private_domains: [pinas.example.com]
-        vault_tinyauth_users: "{{ people[:1] + [people[1] | combine({'apps': case.bob_apps})] if case.bob_apps is defined else people }}"
+        vault_users: "{{ people[:1] + [people[1] | combine({'apps': case.bob_apps})] if case.bob_apps is defined else people }}"
         app_users: "{{ case.app_users }}"
         expect: "{{ case.expect }}"
       loop:
-        - {app_users: {backups: [alice], garage: [alice, carol]}, expect: "Not users in vault_tinyauth_users: ['carol']"}
+        - {app_users: {backups: [alice], garage: [alice, carol]}, expect: "Not people in vault_users (with login: true): ['carol']"}
         - {app_users: {backups: [alice], garage: []}, expect: "must be a non-empty list: ['garage']"}
         - {app_users: {backups: [alice]}, bob_apps: [], expect: "must be a non-empty list: ['bob.apps']"}
         - {app_users: {backups: [alice], nosuchapp: [alice]}, expect: "Not a stack or a caddy_sites address: ['nosuchapp']"}

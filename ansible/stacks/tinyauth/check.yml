@@ -16,7 +16,7 @@
     fail_msg: >-
       Who may open what (docs/login.md#decide-who-may-open-an-app):
       {{ ("Each app_users value and each user's apps must be a non-empty list: " ~ not_lists ~ '. ') if not_lists else '' -}}
-      {{ ('Not users in vault_tinyauth_users: ' ~ unknown_users ~ '. ') if unknown_users else '' -}}
+      {{ ('Not people in vault_users (with login: true): ' ~ unknown_users ~ '. ') if unknown_users else '' -}}
       {{ ('Not a stack or a caddy_sites address: ' ~ unknown_apps ~ '. ') if unknown_apps else '' -}}
       {{ ('No user may open: ' ~ closed ~ '. ') if closed else '' -}}
       {{ ('Named, but its files neither import tinyauth_forwarder nor read app_access.<stack> (an app with its own accounts '
@@ -24,9 +24,9 @@
       {{ ("A user's apps name an app app_users keeps them out of: " ~ contradictions ~ '.') if contradictions else '' }}
     quiet: true
   vars:
-    user_names: "{{ vault_tinyauth_users | map(attribute='name') | list }}"
-    named_apps: "{{ (app_users.keys() | list + vault_tinyauth_users | map(attribute='apps', default=[]) | flatten) | unique }}"
-    not_lists: "{{ app_users | access_not_lists(vault_tinyauth_users) }}"
+    user_names: "{{ tinyauth_users | map(attribute='user') | list }}"
+    named_apps: "{{ (app_users.keys() | list + tinyauth_users | map(attribute='apps', default=[]) | flatten) | unique }}"
+    not_lists: "{{ app_users | access_not_lists(tinyauth_users) }}"
     # The users in app_users' lists; a value that is not a list is reported by not_lists.
     listed_users: "{{ app_users.values() | select('sequence') | reject('string') | flatten | unique }}"
     unknown_users: "{{ listed_users | difference(user_names) }}"
@@ -40,7 +40,7 @@
     # .env.j2 reads app_access.<stack>). One with its own accounts (Gitea, Immich) does neither, so naming it is an error
     # rather than a limit that does nothing.
     unenforced: "{{ named_apps | select('in', stacks) | stacks_without_login(stack_dirs, stacks_owner_dir) }}"
-    contradictions: "{{ vault_tinyauth_users | access_contradictions(app_users) }}"
+    contradictions: "{{ tinyauth_users | access_contradictions(app_users) }}"
 
 # A browser sends the cookie only to names under its domain: a name outside it would ask for the login on every visit.
 - name: Check every name behind the login is under its cookie domain
@@ -65,14 +65,14 @@
   ansible.builtin.assert:
     that: weak | length == 0
     fail_msg: >-
-      tinyauth_url, {{ tinyauth_url }}, is a public page, so each user in vault_tinyauth_users needs a totp code or a
+      tinyauth_url, {{ tinyauth_url }}, is a public page, so each user in tinyauth_users needs a totp code or a
       password of at least 20 characters (docs/login.md#put-the-login-in-front-of-a-public-name). Users with neither:
       {{ weak | join(', ') }}.
     quiet: true
   when: not tinyauth_private | bool
   vars:
-    weak: "{{ vault_tinyauth_users | rejectattr('totp', 'defined') | selectattr('password', 'defined')
-              | rejectattr('password', 'match', '^.{20,}$') | map(attribute='name') | list }}"
+    weak: "{{ tinyauth_users | rejectattr('totp', 'defined') | selectattr('password', 'defined')
+              | rejectattr('password', 'match', '^.{20,}$') | map(attribute='user') | list }}"
 
 # A public login page that the tunnel does not publish answers nowhere, and nobody can sign in.
 - name: Check the tunnel publishes a public login page

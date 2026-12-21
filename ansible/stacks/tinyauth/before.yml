@@ -3,20 +3,20 @@
 - name: Check Tinyauth has a login name and users
   ansible.builtin.assert:
     that:
-      - vault_tinyauth_users | length > 0
+      - tinyauth_users | length > 0
     fail_msg: >-
-      Tinyauth needs at least one user in vault_tinyauth_users in config/group_vars/all/vault.yml
-      (or this host's vault.yml, for users of its own; config.example/group_vars/all/vault.yml says how to make it).
+      Tinyauth needs at least one person who signs in: an entry with `login: true` in vault_users, in
+      config/group_vars/all/vault.yml (config.example/group_vars/all/vault.yml says how to make it).
     quiet: true
 
 # Tinyauth reads the setting name in lower case, so a user name with a capital or an underscore would get no email.
 - name: Check the Tinyauth users with an email have a plain name
   ansible.builtin.assert:
-    that: item.name is match('^[a-z0-9-]+$')
-    fail_msg: "The Tinyauth user {{ item.name }} has an email, so its name may use only lower-case letters, digits and -."
+    that: item.user is match('^[a-z0-9-]+$')
+    fail_msg: "The Tinyauth user {{ item.user }} has an email, so its name may use only lower-case letters, digits and -."
     quiet: true
-  loop: "{{ vault_tinyauth_users | selectattr('email', 'defined') | list }}"
-  loop_control: {label: "{{ item.name }}"}
+  loop: "{{ tinyauth_users | selectattr('email', 'defined') | list }}"
+  loop_control: {label: "{{ item.user }}"}
 
 - name: Check who may open what
   ansible.builtin.import_tasks: check.yml
@@ -26,10 +26,10 @@
 - name: Check an OAuth login can only be used by the people with an email
   ansible.builtin.assert:
     that:
-      - vault_tinyauth_users | selectattr('email', 'defined') | list | length > 0
+      - tinyauth_users | selectattr('email', 'defined') | list | length > 0
       - tinyauth_environment.keys() | select('match', '^TINYAUTH_OAUTH_(WHITELIST|PROVIDERS_.*_WHITELIST)$') | list | length == 0
     fail_msg: >-
-      tinyauth_environment sets an OAuth login, so give each person who may use it an email in vault_tinyauth_users
+      tinyauth_environment sets an OAuth login, so give each person who may use it an email in tinyauth_users
       (at least one), and do not set TINYAUTH_OAUTH_WHITELIST or a provider
       whitelist yourself (docs/login.md#add-a-provider-login).
     quiet: true

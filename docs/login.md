@@ -32,26 +32,30 @@ Each host runs its own Tinyauth with its own sessions, at one address: private b
 
 ## Add a user or change a password
 
-1. Open the vault that holds the users:
+`vault_users`, in the shared vault, is every login on every host: people and programs, each a `user` and a `password` (or, for ntfy, a `token`). Each app takes only the entries its own settings name: the login page the people with `login: true`, Copyparty the names in its folders ([its README](../ansible/stacks/copyparty/README.md#folders-and-logins)), ntfy the names in `ntfy_access` ([alerts.md](./alerts.md#run-your-own-ntfy-server)). So one person has one password everywhere, and a program's entry opens only what names it.
+
+1. Open the shared vault:
 
    ```bash
-   just edit vault --all          # the users every host shares
-   just edit vault --host pinas   # or this host's own list, which replaces the shared one
+   just edit vault --all
    ```
 
-2. Add or change an entry of `vault_tinyauth_users`:
+2. Add or change an entry of `vault_users`:
 
    ```yaml
-   vault_tinyauth_users:
-     - name: alice
+   vault_users:
+     - user: alice
        password: "a long random password"
+       login: true                # signs in on the login page; leave it out for a program
        email: alice@example.com   # optional: the address apps see, and what a provider login is matched by
+     - user: myapp                # a program: Copyparty only, where a folder names it
+       password: "another long random password"
    ```
 
-3. Deploy:
+3. Deploy the apps that use it:
 
    ```bash
-   just deploy tinyauth --limit pinas   # --limit: this host only
+   just deploy tinyauth,copyparty --limit pinas   # --limit: this host only
    ```
 
 A user with an `email` has a name of lower-case letters, digits and `-` only. Other [Tinyauth settings](https://tinyauth.app/docs/reference/configuration/) go in `tinyauth_environment`; a secret among them goes in the vault and is written as `"{{ vault_my_secret }}"`.
@@ -64,7 +68,7 @@ A user with an `email` has a name of lower-case letters, digits and `-` only. Ot
    python3 -c "import base64, os; print(base64.b32encode(os.urandom(20)).decode())"   # 32 random base32 letters
    ```
 
-2. Add `totp: "THE32LETTERSECRET"` to the user in `vault_tinyauth_users` and deploy `tinyauth`.
+2. Add `totp: "THE32LETTERSECRET"` to the user in `vault_users` and deploy `tinyauth`. That user then has no Copyparty password, which would skip the code; Copyparty takes them through the login page.
 3. In an authenticator app, choose "enter a setup key" and paste the secret. The app's defaults (time-based, 6 digits, 30 seconds) are right.
 
 A provider login skips the code.
@@ -81,9 +85,9 @@ A provider login skips the code.
      TINYAUTH_OAUTH_AUTOREDIRECT: github   # optional: skip the login page and go straight to GitHub
    ```
 
-3. Give each person who may sign in this way an `email` in `vault_tinyauth_users`, the address of their account at the provider, and deploy `tinyauth`. Apps see another user name for such a login ([Limits](#limits)). The user keeps a password too, which the login page still accepts.
+3. Give each person who may sign in this way an `email` in `vault_users`, the address of their account at the provider, and deploy `tinyauth`. Apps see another user name for such a login ([Limits](#limits)). The user keeps a password too, which the login page still accepts.
 
-A provider accepts any of its accounts, so the deploy lets in only the emails of the users in `vault_tinyauth_users`. It stops if no user has one, or if `tinyauth_environment` sets a whitelist itself. Another provider (Pocket ID, Authentik, Keycloak) takes its own id in place of `GITHUB`, plus its URLs ([Tinyauth's guide](https://tinyauth.app/docs/guides/other-oauth/)).
+A provider accepts any of its accounts, so the deploy lets in only the emails of the people in `vault_users`. It stops if no user has one, or if `tinyauth_environment` sets a whitelist itself. Another provider (Pocket ID, Authentik, Keycloak) takes its own id in place of `GITHUB`, plus its URLs ([Tinyauth's guide](https://tinyauth.app/docs/guides/other-oauth/)).
 
 ## Let an app sign in through Tinyauth
 
@@ -108,7 +112,7 @@ To change a secret, put the new value in the vault and run the same deploy. The 
 Two lists decide it, and a user gets into an app only when both allow it:
 
 - **The app's list,** `app_users` in `vars.yml`: an app listed there is open only to the users it names. An app not listed is open to every user, Dockge (root on the host) and the backup viewer (every backed-up file) included: list those before you add a user who should not have them.
-- **The user's list,** `apps` on the user in `vault_tinyauth_users`: a user with one may open only those apps. A user without one may open every app.
+- **The user's list,** `apps` on the user in `vault_users`: a user with one may open only those apps. A user without one may open every app.
 
 An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forwarder`, written as it is there. An address that is a stack's own name (`http://dockge.<first private domain>`) is that stack, so `dockge` in `app_users` covers both.
 
@@ -121,9 +125,9 @@ app_users:
 
 ```yaml
 # just edit vault --all
-vault_tinyauth_users:
-  - {name: alice, password: "...", email: alice@example.com}
-  - {name: carol, password: "...", apps: [dozzle, myapp]}   # carol opens these two and nothing else
+vault_users:
+  - {user: alice, password: "...", login: true, email: alice@example.com}
+  - {user: carol, password: "...", login: true, apps: [dozzle, myapp]}   # carol opens these two and nothing else
 ```
 
 Then deploy Tinyauth, and any app that reads its list:

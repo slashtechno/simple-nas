@@ -13,7 +13,7 @@ tinyauth_data_dir: "{{ fast_appdata_dir }}/tinyauth"
 
 # Extra Tinyauth settings, as environment variables: {NAME: value}. Any TINYAUTH_* variable from
 # https://tinyauth.app/docs/reference/configuration/ works, which is how OAuth logins and the session lifetime are set;
-# the email whitelists come from the emails in vault_tinyauth_users (docs/login.md#add-a-provider-login).
+# the email whitelists come from the emails of the people in vault_users (docs/login.md#add-a-provider-login).
 # Keep a secret in a vault.yml and refer to it by its name in double braces.
 tinyauth_environment: {}
 

@@ -24,8 +24,7 @@
       ansible.builtin.include_tasks: ../stacks/copyparty/check.yml
       vars:
         stacks: [caddy, tinyauth, copyparty]
-        vault_tinyauth_users: [{name: owner}]
-        vault_copyparty_accounts: [{user: adm, password: p}, {user: f1, password: p}]
+        vault_users: [{user: owner, password: o, login: true}, {user: adm, password: p}, {user: f1, password: p}]
         copyparty_admins: [adm]
         copyparty_folders: {c: {dir: /d, access: {f1: rw}}}
         copyparty_shared_dir: /s   # its default needs a primary drive, which this host does not have
@@ -37,8 +36,7 @@
       vars:
         check: ../stacks/copyparty/check.yml
         stacks: [caddy, tinyauth, copyparty]
-        vault_tinyauth_users: [{name: owner}]
-        vault_copyparty_accounts: [{user: adm, password: p}, {user: f1, password: p}]
+        vault_users: [{user: owner, password: o, login: true}, {user: adm, password: p}, {user: f1, password: p}]
         copyparty_admins: "{{ case.admins | default(['adm']) }}"
         copyparty_folders: "{{ case.folders | default({'c': {'dir': '/d', 'access': {'f1': 'rw'}}}) }}"
         copyparty_shared_dir: /s
@@ -46,7 +44,7 @@
         expect: "{{ case.expect }}"
       loop:
         - {name: an admin that is no login, admins: [ghost], expect: "no login: ['ghost']"}
-        - {name: a folder names a login that does not exist, folders: {c: {dir: /d, access: {ghost: r}}}, expect: "Tinyauth users: ['ghost']"}
+        - {name: a folder names a login that does not exist, folders: {c: {dir: /d, access: {ghost: r}}}, expect: "`login: true`: ['ghost']"}
         - {name: two names with one .env variable, folders: {my-app: {dir: /d}, my_app: {dir: /e}}, expect: same host folder}
       loop_control:
         loop_var: case

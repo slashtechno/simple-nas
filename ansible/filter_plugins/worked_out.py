@@ -138,9 +138,9 @@ def app_access(users, app_users, stacks, caddy_sites, private_domains):
         access[app] = []
         for user in users:
             in_own_apps = "apps" not in user or app in user["apps"]
-            in_app_users = app not in app_users or user["name"] in app_users[app]
+            in_app_users = app not in app_users or user["user"] in app_users[app]
             if in_own_apps and in_app_users:
-                access[app].append(user["name"])
+                access[app].append(user["user"])
     return access
 
 
@@ -160,7 +160,7 @@ def access_not_lists(app_users, users):
             names.append(app)
     for user in users:
         if "apps" in user and not is_filled_list(user["apps"]):
-            names.append(user["name"] + ".apps")
+            names.append(user["user"] + ".apps")
     return names
 
 
@@ -173,8 +173,8 @@ def access_contradictions(users, app_users):
             continue
         for app in own_apps:
             allowed = app_users.get(app)
-            if isinstance(allowed, list) and user["name"] not in allowed:
-                contradictions.append(f"{user['name']} -> {app}")
+            if isinstance(allowed, list) and user["user"] not in allowed:
+                contradictions.append(f"{user['user']} -> {app}")
     return contradictions
 
 
@@ -277,6 +277,35 @@ def copyparty_parents(volumes):
     return parents
 
 
+def ntfy_logins(users, access):
+    """ntfy's logins: each user `access` names, from `users` (vault_users), with its password or token and its topics.
+
+    users [{'user': 'me', 'password': 'x'}] and access {'me': {'*': 'rw'}} give [{'user': 'me', 'password': 'x',
+    'access': {'*': 'rw'}}]. A name with no entry in users is left out; the ntfy stack's before.yml reports it.
+    """
+    logins = []
+    for user in users:
+        if user["user"] in access:
+            login = {"user": user["user"], "access": access[user["user"]]}
+            for secret in ("password", "token"):
+                if secret in user:
+                    login[secret] = user[secret]
+            logins.append(login)
+    return logins
+
+
+def copyparty_named(admins, volumes, drives_access):
+    """Every login Copyparty's settings name: the admins and the names in each folder's and the drives' access.
+
+    * (everyone) and @acct (every login) are no login and are left out.
+    """
+    names = list(admins)
+    for folder in volumes.values():
+        names += list(folder["access"])
+    names += list(drives_access)
+    return [name for name in dict.fromkeys(names) if name not in ("*", "@acct")]
+
+
 def ntfy_access(logins):
     """ntfy's access rules, one "user:topic:permission" per topic of each login (ntfy's NTFY_AUTH_ACCESS).
 
@@ -316,6 +345,8 @@ class FilterModule:
             "stacks_without_login": stacks_without_login,
             "sorted_by_key": sorted_by_key,
             "copyparty_volumes": copyparty_volumes,
+            "ntfy_logins": ntfy_logins,
+            "copyparty_named": copyparty_named,
             "ntfy_access": ntfy_access,
             "ntfy_tokens": ntfy_tokens,
             "copyparty_folder_vars": copyparty_folder_vars,

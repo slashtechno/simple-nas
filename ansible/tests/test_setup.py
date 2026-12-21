@@ -32,7 +32,7 @@ assert "config/inventory.yml has no host 'nas'" in first.stdout, first.stdout   
 made, _, left = first.stdout.partition("Secrets only you can supply")
 for name in ("vault_immich_db_password", "vault_ntfy_token", "vault_garage_rpc_secret"):
     assert name in made and name not in left, (name, first.stdout)
-for name in ("vault_immich_api_key", "vault_ntfy_user"):
+for name in ("vault_immich_api_key", "vault_users"):
     assert name in left and name not in made, (name, first.stdout)
 
 # A rerun adds nothing and changes no file.

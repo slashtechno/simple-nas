@@ -54,20 +54,20 @@ A stack of your own gets a sender the same way: [extending.md](./extending.md#se
 
 ## Run your own ntfy server
 
-1. Add `ntfy` to the host's `stacks`. `just setup pinas` made `vault_ntfy_password` in the host's vault and `vault_ntfy_token` in the shared one; add `vault_ntfy_user`, the login's name, with `just edit vault`.
+1. Add `ntfy` to the host's `stacks`, and set `ntfy_access` in its `vars.yml` (below). Each name there is a [`vault_users`](./login.md#add-a-user-or-change-a-password) entry: you with your password, and `hosts`, whose token `just setup` made as `vault_ntfy_token`.
 2. Deploy:
 
    ```bash
    just deploy ntfy --limit pinas
    ```
 
-Phones subscribe at `ntfy_base_url` (iPhone push is keyed by it). With `caddy` and a private domain ([web-access.md](./web-access.md#give-the-host-a-private-domain)) it is `https://ntfy.<first private domain>`; without, the host port, `http://<host>:<ntfy_port>`, which is unencrypted: use it over the tailnet or your own network only. The server admits only the logins in `ntfy_logins`, each to its own topics. By default there are two: you, with the vault's `vault_ntfy_user` and password, who may read and write every topic, and `hosts`, the token every host sends with, which may post but not read. Replace the list in the host's `vars.yml` to add a login or narrow one, with its secrets in the vault:
+Phones subscribe at `ntfy_base_url` (iPhone push is keyed by it). With `caddy` and a private domain ([web-access.md](./web-access.md#give-the-host-a-private-domain)) it is `https://ntfy.<first private domain>`; without, the host port, `http://<host>:<ntfy_port>`, which is unencrypted: use it over the tailnet or your own network only. The server admits only the users in `ntfy_access`, each to its own topics. By default only `hosts`, the token every host sends with, which may post but not read; a host's own value replaces it whole:
 
 ```yaml
-ntfy_logins:
-  - {user: "{{ vault_ntfy_user }}", password: "{{ vault_ntfy_password }}", access: {"*": rw}}             # you
-  - {user: hosts, token: "{{ vault_ntfy_token }}", access: {"*": wo}}                                      # every host's alerts
-  - {user: "{{ vault_ntfy_family_user }}", password: "{{ vault_ntfy_family_password }}", access: {alerts: ro}}   # read one topic
+ntfy_access:
+  alice: {"*": rw}      # you, in the ntfy app: read and write every topic
+  hosts: {"*": wo}      # every host's alerts: post, read none
+  family: {alerts: ro}  # read one topic
 ```
 
 `access` maps a topic, or `*` for every topic, to `rw` (read and write), `ro` (read), `wo` (post) or `deny`. Deploy `ntfy` after a change.
@@ -113,7 +113,7 @@ journalctl -t test -n 5   # the message, and below it "the alert could not be se
 
 ### ntfy restarts with `failed to provision tokens: UNIQUE constraint failed`
 
-A token moved to another login in `ntfy_logins`, and ntfy's user database still gives it to the old one. Everything in that database comes from `ntfy_logins` at each start, so set it aside and let ntfy write it again:
+A token moved to another user in `vault_users`, and ntfy's user database still gives it to the old one. Everything in that database comes from `ntfy_access` and `vault_users` at each start, so set it aside and let ntfy write it again:
 
 ```bash
 docker stop ntfy

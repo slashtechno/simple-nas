@@ -4,7 +4,7 @@ File sharing in the browser, over WebDAV and in apps, with thumbnails for photos
 
 ## Turn it on
 
-Set `copyparty_admins` to the logins with full access, and put the password logins in `vault_copyparty_accounts` (shape: `config.example/host_vars/pi/vault.yml`; `[]` if everyone signs in through Tinyauth). Then [turn the stack on](../README.md#turn-a-stack-on). As deployed it serves one folder, `/files`, to the admins. Tunnel service: `http://copyparty:3923`.
+Set `copyparty_admins` to the logins with full access. Each login is an entry of `vault_users`, the one list of people and programs ([login.md](../../../docs/login.md#add-a-user-or-change-a-password)). Then [turn the stack on](../README.md#turn-a-stack-on). As deployed it serves one folder, `/files`, to the admins. Tunnel service: `http://copyparty:3923`.
 
 ## Data
 
@@ -18,12 +18,12 @@ Set `copyparty_admins` to the logins with full access, and put the password logi
 
 Copyparty serves each entry of `copyparty_folders` (the host's `vars.yml`) at `/<name>`, to the logins its `access` names and to every `copyparty_admins` login. `/` lists the folders a login may open. To add a folder or a login, edit them and deploy.
 
-A login is either kind:
+A login is a `vault_users` entry these settings name; an entry they do not name never reaches this host's Copyparty. It signs in either way:
 
-- **A password login,** an entry `{user, password}` in `vault_copyparty_accounts`: a person who uses WebDAV, an app or the host port, and every program (an app writing to its folder).
-- **A Tinyauth user,** with `copyparty_sso_enabled`: signed in by the login page, so it needs no entry and no second password.
+- **With its password,** on the host port, a tunnel hostname, WebDAV or an app: every named entry with a `password`, people and programs (an app writing to its folder). A person with a `totp` code has none, as the password would skip the code.
+- **Through Tinyauth,** with `copyparty_sso_enabled`: a person with `login: true` signed in by the login page.
 
-A name in both is one login: the same folders whichever way it signs in, which is how one person gets both the browser and WebDAV. So give a program, or a different person, a name no Tinyauth user has; the deploy cannot tell two people apart by name.
+Both ways are one login with the same folders, which is how one person gets both the browser and WebDAV.
 
 ```yaml
 copyparty_folders:                                                    # your list replaces the default, so keep `files`
@@ -34,7 +34,7 @@ copyparty_folders:                                                    # your lis
 ```
 
 - The letters, the name rules, `dir` and `root` are in the setting's comment: `just settings copyparty_folders`.
-- `*` is everyone, signed in or not, wherever Copyparty is reachable without Tinyauth: the host port and a tunnel hostname. With `w`, `m`, `d` or `A`, strangers can change or remove files. `@acct` is every login.
+- `*` is everyone, signed in or not, wherever Copyparty is reachable without Tinyauth: the host port and a tunnel hostname. With `w`, `m`, `d` or `A`, strangers can change or remove files. `@acct` is every login above: the entries these settings name, and with single sign-on every person with `login: true`.
 - To keep user names out of a tracked file, write `access: "{{ vault_copyparty_collab_access }}"` and put the mapping in the vault.
 - To give an app a folder, set `dir` to a folder of the app's data, add a login for the app, and point the app at `/<name>` through Copyparty. Leave out `d`: without it Copyparty also refuses to overwrite a file.
 - With `usb_automount_enabled`, plugged-in drives show at `/drives` for the admins ([drives.md](../../../docs/drives.md)). `copyparty_drives_access: {otherhost: r}` opens them to another login too.
@@ -55,10 +55,10 @@ copyparty_folders:                                                    # your lis
 |---|---|
 | The host port, or a tunnel hostname | A password login |
 | The private name, in a browser | Tinyauth login page. Copyparty uses the Tinyauth user name |
-| The private name, from WebDAV, rclone or a script | The Tinyauth name and password as HTTP Basic auth. It fails for a user with a `totp` secret, and Copyparty-only passwords are refused |
+| The private name, from WebDAV, rclone or a script | The Tinyauth name and password as HTTP Basic auth. It fails for a user with a `totp` secret, and a program's password (no `login`) is refused |
 
-- A Tinyauth user sees the folders that name it, the ones open to `*` or `@acct`, and everything if it is in `copyparty_admins`.
-- A GitHub or Google sign-in carries the name at the provider, which must not equal a password login's `user` ([login.md](../../../docs/login.md)).
+- A person signed in by Tinyauth sees the folders that name it, the ones open to `*` or `@acct`, and everything if it is in `copyparty_admins`.
+- A GitHub or Google sign-in carries the name at the provider, which must not equal another entry's `user` ([login.md](../../../docs/login.md)).
 - A share link made on the private name asks for the Tinyauth login. Give out links made on the host port or the tunnel hostname.
 
 ### Show another server's folders
@@ -82,7 +82,7 @@ Then deploy `copyparty`. The other server needs no setting: it sees a normal log
 - **Which login.** The mount shows what the login may open. For one of its own, add it on the other server:
 
   ```yaml
-  # vault.yml:  vault_copyparty_accounts: [..., {user: otherhost, password: "..."}]
+  # vault.yml:  vault_users: [..., {user: otherhost, password: "..."}]
   copyparty_folders:
     files: {access: {otherhost: r}}         # rwmd to let it change files
   copyparty_drives_access: {otherhost: r}   # plugged-in drives too
@@ -106,7 +106,7 @@ copyparty_extra_conf: |
   [/backup]             # serve the folder mounted below at /backup
     /backup
     accs:
-      r: yourusername   # a volume of your own gives no admin access, so name each admin
+      r: you   # a volume of your own gives no admin access, so name each admin
 
 # config/stacks/copyparty/compose.override.yml
 services:

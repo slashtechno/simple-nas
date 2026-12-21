@@ -38,7 +38,7 @@
 {% endif %}
 
 [accounts]
-{% for account in vault_copyparty_accounts %}
+{% for account in copyparty_accounts %}
   {{ account.user }}: {{ account.password }}
 {% endfor %}
 

@@ -8,23 +8,23 @@
       - copyparty_admins | length > 0
       - copyparty_admins | difference(copyparty_logins) | length == 0
     fail_msg: >-
-      copyparty_admins is a list of at least one login, from vault_copyparty_accounts or, with copyparty_sso_enabled, a
-      Tinyauth user. Admins that are no login: {{ copyparty_admins | difference(copyparty_logins) }}
-      (config.example/host_vars/pi/vault.yml).
+      copyparty_admins is a list of at least one login: a vault_users entry with a password or, with copyparty_sso_enabled,
+      a person with `login: true`. Admins that are no login: {{ copyparty_admins | difference(copyparty_logins) }}
+      (ansible/stacks/copyparty/README.md#folders-and-logins).
     quiet: true
 
-# A Tinyauth user is a login only with copyparty_sso_enabled, and a misspelt name would leave a person out with no error.
+# A person who signs in on Tinyauth is a login only with copyparty_sso_enabled, and a misspelt name would leave someone
+# out with no error.
 - name: Check every login a folder names exists
   ansible.builtin.assert:
-    that: used | difference(copyparty_logins) | length == 0
+    that: missing | length == 0
     fail_msg: >-
-      copyparty_folders or copyparty_drives_access names logins that are neither in vault_copyparty_accounts nor, with copyparty_sso_enabled, Tinyauth
-      users: {{ used | difference(copyparty_logins) }}. * (everyone) and @acct (every login) need no login.
+      copyparty_folders or copyparty_drives_access names logins that are neither a vault_users entry with a password nor,
+      with copyparty_sso_enabled, a person with `login: true`: {{ missing }}. A user with a totp code has no Copyparty
+      password, so it signs in only through Tinyauth. * (everyone) and @acct (every login) need no login.
     quiet: true
   vars:
-    folder_logins: "{{ copyparty_volumes.values() | map(attribute='access') | map('list') | flatten }}"
-    named: "{{ (folder_logins + copyparty_drives_access | list) | unique | list }}"
-    used: "{{ named | reject('in', ['*', '@acct']) | list }}"
+    missing: "{{ copyparty_named_logins | difference(copyparty_logins) }}"
 
 # Each folder's host path reaches the container as one .env variable, named from the folder (copyparty_folder_vars).
 - name: Check no two folders share an .env variable
@@ -41,7 +41,7 @@
   ansible.builtin.assert:
     that: >-
       copyparty_sso_enabled | bool or ('copyparty' not in app_users
-      and 'copyparty' not in vault_tinyauth_users | default([]) | map(attribute='apps', default=[]) | flatten)
+      and 'copyparty' not in tinyauth_users | map(attribute='apps', default=[]) | flatten)
     fail_msg: >-
       copyparty is named in app_users or a Tinyauth user's apps, which limits it only with copyparty_sso_enabled: true.
       Without it, give access with copyparty_folders instead.
@@ -51,7 +51,7 @@
 - name: Check every Copyparty account has a password
   ansible.builtin.assert:
     that: item.password | default('', true) | string | length > 0
-    fail_msg: "The Copyparty account {{ item.user }} has no password (vault_copyparty_accounts)."
+    fail_msg: "The Copyparty login {{ item.user }} has an empty password (vault_users)."
     quiet: true
-  loop: "{{ vault_copyparty_accounts }}"
+  loop: "{{ copyparty_accounts }}"
   loop_control: {label: "{{ item.user }}"}

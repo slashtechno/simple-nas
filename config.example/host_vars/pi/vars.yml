@@ -42,9 +42,16 @@ drives:
 # backup_cloud_enabled: true
 # restic_cloud_repository: "rclone:gdrive:/<host>-backups"
 
+# --- ntfy ---
+# Who may use this host's ntfy server, each a vault_users entry: you in the ntfy app, and every host's alerts
+# (docs/alerts.md#run-your-own-ntfy-server).
+ntfy_access:
+  you: {"*": rw}
+  hosts: {"*": wo}
+
 # --- Copyparty ---
 # The logins with full access to every folder (ansible/stacks/copyparty/README.md#folders-and-logins).
-copyparty_admins: [yourusername]
+copyparty_admins: [you]
 # copyparty_folders, copyparty_remotes and copyparty_extra_conf: the same README.
 
 # --- Cloudflare Tunnel ---
