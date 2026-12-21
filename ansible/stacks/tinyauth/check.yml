@@ -74,7 +74,7 @@
 # A public login page that the tunnel does not publish answers nowhere, and nobody can sign in.
 - name: Check the tunnel publishes a public login page
   ansible.builtin.assert:
-    that: tinyauth_private | bool or (cloudflared_enabled | bool and tinyauth_host in cloudflared_ingress | map(attribute='hostname'))
+    that: tinyauth_private | bool or ('cloudflared' in stacks and tinyauth_host in cloudflared_ingress | map(attribute='hostname'))
     fail_msg: >-
       tinyauth_url, {{ tinyauth_url }}, is not on a private domain, so the tunnel must publish it: put cloudflared in `stacks` and add
       {hostname: {{ tinyauth_host }}, service: "http://caddy:80"} to cloudflared_ingress

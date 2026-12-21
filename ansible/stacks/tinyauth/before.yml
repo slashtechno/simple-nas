@@ -33,7 +33,7 @@
       (at least one), and do not set TINYAUTH_OAUTH_WHITELIST or a provider
       whitelist yourself (docs/login.md#add-a-provider-login).
     quiet: true
-  when: tinyauth_oauth_enabled | bool
+  when: tinyauth_uses_oauth | bool
 
 - name: Create the Tinyauth data folder
   ansible.builtin.file:

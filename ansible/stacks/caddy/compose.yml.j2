@@ -34,7 +34,7 @@ services:
       - ${CADDY_DATA_DIR:?}:/data
     networks:
       shared:
-{% if tinyauth_enabled | bool and caddy_private_domains | length > 0 and tinyauth_private | bool %}
+{% if 'tinyauth' in stacks and caddy_private_domains | length > 0 and tinyauth_private | bool %}
         # The login page's private name, which Docker's DNS resolves to this container for every other container on the
         # network: Gitea and Immich read Tinyauth's settings from inside their own containers. A public name they reach
         # through Cloudflare.

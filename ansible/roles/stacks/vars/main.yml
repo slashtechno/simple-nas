@@ -12,19 +12,13 @@ immich_api_settings_set: >-
 # cookie covers. A stack's .env.j2 writes its name as CADDY_HOST=<stack>.{{ login_domain }}, the name Tinyauth's rule for
 # it is written for (stacks/tinyauth/.env.j2). Using it on a host without the caddy and tinyauth stacks or a private domain stops the deploy.
 login_domain: >-
-  {{ caddy_private_domains[0] if tinyauth_enabled | bool and caddy_https_enabled | bool
+  {{ caddy_private_domains[0] if 'tinyauth' in stacks and caddy_serves_https | bool
      else undef(hint=(stack | default('This stack')) ~ ' is served behind the Tinyauth login: the host needs the caddy and tinyauth '
                      ~ 'stacks in `stacks` and an entry in caddy_private_domains (docs/web-access.md).') }}
 
-# Not a setting: whether the tinyauth stack is in `stacks` (a value in vars/ outranks the inventory). With tinyauth, Caddy writes
-# its login snippet, and the stacks without a login of their own refuse to start without it.
-tinyauth_enabled: "{{ 'tinyauth' in stacks }}"
-# Not a setting: whether the caddy stack is in `stacks`.
-caddy_enabled: "{{ 'caddy' in stacks }}"
-
 # Whether Caddy serves https names on this host: it runs here and caddy_private_domains has an entry. A stack with its own
 # login writes its Caddy labels only then, or asserts it in its before.yml when it cannot run without a name.
-caddy_https_enabled: "{{ caddy_enabled | bool and caddy_private_domains | length > 0 }}"
+caddy_serves_https: "{{ 'caddy' in stacks and caddy_private_domains | length > 0 }}"
 
 # The names Caddy's A records are written for (stacks/caddy/tasks/dns.yml): each private domain and its wildcard.
 caddy_dns_names: "{{ caddy_private_domains + caddy_private_domains | map('regex_replace', '^', '*.') | list }}"
@@ -41,16 +35,13 @@ caddy_login_networks: "{{ login_networks + ([dockge_login_network] if 'dockge' i
 # (ansible/stacks/dockge/README.md). Compose files outside this repo name it, so it stays this name.
 dockge_login_network: tinyauth-apps
 
-# Not a setting: whether the cloudflared stack is in `stacks`.
-cloudflared_enabled: "{{ 'cloudflared' in stacks }}"
-
 # Who may open each app, {app: [user names]}, from app_users and each user's own `apps` (docs/login.md). Tinyauth gets
 # one rule for each app here (stacks/tinyauth/.env.j2).
 app_access: "{{ vault_tinyauth_users | app_access(app_users, stacks, caddy_sites, caddy_private_domains) }}"
 
 # Whether tinyauth_environment sets an OAuth login (GitHub, Google, ...). Then the email whitelist is made from
 # the emails in vault_tinyauth_users (docs/login.md#add-a-provider-login).
-tinyauth_oauth_enabled: "{{ tinyauth_environment.keys() | select('match', '^TINYAUTH_OAUTH_PROVIDERS_') | list | length > 0 }}"
+tinyauth_uses_oauth: "{{ tinyauth_environment.keys() | select('match', '^TINYAUTH_OAUTH_PROVIDERS_') | list | length > 0 }}"
 
 # Copyparty's logins: each vault_copyparty_accounts user (a password), and with copyparty_sso_enabled each Tinyauth user
 # (signed in by Tinyauth's header). A name in both is one login, reached either way.

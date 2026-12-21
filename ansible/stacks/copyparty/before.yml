@@ -2,7 +2,7 @@
 # Tinyauth signs a user in on a Caddy name only; the host port keeps Copyparty's own passwords.
 - name: Check Copyparty's single sign-on has Caddy and Tinyauth
   ansible.builtin.assert:
-    that: caddy_https_enabled | bool and tinyauth_enabled | bool
+    that: caddy_serves_https | bool and 'tinyauth' in stacks
     fail_msg: >-
       copyparty_sso_enabled needs the caddy and tinyauth stacks in `stacks` and an entry in caddy_private_domains on
       {{ inventory_hostname }} (ansible/stacks/copyparty/README.md#sign-in-with-tinyauth).
