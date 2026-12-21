@@ -36,16 +36,24 @@
       vars:
         check: ../stacks/copyparty/check.yml
         stacks: [caddy, tinyauth, copyparty]
-        vault_users: [{user: owner, password: o, login: true}, {user: adm, password: p}, {user: f1, password: p}]
+        vault_users: "{{ [case.owner | default(owner)] + logins }}"
+        owner: {user: owner, password: o, login: true}
+        logins: [{user: adm, password: p}, {user: f1, password: p}]
         copyparty_admins: "{{ case.admins | default(['adm']) }}"
         copyparty_folders: "{{ case.folders | default({'c': {'dir': '/d', 'access': {'f1': 'rw'}}}) }}"
         copyparty_shared_dir: /s
-        copyparty_sso_enabled: false
+        copyparty_sso_enabled: "{{ case.sso | default(false) }}"
         expect: "{{ case.expect }}"
       loop:
         - {name: an admin that is no login, admins: [ghost], expect: "no login: ['ghost']"}
         - {name: a folder names a login that does not exist, folders: {c: {dir: /d, access: {ghost: r}}}, expect: "`login: true`: ['ghost']"}
         - {name: two names with one .env variable, folders: {my-app: {dir: /d}, my_app: {dir: /e}}, expect: same host folder}
+        # Their Copyparty password would open the host port that the login page keeps them out of.
+        - name: a person the login page keeps out of copyparty is named in a folder
+          sso: true
+          owner: {user: owner, password: o, login: true, apps: [dozzle]}
+          folders: {c: {dir: /d, access: {owner: r}}}
+          expect: "keep them out of copyparty on the login page: ['owner']"
       loop_control:
         loop_var: case
         label: "{{ case.name }}"

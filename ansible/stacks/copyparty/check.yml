@@ -47,6 +47,21 @@
       Without it, give access with copyparty_folders instead.
     quiet: true
 
+# A person's Copyparty password also opens its host port and tunnel, past Tinyauth. With single sign-on, app_users or a
+# person's own apps can keep them out of Copyparty on the login page, so naming them in Copyparty too is a contradiction.
+- name: Check no person kept out of Copyparty by the login page is named in it
+  ansible.builtin.assert:
+    that: shut_out | length == 0
+    fail_msg: >-
+      These people are named in copyparty_admins or a folder's access, but app_users or their own apps keep them out of
+      copyparty on the login page: {{ shut_out }}. Let them open copyparty there, or take them out of Copyparty's settings
+      (docs/login.md#decide-who-may-open-an-app).
+    quiet: true
+  when: copyparty_sso_enabled | bool
+  vars:
+    people_named: "{{ tinyauth_users | map(attribute='user') | select('in', copyparty_named_logins) | list }}"
+    shut_out: "{{ people_named | reject('in', app_access.copyparty | default([])) | list }}"
+
 # An account with an empty password is written as `name:` in Copyparty's config.
 - name: Check every Copyparty account has a password
   ansible.builtin.assert:

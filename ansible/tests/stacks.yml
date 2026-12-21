@@ -30,9 +30,7 @@
     stacks: [immich, ntfy, copyparty]
     immich_port: 2283
     copyparty_sso_enabled: false
-    # owner and second sign in to Copyparty only through Tinyauth: owner as an admin, second (a totp code) in public.
     copyparty_admins: [you]
-    copyparty_folders: "{{ copyparty_folders | combine({'public': {'access': {'*': 'r', '@acct': 'w'}}}) }}"
 
 - name: Render the stacks that run without Caddy into {{ out_dir }}/no-caddy
   ansible.builtin.include_tasks: stack_render.yml

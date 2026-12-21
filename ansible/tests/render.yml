@@ -112,7 +112,7 @@
           collab: {access: {friend1: rwmd, friend2: rwmd}}
           team: {access: {friend2: A, friend1: r}}
           # * is everyone and @acct is every login: both render as logins
-          public: {access: {"*": r, "@acct": w, second: r}}
+          public: {access: {"*": r, "@acct": w}}
           # a dir written out: set_fact resolves it now, before this test host has a primary drive
           apps/myapp/photos: {dir: /mnt/primary/appdata/myapp/photos, access: {myapp: rwm}}
           apps/myapp/trash: {dir: /mnt/primary/appdata/myapp/trash, access: {myapp: rwmd}}
@@ -132,7 +132,7 @@
           "gh.pi.example.com": {redir: "https://github.com{uri}"}
         # second may open Garage only; the unlock page is the owner's only; every other app is open to both.
         vault_users: >-
-          {{ vault_users + [{'user': 'owner', 'password': 'pass$word', 'email': 'owner@real.example', 'login': true},
+          {{ vault_users + [{'user': 'owner', 'password': 'pass$word', 'email': 'owner@real.example', 'totp': 'GEZDGNBVGY3TQOJQ', 'login': true},
                             {'user': 'second', 'password': 'second', 'totp': 'JBSWY3DPEHPK3PXP', 'apps': ['garage'], 'login': true}] }}
         app_users: {unlock-page: [owner], backups: [owner]}
         tinyauth_environment: {TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET: "s$ecret"}
@@ -296,11 +296,10 @@
           - "'\\n*.pi.example.com {\\n\\trespond 404\\n}\\n' in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
           # caddy-docker-proxy reprints the base Caddyfile and drops an empty "" argument: a replace becomes a set.
           - "'\"\"' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
-          # A named login with a password is an account. second has a totp code, so its password would skip the code on the
-          # host port: it gets no account, and only the Tinyauth header can name it.
+          # A named login with a password is an account. The admin owner has a totp code, so its password would skip the code
+          # on the host port: it gets no account, and only the Tinyauth header can name it.
           - "'  you: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
-          - "'  second: ' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
-          - "'    r: second\n' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
+          - "'  owner: ' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           # One login can have different letters in different folders: friend1 only reads team, and A gives friend2 everything there.
           - >-
             '[/team]\n  /vol/team\n  accs:\n    A: you\n    A: owner\n    A: friend2\n    r: friend1\n\n'

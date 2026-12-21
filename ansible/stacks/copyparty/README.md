@@ -21,7 +21,7 @@ Copyparty serves each entry of `copyparty_folders` (the host's `vars.yml`) at `/
 A login is a `vault_users` entry these settings name; an entry they do not name never reaches this host's Copyparty. It signs in either way:
 
 - **With its password,** on the host port, a tunnel hostname, WebDAV or an app: every named entry with a `password`, people and programs (an app writing to its folder). A person with a `totp` code has none, as the password would skip the code.
-- **Through Tinyauth,** with `copyparty_sso_enabled`: a person with `login: true` signed in by the login page.
+- **Through Tinyauth,** with `copyparty_sso_enabled`: a person with `login: true` signed in by the login page. A person whom `app_users` or their own `apps` keep out of `copyparty` there may not be named here: the deploy stops, as their password would open the host port anyway.
 
 Both ways are one login with the same folders, which is how one person gets both the browser and WebDAV.
 
