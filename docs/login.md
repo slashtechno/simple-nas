@@ -32,7 +32,15 @@ Each host runs its own Tinyauth with its own sessions, at one address: private b
 
 ## Add a user or change a password
 
-`vault_users`, in the shared vault, is every login on every host: people and programs, each a `user` and a `password` (or, for ntfy, a `token`). Each app takes only the entries its own settings name: the login page the people with `login: true`, Copyparty the names in its folders ([its README](../ansible/stacks/copyparty/README.md#folders-and-logins)), ntfy the names in `ntfy_access` ([alerts.md](./alerts.md#run-your-own-ntfy-server)). So one person has one password everywhere, and a program's entry opens only what names it.
+`vault_users`, in the shared vault, is every login on every host: people and programs, each a `user` and a `password` (or, for ntfy, a `token`). Each app takes only the entries it names:
+
+| App | Takes the entries | Which sign in with |
+|---|---|---|
+| The login page (Tinyauth) | with `login: true` | their password, and their `totp` code if they have one |
+| Copyparty | named in `copyparty_admins`, a folder's `access` or `copyparty_drives_access` ([its README](../ansible/stacks/copyparty/README.md#folders-and-logins)) | their password; a person with a `totp` code has none and comes through the login page |
+| ntfy | named in `ntfy_access` ([alerts.md](./alerts.md#run-your-own-ntfy-server)) | their password or `token` |
+
+So one person has one password everywhere. A program (an app writing to its Copyparty folder, the hosts' alerts) is an entry without `login`: the login page refuses it, and it opens only what names it. `just setup` starts the list with you and `hosts`.
 
 1. Open the shared vault:
 
@@ -48,17 +56,17 @@ Each host runs its own Tinyauth with its own sessions, at one address: private b
        password: "a long random password"
        login: true                # signs in on the login page; leave it out for a program
        email: alice@example.com   # optional: the address apps see, and what a provider login is matched by
-     - user: myapp                # a program: Copyparty only, where a folder names it
+     - user: myapp                # a program: opens only what names it, such as a Copyparty folder
        password: "another long random password"
    ```
 
-3. Deploy the apps that use it:
+3. Deploy each app that takes the entry, on each host that runs it:
 
    ```bash
-   just deploy tinyauth,copyparty --limit pinas   # --limit: this host only
+   just deploy tinyauth,copyparty,ntfy --limit pinas   # --limit: this host only; leave out an app the host does not run
    ```
 
-A user with an `email` has a name of lower-case letters, digits and `-` only. Other [Tinyauth settings](https://tinyauth.app/docs/reference/configuration/) go in `tinyauth_environment`; a secret among them goes in the vault and is written as `"{{ vault_my_secret }}"`.
+A user with an `email` needs a `user` of lower-case letters, digits and `-` only; the deploy stops otherwise. Two entries with one `user` stop it too. Other [Tinyauth settings](https://tinyauth.app/docs/reference/configuration/) go in `tinyauth_environment`; a secret among them goes in the vault and is written as `"{{ vault_my_secret }}"`.
 
 ## Add two-factor codes
 
@@ -68,7 +76,7 @@ A user with an `email` has a name of lower-case letters, digits and `-` only. Ot
    python3 -c "import base64, os; print(base64.b32encode(os.urandom(20)).decode())"   # 32 random base32 letters
    ```
 
-2. Add `totp: "THE32LETTERSECRET"` to the user in `vault_users` and deploy `tinyauth`. That user then has no Copyparty password, which would skip the code; Copyparty takes them through the login page.
+2. Add `totp: "THE32LETTERSECRET"` to the user in `vault_users` and deploy `tinyauth`, and `copyparty` if its settings name the user. A user with a code has no Copyparty password, since it would skip the code: they reach Copyparty only through the login page, so on a host whose Copyparty names them set `copyparty_sso_enabled: true` first, or the deploy stops. ntfy still takes their password: it opens topics, not files, and its phone app cannot ask for a code.
 3. In an authenticator app, choose "enter a setup key" and paste the secret. The app's defaults (time-based, 6 digits, 30 seconds) are right.
 
 A provider login skips the code.
@@ -102,7 +110,7 @@ For Gitea and Immich. The app's password login stays, so a Tinyauth problem does
    ```
 
 4. Create each person's account in the app: neither app creates accounts on its own.
-   - Immich finds the account by email: the user's `email`, otherwise `<name>@<the parent of tinyauth_url>` (`alice@pinas.example.com` by default).
+   - Immich finds the account by email: the user's `email`, otherwise `<user>@<the parent of tinyauth_url>` (`alice@pinas.example.com` by default).
    - Gitea asks, at the first Tinyauth sign-in, for an existing Gitea name and password, and links the two.
 
 To change a secret, put the new value in the vault and run the same deploy. The deploy writes it into the app, so do not edit it there.
@@ -167,7 +175,9 @@ just deploy caddy,tinyauth,cloudflared --limit pinas   # Caddy gets the site, Ti
 
 Deploy too each app that [signs in through Tinyauth](#let-an-app-sign-in-through-tinyauth), and change the callback URL of any [provider login](#add-a-provider-login): both follow `tinyauth_url`. Every device, on the tailnet too, then signs in on the public page.
 
-A public page can be tried from anywhere. Tinyauth locks a user name for 5 minutes after 3 wrong passwords, about 860 guesses a day, so every user needs a [code](#add-two-factor-codes) or a password of at least 20 random characters from a password manager; the deploy stops for one with neither. A code also protects a password that leaks; a provider login brings the provider's own two-factor. Point every public hostname under the cookie's domain at `http://caddy:80` with an `http://` site in `caddy_sites`, as above: a tunnel rule straight to a container skips Caddy, so that app would receive your session.
+A public page can be tried from anywhere. Tinyauth locks a user name for 5 minutes after 3 wrong passwords, about 860 guesses a day, so every user needs a [code](#add-two-factor-codes) or a password of at least 20 random characters from a password manager; the deploy stops for one with neither. A code also protects a password that leaks; a provider login brings the provider's own two-factor.
+
+Point every public hostname under the cookie's domain at `http://caddy:80` with an `http://` site in `caddy_sites`, as above: a tunnel rule straight to a container skips Caddy, so that app would receive your session.
 
 ## Change how long a session lasts
 
@@ -188,11 +198,11 @@ docker start tinyauth
 - **One cookie domain.** A browser sends Tinyauth's cookie only to names under the parent of `tinyauth_url`, so every name behind the login is there. Caddy removes it from every site's requests, `caddy_sites` included, but a site from labels you write yourself needs `caddy.import: tinyauth_forwarder` or `strip_login_cookie` ([extending.md](./extending.md#choose-how-people-sign-in)). A server under that domain that Caddy does not serve receives it: with the login page one level under a zone, keep that zone for your own. Each host's login page has its own cookie name, so hosts in one zone do not log each other out.
 - **A public login page is seen by Cloudflare.** Cloudflare ends the TLS of every public name, so it sees the passwords and codes typed there.
 - **A public login page signs in through Cloudflare.** The tunnel carries every sign-in, also for a private name or the unlock page. That adds little: a private name already needs the internet, for its DNS record in Cloudflare and for the tailnet. A device already signed in keeps its session, which Caddy checks with Tinyauth on the host; `just unlock <host>` works over SSH ([encryption.md](./encryption.md#unlock-after-a-boot)).
-- **Made-up emails follow the cookie domain.** A user without an `email` gets `<name>@<cookie domain>`; moving the login page changes it, and Immich, which matches accounts by email, then sees a new person.
+- **Made-up emails follow the cookie domain.** A user without an `email` gets `<user>@<cookie domain>`; moving the login page changes it, and Immich, which matches accounts by email, then sees a new person.
 - **Clients that cannot show a web page** (phone apps, git, WebDAV, webhooks) get a 401 from a name behind the login. Such an app keeps its own login on the `stacks` network, as Gitea and Immich do.
 - **Stacks made in Dockge share a network.** They join `tinyauth-apps` ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)), so they can reach each other; none of the deploy's stacks is on it. A compose file you run can also claim any name, `tinyauth` included, on a network it shares with Caddy: run only compose files you trust.
 - **No recovery codes.** For a lost phone, delete the user's `totp` line, deploy, and enrol with a new secret. Keep the vault password somewhere other than the phone.
-- **One person, several names.** A password login gives apps the user's `name`. A provider login gives them the name at the provider: the GitHub login name, or for Google, which sends none, the email with `_` for `@` (`alice_example.com`). The two match only for a user named after a GitHub login of lower-case letters, digits and `-`. To Immich and Gitea another name, or a renamed user, is another person until you link the account by hand. Never give an `email` to someone whose provider login name equals another user's name: they would be that user in every app.
+- **One person, several names.** A password login gives apps the entry's `user`. A provider login gives them the name at the provider: the GitHub login name, or for Google, which sends none, the email with `_` for `@` (`alice_example.com`). The two match only for a user named after a GitHub login of lower-case letters, digits and `-`. To Immich and Gitea another name, or a renamed user, is another person until you link the account by hand. Never give an `email` to someone whose provider login name equals another entry's `user`: they would be that user in every app.
 - **Provider emails are not checked.** A provider where anyone may register any address lets anyone in.
 
 ## If it breaks

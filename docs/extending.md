@@ -71,7 +71,7 @@ What the app does about logins decides its network, its labels and who may open 
 - Tinyauth decides who may open it, from `app_users` and each user's `apps` ([login.md](./login.md#decide-who-may-open-an-app)).
 - Its name must be `<stack>.{{ login_domain }}`, as in the template's `.env.j2`: the name its rule is written for when `tinyauth` is deployed.
 - Never publish a port. A port skips the login, and an app that trusts a header would believe anyone who sends one.
-- Tinyauth sends four headers: `Remote-User`, `Remote-Name`, `Remote-Email` (the user's `email`, or `<name>@<the parent of tinyauth_url>`) and `Remote-Groups` (a provider login's groups; empty for a password login).
+- Tinyauth sends four headers: `Remote-User`, `Remote-Name`, `Remote-Email` (the user's `email`, or `<user>@<the parent of tinyauth_url>`) and `Remote-Groups` (a provider login's groups; empty for a password login).
 
 **Its own login**: in `compose.yml` import `strip_login_cookie` instead of `tinyauth_forwarder`, so the app never gets the Tinyauth session your browser sends to every name ([login.md](./login.md#how-it-works)), and use the network every app shares:
 
@@ -90,7 +90,7 @@ networks:
 ```
 # .env.j2, in place of the LOGIN_NETWORK and CADDY_HOST lines
 DOCKER_NETWORK={{ docker_network }}
-CADDY_HOSTS={{ caddy_private_domains | map('regex_replace', '^', 'myapp.') | join(' ') }}
+CADDY_HOSTS={{ caddy_private_domains | prefix_each('myapp.') | join(' ') }}
 ```
 
 To add "Sign in with Tinyauth", copy `ansible/stacks/gitea/oidc-client.yml.j2` (`name`, `secret`, `redirect_uris`, which must match the app's exactly). The client id is the stack's name and the issuer `{{ tinyauth_url }}`. Tinyauth signs in every user to such an app, so to limit it, pass `app_access.myapp` (the users who may open it) to the app.
@@ -100,7 +100,7 @@ To add "Sign in with Tinyauth", copy `ansible/stacks/gitea/oidc-client.yml.j2` (
 `.env.j2` can read any setting (`just settings` lists them), such as `{{ timezone }}` or `{{ inventory_hostname }}`. Name a line after its setting, in capitals (`MYAPP_PORT={{ myapp_port }}`), and a value worked out in the file `MYAPP_<WHAT>`.
 
 - **A setting:** its default is written as the table in [Add a stack](#add-a-stack) says; its value goes in a `vars.yml` in `config/`.
-- **A secret:** in the vault as `vault_myapp_<what>`, a user name and its password together (`vault_myapp_user`, `vault_myapp_password`). In `.env.j2` write it in single quotes (`MYAPP_PASSWORD='{{ vault_myapp_password }}'`), because Compose reads a bare `$` as a variable. A shipped stack adds the name to `config.example/host_vars/pi/vault.yml` with a value such as `change-me-generate-with-openssl-rand-base64-24`, which `just setup` replaces with a random one; any other value it leaves to the owner. Never write a secret in `compose.yml`: a preview prints it.
+- **A secret:** in the vault as `vault_myapp_<what>`, a user name and its password together (`vault_myapp_user`, `vault_myapp_password`). A login for Copyparty or ntfy is a [`vault_users`](./login.md#add-a-user-or-change-a-password) entry instead. In `.env.j2` write it in single quotes (`MYAPP_PASSWORD='{{ vault_myapp_password }}'`), because Compose reads a bare `$` as a variable. A shipped stack adds the name to `config.example/host_vars/pi/vault.yml` with a value such as `change-me-generate-with-openssl-rand-base64-24`, which `just setup` replaces with a random one; any other value it leaves to the owner. Never write a secret in `compose.yml`: a preview prints it.
 - **A check** (one setting needs another, or another stack): in `before.yml`, an `ansible.builtin.assert` whose `fail_msg` says what to set. `has_private_names` is true when Caddy serves https names on the host. A missing vault name needs no check, as Ansible's error names it, unless a task with `no_log` reads it first and hides that error.
 
 ## Keep its data backed up

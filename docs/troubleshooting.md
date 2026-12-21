@@ -37,6 +37,10 @@ An index: find what you see, follow the link to the page that explains it. If no
 | A task fails on `password_hash` | [deploy.md](deploy.md#a-task-fails-on-password_hash) |
 | An assert names a setting | [deploy.md](deploy.md#if-it-breaks) |
 | `Who may open what ...` | [login.md](login.md#decide-who-may-open-an-app) |
+| `vault_users has more than one entry named ...` | [login.md](login.md#add-a-user-or-change-a-password) |
+| `ntfy_access is {user: {topic: ...}}` | [alerts.md](alerts.md#run-your-own-ntfy-server) |
+| `copyparty_admins needs at least one login ...` or `These people are named in copyparty_admins ...` | [Copyparty README](../ansible/stacks/copyparty/README.md#folders-and-logins) |
+| `The drive at ... has no fstype` | [drives.md](drives.md#write-the-drives-list) |
 | `required variable ... is missing a value` | [extending.md](extending.md#required-variable-myapp_-is-missing-a-value) |
 | `These data directories are outside every path in restic_local_rules` | [backups.md](backups.md#choose-what-is-backed-up) |
 | SSH: the host's key changed | [network.md](network.md#ssh-says-the-hosts-key-changed) |

@@ -20,7 +20,7 @@ Copyparty serves each entry of `copyparty_folders` (the host's `vars.yml`) at `/
 
 A login is a `vault_users` entry these settings name; an entry they do not name never reaches this host's Copyparty. It signs in either way:
 
-- **With its password,** on the host port, a tunnel hostname, WebDAV or an app: every named entry with a `password`, people and programs (an app writing to its folder). A person with a `totp` code has none, as the password would skip the code.
+- **With its password,** on the host port, a tunnel hostname, WebDAV or an app: every named entry with a `password`, people and programs (an app writing to its folder). A person with a `totp` code has none, as the password would skip the code; without `copyparty_sso_enabled` the deploy stops for them.
 - **Through Tinyauth,** with `copyparty_sso_enabled`: a person with `login: true` signed in by the login page. A person whom `app_users` or their own `apps` keep out of `copyparty` there may not be named here: the deploy stops, as their password would open the host port anyway.
 
 Both ways are one login with the same folders, which is how one person gets both the browser and WebDAV.
@@ -29,7 +29,7 @@ Both ways are one login with the same folders, which is how one person gets both
 copyparty_folders:                                                    # your list replaces the default, so keep `files`
   files: {}                                                           # /files, for the admins only
   collab: {access: {friend1: rwmd, friend2: r}}                       # friend2 can only read
-  apps/myapp/photos: {dir: "{{ myapp_photos_dir }}", access: {myapp: rwm}}   # an app's own data folder
+  apps/myapp/photos: {dir: /mnt/data/appdata/myapp/photos, access: {myapp: rwm}}   # an app's own data folder
   public: {access: {"*": r, "@acct": w}}                              # anyone reads, any login uploads
 ```
 
@@ -79,10 +79,10 @@ copyparty_remotes:
 
 Then deploy `copyparty`. The other server needs no setting: it sees a normal login, and that login's letters there are the access control.
 
-- **Which login.** The mount shows what the login may open. For one of its own, add it on the other server:
+- **Which login.** The mount shows what the login may open. For one of its own, add an entry to `vault_users` (`just edit vault --all`), and put the same password in this server's vault as `vault_copyparty_remote_password`. Then name it in the other server's `vars.yml`:
 
   ```yaml
-  # vault.yml:  vault_users: [..., {user: otherhost, password: "..."}]
+  # vault_users:  - {user: otherhost, password: "..."}
   copyparty_folders:
     files: {access: {otherhost: r}}         # rwmd to let it change files
   copyparty_drives_access: {otherhost: r}   # plugged-in drives too

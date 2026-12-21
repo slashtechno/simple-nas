@@ -54,28 +54,37 @@ A stack of your own gets a sender the same way: [extending.md](./extending.md#se
 
 ## Run your own ntfy server
 
-1. Add `ntfy` to the host's `stacks`, and set `ntfy_access` in its `vars.yml` (below). Each name there is a [`vault_users`](./login.md#add-a-user-or-change-a-password) entry: you with your password, and `hosts`, whose token `just setup` made as `vault_ntfy_token`.
-2. Deploy:
+1. Check that `vault_users` has the logins the server admits (`just edit vault --all`; `just setup` made both, and [login.md](./login.md#add-a-user-or-change-a-password) explains the list):
+
+   ```yaml
+   vault_users:
+     - {user: you, password: "...", login: true}    # you, in the ntfy app
+     - {user: hosts, token: "{{ vault_ntfy_token }}"}   # every host's alerts; just setup made the token
+   ```
+
+2. Add `ntfy` to the host's `stacks`, and set who may use which topics in its `vars.yml`:
+
+   ```yaml
+   ntfy_access:
+     you: {"*": rw}        # read and write every topic
+     hosts: {"*": wo}      # post to every topic, read none
+     family: {alerts: ro}  # read one topic (another vault_users entry)
+   ```
+
+   Each user's value maps a topic, or `*` for every topic, to `rw` (read and write), `ro` (read), `wo` (post) or `deny`. The server admits only these users. The default admits only `hosts`, and a host's own value replaces it whole, so keep `hosts` in it.
+
+3. Deploy, and again after a change:
 
    ```bash
    just deploy ntfy --limit pinas
    ```
 
-Phones subscribe at `ntfy_base_url` (iPhone push is keyed by it). With `caddy` and a private domain ([web-access.md](./web-access.md#give-the-host-a-private-domain)) it is `https://ntfy.<first private domain>`; without, the host port, `http://<host>:<ntfy_port>`, which is unencrypted: use it over the tailnet or your own network only. The server admits only the users in `ntfy_access`, each to its own topics. By default only `hosts`, the token every host sends with, which may post but not read; a host's own value replaces it whole:
-
-```yaml
-ntfy_access:
-  alice: {"*": rw}      # you, in the ntfy app: read and write every topic
-  hosts: {"*": wo}      # every host's alerts: post, read none
-  family: {alerts: ro}  # read one topic
-```
-
-`access` maps a topic, or `*` for every topic, to `rw` (read and write), `ro` (read), `wo` (post) or `deny`. Deploy `ntfy` after a change.
+Phones subscribe at `ntfy_base_url` (iPhone push is keyed by it). With `caddy` and a private domain ([web-access.md](./web-access.md#give-the-host-a-private-domain)) it is `https://ntfy.<first private domain>`; without, the host port, `http://<host>:<ntfy_port>`, which is unencrypted: use it over the tailnet or your own network only.
 
 ## Set up the phone
 
 1. For the `ntfy` stack here, put the phone on a network that reaches `ntfy_base_url` (the tailnet, or for a host port the home network); ntfy.sh needs nothing.
-2. In the ntfy app, add the server: `ntfy_base_url` with the user and password from the host's vault, or ntfy.sh (with your account, for a paid topic).
+2. In the ntfy app, add the server: `ntfy_base_url` with your `vault_users` name and password, or ntfy.sh (with your account, for a paid topic).
 3. Subscribe to the topic in the destination's url.
 
 ## Send a test alert

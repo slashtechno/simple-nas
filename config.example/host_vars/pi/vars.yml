@@ -2,8 +2,8 @@
 # Secrets for one host (a wifi password) go in vault.yml beside this file.
 
 # The stacks this host runs, in order (ansible/stacks/ holds the shipped ones; your own go in config/stacks/).
-# Caddy first, tinyauth before the apps that sign in through it (Gitea, Immich), homepage last. One taken out is removed at the next full deploy or
-# `just deploy stacks`; its data stays (docs/deploy.md#switch-a-part-off).
+# Caddy first, tinyauth before the apps that sign in through it (Gitea, Immich), homepage last. One taken out is
+# removed at the next full deploy or `just deploy stacks`; its data stays (docs/deploy.md#switch-a-part-off).
 stacks: [caddy, tinyauth, ntfy, dozzle, homepage]
 # The domain Caddy serves this host's stacks under (dozzle.pi.example.com, ...): a domain or subdomain of one in
 # cloudflare_zones, which gets DNS records pointing at this host and Let's Encrypt certificates (docs/web-access.md#give-the-host-a-private-domain).
@@ -50,7 +50,8 @@ ntfy_access:
   hosts: {"*": wo}
 
 # --- Copyparty ---
-# The logins with full access to every folder (ansible/stacks/copyparty/README.md#folders-and-logins).
+# The logins with full access to every folder, read once copyparty is in `stacks`
+# (ansible/stacks/copyparty/README.md#folders-and-logins).
 copyparty_admins: [you]
 # copyparty_folders, copyparty_remotes and copyparty_extra_conf: the same README.
 

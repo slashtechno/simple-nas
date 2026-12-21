@@ -33,8 +33,11 @@ Apps get `https://<stack>.pinas.example.com`, with a certificate, on the tailnet
    caddy_private_domains: [pinas.example.com]
    ```
 
-2. Put the domain's zone in `cloudflare_zones` (`config/group_vars/all/vars.yml`), and both Cloudflare tokens in the shared vault: `vault_cloudflare_api_token` and `vault_caddy_dns_api_token` (what each may do is in the details at the end of this page).
-3. Deploy. It writes two DNS records per domain, `pinas.example.com` and `*.pinas.example.com`; a preview shows each one it would write as a changed item:
+2. Put the domain's zone in `cloudflare_zones` (`config/group_vars/all/vars.yml`).
+3. In Cloudflare's dashboard, under My Profile → API Tokens, create two tokens with "Create Custom Token", and put them in the shared vault (`just edit vault --all`):
+   - `vault_cloudflare_api_token`: `Zone` `DNS` `Edit` on every zone in `cloudflare_zones`, and `Account` `Cloudflare Tunnel` `Edit` if you publish public hostnames. It stays on the laptop.
+   - `vault_caddy_dns_api_token`: `Zone` `DNS` `Edit` on the private domain's zone only. It goes to the host, for Caddy's certificates.
+4. Deploy. It writes two DNS records per domain, `pinas.example.com` and `*.pinas.example.com`; a preview shows each one it would write as a changed item:
 
    ```bash
    just deploy caddy --limit pinas   # --limit: this host only

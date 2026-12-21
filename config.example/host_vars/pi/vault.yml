@@ -30,4 +30,4 @@ vault_garage_rpc_secret: "change-me-generate-with-openssl-rand-hex-32"
 # Token for Garage's admin API.
 vault_garage_admin_token: "change-me-generate-with-openssl-rand-hex-32"
 
-# Cloudflare and backup secrets every host shares are in ../../group_vars/all/vault.yml.
+# The logins (vault_users), and the Cloudflare and backup secrets every host shares, are in ../../group_vars/all/vault.yml.

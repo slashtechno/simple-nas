@@ -19,7 +19,7 @@ In learning order. Each page explains one part, then its tasks, then what goes w
 | [config.md](./docs/config.md) | `config/` on your laptops: settings, secrets, its git repository | `ansible/tools/edit.py` |
 | [deploy.md](./docs/deploy.md) | Deploying, the `just` commands, updates, switching parts off | `justfile`, `ansible/roles/stacks/tasks/` |
 | [web-access.md](./docs/web-access.md) | Private names, the Cloudflare tunnel | `ansible/stacks/caddy/`, `ansible/stacks/cloudflared/` |
-| [login.md](./docs/login.md) | Tinyauth users, two-factor codes, OIDC | `ansible/stacks/tinyauth/` |
+| [login.md](./docs/login.md) | Every login (`vault_users`), the login page, two-factor codes, OIDC | `ansible/stacks/tinyauth/` |
 | [network.md](./docs/network.md) | Tailscale, direct link, Wi-Fi, watchdog | `roles/tailscale/`, `roles/connectivity_watchdog/`, `roles/base/tasks/network.yml` |
 | [host.md](./docs/host.md) | SSH keys, logs, terminal tools, memory, swap, Pi tweaks | `roles/base/`, `roles/pi/`, `roles/zram/` |
 | [drives.md](./docs/drives.md) | The `drives` list, drive roles, adding and moving drives | `roles/storage/` |
