@@ -1,18 +1,20 @@
 ---
 # Run by before.yml, and by tests/copyparty.yml with good and bad input. Only what Copyparty would not report itself:
 # it refuses a bad config at its start and says why in `docker logs copyparty`.
-# With no admin nobody has the full access the folders are set up around, and a misspelt name would leave someone out
-# with no error.
+# Without a "*" login nobody has the access the folders and remotes are set up around; a * or @acct there would open every
+# file to strangers or to every login; and a misspelt name would leave someone out with no error.
 - name: Check every login Copyparty's settings name exists
   ansible.builtin.assert:
     that:
-      - copyparty_admins | length > 0
+      - copyparty_everywhere is mapping
+      - copyparty_everywhere | length > 0
+      - copyparty_everywhere.keys() | select('in', ['*', '@acct']) | list | length == 0
       - missing | length == 0
     fail_msg: >-
-      copyparty_admins needs at least one login, and each name in copyparty_admins, copyparty_folders and
-      copyparty_drives_access is a vault_users entry with a Copyparty password (a program's password, a person's
-      app_passwords.copyparty) or, with copyparty_sso_enabled, any person with `login: true`. Not a login: {{ missing }}
-      (ansible/stacks/copyparty/README.md#folders-and-logins).
+      copyparty_folders needs a "*" entry, {access: {you: A}}, giving at least one login its permissions in every folder
+      (not * or @acct there), and each name in copyparty_folders and copyparty_drives_access is a vault_users entry with a
+      Copyparty password (a program's password, a person's app_passwords.copyparty) or, with copyparty_sso_enabled, a
+      person with `login: true`. Not a login: {{ missing }} (ansible/stacks/copyparty/README.md#folders-and-logins).
     quiet: true
   vars:
     missing: "{{ copyparty_named_logins | difference(copyparty_logins) }}"
@@ -26,32 +28,14 @@
       same host folder. Each name and its variable: {{ copyparty_folder_vars }}. Rename one.
     quiet: true
 
-# Copyparty is behind Tinyauth only with copyparty_sso_enabled; without it, naming it in app_users or a user's apps
-# limits nothing, and Copyparty's own accounts decide.
-- name: Check Copyparty is limited by Tinyauth only with single sign-on
+# Copyparty's folders say who may open it, on the login page too, so a list in app_users would be a second one.
+- name: Check app_users leaves Copyparty to its folders
   ansible.builtin.assert:
-    that: >-
-      copyparty_sso_enabled | bool or ('copyparty' not in app_users
-      and 'copyparty' not in tinyauth_users | map(attribute='apps', default=[]) | flatten)
+    that: "'copyparty' not in app_users"
     fail_msg: >-
-      copyparty is named in app_users or a Tinyauth user's apps, which limits it only with copyparty_sso_enabled: true.
-      Without it, give access with copyparty_folders instead.
+      app_users names copyparty, but copyparty_folders says who may open it, also on the login page: name the people
+      there instead (ansible/stacks/copyparty/README.md#folders-and-logins).
     quiet: true
-
-# A person's Copyparty password also opens its host port and tunnel, past Tinyauth. With single sign-on, app_users or a
-# person's own apps can keep them out of Copyparty on the login page, so naming them in Copyparty too is a contradiction.
-- name: Check no person kept out of Copyparty by the login page is named in it
-  ansible.builtin.assert:
-    that: shut_out | length == 0
-    fail_msg: >-
-      These people are named in copyparty_admins or a folder's access, but app_users or their own apps keep them out of
-      copyparty on the login page: {{ shut_out }}. Let them open copyparty there, or take them out of Copyparty's settings
-      (docs/login.md#decide-who-may-open-an-app).
-    quiet: true
-  when: copyparty_sso_enabled | bool
-  vars:
-    people_named: "{{ tinyauth_users | map(attribute='user') | select('in', copyparty_named_logins) | list }}"
-    shut_out: "{{ people_named | reject('in', app_access.copyparty | default([])) | list }}"
 
 # An account with an empty password is written as `name:` in Copyparty's config.
 - name: Check every Copyparty account has a password

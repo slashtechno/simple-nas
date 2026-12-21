@@ -27,7 +27,7 @@
         that: (examples_left + example_logins) | length == 0
         fail_msg: >-
           These secrets are still a change-me example, which anyone can read in this repo: the vault names
-          {{ examples_left }} and the passwords of the vault_users entries {{ example_logins }}. Set each one (just edit
+          {{ examples_left }} and the secrets of the vault_users entries {{ example_logins }}. Set each one (just edit
           vault --all, or --host {{ inventory_hostname }}), or delete it if this host does not use it.
         quiet: true
       vars:
@@ -35,8 +35,7 @@
         secret_values: "{{ dict(secret_names | zip(query('ansible.builtin.vars', *secret_names))) }}"
         text_secrets: "{{ secret_values | dict2items | selectattr('value', 'string') }}"
         examples_left: "{{ text_secrets | selectattr('value', 'search', '(?i)change-?me') | map(attribute='key') | list }}"
-        logins_with_password: "{{ vault_users | default([]) | selectattr('password', 'defined') }}"
-        example_logins: "{{ logins_with_password | selectattr('password', 'search', '(?i)change-?me') | map(attribute='user') | list }}"
+        example_logins: "{{ vault_users | default([]) | logins_matching('(?i)change-?me') }}"
       tags: [always]
 
     # The Docker role installs Docker Engine from Docker's apt repo; a snap Docker next to it

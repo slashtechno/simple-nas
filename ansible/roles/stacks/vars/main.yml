@@ -40,24 +40,30 @@ dockge_login_network: tinyauth-apps
 # entry leaves it out, so its password opens no app.
 tinyauth_users: "{{ vault_users | selectattr('login', 'defined') | selectattr('login') | list }}"
 
-# Who may open each app, {app: [user names]}, from app_users and each user's own `apps` (docs/login.md). Tinyauth gets
-# one rule for each app here (stacks/tinyauth/.env.j2).
-app_access: "{{ tinyauth_users | app_access(app_users, stacks, caddy_sites, caddy_private_domains) }}"
+# Who may open each app, {app: [user names]}: the people app_users lists under "*" and under the app, and for Copyparty
+# the people its own settings name (docs/login.md#decide-who-may-open-an-app). Tinyauth gets one rule for each app here
+# (stacks/tinyauth/.env.j2).
+app_access: "{{ tinyauth_users | app_access(app_users, stacks, caddy_sites, caddy_private_domains, apps_own_lists) }}"
+# The apps whose own settings say who may open them, also on the login page.
+apps_own_lists: "{{ {'copyparty': copyparty_named_logins} if 'copyparty' in stacks else {} }}"
 
 # The OAuth logins tinyauth_environment sets up, such as [github]; [] for none. With one, the email whitelist is made
 # from the emails in tinyauth_users (docs/login.md#add-a-provider-login).
 tinyauth_oauth_providers: "{{ tinyauth_environment | oauth_providers }}"
 
-# Every login Copyparty's settings name: copyparty_admins and the names in the folders' and the drives' access.
-copyparty_named_logins: "{{ copyparty_admins | copyparty_named_logins(copyparty_volumes, copyparty_drives_access) }}"
+# The "*" entry of copyparty_folders, {login: permissions}: what each of its logins gets in every folder, on the
+# plugged-in drives and on the remotes (stacks/copyparty/copyparty.conf.j2).
+copyparty_everywhere: "{{ (copyparty_folders['*'] | default({}, true)).access | default({}) }}"
+# Every login Copyparty's settings name: the "*" entry's and the names in the folders' and the drives' access.
+copyparty_named_logins: "{{ copyparty_everywhere | copyparty_named_logins(copyparty_volumes, copyparty_drives_access) }}"
 # Copyparty's password logins, [{user, password}]: the vault_users entries it names, a program with its password and a
 # person with app_passwords.copyparty. Only these reach this host's copyparty.conf; a person without one signs in
 # through Tinyauth (copyparty_sso_enabled).
 copyparty_accounts: "{{ vault_users | copyparty_accounts(copyparty_named_logins) }}"
-# The names that are a Copyparty login: each account, and with copyparty_sso_enabled each person with `login: true`
-# (signed in by Tinyauth's header). A name in both is one login, reached either way.
+# The names that are a Copyparty login: each account, and with copyparty_sso_enabled each person the login page lets
+# through to it (signed in by Tinyauth's header). A name in both is one login, reached either way.
 copyparty_account_names: "{{ copyparty_accounts | map(attribute='user') | list }}"
-copyparty_sso_names: "{{ tinyauth_users | map(attribute='user') | list if copyparty_sso_enabled | bool else [] }}"
+copyparty_sso_names: "{{ app_access.copyparty | default([]) if copyparty_sso_enabled | bool else [] }}"
 copyparty_logins: "{{ (copyparty_account_names + copyparty_sso_names) | unique | list }}"
 
 # ntfy's logins: each user ntfy_access names, from vault_users, with its topics and its password (a person's
@@ -68,7 +74,7 @@ ntfy_logins: "{{ vault_users | ntfy_logins(ntfy_access) }}"
 copyparty_volumes: "{{ copyparty_folders | copyparty_volumes(copyparty_shared_dir) }}"
 
 # The .env name of each folder's host path (stacks/copyparty): photos is COPYPARTY_FOLDER_PHOTOS_DIR.
-copyparty_folder_vars: "{{ copyparty_folders | copyparty_folder_vars }}"
+copyparty_folder_vars: "{{ copyparty_volumes | copyparty_folder_vars }}"
 
 # Parents of nested folder names (myapp for myapp/photos) that are not folders themselves: {parent: [logins]}. Each becomes a
 # read-only volume so the parent address opens and lists its children. The logins are those named in the children's access.

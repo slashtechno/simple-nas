@@ -1,32 +1,31 @@
 ---
 # Who may open what, and whether the login's cookie reaches every name behind it, is checked before Tinyauth's .env is
 # written (before.yml); tests/access.yml runs it with good and bad cases.
-# app_users and the users' own `apps` decide who may open each app (roles/stacks/vars/main.yml: app_access). A wrong name
-# would restrict nothing, and an app nobody may open would be shut by mistake, so both stop the deploy here.
-- name: Check app_users and the users' apps
+# app_users decides who may open each app (roles/stacks/vars/main.yml: app_access). Without a "*" entry nobody could
+# open the apps nothing else names, and a wrong name would restrict nothing, so both stop the deploy here.
+- name: Check app_users
   ansible.builtin.assert:
     that:
       - app_users is mapping
+      - everything | length > 0
       - not_lists | length == 0
       - unknown_users | length == 0
       - unknown_apps | length == 0
-      - closed | length == 0
       - unenforced | length == 0
-      - contradictions | length == 0
     fail_msg: >-
       Who may open what (docs/login.md#decide-who-may-open-an-app):
-      {{ ("Each app_users value and each user's apps must be a non-empty list: " ~ not_lists ~ '. ') if not_lists else '' -}}
+      {{ 'app_users needs "*": [you], the people who open every app. ' if everything | length == 0 else '' -}}
+      {{ ('Each app_users value must be a non-empty list: ' ~ not_lists ~ '. ') if not_lists else '' -}}
       {{ ('Not people in vault_users (with login: true): ' ~ unknown_users ~ '. ') if unknown_users else '' -}}
       {{ ('Not a stack or a caddy_sites address: ' ~ unknown_apps ~ '. ') if unknown_apps else '' -}}
-      {{ ('No user may open: ' ~ closed ~ '. ') if closed else '' -}}
       {{ ('Named, but its files neither import tinyauth_forwarder nor read app_access.<stack> (an app with its own accounts '
-          ~ 'keeps them), so the limit would not apply: ' ~ unenforced ~ '. ') if unenforced else '' -}}
-      {{ ("A user's apps name an app app_users keeps them out of: " ~ contradictions ~ '.') if contradictions else '' }}
+          ~ 'keeps them), so the limit would not apply: ' ~ unenforced ~ '.') if unenforced else '' }}
     quiet: true
   vars:
     user_names: "{{ tinyauth_users | map(attribute='user') | list }}"
-    named_apps: "{{ (app_users.keys() | list + tinyauth_users | map(attribute='apps', default=[]) | flatten) | unique }}"
-    not_lists: "{{ app_users | access_not_lists(tinyauth_users) }}"
+    everything: "{{ app_users['*'] | default([]) | select('in', user_names) | list if app_users is mapping else [] }}"
+    named_apps: "{{ app_users.keys() | reject('equalto', '*') | list }}"
+    not_lists: "{{ app_users | access_not_lists }}"
     # The users in app_users' lists; a value that is not a list is reported by not_lists.
     listed_users: "{{ app_users.values() | select('sequence') | reject('string') | flatten | unique }}"
     unknown_users: "{{ listed_users | difference(user_names) }}"
@@ -34,13 +33,10 @@
     every_hosts_sites: "{{ groups['servers'] | map('extract', hostvars) | map(attribute='caddy_sites', default={}) | map('list') | flatten }}"
     sites: "{{ every_hosts_sites + caddy_sites.keys() | list }}"
     unknown_apps: "{{ named_apps | apps_not_found(sites, [stacks_shipped_dir, stacks_owner_dir]) }}"
-    may_be_opened: "{{ app_access | dict2items | selectattr('value') | map(attribute='key') | list }}"
-    closed: "{{ named_apps | reject('in', may_be_opened) | list }}"
     # A named stack is limited by Tinyauth when it is behind the login, or must apply the list itself (an own stack's
     # .env.j2 reads app_access.<stack>). One with its own accounts (Gitea, Immich) does neither, so naming it is an error
     # rather than a limit that does nothing.
     unenforced: "{{ named_apps | select('in', stacks) | stacks_without_login(stack_dirs, stacks_owner_dir) }}"
-    contradictions: "{{ tinyauth_users | access_contradictions(app_users) }}"
 
 # A browser sends the cookie only to names under its domain: a name outside it would ask for the login on every visit.
 - name: Check every name behind the login is under its cookie domain

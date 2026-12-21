@@ -103,11 +103,11 @@
 
     - name: Turn on Copyparty's optional volumes and listeners
       ansible.builtin.set_fact:
-        # an app's login, a program with no `login`; owner, a person, is an admin beside you
+        # an app's login, a program with no `login`; owner, a person, has everything beside you
         vault_users: "{{ vault_users + [{'user': 'myapp', 'password': 'app-login-password'}] }}"
-        copyparty_admins: [you, owner]
         # people and an app in one model: friend1 and friend2 write in collab, friend1 only reads team, and myapp has its two folders
         copyparty_folders:
+          "*": {access: {you: A, owner: A}}
           files: {root: true, access: {friend2: r}}
           collab: {access: {friend1: rwmd, friend2: rwmd}}
           team: {access: {friend2: A, friend1: r}}
@@ -130,11 +130,11 @@
         caddy_sites:
           homepage.pi.example.com: {reverse_proxy: "homepage:3000"}
           "gh.pi.example.com": {redir: "https://github.com{uri}"}
-        # second may open Garage only; the unlock page is the owner's only; every other app is open to both.
+        # owner opens every app, you and second Garage too; Copyparty takes the people its folders name.
         vault_users: >-
           {{ vault_users + [{'user': 'owner', 'password': 'pass$word', 'email': 'owner@real.example', 'totp': 'GEZDGNBVGY3TQOJQ', 'login': true},
-                            {'user': 'second', 'password': 'second-password', 'totp': 'JBSWY3DPEHPK3PXP', 'apps': ['garage'], 'login': true}] }}
-        app_users: {unlock-page: [owner], backups: [owner]}
+                            {'user': 'second', 'password': 'second-password', 'totp': 'JBSWY3DPEHPK3PXP', 'login': true}] }}
+        app_users: {"*": [owner], garage: [you, second], backups: [owner]}   # backups: rendered here though not in stacks
         tinyauth_environment: {TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET: "s$ecret"}
         immich_port: ""
         immich_extra_origins: ["https://photos.example.org"]
@@ -296,8 +296,8 @@
           - "'\\n*.pi.example.com {\\n\\trespond 404\\n}\\n' in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
           # caddy-docker-proxy reprints the base Caddyfile and drops an empty "" argument: a replace becomes a set.
           - "'\"\"' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
-          # A named login with a password is an account. The admin owner has a totp code, so its password would skip the code
-          # on the host port: it gets no account, and only the Tinyauth header can name it.
+          # A person named in Copyparty gets an account only with app_passwords.copyparty: you has one, owner none, so only
+          # the Tinyauth header can name owner.
           - "'  you: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           - "'  owner: ' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
           # One login can have different letters in different folders: friend1 only reads team, and A gives friend2 everything there.
@@ -308,8 +308,8 @@
           - >-
             '[/apps]\n  /vol/apps\n  accs:\n    r: you\n    r: owner\n    r: myapp\n  flags:\n    -e2d\n'
             in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
-          # Who may open an app reaches its rule: second's own apps leave it Garage only;
-          # app_users leaves the unlock page to the owner; a provider login is let in by the owner's email.
+          # Who may open an app reaches its rule: Copyparty its folders' people, Garage the "*" people and its own, the unlock
+          # page the "*" people only; a provider login is let in by the owner's email.
           - tinyauth_env is search("_DOMAIN='copyparty.pi.example.com'\n\S+_USERS_ALLOW='you,owner'\n\S+_OAUTH_WHITELIST='owner@real.example'\n")
           - tinyauth_env is search("_DOMAIN='garage.pi.example.com'\n\S+_USERS_ALLOW='you,owner,second'\n")
           - tinyauth_env is search("_DOMAIN='unlock-page.pi.example.com'\n\S+_USERS_ALLOW='owner'\n")

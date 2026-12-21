@@ -142,7 +142,7 @@ def main():
 
         if "vault_users" in added:
             print("  Your login is `you`, with a random password: read it with `just edit vault --all`. To use your own")
-            print("  name, rename it there and in ntfy_access and copyparty_admins in the host's vars.yml.")
+            print("  name, rename it there and in app_users, ntfy_access and copyparty_folders in the host's vars.yml.")
 
     if not re.search(rf"^\s+{re.escape(host)}:", (CONFIG / "inventory.yml").read_text(), re.M):
         print(f"\nconfig/inventory.yml has no host {host!r}: add it, or rename the example entry (docs/setup.md, step 3).")

@@ -25,8 +25,7 @@
       vars:
         stacks: [caddy, tinyauth, copyparty]
         vault_users: [{user: owner, password: o, login: true}, {user: adm, password: p}, {user: f1, password: p}]
-        copyparty_admins: [adm]
-        copyparty_folders: {c: {dir: /d, access: {f1: rw}}}
+        copyparty_folders: {"*": {access: {adm: A}}, c: {dir: /d, access: {f1: rw}}}
         copyparty_shared_dir: /s   # its default needs a primary drive, which this host does not have
         copyparty_sso_enabled: false
 
@@ -39,21 +38,20 @@
         vault_users: "{{ [case.owner | default(owner)] + logins }}"
         owner: {user: owner, password: o, login: true}
         logins: [{user: adm, password: p}, {user: f1, password: p}]
-        copyparty_admins: "{{ case.admins | default(['adm']) }}"
-        copyparty_folders: "{{ case.folders | default({'c': {'dir': '/d', 'access': {'f1': 'rw'}}}) }}"
+        folders: "{{ case.folders | default({'c': {'dir': '/d', 'access': {'f1': 'rw'}}}) }}"
+        copyparty_folders: "{{ folders | combine({'*': {'access': case.everywhere | default({'adm': 'A'})}}) }}"
         copyparty_shared_dir: /s
-        copyparty_sso_enabled: "{{ case.sso | default(false) }}"
+        copyparty_sso_enabled: false
+        app_users: "{{ case.app_users | default({}) }}"
         expect: "{{ case.expect }}"
       loop:
-        - {name: an admin that is no login, admins: [ghost], expect: "['ghost']"}
+        - {name: a "*" login that is no login, everywhere: {ghost: A}, expect: "['ghost']"}
+        - {name: a "*" entry with no login, everywhere: {}, expect: "\"*\" entry"}
+        # It would give every file to strangers.
+        - {name: everyone in the "*" entry, everywhere: {"*": r}, expect: "\"*\" entry"}
         - {name: a folder names a login that does not exist, folders: {c: {dir: /d, access: {ghost: r}}}, expect: "['ghost']"}
         - {name: two names with one .env variable, folders: {my-app: {dir: /d}, my_app: {dir: /e}}, expect: "'my-app'"}
-        # Their Copyparty password would open the host port that the login page keeps them out of.
-        - name: a person the login page keeps out of copyparty is named in a folder
-          sso: true
-          owner: {user: owner, password: o, login: true, apps: [dozzle]}
-          folders: {c: {dir: /d, access: {owner: r}}}
-          expect: "['owner']"
+        - {name: app_users names copyparty, app_users: {copyparty: [owner]}, expect: "app_users names copyparty"}
       loop_control:
         loop_var: case
         label: "{{ case.name }}"

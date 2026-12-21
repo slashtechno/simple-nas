@@ -123,16 +123,19 @@ def dir_settings(env_text):
     return dirs
 
 
-def app_access(users, app_users, stacks, caddy_sites, private_domains):
+def app_access(users, app_users, stacks, caddy_sites, private_domains, named_by_app):
     """Who may open each app: {app: [user names]} (docs/login.md#decide-who-may-open-an-app).
 
-    The apps are every stack of the host, every app named in app_users or in a user's `apps`, and every caddy_sites
-    address behind the login. A user may open an app when their own `apps` has it (no `apps`: every app) and app_users
-    lists either no one for it or that user.
+    The apps are every stack of the host, every app named in app_users, and every caddy_sites address behind the login.
+    An app opens to the people app_users lists under "*" (every app) and under its own name, and to the people
+    named_by_app gives it: {'copyparty': [...]} for an app whose own settings say who may use it. Nobody else; a name in
+    app_users that is not one of `users` is left out (stacks/tinyauth/check.yml reports it).
     """
-    apps = list(stacks) + list(app_users)
-    for user in users:
-        apps += user.get("apps", [])
+    def listed(name):   # a value that is not a list is reported by stacks/tinyauth/check.yml
+        return app_users[name] if is_filled_list(app_users.get(name)) else []
+
+    everything = listed("*")
+    apps = list(stacks) + [app for app in app_users if app != "*"]
 
     # A site that is an app's own name (http://dockge.<first private domain>) is that app: one domain, one rule.
     first_domain = private_domains[0] if private_domains else ""
@@ -143,14 +146,20 @@ def app_access(users, app_users, stacks, caddy_sites, private_domains):
             apps.append(address)
 
     access = {}
-    for app in apps:
-        access[app] = []
-        for user in users:
-            in_own_apps = "apps" not in user or app in user["apps"]
-            in_app_users = app not in app_users or user["user"] in app_users[app]
-            if in_own_apps and in_app_users:
-                access[app].append(user["user"])
+    for app in dict.fromkeys(apps):
+        allowed = everything + listed(app) + list(named_by_app.get(app, []))
+        access[app] = [user["user"] for user in users if user["user"] in allowed]
     return access
+
+
+def logins_matching(users, pattern):
+    """The names of the `users` (vault_users) with a secret, app_passwords included, that matches `pattern`."""
+    names = []
+    for user in users:
+        secrets = [user.get("password"), user.get("token"), *(user.get("app_passwords") or {}).values()]
+        if any(isinstance(secret, str) and re.search(pattern, secret) for secret in secrets):
+            names.append(user["user"])
+    return names
 
 
 def is_filled_list(value):
@@ -158,33 +167,9 @@ def is_filled_list(value):
     return isinstance(value, list) and len(value) > 0
 
 
-def access_not_lists(app_users, users):
-    """The names of the app_users entries and the users' `apps` that are not a list with something in it.
-
-    app_users {'garage': []} and a user bob with apps: garage give ['garage', 'bob.apps'].
-    """
-    names = []
-    for app, allowed in app_users.items():
-        if not is_filled_list(allowed):
-            names.append(app)
-    for user in users:
-        if "apps" in user and not is_filled_list(user["apps"]):
-            names.append(user["user"] + ".apps")
-    return names
-
-
-def access_contradictions(users, app_users):
-    """'user -> app' for each app a user's own `apps` names but app_users keeps that user out of."""
-    contradictions = []
-    for user in users:
-        own_apps = user.get("apps", [])
-        if not isinstance(own_apps, list):
-            continue
-        for app in own_apps:
-            allowed = app_users.get(app)
-            if isinstance(allowed, list) and user["user"] not in allowed:
-                contradictions.append(f"{user['user']} -> {app}")
-    return contradictions
+def access_not_lists(app_users):
+    """The app_users entries whose value is not a list with something in it: {'garage': []} gives ['garage']."""
+    return [app for app, allowed in app_users.items() if not is_filled_list(allowed)]
 
 
 def apps_not_found(apps, sites, stack_folders):
@@ -254,9 +239,14 @@ def sorted_by_key(dicts, key):
 
 
 def copyparty_volumes(folders, shared_dir):
-    """copyparty_folders with every dir, access and root filled in: {name: {dir, access, root}}."""
+    """copyparty_folders with every dir, access and root filled in: {name: {dir, access, root}}.
+
+    The "*" entry is no folder: it gives its access in every folder (copyparty_everywhere), so it is left out.
+    """
     volumes = {}
     for name, folder in folders.items():
+        if name == "*":
+            continue
         folder = folder or {}
         volumes[name] = {
             "dir": folder.get("dir") or f"{shared_dir}/{name}",
@@ -334,12 +324,12 @@ def ntfy_logins(users, access):
     return logins
 
 
-def copyparty_named_logins(admins, volumes, drives_access):
-    """Every login Copyparty's settings name: the admins and the names in each folder's and the drives' access.
+def copyparty_named_logins(everywhere, volumes, drives_access):
+    """Every login Copyparty's settings name: those of the "*" entry and of each folder's and the drives' access.
 
     * (everyone) and @acct (every login) are no login and are left out.
     """
-    names = list(admins)
+    names = list(everywhere)
     for folder in volumes.values():
         names += list(folder["access"])
     names += list(drives_access)
@@ -408,7 +398,7 @@ class FilterModule:
             "dir_settings": dir_settings,
             "app_access": app_access,
             "access_not_lists": access_not_lists,
-            "access_contradictions": access_contradictions,
+            "logins_matching": logins_matching,
             "apps_not_found": apps_not_found,
             "stacks_behind_login": stacks_behind_login,
             "stacks_without_login": stacks_without_login,
