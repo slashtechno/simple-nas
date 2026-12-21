@@ -4,12 +4,13 @@
   - creates .vault-pass (a random password) if it is missing,
   - creates config/ from config.example/ if it is missing (inventory.yml and group_vars/all/vars.yml), and
     config/host_vars/<host>/vars.yml if that is missing,
-  - fills the secrets that are random strings (letters and digits, or hex where the example says hex) (database passwords, tokens, the restic password) in the two vault
-    files, creating them if needed and adding only the names that are missing, never changing one that exists.
+  - fills the secrets that are random strings (letters and digits, or hex where the example says hex) (database passwords,
+    tokens, the restic password) in the two vault files, creating them if needed and adding only the names that are
+    missing, never changing one that exists,
+  - starts vault_users with two logins: `you`, with a random password, and `hosts`, every host's alerts.
 
-It does not touch the host and never prints a secret. Every other secret in the examples (account names, Cloudflare,
-GitHub, Google Drive, optional and list-valued ones) is listed at the end; add the ones your stacks use with
-`just edit vault`.
+It does not touch the host and never prints a secret. Every other secret in the examples (Cloudflare, GitHub, Google
+Drive, optional ones) is listed at the end; add the ones your stacks use with `just edit vault`.
 """
 import os
 import re
@@ -32,6 +33,15 @@ HOST_EXAMPLE = EXAMPLE / "host_vars/pi"
 # any other, such as an API key made in an app, is left to the owner.
 LINE = re.compile(r'^(vault_[a-z0-9_]+): "(.*)"$')
 PLACEHOLDER = re.compile(r"^change-me-generate|^tk_")
+# The first logins, the names the example host's vars.yml uses: you (the login page, Copyparty, the ntfy app) and every
+# host's alerts, signing in to ntfy with vault_ntfy_token. Other people are added by hand (docs/login.md).
+STARTER_USERS = (
+    "\n  - user: you"
+    '\n    password: "{password}"'
+    "\n    login: true"
+    "\n  - user: hosts"
+    '\n    token: "{{{{ vault_ntfy_token }}}}"'
+)
 
 
 def random_value(example):
@@ -60,7 +70,9 @@ def fill(vault_file, example):
     for line in example.read_text().splitlines():
         match = LINE.match(line)
         if match and PLACEHOLDER.search(match.group(2)):
-            wanted[match.group(1)] = random_value(match.group(2))
+            wanted[match.group(1)] = '"' + random_value(match.group(2)) + '"'
+        elif line == "vault_users:":
+            wanted["vault_users"] = STARTER_USERS.format(password=random_value("")[:24])
         else:
             name = re.match(r"^(vault_[a-z0-9_]+):", line)
             if name:
@@ -76,7 +88,7 @@ def fill(vault_file, example):
     added = [name for name in wanted if name not in present]
     manual = [name for name in manual if name not in present]
     if added:
-        text = text.rstrip("\n") + "\n" + "".join(f'{name}: "{wanted[name]}"\n' for name in added)
+        text = text.rstrip("\n") + "\n" + "".join(f"{name}: {wanted[name]}\n" for name in added)
         vault_file.parent.mkdir(parents=True, exist_ok=True)
         vault("encrypt", "--output", str(vault_file), "-", stdin=text)
     return added, manual, had_file
@@ -122,6 +134,10 @@ def main():
         else:
             print(f"{shown}: nothing to add")
         manual_all += [(shown, name) for name in manual]
+
+        if "vault_users" in added:
+            print("  Your login is `you`, with a random password: read it with `just edit vault --all`. To use your own")
+            print("  name, rename it there and in ntfy_access and copyparty_admins in the host's vars.yml.")
 
     if not re.search(rf"^\s+{re.escape(host)}:", (CONFIG / "inventory.yml").read_text(), re.M):
         print(f"\nconfig/inventory.yml has no host {host!r}: add it, or rename the example entry (docs/setup.md, step 3).")
