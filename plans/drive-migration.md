@@ -8,8 +8,8 @@ Target, in the host's `drives` list (`config/host_vars/<host>/vars.yml`; roles a
 
 | Role | Drive | Mount | Holds |
 |---|---|---|---|
-| `fast` | Samsung T7 500GB SSD | `/mnt/t7` | Docker data, `appdata` (Immich database, configs, Copyparty `hist`), `stacks`, restic cache |
-| `primary` | WD_BLACK P10 2TB | `/mnt/main` | `appdata` (Immich photos, Garage blocks, Crafty, pics photos and trash), `files`, `shared` |
+| `fast` | Samsung T7 500GB SSD | `/mnt/fast` | Docker data, `appdata` (Immich database, configs, Copyparty `hist`), `stacks`, restic cache |
+| `primary` | WD_BLACK P10 2TB | `/mnt/primary` | `appdata` (Immich photos, Garage blocks, Crafty, pics photos and trash), `files`, `shared` |
 | `backup` | Seagate IronWolf Pro 6TB (used) | `/mnt/backup` | restic repo, stack dumps, logs |
 
 Current layout: the T7 has `roles: [fast, primary]`; the IronWolf has `[backup]`.
@@ -26,7 +26,7 @@ Vet each new drive yourself, not on the seller's word: `sudo smartctl -d sat -a 
   - Open: pending still reads 13 until the drive recounts on its next scan. Run `smartctl -t offline`, then read pending again: a count that stays or rises means the repair failed. Also write 100 GB or more in one run and watch whether the speed collapses (SMR).
   - Until 2026-11-24, watch pending and reallocated in Scrutiny (a rise means new bad blocks), then run `smartctl -t long` again.
   - Dec 5 (on pi4, exFAT, as a plugged-in drive): reallocated 0, pending 13 (unchanged), offline-uncorrectable 0, CRC 0, 12,902 power-on hours; the long test at 12,311 h passed. A new long test was started Dec 5 (done after 21:07): read it with `sudo smartctl -l selftest -d sat /dev/disk/by-id/usb-WD_Game_Drive_*`. Its model, WD20SMRW, is the SMR line: the sustained write test matters.
-  - Filesystem: btrfs ([drive-health.md](../docs/drive-health.md#choose-btrfs-or-ext4)), if the sustained write test above holds up. A bus-powered drive that loses writes on a power dip can leave btrfs unmountable, which is loud and restored from the backup; fix the power, not the filesystem. Before it holds data: format it btrfs, write the test data, run `sudo btrfs scrub start -B /mnt/main` and check it reports no errors.
+  - Filesystem: btrfs ([drive-health.md](../docs/drive-health.md#choose-btrfs-or-ext4)), if the sustained write test above holds up. A bus-powered drive that loses writes on a power dip can leave btrfs unmountable, which is loud and restored from the backup; fix the power, not the filesystem. Before it holds data: format it btrfs, write the test data, run `sudo btrfs scrub start -B /mnt/primary` and check it reports no errors.
   - Keep it for `primary` only if, on that date, pending is 0 or unchanged, reallocated is small and stable, no new bad block has appeared and the second long test passes. Otherwise replace it; plan to buy a replacement either way.
 
 ## 1. Backup drive swap
@@ -35,11 +35,11 @@ Done: pinas's `backup` drive is the IronWolf at `/mnt/backup`, and the daily bac
 
 ## 2. Primary drive and fast/primary split
 
-- [ ] Format the P10 btrfs (or ext4, per step 0). In `drives`, add `mount: /mnt/main`, `roles: [primary]`, `fstype: btrfs`, and change the T7 to `roles: [fast]`.
-- [ ] `just deploy storage --limit <host>` mounts `/mnt/main`. The bulk folders in `appdata` (`primary_appdata_dir`), `files` and `shared` come from the rsync below and from the stacks.
+- [ ] Format the P10 btrfs (or ext4, per step 0). In `drives`, add `mount: /mnt/primary`, `roles: [primary]`, `fstype: btrfs`, and change the T7 to `roles: [fast]`.
+- [ ] `just deploy storage --limit <host>` mounts `/mnt/primary`. The bulk folders in `appdata` (`primary_appdata_dir`), `files` and `shared` come from the rsync below and from the stacks.
 - [ ] Stop the stacks that write to the bulk folders, `files` and `shared`: `docker compose down` in `/opt/stacks/<stack>` for immich, copyparty, garage, crafty and pics.
-- [ ] Copy: `rsync -aHAX /mnt/t7/appdata/<app>/<part>/ /mnt/main/appdata/<app>/<part>/` for each bulk part (Immich `photos`, Garage `data`, Crafty, pics `photos` and `trash`), the same for `files` and `shared`. Databases, Docker and config directories stay on the T7.
-- [ ] Run no full `just deploy` between changing `drives` and finishing the copy: the stacks would start again on the empty `/mnt/main`. Deploy `storage` only until the copy is done.
+- [ ] Copy: `rsync -aHAX /mnt/fast/appdata/<app>/<part>/ /mnt/primary/appdata/<app>/<part>/` for each bulk part (Immich `photos`, Garage `data`, Crafty, pics `photos` and `trash`), the same for `files` and `shared`. Databases, Docker and config directories stay on the T7.
+- [ ] Run no full `just deploy` between changing `drives` and finishing the copy: the stacks would start again on the empty `/mnt/primary`. Deploy `storage` only until the copy is done.
 - [ ] `just deploy`, then check Immich. Copyparty re-scans its index on the first start; that is expected.
 - [ ] After a good backup and a check that the copies match (`diff -rq` or file counts and sizes), delete the old folders from the T7 (the bulk parts, `files`, `shared`): left behind they are backed up twice and fill the SSD.
 - [ ] Docker's images and layers stay on the root drive unless `docker_data_root` is set ([drives.md](../docs/drives.md#move-dockers-storage)); the table above does not assume it. Setting it means Docker does not start when the T7 is missing.
@@ -54,8 +54,8 @@ The default `restic_local_rules` lists the `primary` and `fast` mounts as separa
 
 Do this only once the new repository has verified snapshots and the old snapshot group is gone, and one folder at a time ([encryption.md](../docs/encryption.md#set-up-a-folder)). Doing it during step 2 would move the data twice.
 
-- [ ] Pick the folders ([encryption.md](../docs/encryption.md#which-folders-to-list)); they must sit under `/mnt/main` or `/mnt/t7`, which the default backup rules cover. To encrypt `stack_dumps_dir` as well, add it to `restic_local_extra_rules`.
-- [ ] Decide on `/mnt/t7/appdata`: it holds Immich's Postgres, which would then run on the encrypted view. `docker_data_root` must stay outside every listed folder.
+- [ ] Pick the folders ([encryption.md](../docs/encryption.md#which-folders-to-list)); they must sit under `/mnt/primary` or `/mnt/fast`, which the default backup rules cover. To encrypt `stack_dumps_dir` as well, add it to `restic_local_extra_rules`.
+- [ ] Decide on `/mnt/fast/appdata`: it holds Immich's Postgres, which would then run on the encrypted view. `docker_data_root` must stay outside every listed folder.
 - [ ] After each reboot of pinas, nothing is backed up and the encrypted apps stay down until someone runs `sudo /opt/stacks/scripts/unlock.sh`. Point `unlock_alert_to` at a destination on a host that stays up so a locked pinas raises an alert.
 - [ ] After the first backup of each encrypted folder, check that the snapshot holds its `gocryptfs.conf`.
 

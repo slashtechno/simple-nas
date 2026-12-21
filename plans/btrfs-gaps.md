@@ -30,7 +30,7 @@ Settled by the owner: btrfs stays the default data filesystem, with gocryptfs fo
 | The socket folder is one value, `encryption_ctlsock_dir: /run/gocryptfs`, in `roles/encryption/vars/main.yml` | `unlock.sh` and `disk-check.sh` must agree on it. `site.yml` imports every role statically, so the whole play sees a role's values: base's `disk-check.sh.j2` reads it as it reads storage's `drives`, and as backup reads `encrypted_pairs` |
 | Locked folder, or no name from gocryptfs: the by-hand alert, unchanged | A locked folder cannot be written. gocryptfs's own `gocryptfs.diriv` has no readable twin. `gocryptfs.conf` is in the backup under its own path and is restored from there as before |
 | `btrfs-convert` leaves the docs | Measured on pi4: 109 GiB used against about 84 GB referenced, about 20 GiB "Set shared" in extents of the conversion's generation, 4.1 GB free. The conversion packs neighbouring files into shared extents; one stays whole until every file in it is rewritten |
-| Weekly defragment on every btrfs drive, reinstating b7b245c2 | Measured on a fresh btrfs: the space rewritten files pinned came back in full after a defragment. pinas's `/mnt/t7` was formatted fresh (0 shared, 364 of 466 GiB) |
+| Weekly defragment on every btrfs drive, reinstating b7b245c2 | Measured on a fresh btrfs: the space rewritten files pinned came back in full after a defragment. pinas's `/mnt/fast` was formatted fresh (0 shared, 364 of 466 GiB) |
 | Commit C lands only after part 3 passes | Measured on pi4's converted stick: a plain per-file defragment cost space. With the commit absent from `main`, no `just deploy` to pi4 can enable the job, so no guard, per-host setting or reminder is needed. Commit B removes the only documented way to make another converted drive |
 | pi4: in place first, reformat second | In place needs no restore. Each file is rewritten with `btrfs filesystem defragment -czstd -f`. Tested on a throwaway btrfs: a 64 MiB file reflinked to a second one stayed fully shared after `defragment -t 32M -f` and was fully exclusive after `-czstd -f` (when compressing, the kernel skips its size and mergeable-neighbour checks, `fs/btrfs/defrag.c`). A reflink is not a conversion extent, so the smallest folder is still the trial |
 | The fallback keeps the old keys and passphrase | Tested on pi4: an old `gocryptfs.conf` copied into a freshly `-init`ed folder (throwaway passphrase, wanted only for its `gocryptfs.diriv`) mounts with the old passphrase, reads and writes. The saved master keys stay valid |
@@ -420,10 +420,10 @@ On pinas:
 ```bash
 grep -E '^BTRFS_(SCRUB_MOUNTPOINTS|DEFRAG_PATHS|DEFRAG_PERIOD)=' /etc/default/btrfsmaintenance
 systemctl list-timers 'btrfs-defrag*' 'btrfs-scrub*' --no-pager      # both scheduled
-sudo btrfs filesystem usage -b /mnt/t7 | grep 'Free (estimated)'     # note it
+sudo btrfs filesystem usage -b /mnt/fast | grep 'Free (estimated)'     # note it
 sudo systemctl start --no-block btrfs-defrag.service                 # the weekly job, once, now
 journalctl -fu btrfs-defrag
-sudo btrfs filesystem usage -b /mnt/t7 | grep 'Free (estimated)'     # the same or more
+sudo btrfs filesystem usage -b /mnt/fast | grep 'Free (estimated)'     # the same or more
 ```
 
 Then pi4, the same with `/mnt/apps`. Stop on either host if free space is lower after the run. Undo: on that host, set `BTRFS_DEFRAG_PATHS=""` and `BTRFS_DEFRAG_PERIOD="none"` in `/etc/default/btrfsmaintenance` and `sudo systemctl restart btrfsmaintenance-refresh.service`; then revert commit C.

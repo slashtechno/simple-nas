@@ -56,7 +56,7 @@
 # the output as copyable as cat's, and bat prints plain text by itself when its output is piped.
 # eza is `ls` with colours and a tidier layout (`ls -l` and `-a` work as before; sizes are already human-readable,
 # and `-h` adds a header row). It is in apt from Debian 13 and Ubuntu 24.04, so an older host keeps the real ls.
-# gdu shows what fills a drive, folder by folder, as a browsable list: `sdu /mnt/apps`. sudo lets it read every folder,
+# gdu shows what fills a drive, folder by folder, as a browsable list: `sdu /mnt/fast`. sudo lets it read every folder,
 # and --no-delete leaves out its delete key, so it only looks.
 # They go at the end of the Ansible user's ~/.bashrc, after Debian's "return unless interactive" line, and
 # aliases and shell functions exist only in interactive shells, so scripts, cron, `ssh host command` and sudo
