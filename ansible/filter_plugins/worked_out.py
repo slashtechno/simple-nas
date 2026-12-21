@@ -290,12 +290,14 @@ def app_login(user, app):
     """How `user`, a vault_users entry, signs in to `app` (copyparty or ntfy): {'password': x}, {'token': x} or {} for not.
 
     A person (`login: true`) uses only their app_passwords entry for the app: their login page password stays on the
-    login page, as it would open the app without the page or its code. A program uses its password or token.
+    login page, as it would open the app without the page or its code. A program uses its password, or else its token.
     """
     if user.get("login"):
         app_passwords = user.get("app_passwords") or {}
         return {"password": app_passwords[app]} if app in app_passwords else {}
-    return {key: user[key] for key in ("password", "token") if key in user}
+    if "password" in user:
+        return {"password": user["password"]}
+    return {"token": user["token"]} if "token" in user else {}
 
 
 def copyparty_accounts(users, named):
@@ -353,7 +355,7 @@ def ntfy_access_problems(access, users):
         elif not app_login(user, "ntfy"):
             problems.append(f"{name} has no ntfy password in vault_users: a person needs app_passwords: {{ntfy: ...}}, a "
                             "program a password or a token")
-        elif "token" in app_login(user, "ntfy") and not re.fullmatch(r"tk_[A-Za-z0-9]{29}", str(user["token"])):
+        elif not re.fullmatch(r"tk_[A-Za-z0-9]{29}", str(app_login(user, "ntfy").get("token", "tk_" + "0" * 29))):
             problems.append(f'the token of {name} is not "tk_" and 29 letters or digits')
         if not isinstance(topics, dict) or not topics:
             problems.append(f"{name} lists no topics")

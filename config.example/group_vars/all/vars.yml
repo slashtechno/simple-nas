@@ -14,6 +14,6 @@ cloudflare_zones: [example.com]
 # set gitea_ssh_domain only when SSH clones use a different name (ansible/stacks/gitea/README.md).
 # gitea_root_url: "https://gitea.example.com/"
 # ntfy alerts: ntfy_destinations and one <sender>_alert_to name each, all off by default (docs/alerts.md).
-# Who may open an app; an app not listed is open to every user. List the backup viewer and Dockge before you add a user
-# who should not have them (docs/login.md#decide-who-may-open-an-app).
-# app_users: {backups: [you], myapp: [you, friend]}
+# Who may open which app behind the login is app_users, in each host's vars.yml; set here, it serves every host that
+# has none of its own (docs/login.md#decide-who-may-open-an-app).
+# app_users: {"*": [you], myapp: [friend]}

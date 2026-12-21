@@ -214,7 +214,7 @@ To go back, set `docker_data_root: ""` and repeat, then delete the folder on the
 
 ## Mount plugged-in USB drives
 
-With `usb_automount_enabled: true` and `just deploy storage,copyparty`, a USB drive or card reader you plug in is mounted at `/run/media/system/<label>`, where Copyparty's admins, and the logins in `copyparty_drives_access`, see it under `/drives`. Nothing on it can run. It is read-only unless `usb_automount_writable_enabled: true`; a writable drive is repaired first (`fsck -y`) and appears when that ends.
+With `usb_automount_enabled: true` and `just deploy storage,copyparty`, a USB drive or card reader you plug in is mounted at `/run/media/system/<label>`, where the logins of Copyparty's `"*"` entry, and those in `copyparty_drives_access`, see it under `/drives`. Nothing on it can run. It is read-only unless `usb_automount_writable_enabled: true`; a writable drive is repaired first (`fsck -y`) and appears when that ends.
 
 Before unplugging one, stop its mount, then check and power it off as in [Detach a drive](#detach-a-drive), steps 3 and 4. A writable drive pulled while mounted can be corrupted.
 

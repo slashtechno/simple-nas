@@ -54,14 +54,14 @@ A stack of your own gets a sender the same way: [extending.md](./extending.md#se
 
 ## Run your own ntfy server
 
-1. Check that [`vault_users`](./login.md#add-a-user-or-change-a-password) has each login the server admits: `just setup` made `you`, with a password, and `hosts`, every host's alerts with the token `vault_ntfy_token`.
+1. Check that [`vault_users`](./login.md#add-a-user-or-change-a-password) has each login the server admits: `just setup` made `you`, a person with an ntfy app password (`app_passwords.ntfy`), and `hosts`, the program that sends every host's alerts with the token `vault_ntfy_token`.
 2. Add `ntfy` to the host's `stacks`, and set who may use which topics in its `vars.yml`:
 
    ```yaml
    ntfy_access:
      you: {"*": rw}        # read and write every topic
      hosts: {"*": wo}      # post to every topic, read none
-     family: {alerts: ro}  # read one topic (another vault_users entry)
+     family: {alerts: ro}  # read one topic (another person, with app_passwords.ntfy)
    ```
 
    Each user's value maps a topic, or `*` for every topic, to `rw` (read and write), `ro` (read), `wo` (post) or `deny`. The server admits only these users. The default admits only `hosts`, and a host's own value replaces it whole, so keep `hosts` in it.
@@ -77,7 +77,7 @@ Phones subscribe at `ntfy_base_url` (iPhone push is keyed by it). With `caddy` a
 ## Set up the phone
 
 1. For the `ntfy` stack here, put the phone on a network that reaches `ntfy_base_url` (the tailnet, or for a host port the home network); ntfy.sh needs nothing.
-2. In the ntfy app, add the server: `ntfy_base_url` with your `vault_users` name and password, or ntfy.sh (with your account, for a paid topic).
+2. In the ntfy app, add the server: `ntfy_base_url` with your `vault_users` name and its `app_passwords.ntfy`, or ntfy.sh (with your account, for a paid topic).
 3. Subscribe to the topic in the destination's url.
 
 ## Send a test alert

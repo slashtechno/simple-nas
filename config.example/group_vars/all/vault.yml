@@ -21,14 +21,14 @@ vault_restic_password: "change-me-generate-with-openssl-rand-base64-32"
 # prints on a computer with a browser (docs/backups.md). Optional: leave empty if rclone.conf is set up by hand.
 vault_rclone_gdrive_token: ""
 # Every login, people and programs alike, for every host. An app takes only the users its own settings name: Tinyauth's
-# login page the people with `login: true`, Copyparty those in copyparty_admins and the folders' access, ntfy those in
+# login page the people with `login: true`, Copyparty those its copyparty_folders and copyparty_drives_access name, ntfy those in
 # ntfy_access. A person's `password` is for the login page only; Copyparty (WebDAV, its host port) and the ntfy phone
 # app, which cannot show the login page, take their own app_passwords. A program has no `login` and signs in with its
-# `password` (or, for ntfy, a `token`). A person may add totp (a base32 two-factor secret, docs/login.md#add-two-factor-codes),
-# email (the address apps see; the name then uses lower-case letters, digits and - only) and apps (the only apps they may
-# open on the login page; docs/login.md#decide-who-may-open-an-app). The deploy hashes the passwords where the app allows.
+# `password` (or, for ntfy, a `token`). A person may add totp (a base32 two-factor secret, docs/login.md#add-two-factor-codes)
+# and email (the address apps see; the name then uses lower-case letters, digits and - only). Who may open what is in
+# each host's vars.yml (docs/login.md#decide-who-may-open-an-app). The deploy hashes the passwords where the app allows.
 vault_users:
-  # You: the login page, and a password each for Copyparty and the ntfy app.
+  # You: the login page, and a password each for Copyparty and the ntfy app, which never see the login page.
   - user: you
     password: "change-me-generate-with-openssl-rand-base64-24"
     login: true

@@ -35,7 +35,7 @@ just deps            # install the Ansible collections and roles
 just setup pinas     # pinas: the host's nickname, your choice
 ```
 
-`just setup` creates `config/` from `config.example/`, the host's `vars.yml`, both vaults with random secrets, your first login (`you`, with a random password), and `config/.vault-pass`. It never touches the host; a rerun adds only what is missing.
+`just setup` creates `config/` from `config.example/`, the host's `vars.yml`, both vaults with random secrets, your first login (`you`, with random passwords), and `config/.vault-pass`. It never touches the host; a rerun adds only what is missing.
 
 1. Copy `config/.vault-pass` into your password manager. Without it neither the vaults nor the backups open.
 2. In `config/inventory.yml`, replace the example `pi` entry with your host, under the nickname you gave `just setup`. Set `ansible_host` to its LAN address for this first deploy.
@@ -54,7 +54,7 @@ What each file holds: [config.md](./config.md). `just settings <word>` finds a s
    ```
 
    Each part's page says what it needs, such as a second drive for the [local backup](./backups.md); each app's notes are in [ansible/stacks/README.md](../ansible/stacks/README.md).
-3. Add the secrets `just setup` listed at its end that your stacks use, such as the Cloudflare tokens for `caddy`. The comments in `config.example/`'s vaults explain each one. Your login is in `vault_users` in the shared vault; to sign in as someone other than `you`, rename it there and in the host's `ntfy_access` and `copyparty_admins` ([login.md](./login.md#add-a-user-or-change-a-password)).
+3. Add the secrets `just setup` listed at its end that your stacks use, such as the Cloudflare tokens for `caddy`. The comments in `config.example/`'s vaults explain each one. Your login is in `vault_users` in the shared vault; to sign in as someone other than `you`, rename it there and in the host's `app_users`, `ntfy_access` and `copyparty_folders` ([login.md](./login.md#add-a-user-or-change-a-password)).
 
    ```bash
    just edit vault --all          # secrets every host shares

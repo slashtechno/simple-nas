@@ -4,8 +4,9 @@
   ansible.builtin.assert:
     that: problems | length == 0
     fail_msg: >-
-      ntfy_access is {user: {topic: rw | ro | wo | deny}}, each user a vault_users entry with a password or a token
-      (docs/alerts.md#run-your-own-ntfy-server): {{ problems | join('; ') }}.
+      ntfy_access is {user: {topic: rw | ro | wo | deny}}, each user a vault_users entry: a person with
+      app_passwords.ntfy, a program with a password or a token (docs/alerts.md#run-your-own-ntfy-server):
+      {{ problems | join('; ') }}.
     quiet: true
   vars:
     problems: "{{ ntfy_access | ntfy_access_problems(vault_users) }}"
