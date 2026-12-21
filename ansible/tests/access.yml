@@ -11,12 +11,12 @@
     # garage and dozzle are behind the login; immich keeps its own accounts.
     test_stacks: [caddy, tinyauth, garage, dozzle, immich, backups]
     people:
-      - {user: alice, password: a, login: true}
-      - {user: bob, password: b, login: true}
+      alice: {password: a, tinyauth_login: true}
+      bob: {password: b, tinyauth_login: true}
     # Fit for a public login page: one with a code, one with a long password; either is enough.
     strong:
-      - {user: alice, password: a, totp: ABCDEFGHIJKLMNOPQRSTUVWXYZ234567, login: true}
-      - {user: bob, password: "01234567890123456789", login: true}
+      alice: {password: a, totp: ABCDEFGHIJKLMNOPQRSTUVWXYZ234567, tinyauth_login: true}
+      bob: {password: "01234567890123456789", tinyauth_login: true}
   tasks:
     # The include_tasks below pass their values as include parameters, which outrank include_vars.
     - name: Load the defaults and worked-out values the checks read
@@ -54,7 +54,7 @@
           - access['http://myapp.example.com'] == ['alice']
       vars:
         access: >-
-          {{ people | app_access({'*': ['alice'], 'dozzle': ['bob']}, test_stacks + ['dockge'],
+          {{ people | login_list | app_access({'*': ['alice'], 'dozzle': ['bob']}, test_stacks + ['dockge'],
              {'http://myapp.example.com': {'import': 'tinyauth_forwarder'}}, ['pinas.example.com'], {}) }}
 
     # The login page one level under the zone: its cookie covers the private names and a public one-level name alike.

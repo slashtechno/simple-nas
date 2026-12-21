@@ -16,7 +16,7 @@
       Who may open what (docs/login.md#decide-who-may-open-an-app):
       {{ 'app_users needs "*": [you], the people who open every app. ' if everything | length == 0 else '' -}}
       {{ ('Each app_users value must be a non-empty list: ' ~ not_lists ~ '. ') if not_lists else '' -}}
-      {{ ('Not people in vault_users (with login: true): ' ~ unknown_users ~ '. ') if unknown_users else '' -}}
+      {{ ('Not people in vault_users (with tinyauth_login: true): ' ~ unknown_users ~ '. ') if unknown_users else '' -}}
       {{ ('Not a stack or a caddy_sites address: ' ~ unknown_apps ~ '. ') if unknown_apps else '' -}}
       {{ ('Named, but its files neither import tinyauth_forwarder nor read app_access.<stack> (an app with its own accounts '
           ~ 'keeps them), so the limit would not apply: ' ~ unenforced ~ '.') if unenforced else '' }}
@@ -58,7 +58,7 @@
   ansible.builtin.assert:
     that: weak | length == 0
     fail_msg: >-
-      tinyauth_url, {{ tinyauth_url }}, is a public page, so each person with `login: true` in vault_users needs a totp code or a
+      tinyauth_url, {{ tinyauth_url }}, is a public page, so each person with `tinyauth_login: true` in vault_users needs a totp code or a
       password of at least 20 characters (docs/login.md#put-the-login-in-front-of-a-public-name). Users with neither:
       {{ weak | join(', ') }}.
     quiet: true

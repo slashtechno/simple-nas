@@ -152,11 +152,22 @@ def app_access(users, app_users, stacks, caddy_sites, private_domains, named_by_
     return access
 
 
+def login_list(users):
+    """vault_users, {name: {password, ...}}, as a list with each name in it: [{'user': name, 'password': ...}].
+
+    {'you': {'password': 'x', 'tinyauth_login': True}} gives [{'user': 'you', 'password': 'x', 'tinyauth_login': True}].
+    An entry that is not a mapping keeps only its name; roles/stacks/tasks/main.yml reports it.
+    """
+    if not isinstance(users, dict):
+        return []
+    return [{**(entry if isinstance(entry, dict) else {}), "user": name} for name, entry in users.items()]
+
+
 def logins_matching(users, pattern):
-    """The names of the `users` (vault_users) with a secret, app_passwords included, that matches `pattern`."""
+    """The names of the `users` (login_list) whose password or token matches `pattern`."""
     names = []
     for user in users:
-        secrets = [user.get("password"), user.get("token"), *(user.get("app_passwords") or {}).values()]
+        secrets = [user.get("password"), user.get("token")]
         if any(isinstance(secret, str) and re.search(pattern, secret) for secret in secrets):
             names.append(user["user"])
     return names
@@ -220,16 +231,6 @@ def stacks_behind_login(stacks, folders):
     return behind
 
 
-def repeated(items):
-    """The items that appear more than once, each once: ['a', 'b', 'a'] gives ['a']."""
-    items = list(items)
-    found = []
-    for item in items:
-        if items.count(item) > 1 and item not in found:
-            found.append(item)
-    return found
-
-
 def sorted_by_key(dicts, key):
     """The dicts in the order of their value for `key`. Jinja's sort(attribute='homepage.name') would read the dot as a nested key.
 
@@ -286,41 +287,40 @@ def copyparty_parents(volumes):
     return parents
 
 
-def app_login(user, app):
-    """How `user`, a vault_users entry, signs in to `app` (copyparty or ntfy): {'password': x}, {'token': x} or {} for not.
+def app_secret(user):
+    """The secret `user` (a login_list entry) gives an app that asks for one itself: {'password': x}, {'token': x}, or {}.
 
-    A person (`login: true`) uses only their app_passwords entry for the app: their login page password stays on the
-    login page, as it would open the app without the page or its code. A program uses its password, or else its token.
+    A tinyauth_login entry gives none: only Tinyauth checks its password, since an app taking it would let it in without
+    Tinyauth's two-factor code.
     """
-    if user.get("login"):
-        app_passwords = user.get("app_passwords") or {}
-        return {"password": app_passwords[app]} if app in app_passwords else {}
+    if user.get("tinyauth_login"):
+        return {}
     if "password" in user:
         return {"password": user["password"]}
     return {"token": user["token"]} if "token" in user else {}
 
 
 def copyparty_accounts(users, named):
-    """Copyparty's password logins, [{'user', 'password'}]: each entry of `users` whose name is in `named` and that has a
-    Copyparty password (app_login)."""
+    """Copyparty's password logins, [{'user', 'password'}]: each entry of `users` (login_list) whose name is in `named`
+    and that has a password for it (app_secret)."""
     accounts = []
     for user in users:
-        login = app_login(user, "copyparty")
-        if user["user"] in named and "password" in login:
-            accounts.append({"user": user["user"], "password": login["password"]})
+        secret = app_secret(user)
+        if user["user"] in named and "password" in secret:
+            accounts.append({"user": user["user"], "password": secret["password"]})
     return accounts
 
 
 def ntfy_logins(users, access):
-    """ntfy's logins: each user `access` names, from `users` (vault_users), with its password or token and its topics.
+    """ntfy's logins: each user `access` names, from `users` (login_list), with its password or token and its topics.
 
     users [{'user': 'me', 'password': 'x'}] and access {'me': {'*': 'rw'}} give [{'user': 'me', 'password': 'x',
-    'access': {'*': 'rw'}}]; a person's password is their app_passwords.ntfy (app_login). A name with no entry in users,
-    or no ntfy secret, is left out; the ntfy stack's before.yml reports it.
+    'access': {'*': 'rw'}}]. A name with no entry in users, or no secret for apps (app_secret), is left out; the ntfy
+    stack's before.yml reports it.
     """
     logins = []
     for user in users:
-        secret = app_login(user, "ntfy")
+        secret = app_secret(user)
         if user["user"] in access and secret:
             logins.append({"user": user["user"], "access": access[user["user"]], **secret})
     return logins
@@ -341,8 +341,9 @@ def copyparty_named_logins(everywhere, volumes, drives_access):
 def ntfy_access_problems(access, users):
     """What is wrong with ntfy_access, one sentence each; [] when nothing is.
 
-    access is ntfy_access, {user: {topic: permission}}, and users is vault_users. Each user needs an entry there with an
-    ntfy secret (app_login), and a token is "tk_" and 29 letters or digits, or ntfy refuses to start.
+    access is ntfy_access, {user: {topic: permission}}, and users is login_list. Each user needs an entry there with a
+    password or token and no tinyauth_login (app_secret), and a token is "tk_" and 29 letters or digits, or ntfy refuses
+    to start.
     """
     if not isinstance(access, dict) or not access:
         return ["it is not a mapping of at least one user"]
@@ -352,10 +353,12 @@ def ntfy_access_problems(access, users):
         user = entries.get(name)
         if user is None:
             problems.append(f"{name} is not in vault_users")
-        elif not app_login(user, "ntfy"):
-            problems.append(f"{name} has no ntfy password in vault_users: a person needs app_passwords: {{ntfy: ...}}, a "
-                            "program a password or a token")
-        elif not re.fullmatch(r"tk_[A-Za-z0-9]{29}", str(app_login(user, "ntfy").get("token", "tk_" + "0" * 29))):
+        elif user.get("tinyauth_login"):
+            problems.append(f"{name} signs in on the login page (tinyauth_login), which ntfy cannot show: give the ntfy "
+                            f"app a vault_users entry of its own, such as {name}-phone")
+        elif not app_secret(user):
+            problems.append(f"{name} has no password or token in vault_users")
+        elif not re.fullmatch(r"tk_[A-Za-z0-9]{29}", str(user.get("token", "tk_" + "0" * 29))):
             problems.append(f'the token of {name} is not "tk_" and 29 letters or digits')
         if not isinstance(topics, dict) or not topics:
             problems.append(f"{name} lists no topics")
@@ -404,10 +407,10 @@ class FilterModule:
             "apps_not_found": apps_not_found,
             "stacks_behind_login": stacks_behind_login,
             "stacks_without_login": stacks_without_login,
-            "repeated": repeated,
             "sorted_by_key": sorted_by_key,
             "copyparty_volumes": copyparty_volumes,
             "copyparty_accounts": copyparty_accounts,
+            "login_list": login_list,
             "ntfy_logins": ntfy_logins,
             "copyparty_named_logins": copyparty_named_logins,
             "ntfy_access_problems": ntfy_access_problems,

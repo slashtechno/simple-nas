@@ -5,7 +5,7 @@
     that:
       - tinyauth_users | length > 0
     fail_msg: >-
-      Tinyauth needs at least one person who signs in: an entry with `login: true` in vault_users, in
+      Tinyauth needs at least one person who signs in: an entry with `tinyauth_login: true` in vault_users, in
       config/group_vars/all/vault.yml (config.example/group_vars/all/vault.yml says how to make it).
     quiet: true
 

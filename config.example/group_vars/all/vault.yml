@@ -10,36 +10,35 @@ vault_cloudflare_api_token: "change-me-paste-your-cloudflare-api-token"
 vault_caddy_dns_api_token: "change-me-paste-your-dns-only-token"
 # ID of the Cloudflare account that owns the tunnel.
 vault_cloudflare_account_id: "change-me-paste-your-cloudflare-account-id"
-# The token every host sends alerts with: the `hosts` entry of vault_users, which ntfy_access lets post but not read.
-# Referenced as "{{ vault_ntfy_token }}" by a destination in ntfy_destinations (docs/alerts.md). A topic with no login needs no token.
-# A destination on a public server keeps its secret topic address here too, as vault_<name> (docs/alerts.md).
-# "tk_" and 29 letters or digits: `docker run --rm binwiederhier/ntfy token generate`.
-vault_ntfy_token: "tk_changeMe0123456789abcdefghijk"
+# A destination on a public ntfy server keeps its secret topic address here, as vault_<name> (docs/alerts.md).
 # Encrypts every restic repository the hosts write.
 vault_restic_password: "change-me-generate-with-openssl-rand-base64-32"
 # Google Drive login for the cloud backup: the JSON that `rclone authorize "drive" --drive-scope drive.file`
 # prints on a computer with a browser (docs/backups.md). Optional: leave empty if rclone.conf is set up by hand.
 vault_rclone_gdrive_token: ""
-# Every login, people and programs alike, for every host. An app takes only the users its own settings name: Tinyauth's
-# login page the people with `login: true`, Copyparty those its copyparty_folders and copyparty_drives_access name, ntfy those in
-# ntfy_access. A person's `password` is for the login page only; Copyparty (WebDAV, its host port) and the ntfy phone
-# app, which cannot show the login page, take their own app_passwords. A program has no `login` and signs in with its
-# `password` (or, for ntfy, a `token`). A person may add totp (a base32 two-factor secret, docs/login.md#add-two-factor-codes)
-# and email (the address apps see; the name then uses lower-case letters, digits and - only). Who may open what is in
-# each host's vars.yml (docs/login.md#decide-who-may-open-an-app). The deploy hashes the passwords where the app allows.
+# Every login, people and programs alike, for every host: {name: {password: ...}}. Each name opens only what a host's
+# vars.yml names it for (docs/login.md#decide-who-may-open-an-app). An entry with `tinyauth_login: true` is a person who
+# signs in on the login page, which then lets them into the apps that name them; only Tinyauth checks that password,
+# so its two-factor code (totp) always applies. Any other entry is a plain name and password (or, for ntfy, a token) that
+# an app checks itself: Copyparty over WebDAV and its host port, the ntfy app, a program. A login page person may add
+# totp (a base32 two-factor secret, docs/login.md#add-two-factor-codes) and email (the address apps see; the name then
+# uses lower-case letters, digits and - only). A stack or setting reads a secret as vault_users.<name>.password. The
+# deploy hashes the passwords where the app allows.
 vault_users:
-  # You: the login page, and a password each for Copyparty and the ntfy app, which never see the login page.
-  - user: you
+  # You on the login page.
+  you:
     password: "change-me-generate-with-openssl-rand-base64-24"
-    login: true
-    app_passwords:
-      copyparty: "change-me-generate-with-openssl-rand-base64-24"
-      ntfy: "change-me-generate-with-openssl-rand-base64-24"
-  # People who use only Copyparty (WebDAV, the host port): no `login`, so the login page refuses them.
-  - user: friend1
+    tinyauth_login: true
+  # You in a WebDAV client or on Copyparty's host port, and in the ntfy app: they never show the login page.
+  you-dav:
+    password: "change-me-generate-with-openssl-rand-base64-24"
+  you-phone:
+    password: "change-me-generate-with-openssl-rand-base64-24"
+  # Friends who use only Copyparty.
+  friend1:
     password: "change-me-generate-with-openssl-rand-base64-32"
-  - user: friend2
+  friend2:
     password: "change-me-generate-with-openssl-rand-base64-32"
-  # Every host's alerts, signing in to ntfy with the token above.
-  - user: hosts
-    token: "{{ vault_ntfy_token }}"
+  # Every host's alerts. "tk_" and 29 letters or digits: `docker run --rm binwiederhier/ntfy token generate`.
+  hosts:
+    token: "tk_changeMe0123456789abcdefghijk"

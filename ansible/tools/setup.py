@@ -7,7 +7,8 @@
   - fills the secrets that are random strings (letters and digits, or hex where the example says hex) (database passwords,
     tokens, the restic password) in the two vault files, creating them if needed and adding only the names that are
     missing, never changing one that exists,
-  - starts vault_users with two logins: `you`, with a random password, and `hosts`, every host's alerts.
+  - starts vault_users with four logins: `you` for the login page, `you-dav` for Copyparty, `you-phone` for the ntfy app,
+    each with a random password, and `hosts`, every host's alerts, with a random token.
 
 It does not touch the host and never prints a secret. Every other secret in the examples (Cloudflare, GitHub, Google
 Drive, optional ones) is listed at the end; add the ones your stacks use with `just edit vault`.
@@ -33,18 +34,18 @@ HOST_EXAMPLE = EXAMPLE / "host_vars/pi"
 # any other, such as an API key made in an app, is left to the owner.
 LINE = re.compile(r'^(vault_[a-z0-9_]+): "(.*)"$')
 PLACEHOLDER = re.compile(r"^change-me-generate|^tk_")
-# The first logins, the names the example host's vars.yml uses: you (the login page, and a password each for Copyparty
-# and the ntfy app) and every host's alerts, signing in to ntfy with vault_ntfy_token. Other people are added by hand
-# (docs/login.md).
+# The first logins, the names the example host's vars.yml uses: you (the login page), you-dav (Copyparty over WebDAV
+# and its host port), you-phone (the ntfy app) and hosts (every host's alerts). Others are added by hand (docs/login.md).
 STARTER_USERS = (
-    "\n  - user: you"
-    '\n    password: "{password}"'
-    "\n    login: true"
-    "\n    app_passwords:"
-    '\n      copyparty: "{copyparty}"'
-    '\n      ntfy: "{ntfy}"'
-    "\n  - user: hosts"
-    '\n    token: "{{{{ vault_ntfy_token }}}}"'
+    "\n  you:"
+    '\n    password: "{you}"'
+    "\n    tinyauth_login: true"
+    "\n  you-dav:"
+    '\n    password: "{dav}"'
+    "\n  you-phone:"
+    '\n    password: "{phone}"'
+    "\n  hosts:"
+    '\n    token: "{token}"'
 )
 
 
@@ -76,8 +77,8 @@ def fill(vault_file, example):
         if match and PLACEHOLDER.search(match.group(2)):
             wanted[match.group(1)] = '"' + random_value(match.group(2)) + '"'
         elif line == "vault_users:":
-            wanted["vault_users"] = STARTER_USERS.format(password=random_value("")[:24], copyparty=random_value("")[:24],
-                                                          ntfy=random_value("")[:24])
+            wanted["vault_users"] = STARTER_USERS.format(you=random_value("")[:24], dav=random_value("")[:24],
+                                                          phone=random_value("")[:24], token=random_value("tk_"))
         else:
             name = re.match(r"^(vault_[a-z0-9_]+):", line)
             if name:
@@ -141,8 +142,9 @@ def main():
         manual_all += [(shown, name) for name in manual]
 
         if "vault_users" in added:
-            print("  Your login is `you`, with a random password: read it with `just edit vault --all`. To use your own")
-            print("  name, rename it there and in app_users, ntfy_access and copyparty_folders in the host's vars.yml.")
+            print("  Your logins are `you` (the login page), `you-dav` (Copyparty) and `you-phone` (the ntfy app), each with a")
+            print("  random password: read them with `just edit vault --all`. To use your own names, rename them there and")
+            print("  in app_users, ntfy_access and copyparty_folders in the host's vars.yml.")
 
     if not re.search(rf"^\s+{re.escape(host)}:", (CONFIG / "inventory.yml").read_text(), re.M):
         print(f"\nconfig/inventory.yml has no host {host!r}: add it, or rename the example entry (docs/setup.md, step 3).")

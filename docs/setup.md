@@ -54,7 +54,7 @@ What each file holds: [config.md](./config.md). `just settings <word>` finds a s
    ```
 
    Each part's page says what it needs, such as a second drive for the [local backup](./backups.md); each app's notes are in [ansible/stacks/README.md](../ansible/stacks/README.md).
-3. Add the secrets `just setup` listed at its end that your stacks use, such as the Cloudflare tokens for `caddy`. The comments in `config.example/`'s vaults explain each one. Your login is in `vault_users` in the shared vault; to sign in as someone other than `you`, rename it there and in the host's `app_users`, `ntfy_access` and `copyparty_folders` ([login.md](./login.md#add-a-user-or-change-a-password)).
+3. Add the secrets `just setup` listed at its end that your stacks use, such as the Cloudflare tokens for `caddy`. The comments in `config.example/`'s vaults explain each one. Your logins are in `vault_users` in the shared vault: `you` for the login page, `you-dav` for Copyparty and `you-phone` for the ntfy app. To use other names, rename them there and in the host's `app_users`, `ntfy_access` and `copyparty_folders` ([login.md](./login.md#add-a-user-or-change-a-password)).
 
    ```bash
    just edit vault --all          # secrets every host shares
