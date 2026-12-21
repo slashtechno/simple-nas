@@ -10,9 +10,9 @@
       - missing | length == 0
     fail_msg: >-
       copyparty_admins needs at least one login, and each name in copyparty_admins, copyparty_folders and
-      copyparty_drives_access is a vault_users entry with a password or, with copyparty_sso_enabled, a person with
-      `login: true`. A person with a totp code has no Copyparty password, so they are a login only with
-      copyparty_sso_enabled. Not a login: {{ missing }} (ansible/stacks/copyparty/README.md#folders-and-logins).
+      copyparty_drives_access is a vault_users entry with a Copyparty password (a program's password, a person's
+      app_passwords.copyparty) or, with copyparty_sso_enabled, any person with `login: true`. Not a login: {{ missing }}
+      (ansible/stacks/copyparty/README.md#folders-and-logins).
     quiet: true
   vars:
     missing: "{{ copyparty_named_logins | difference(copyparty_logins) }}"

@@ -296,20 +296,41 @@ def copyparty_parents(volumes):
     return parents
 
 
+def app_login(user, app):
+    """How `user`, a vault_users entry, signs in to `app` (copyparty or ntfy): {'password': x}, {'token': x} or {} for not.
+
+    A person (`login: true`) uses only their app_passwords entry for the app: their login page password stays on the
+    login page, as it would open the app without the page or its code. A program uses its password or token.
+    """
+    if user.get("login"):
+        app_passwords = user.get("app_passwords") or {}
+        return {"password": app_passwords[app]} if app in app_passwords else {}
+    return {key: user[key] for key in ("password", "token") if key in user}
+
+
+def copyparty_accounts(users, named):
+    """Copyparty's password logins, [{'user', 'password'}]: each entry of `users` whose name is in `named` and that has a
+    Copyparty password (app_login)."""
+    accounts = []
+    for user in users:
+        login = app_login(user, "copyparty")
+        if user["user"] in named and "password" in login:
+            accounts.append({"user": user["user"], "password": login["password"]})
+    return accounts
+
+
 def ntfy_logins(users, access):
     """ntfy's logins: each user `access` names, from `users` (vault_users), with its password or token and its topics.
 
     users [{'user': 'me', 'password': 'x'}] and access {'me': {'*': 'rw'}} give [{'user': 'me', 'password': 'x',
-    'access': {'*': 'rw'}}]. A name with no entry in users is left out; the ntfy stack's before.yml reports it.
+    'access': {'*': 'rw'}}]; a person's password is their app_passwords.ntfy (app_login). A name with no entry in users,
+    or no ntfy secret, is left out; the ntfy stack's before.yml reports it.
     """
     logins = []
     for user in users:
-        if user["user"] in access:
-            login = {"user": user["user"], "access": access[user["user"]]}
-            for secret in ("password", "token"):
-                if secret in user:
-                    login[secret] = user[secret]
-            logins.append(login)
+        secret = app_login(user, "ntfy")
+        if user["user"] in access and secret:
+            logins.append({"user": user["user"], "access": access[user["user"]], **secret})
     return logins
 
 
@@ -328,8 +349,8 @@ def copyparty_named_logins(admins, volumes, drives_access):
 def ntfy_access_problems(access, users):
     """What is wrong with ntfy_access, one sentence each; [] when nothing is.
 
-    access is ntfy_access, {user: {topic: permission}}, and users is vault_users. Each user needs an entry there with a
-    password or a token, and a token is "tk_" and 29 letters or digits, or ntfy refuses to start.
+    access is ntfy_access, {user: {topic: permission}}, and users is vault_users. Each user needs an entry there with an
+    ntfy secret (app_login), and a token is "tk_" and 29 letters or digits, or ntfy refuses to start.
     """
     if not isinstance(access, dict) or not access:
         return ["it is not a mapping of at least one user"]
@@ -339,9 +360,10 @@ def ntfy_access_problems(access, users):
         user = entries.get(name)
         if user is None:
             problems.append(f"{name} is not in vault_users")
-        elif "password" not in user and "token" not in user:
-            problems.append(f"{name} has no password or token in vault_users")
-        elif "token" in user and not re.fullmatch(r"tk_[A-Za-z0-9]{29}", str(user["token"])):
+        elif not app_login(user, "ntfy"):
+            problems.append(f"{name} has no ntfy password in vault_users: a person needs app_passwords: {{ntfy: ...}}, a "
+                            "program a password or a token")
+        elif "token" in app_login(user, "ntfy") and not re.fullmatch(r"tk_[A-Za-z0-9]{29}", str(user["token"])):
             problems.append(f'the token of {name} is not "tk_" and 29 letters or digits')
         if not isinstance(topics, dict) or not topics:
             problems.append(f"{name} lists no topics")
@@ -393,6 +415,7 @@ class FilterModule:
             "repeated": repeated,
             "sorted_by_key": sorted_by_key,
             "copyparty_volumes": copyparty_volumes,
+            "copyparty_accounts": copyparty_accounts,
             "ntfy_logins": ntfy_logins,
             "copyparty_named_logins": copyparty_named_logins,
             "ntfy_access_problems": ntfy_access_problems,

@@ -33,12 +33,16 @@ HOST_EXAMPLE = EXAMPLE / "host_vars/pi"
 # any other, such as an API key made in an app, is left to the owner.
 LINE = re.compile(r'^(vault_[a-z0-9_]+): "(.*)"$')
 PLACEHOLDER = re.compile(r"^change-me-generate|^tk_")
-# The first logins, the names the example host's vars.yml uses: you (the login page, Copyparty, the ntfy app) and every
-# host's alerts, signing in to ntfy with vault_ntfy_token. Other people are added by hand (docs/login.md).
+# The first logins, the names the example host's vars.yml uses: you (the login page, and a password each for Copyparty
+# and the ntfy app) and every host's alerts, signing in to ntfy with vault_ntfy_token. Other people are added by hand
+# (docs/login.md).
 STARTER_USERS = (
     "\n  - user: you"
     '\n    password: "{password}"'
     "\n    login: true"
+    "\n    app_passwords:"
+    '\n      copyparty: "{copyparty}"'
+    '\n      ntfy: "{ntfy}"'
     "\n  - user: hosts"
     '\n    token: "{{{{ vault_ntfy_token }}}}"'
 )
@@ -72,7 +76,8 @@ def fill(vault_file, example):
         if match and PLACEHOLDER.search(match.group(2)):
             wanted[match.group(1)] = '"' + random_value(match.group(2)) + '"'
         elif line == "vault_users:":
-            wanted["vault_users"] = STARTER_USERS.format(password=random_value("")[:24])
+            wanted["vault_users"] = STARTER_USERS.format(password=random_value("")[:24], copyparty=random_value("")[:24],
+                                                          ntfy=random_value("")[:24])
         else:
             name = re.match(r"^(vault_[a-z0-9_]+):", line)
             if name:

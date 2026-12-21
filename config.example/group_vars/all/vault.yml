@@ -20,17 +20,21 @@ vault_restic_password: "change-me-generate-with-openssl-rand-base64-32"
 # Google Drive login for the cloud backup: the JSON that `rclone authorize "drive" --drive-scope drive.file`
 # prints on a computer with a browser (docs/backups.md). Optional: leave empty if rclone.conf is set up by hand.
 vault_rclone_gdrive_token: ""
-# Every login, people and programs alike, for every host: a user name and a password (or, for ntfy, a token). An app
-# takes only the users its own settings name: Copyparty those in copyparty_admins and the folders' access, ntfy those in
-# ntfy_access, and Tinyauth's login page the people with `login: true`. A person may add totp (a base32 two-factor
-# secret, docs/login.md#add-two-factor-codes; it then has no Copyparty password), email (the address apps see; the name
-# then uses lower-case letters, digits and - only) and apps (the only apps they may open on the login page;
-# docs/login.md#decide-who-may-open-an-app). The deploy hashes the passwords where the app allows; none is stored hashed.
+# Every login, people and programs alike, for every host. An app takes only the users its own settings name: Tinyauth's
+# login page the people with `login: true`, Copyparty those in copyparty_admins and the folders' access, ntfy those in
+# ntfy_access. A person's `password` is for the login page only; Copyparty (WebDAV, its host port) and the ntfy phone
+# app, which cannot show the login page, take their own app_passwords. A program has no `login` and signs in with its
+# `password` (or, for ntfy, a `token`). A person may add totp (a base32 two-factor secret, docs/login.md#add-two-factor-codes),
+# email (the address apps see; the name then uses lower-case letters, digits and - only) and apps (the only apps they may
+# open on the login page; docs/login.md#decide-who-may-open-an-app). The deploy hashes the passwords where the app allows.
 vault_users:
-  # You: the login page, Copyparty and the ntfy app, with one password.
+  # You: the login page, and a password each for Copyparty and the ntfy app.
   - user: you
     password: "change-me-generate-with-openssl-rand-base64-24"
     login: true
+    app_passwords:
+      copyparty: "change-me-generate-with-openssl-rand-base64-24"
+      ntfy: "change-me-generate-with-openssl-rand-base64-24"
   # People who use only Copyparty (WebDAV, the host port): no `login`, so the login page refuses them.
   - user: friend1
     password: "change-me-generate-with-openssl-rand-base64-32"
