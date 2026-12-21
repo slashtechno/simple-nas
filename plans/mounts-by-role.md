@@ -7,7 +7,7 @@ Both hosts mount each drive at the name of its role, as [drives.md](../docs/driv
 What stays different, and why: pi4 encrypts `appdata`, `stacks` and `shared`, so Caddy, Tinyauth and ntfy keep their data in `plain` (the unlock page needs them while locked), and its restic cache stays on the backup drive (its fast drive is slow to write).
 
 - [x] pinas: `/mnt/t7` → `/mnt/fast`.
-- [ ] pi4: `/mnt/apps` → `/mnt/fast`, and `files` → `shared/files`. Needs the owner to unlock.
+- [x] pi4: `/mnt/apps` → `/mnt/fast`, and `files` → `shared/files`.
 
 ## Steps, per host
 
@@ -23,7 +23,7 @@ What stays different, and why: pi4 encrypts `appdata`, `stacks` and `shared`, so
    sudo grep -rlE '/mnt/<old>' /etc/fstab /etc/systemd/system <dockge_stacks_dir>/*/   # each hit outside fstab is edited by hand
    ```
 
-3. Stop everything that uses the drive: `docker compose down` in each `/opt/stacks/<stack>` and each Dockge stack, then `sudo fuser -vm /mnt/<old>` must list nothing. Unmount any bind mount inside it (`findmnt -R /mnt/<old>`). On pi4, lock (`sudo /opt/stacks/scripts/unlock.sh --lock`).
+3. Note which containers run (`docker ps`), so step 8 starts only those. Stop everything that uses the drive: `docker compose down` in each `/opt/stacks/<stack>` and each running Dockge stack (one started from several compose files needs each `-f`), then `sudo fuser -vm /mnt/<old>` must list nothing. Unmount any bind mount inside it (`findmnt -R /mnt/<old>`). On pi4, lock (`sudo /opt/stacks/scripts/unlock.sh --lock`).
 4. pi4 only, while locked: `sudo mv /mnt/apps/.files.gocryptfs /mnt/apps/.shared.gocryptfs`, then `sudo chattr -i /mnt/apps/files && sudo rmdir /mnt/apps/files`. The ciphertext does not depend on its path.
 5. Detach: `sudo systemctl stop mnt-<old>.automount mnt-<old>.mount`; `findmnt /mnt/<old>` prints nothing.
 6. In the host's `vars.yml`, change the drive's `mount` (and, on pi4, `encrypted_folders`, the `plain` data dirs and the `files` folder's `dir`). Deploy `storage` only, take the old line out of `/etc/fstab` by hand (the role never removes one), then:
@@ -35,7 +35,7 @@ What stays different, and why: pi4 encrypts `appdata`, `stacks` and `shared`, so
    ```
 
 7. pi4: `just deploy encryption,backup --limit pi4`, unlock, then move the old files into place inside the unlocked folder: `sudo mkdir /mnt/fast/shared/files && sudo find /mnt/fast/shared -mindepth 1 -maxdepth 1 ! -name files -exec mv -t /mnt/fast/shared/files {} +`.
-8. Deploy everything: `just deploy '' --limit <host>`. Then start each Dockge stack.
+8. Deploy everything: `just deploy '' --limit <host>`. Then start the Dockge stacks that ran before.
 9. Check: the counts and sizes of step 1 match, the apps open, the unlock page works (pi4). Run one backup under `systemd-run` so a dropped SSH does not stop it; it reads every file once, since the paths are new:
 
    ```bash
