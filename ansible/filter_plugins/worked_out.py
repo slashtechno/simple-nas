@@ -24,6 +24,14 @@ def mounts_by_role(drives):
     return mounts
 
 
+def with_drive_defaults(drives):
+    """Each `drives` entry with fstype and options filled in where it leaves them out: ext4 and defaults (docs/drives.md).
+
+    {mount: /mnt/data, uuid: "1111"} gives {fstype: ext4, options: defaults, mount: /mnt/data, uuid: "1111"}.
+    """
+    return [{"fstype": "ext4", "options": "defaults", **drive} for drive in drives]
+
+
 def data_mounts(drives):
     """The mount points of the drives that hold app data (role fast or primary), each once, in the order of `drives`."""
     mounts = []
@@ -276,6 +284,7 @@ class FilterModule:
     def filters(self):
         return {
             "mounts_by_role": mounts_by_role,
+            "with_drive_defaults": with_drive_defaults,
             "data_mounts": data_mounts,
             "encrypted_pairs": encrypted_pairs,
             "stack_dirs": stack_dirs,

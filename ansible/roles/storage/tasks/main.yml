@@ -4,14 +4,14 @@
   ansible.builtin.assert:
     that:
       - item.uuid is defined
-      - item.fstype | default('ext4') in ['ext2', 'ext3', 'ext4']
+      - item.fstype in ['ext2', 'ext3', 'ext4']
       - item.reserved_percent | float >= 0
       - item.reserved_percent | float <= 50
     fail_msg: >-
       reserved_percent on {{ item.mount }} needs a uuid, an ext2/3/4 fstype and a value from 0 to 50
       (docs/drives.md#set-an-ext4-drives-reserved-space).
     quiet: true
-  loop: "{{ drives | selectattr('reserved_percent', 'defined') | list }}"
+  loop: "{{ drives | with_drive_defaults | selectattr('reserved_percent', 'defined') | list }}"
   loop_control:
     label: "{{ item.mount }}"
 
@@ -35,16 +35,16 @@
 # systemd reads fstab at boot and on daemon-reload; the tripwire is armed at the next boot.
 - name: Add drives to fstab
   vars:
-    drive_options: "{{ item.options | default('defaults') }}"
+    drive_options: "{{ item.options }}"
     nofail: "{{ '' if 'nofail' in drive_options else ',nofail' }}"
     # After the kernel finds damage on an ext4 filesystem it keeps writing by default, which can spread the damage;
     # errors=remount-ro makes it read-only instead (docs/drive-health.md#if-it-breaks). Added unless the options set errors=.
-    is_ext: "{{ item.fstype | default('ext4') in ['ext2', 'ext3', 'ext4'] }}"
+    is_ext: "{{ item.fstype in ['ext2', 'ext3', 'ext4'] }}"
     remount_ro: "{{ ',errors=remount-ro' if is_ext and 'errors=' not in drive_options else '' }}"
   ansible.posix.mount:
     path: "{{ item.mount }}"
     src: "UUID={{ item.uuid }}"
-    fstype: "{{ item.fstype | default('ext4') }}"
+    fstype: "{{ item.fstype }}"
     opts: "{{ drive_options }}{{ nofail }}{{ remount_ro }},x-systemd.automount,x-systemd.device-timeout=30s"
     state: mounted
   loop: "{{ mounted_drives }}"

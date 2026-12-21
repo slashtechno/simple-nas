@@ -4,12 +4,13 @@
 # or backup_drive, which stop the deploy naming the missing role.
 drive_mounts: "{{ drives | mounts_by_role }}"
 
-# The `drives` entries that have a `uuid`: the ones mounted through fstab. An entry without one is only a folder.
-mounted_drives: "{{ drives | selectattr('uuid', 'defined') | list }}"
+# The `drives` entries that have a `uuid`: the ones mounted through fstab. An entry without one is only a folder. Each has
+# its fstype and options, the defaults filled in.
+mounted_drives: "{{ drives | with_drive_defaults | selectattr('uuid', 'defined') | list }}"
 
 # The mount points of the btrfs drives, which the monthly scrub (the package's default period) reads and the weekly
 # defragment tidies (docs/drive-health.md#choose-btrfs-or-ext4).
-btrfs_mounts: "{{ mounted_drives | selectattr('fstype', 'defined') | selectattr('fstype', '==', 'btrfs') | map(attribute='mount') | list }}"
+btrfs_mounts: "{{ mounted_drives | selectattr('fstype', '==', 'btrfs') | map(attribute='mount') | list }}"
 
 # The mount points of the drives that hold app data (role fast or primary) and are mounted by uuid. The backup refuses
 # to run unless they are mounted, so it never saves a snapshot of an empty folder.
