@@ -88,6 +88,15 @@ def zones_of(zones, name):
     return [zone for zone in zones if name == zone or name.endswith("." + zone)]
 
 
+def names_outside(addresses, domain):
+    """The names of `addresses` that are neither `domain` nor under it, each without its scheme, port or path.
+
+    ['https://git.example.com:8443/x', 'nas.other.org'] and domain 'example.com' give ['nas.other.org'].
+    """
+    names = [re.sub(r"[:/].*$", "", re.sub(r"^https?://", "", address)) for address in addresses]
+    return [name for name in names if not zones_of([domain], name)]
+
+
 def paths_outside(dirs, paths):
     """The `dirs` that are neither one of `paths` nor inside one. No path ends in a slash.
 
@@ -372,6 +381,7 @@ class FilterModule:
             "encrypted_pairs": encrypted_pairs,
             "stack_dirs": stack_dirs,
             "zones_of": zones_of,
+            "names_outside": names_outside,
             "paths_outside": paths_outside,
             "dir_settings": dir_settings,
             "app_access": app_access,

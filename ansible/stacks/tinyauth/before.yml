@@ -1,6 +1,6 @@
 ---
 # Its need for the caddy stack and a private domain is login_domain's (roles/stacks/vars/main.yml), which tinyauth_url reads.
-- name: Check Tinyauth has a login name and users
+- name: Check Tinyauth has at least one person who signs in
   ansible.builtin.assert:
     that:
       - tinyauth_users | length > 0
@@ -18,6 +18,15 @@
   loop: "{{ tinyauth_users | selectattr('email', 'defined') | list }}"
   loop_control: {label: "{{ item.user }}"}
 
+# .env.j2 writes each value in single quotes, which a value cannot hold.
+- name: Check no tinyauth_environment setting holds a single quote
+  ansible.builtin.assert:
+    that: quoted | length == 0
+    fail_msg: "These tinyauth_environment settings hold a ' , which Tinyauth's .env cannot carry: {{ quoted }}."
+    quiet: true
+  vars:
+    quoted: "{{ tinyauth_environment | dict2items | selectattr('value', 'string') | selectattr('value', 'search', \"'\") | map(attribute='key') | list }}"
+
 - name: Check who may open what
   ansible.builtin.import_tasks: check.yml
 
@@ -29,9 +38,9 @@
       - tinyauth_users | selectattr('email', 'defined') | list | length > 0
       - tinyauth_environment.keys() | select('match', '^TINYAUTH_OAUTH_(WHITELIST|PROVIDERS_.*_WHITELIST)$') | list | length == 0
     fail_msg: >-
-      tinyauth_environment sets an OAuth login, so give each person who may use it an email in tinyauth_users
-      (at least one), and do not set TINYAUTH_OAUTH_WHITELIST or a provider
-      whitelist yourself (docs/login.md#add-a-provider-login).
+      tinyauth_environment sets an OAuth login, so give each person who may use it (at least one) an `email` in their
+      vault_users entry, and do not set TINYAUTH_OAUTH_WHITELIST or a provider whitelist yourself
+      (docs/login.md#add-a-provider-login).
     quiet: true
   when: tinyauth_oauth_providers | length > 0
 

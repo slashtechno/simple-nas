@@ -22,7 +22,7 @@ copyparty_folders:
 
 # The logins with full access to every folder and to plugged-in drives: vault_users names, as in a folder's access
 # (ansible/stacks/copyparty/README.md#folders-and-logins). Example: [alice]
-copyparty_admins: "{{ undef(hint='Set copyparty_admins: the Copyparty logins with full access, such as [you].') }}"
+copyparty_admins: "{{ undef(hint='Set copyparty_admins in config/host_vars/<host>/vars.yml: the Copyparty logins with full access, such as [you].') }}"
 
 # Who else may open the plugged-in drives at /drives (usb_automount_enabled), beside the admins: {login: permissions}, as in
 # a folder's access. Write letters work only with usb_automount_writable_enabled. Example: {otherhost: r}

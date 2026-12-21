@@ -53,14 +53,13 @@ copyparty_named_logins: "{{ copyparty_admins | copyparty_named_logins(copyparty_
 # Copyparty's password logins: the vault_users entries it names that have a password. Only these reach this host's
 # copyparty.conf. A user with a totp code gets none: the password would open Copyparty's port and tunnel without the
 # code, so that user signs in through Tinyauth (copyparty_sso_enabled).
-copyparty_accounts: >-
-  {{ vault_users | selectattr('user', 'in', copyparty_named_logins) | selectattr('password', 'defined')
-     | rejectattr('totp', 'defined') | list }}
-# The names that are a Copyparty login: each account, and with copyparty_sso_enabled each Tinyauth user (signed in by
-# Tinyauth's header). A name in both is one login, reached either way.
-copyparty_logins: >-
-  {{ (copyparty_accounts | map(attribute='user') | list
-      + (tinyauth_users | map(attribute='user') | list if copyparty_sso_enabled | bool else [])) | unique | list }}
+copyparty_named_entries: "{{ vault_users | selectattr('user', 'in', copyparty_named_logins) }}"
+copyparty_accounts: "{{ copyparty_named_entries | selectattr('password', 'defined') | rejectattr('totp', 'defined') | list }}"
+# The names that are a Copyparty login: each account, and with copyparty_sso_enabled each person with `login: true`
+# (signed in by Tinyauth's header). A name in both is one login, reached either way.
+copyparty_account_names: "{{ copyparty_accounts | map(attribute='user') | list }}"
+copyparty_sso_names: "{{ tinyauth_users | map(attribute='user') | list if copyparty_sso_enabled | bool else [] }}"
+copyparty_logins: "{{ (copyparty_account_names + copyparty_sso_names) | unique | list }}"
 
 # ntfy's logins: each user ntfy_access names, from vault_users, with its password or token and its topics.
 ntfy_logins: "{{ vault_users | ntfy_logins(ntfy_access) }}"

@@ -53,11 +53,8 @@
     quiet: true
   vars:
     sites_with_import: "{{ caddy_sites | dict2items | selectattr('value.import', 'defined') }}"
-    protected_addresses: "{{ sites_with_import | selectattr('value.import', 'equalto', 'tinyauth_forwarder') | map(attribute='key') }}"
-    # Only the name: an address may carry a scheme, a port or a path (https://name:8443/path).
-    protected_sites: "{{ protected_addresses | map('regex_replace', '^https?://', '') | map('regex_replace', '[:/].*$', '') | list }}"
-    outside: "{{ ([login_domain] + protected_sites) | reject('equalto', tinyauth_cookie_domain)
-                 | reject('search', '[.]' ~ (tinyauth_cookie_domain | regex_escape) ~ '$') | list }}"
+    protected_addresses: "{{ sites_with_import | selectattr('value.import', 'equalto', 'tinyauth_forwarder') | map(attribute='key') | list }}"
+    outside: "{{ ([login_domain] + protected_addresses) | names_outside(tinyauth_cookie_domain) }}"
 
 # A public login page can be tried from anywhere: 3 wrong passwords per user name, then 5 minutes locked, so about 860 a day.
 # A long random password outlasts that; a code also covers a password that leaks.
@@ -65,7 +62,7 @@
   ansible.builtin.assert:
     that: weak | length == 0
     fail_msg: >-
-      tinyauth_url, {{ tinyauth_url }}, is a public page, so each user in tinyauth_users needs a totp code or a
+      tinyauth_url, {{ tinyauth_url }}, is a public page, so each person with `login: true` in vault_users needs a totp code or a
       password of at least 20 characters (docs/login.md#put-the-login-in-front-of-a-public-name). Users with neither:
       {{ weak | join(', ') }}.
     quiet: true
