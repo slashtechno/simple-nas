@@ -43,7 +43,7 @@ What each file holds: [config.md](./config.md). `just settings <word>` finds a s
 2. In `config/host_vars/pinas/vars.yml`, set `drives` ([drives.md](./drives.md)) and the parts this host runs ([the parts](./overview.md#the-parts)):
 
    ```yaml
-   stacks: [caddy, tinyauth, ntfy, dozzle, immich, copyparty, homepage]   # caddy first, tinyauth before the apps, homepage last
+   stacks: [caddy, tinyauth, ntfy, dozzle, immich, copyparty, homepage]   # caddy first, tinyauth before Immich, homepage last
    caddy_private_domains: [pinas.example.com]
    backup_local_enabled: true
    ```

@@ -2,7 +2,7 @@
 # Secrets for one host (a wifi password) go in vault.yml beside this file.
 
 # The stacks this host runs, in order (ansible/stacks/ holds the shipped ones; your own go in config/stacks/).
-# Caddy first, tinyauth before the apps behind it, homepage last. One taken out is removed at the next full deploy or
+# Caddy first, tinyauth before the apps that sign in through it (Gitea, Immich), homepage last. One taken out is removed at the next full deploy or
 # `just deploy stacks`; its data stays (docs/deploy.md#switch-a-part-off).
 stacks: [caddy, tinyauth, ntfy, dozzle, homepage]
 # The domain Caddy serves this host's stacks under (dozzle.pi.example.com, ...): a domain or subdomain of one in

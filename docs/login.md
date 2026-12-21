@@ -134,9 +134,9 @@ just deploy tinyauth,backups --limit pinas   # tinyauth: the rules; backups: the
 
 **Where the rule is applied:**
 
-- **Apps behind the login** (Dozzle, Scrutiny, the backup viewer, the unlock page, your own with `tinyauth_forwarder`): Tinyauth refuses anyone the lists leave out, before the app sees the request. A GitHub or Google login counts as the user with that email.
+- **Apps behind the login** (Dozzle, Scrutiny, the backup viewer, the unlock page, Copyparty's private name with `copyparty_sso_enabled`, your own with `tinyauth_forwarder`): Tinyauth refuses anyone the lists leave out, before the app sees the request. A GitHub or Google login counts as the user with that email.
 - **Apps that sign in through Tinyauth's OIDC** (your own stack, say): Tinyauth signs in any user, so the app must apply the list itself. Its `.env.j2` passes `app_access.<stack>`, the worked-out list of users who may open it, to the app. The deploy stops if such an app is limited but its `.env.j2` does not read it.
-- **Apps with their own accounts** (Gitea, Immich, Copyparty's folder rules): whoever has an account there gets in. Neither list can limit them.
+- **Apps with their own accounts** (Gitea, Immich, Copyparty without single sign-on): whoever has an account there gets in. Neither list can limit them.
 
 The deploy stops for an app here whose files neither import `tinyauth_forwarder` nor read `app_access.<stack>`. It also stops for a name that is no user, no stack and no `caddy_sites` address; for an empty list; and for a named app that no user may open. Its message starts `Who may open what`.
 
