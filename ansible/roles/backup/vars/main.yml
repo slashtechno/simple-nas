@@ -32,7 +32,7 @@ backup_local_paths: "{{ (restic_local_rules | reject('match', '^- ') | list + [s
 backup_cloud_paths: "{{ [stack_dumps_dir] + restic_cloud_rules | reject('match', '^- ') | list }}"
 # The names of the cloud profiles, one per path of backup_cloud_paths: [cloud-1, cloud-2, ...].
 backup_cloud_profile_names: >-
-  {{ range(1, 1 + backup_cloud_paths | length) | map('regex_replace', '^', 'cloud-') | list if backup_cloud_enabled | bool else [] }}
+  {{ range(1, 1 + backup_cloud_paths | length) | prefix_each('cloud-') if backup_cloud_enabled | bool else [] }}
 # The data folders of the stacks this host runs: each line of a stack's .env whose name ends in _DIR (a convention
 # tests/stack_render.yml enforces: every writable folder a stack mounts is one), less the folders its backup-exclude.j2
 # leaves out on purpose. Example: the scrutiny stack gives [/mnt/fast/appdata/scrutiny/config].

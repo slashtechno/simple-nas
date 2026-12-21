@@ -24,6 +24,11 @@ def mounts_by_role(drives):
     return mounts
 
 
+def prefix_each(items, prefix):
+    """Each item with prefix put in front, as a list: ['a.com', 'b.com'] | prefix_each('git.') gives ['git.a.com', 'git.b.com']."""
+    return [f"{prefix}{item}" for item in items]
+
+
 def with_drive_defaults(drives):
     """Each `drives` entry with fstype and options filled in where it leaves them out: ext4 and defaults (docs/drives.md).
 
@@ -284,6 +289,7 @@ class FilterModule:
     def filters(self):
         return {
             "mounts_by_role": mounts_by_role,
+            "prefix_each": prefix_each,
             "with_drive_defaults": with_drive_defaults,
             "data_mounts": data_mounts,
             "encrypted_pairs": encrypted_pairs,

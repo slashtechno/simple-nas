@@ -109,11 +109,12 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
-  loop: >-
-    {{ backup_all_job_names | difference(backup_jobs | map(attribute='name')) | product(['.service', '.timer']) | map('join')
-       | map('regex_replace', '^', '/etc/systemd/system/') | list
-       + ([] if backup_local_enabled | bool else [scripts_dir ~ '/restic-excludes-local.txt'])
-       + ([] if backup_cloud_enabled | bool else [scripts_dir ~ '/restic-excludes-cloud.txt']) }}
+  vars:
+    jobs_off: "{{ backup_all_job_names | difference(backup_jobs | map(attribute='name')) }}"
+    unit_files_off: "{{ jobs_off | product(['.service', '.timer']) | map('join') | prefix_each('/etc/systemd/system/') }}"
+    local_list_off: "{{ [] if backup_local_enabled | bool else [scripts_dir ~ '/restic-excludes-local.txt'] }}"
+    cloud_list_off: "{{ [] if backup_cloud_enabled | bool else [scripts_dir ~ '/restic-excludes-cloud.txt'] }}"
+  loop: "{{ unit_files_off + local_list_off + cloud_list_off }}"
   notify: Reload systemd
 
 - name: Apply the new jobs before starting their timers

@@ -5,6 +5,11 @@
 {% if immich_sso_enabled | bool %}
 name: Immich
 secret: {{ vault_immich_oidc_secret | to_json }}
-redirect_uris: {{ ((caddy_private_domains | map('regex_replace', '^', 'https://' ~ immich_subdomain ~ '.') | list + immich_extra_origins)
-                   | product(['/auth/login', '/user-settings']) | map('join') | list + ['app.immich:///oauth-callback']) | to_json }}
+{% set caddy_origins = caddy_private_domains | prefix_each('https://' ~ immich_subdomain ~ '.') if immich_subdomain | length > 0 else [] %}
+redirect_uris:
+{% for origin in caddy_origins + immich_extra_origins %}
+  - {{ (origin ~ '/auth/login') | to_json }}
+  - {{ (origin ~ '/user-settings') | to_json }}
+{% endfor %}
+  - "app.immich:///oauth-callback"
 {% endif %}
