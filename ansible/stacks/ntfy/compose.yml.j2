@@ -23,7 +23,7 @@ services:
       NTFY_AUTH_FILE: /var/lib/ntfy/user.db
       NTFY_AUTH_DEFAULT_ACCESS: deny-all
       NTFY_AUTH_USERS: ${AUTH_USERS:?}
-      NTFY_AUTH_ACCESS: ${AUTH_ACCESS:?}
+      NTFY_AUTH_ACCESS: ${NTFY_AUTH_ACCESS:?}
       NTFY_AUTH_TOKENS: ${AUTH_TOKENS:?}
       NTFY_UPSTREAM_BASE_URL: ${NTFY_UPSTREAM_BASE_URL:-}
     labels:

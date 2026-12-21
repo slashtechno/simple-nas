@@ -4,7 +4,7 @@
 - name: Check whether the unlock page's socket is installed
   ansible.builtin.stat:
     path: /etc/systemd/system/unlock-page.socket
-  register: unlock_page_socket
+  register: encryption_unlock_page_socket
 
 - name: Stop listening on the unlock page's socket
   ansible.builtin.systemd_service:
@@ -12,7 +12,7 @@
     enabled: false
     state: stopped
     daemon_reload: true
-  when: unlock_page_socket.stat.exists
+  when: encryption_unlock_page_socket.stat.exists
 
 - name: Remove the socket, its service and the request script
   ansible.builtin.file:
@@ -22,3 +22,4 @@
     - /etc/systemd/system/unlock-page.socket
     - /etc/systemd/system/unlock-page@.service
     - "{{ scripts_dir }}/unlock-page-request.sh"
+  notify: Reload systemd

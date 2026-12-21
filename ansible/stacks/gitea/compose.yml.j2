@@ -40,7 +40,7 @@ services:
       homepage.group: ${HOST:?}
       homepage.name: Gitea
       homepage.icon: gitea
-      homepage.href: ${GITEA_ROOT_URL}
+      homepage.href: ${GITEA_ROOT_URL:?}
       homepage.description: Git
 
   gitea-runner:

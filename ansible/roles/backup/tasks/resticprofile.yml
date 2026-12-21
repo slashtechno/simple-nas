@@ -18,7 +18,7 @@
     group: root
     mode: "0755"
   vars:
-    archive: "resticprofile_no_self_update_{{ resticprofile_version }}_linux_{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}.tar.gz"
+    archive: "resticprofile_no_self_update_{{ resticprofile_version }}_linux_{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}.tar.gz"
   when: resticprofile_version not in resticprofile_installed.stdout | default('')
 
 # always: a stack's deploy (`just deploy <stack>`) changes what the backup copies and leaves out (its _DIR lines,
