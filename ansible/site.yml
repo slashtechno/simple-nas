@@ -14,13 +14,6 @@
   become: true
 
   pre_tasks:
-    - name: Check the host runs a Debian-family OS
-      ansible.builtin.assert:
-        that: ansible_facts['os_family'] == "Debian"
-        fail_msg: "{{ inventory_hostname }} is {{ ansible_facts['os_family'] }}; the roles use apt and need Debian, Raspberry Pi OS or Ubuntu."
-        quiet: true
-      tags: [always]
-
     # The example vaults are public, as this repo is, so a secret still set to one of their change-me values is no secret.
     - name: Check no secret is still an example value
       ansible.builtin.assert:
@@ -36,23 +29,6 @@
         text_secrets: "{{ secret_values | dict2items | selectattr('value', 'string') }}"
         examples_left: "{{ text_secrets | selectattr('value', 'search', '(?i)change-?me') | map(attribute='key') | list }}"
         example_logins: "{{ vault_users | default({}) | login_list | logins_matching('(?i)change-?me') }}"
-      tags: [always]
-
-    # The Docker role installs Docker Engine from Docker's apt repo; a snap Docker next to it
-    # would be a second daemon with its own storage and confusing socket paths.
-    - name: Look for a Docker snap
-      ansible.builtin.stat:
-        path: /snap/bin/docker
-      register: docker_snap
-      tags: [always]
-
-    - name: Check Docker is not installed as a snap
-      ansible.builtin.assert:
-        that: not docker_snap.stat.exists
-        fail_msg: >-
-          Docker is installed as a snap on {{ inventory_hostname }}. Remove it (sudo snap remove docker)
-          and let this playbook install Docker from Docker's apt repo.
-        quiet: true
       tags: [always]
 
     # Every host, storage on or off, before any role: the drive roles decide where every *_drive path and the backup

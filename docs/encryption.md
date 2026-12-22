@@ -222,7 +222,7 @@ With no folder listed, the deploy removes what the role wrote; gocryptfs stays i
 
 - Writes are several times slower than plain on a Raspberry Pi 4, and databases write often. Try your real workload first.
 - The setup and remove scripts need free space for the folder's size plus 2%. After a lost connection, run the same command again.
-- The deploy refuses a folder listed twice, one inside another, and one that is or holds what logging in and unlocking need: `scripts_dir`, `encryption_hooks_dir`, the Ansible user's home, `/root`, `/etc`, `/usr`, `/boot`, `/var/lib` or Docker's storage ([why](./drives.md#limits)).
+- The deploy refuses a folder inside another, and one that is or holds what logging in and unlocking need: `scripts_dir`, `encryption_hooks_dir`, the Ansible user's home, `/root`, `/etc`, `/usr`, `/boot`, `/var/lib` or Docker's storage ([why](./drives.md#limits)).
 - Root runs scripts from `scripts_dir`, which the Ansible user can write. Where that user has passwordless sudo, the two are one boundary.
 - Change a folder's owner while it is unlocked; a change while locked is lost.
 - The immutable flag on a locked folder is a safety net, not a security boundary: root can remove it. It needs ext4, xfs or btrfs; elsewhere the unlock warns and nothing stops writes into a locked folder.

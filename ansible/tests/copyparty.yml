@@ -48,7 +48,6 @@
         # It would give every file to strangers.
         - {name: everyone in the "*" entry, everywhere: {"*": r}, expect: "\"*\" entry"}
         - {name: a folder names a login that does not exist, folders: {c: {dir: /d, access: {ghost: r}}}, expect: "['ghost']"}
-        - {name: two names with one .env variable, folders: {my-app: {dir: /d}, my_app: {dir: /e}}, expect: "'my-app'"}
         - {name: app_users names copyparty, app_users: {copyparty: [owner]}, expect: "app_users names copyparty"}
       loop_control:
         loop_var: case

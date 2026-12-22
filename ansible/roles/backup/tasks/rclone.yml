@@ -22,15 +22,3 @@
     force: false
   no_log: true   # the rendered file holds the OAuth token and would show in --diff
   when: backup_uses_rclone | bool and vault_rclone_gdrive_token | default('') | length > 0
-
-# The offsite list is short on purpose (photos and files are large), so say what it leaves out instead of letting
-# the owner assume everything is offsite. Read-only: it also runs under --check.
-- name: Say which stack data the offsite backup does not include
-  vars:
-    uploaded: "{{ restic_cloud_rules | reject('match', '^- ') | map('regex_replace', '/$', '') | list }}"
-    not_uploaded: "{{ backup_required_dirs | paths_outside(uploaded) }}"
-  ansible.builtin.debug:
-    msg: >-
-      Not in the offsite backup: {{ not_uploaded }}. Add the ones you want to restic_cloud_extra_rules
-      (docs/backups.md); they stay in the local backup either way.
-  when: not_uploaded | length > 0

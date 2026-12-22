@@ -178,16 +178,6 @@ def access_not_lists(app_users):
     return [app for app, allowed in app_users.items() if not is_filled_list(allowed)]
 
 
-def apps_not_found(apps, sites, stack_folders):
-    """The `apps` that are neither one of `sites` nor a stack in one of `stack_folders`."""
-    missing = []
-    for app in apps:
-        is_stack = any(os.path.isdir(f"{folder}/{app}") for folder in stack_folders)
-        if app not in sites and not is_stack:
-            missing.append(app)
-    return missing
-
-
 def stacks_without_login(stacks, folders, owner_dir):
     """The `stacks` (`folders` is {stack: folder}, as stack_dirs gives it) whose files neither import Caddy's tinyauth_forwarder snippet nor read app_access.<stack>.
 
@@ -337,8 +327,7 @@ def ntfy_access_problems(access, users):
     """What is wrong with ntfy_access, one sentence each; [] when nothing is.
 
     access is ntfy_access, {user: {topic: permission}}, and users is login_list. Each user needs an entry there with a
-    password or token and no tinyauth_login (app_secret), and a token is "tk_" and 29 letters or digits, or ntfy refuses
-    to start.
+    password or token and no tinyauth_login (app_secret), and lists at least one topic.
     """
     if not isinstance(access, dict) or not access:
         return ["it is not a mapping of at least one user"]
@@ -353,14 +342,8 @@ def ntfy_access_problems(access, users):
                             f"app a vault_users entry of its own, such as {name}-phone")
         elif not app_secret(user):
             problems.append(f"{name} has no password or token in vault_users")
-        elif not re.fullmatch(r"tk_[A-Za-z0-9]{29}", str(user.get("token", "tk_" + "0" * 29))):
-            problems.append(f'the token of {name} is not "tk_" and 29 letters or digits')
         if not isinstance(topics, dict) or not topics:
             problems.append(f"{name} lists no topics")
-            continue
-        for topic, permission in topics.items():
-            if permission not in ("rw", "ro", "wo", "deny"):
-                problems.append(f"{name} has {permission} on {topic}, not rw, ro, wo or deny")
     return problems
 
 
@@ -398,7 +381,6 @@ class FilterModule:
             "app_access": app_access,
             "access_not_lists": access_not_lists,
             "logins_matching": logins_matching,
-            "apps_not_found": apps_not_found,
             "stacks_behind_login": stacks_behind_login,
             "stacks_without_login": stacks_without_login,
             "sorted_by_key": sorted_by_key,

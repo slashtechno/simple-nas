@@ -152,7 +152,7 @@ just deploy tinyauth --limit pinas   # the rules
 - **Apps with their own accounts** (Gitea, Immich): whoever has an account there gets in, and `app_users` cannot name them. For a friend who only uses Immich, make the Immich account. To let them use its "Sign in with Tinyauth" button too, add a `vault_users` entry with `tinyauth_login: true` and name it nowhere.
 - **Stacks made in Dockge** say who may open them in their own labels ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)).
 
-The deploy stops, with a message that starts `Who may open what`, for a list without `"*"`; for a name that is no person, no stack and no `caddy_sites` address; for an empty list; and for a named app whose files neither import `tinyauth_forwarder` nor read `app_access.<stack>`.
+The deploy stops, with a message that starts `Who may open what`, for a list without `"*"`; for a name that is no person; for an empty list; and for a named app whose files neither import `tinyauth_forwarder` nor read `app_access.<stack>`.
 
 The rules are part of Tinyauth's settings: with a new stack or site behind the login, deploy everything or [deploy caddy and tinyauth with it](../ansible/stacks/README.md#turn-a-stack-on).
 
@@ -178,7 +178,7 @@ just deploy caddy,tinyauth,cloudflared --limit pinas   # Caddy gets the site, Ti
 
 Deploy too each app that [signs in through Tinyauth](#let-an-app-sign-in-through-tinyauth), and change the callback URL of any [provider login](#add-a-provider-login): both follow `tinyauth_url`. Every device, on the tailnet too, then signs in on the public page.
 
-A public page can be tried from anywhere. Tinyauth locks a user name for 5 minutes after 3 wrong passwords, about 860 guesses a day, so every user needs a [code](#add-two-factor-codes) or a password of at least 20 random characters from a password manager; the deploy stops for one with neither. A code also protects a password that leaks; a provider login brings the provider's own two-factor.
+A public page can be tried from anywhere. Tinyauth locks a user name for 5 minutes after 3 wrong passwords, about 860 guesses a day, so give every user a [code](#add-two-factor-codes) or a long random password from a password manager. A code also protects a password that leaks; a provider login brings the provider's own two-factor.
 
 Point every public hostname under the cookie's domain at `http://caddy:80` with an `http://` site in `caddy_sites`, as above: a tunnel rule straight to a container skips Caddy, so that app would receive your session.
 

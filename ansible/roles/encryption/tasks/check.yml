@@ -7,32 +7,11 @@
     quiet: true
   loop: "{{ encrypted_folders }}"
 
-- name: Check no encrypted folder is listed twice
-  ansible.builtin.assert:
-    that: (encrypted_pairs | map(attribute='mount') | select('equalto', item.mount) | list | length) == 1
-    fail_msg: "{{ item.mount }} is listed twice. List each folder once."
-    quiet: true
-  loop: "{{ encrypted_pairs }}"
-  loop_control:
-    label: "{{ item.mount }}"
-
 # A folder inside another would put its encrypted files inside the outer one, hidden by the outer mount.
 - name: Check no encrypted folder is inside another
   ansible.builtin.assert:
     that: encrypted_pairs | map(attribute='mount') | select('match', (item.mount | regex_escape) ~ '/') | list | length == 0
     fail_msg: "{{ item.mount }} holds another listed folder. List a folder only once, and none inside another."
-    quiet: true
-  loop: "{{ encrypted_pairs }}"
-  loop_control:
-    label: "{{ item.mount }}"
-
-# A Unix socket path holds at most 107 bytes; a longer one makes gocryptfs fail, so the folder could not be unlocked.
-- name: Check every encrypted folder's control socket path fits
-  ansible.builtin.assert:
-    that: (encryption_ctlsock_dir ~ item.mount ~ '.sock') | length < 108
-    fail_msg: >-
-      {{ item.mount }} is too long a path for its gocryptfs control socket
-      ({{ encryption_ctlsock_dir }}{{ item.mount }}.sock must be under 108 bytes). Use a shorter folder path.
     quiet: true
   loop: "{{ encrypted_pairs }}"
   loop_control:

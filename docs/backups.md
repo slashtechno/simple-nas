@@ -96,7 +96,7 @@ restic_cloud_extra_rules:
 
 After the path list changes, the next run reads every file again: slower, but unchanged content is stored only once. A removed path stays restorable until its last snapshot ages out.
 
-The local backup must cover every stack's data folders, the lines of its `.env.j2` whose name ends in `_DIR`. The deploy fails when one of them, or an encrypted folder, lies outside every local path, so data moved to a drive without a role cannot drop out unnoticed. To leave a folder out on purpose, add `"- /that/folder"` to `restic_local_extra_rules`. Each deploy prints the stack data the cloud leaves out.
+The local backup must cover every stack's data folders, the lines of its `.env.j2` whose name ends in `_DIR`. The deploy fails when one of them, or an encrypted folder, lies outside every local path, so data moved to a drive without a role cannot drop out unnoticed. To leave a folder out on purpose, add `"- /that/folder"` to `restic_local_extra_rules`.
 
 A stack leaves out what a restore rebuilds with its `backup-exclude.j2`, one path per line, and dumps a live database with its `dump.sh` ([extending.md](./extending.md)). Each shipped stack's README lists what it leaves out; Caddy's certificates and Tinyauth's OIDC keys are left out too, and both are made again.
 

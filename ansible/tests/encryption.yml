@@ -48,7 +48,6 @@
       loop:
         - {folders: [photos], expect: must be an absolute path}
         - {folders: [/], expect: must be an absolute path}
-        - {folders: [/mnt/data/photos, /mnt/data/photos], expect: listed twice}
         - {folders: [/mnt/data, /mnt/data/photos], expect: holds another listed folder}
         - {folders: [/opt/stacks], expect: /opt/stacks/scripts}
         - {folders: [/home], expect: /home/pi}

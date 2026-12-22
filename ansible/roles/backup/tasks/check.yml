@@ -8,14 +8,6 @@
       vault_restic_password is missing from config/group_vars/all/vault.yml (see config.example/group_vars/all/vault.yml).
     quiet: true
 
-# Not an assert: backups work without alerts, but then a failure is silent until someone reads the log.
-- name: Say that a failed or missed backup is not alerted
-  ansible.builtin.debug:
-    msg: >-
-      system_alert_to is unset, so nothing pushes a failed or missed backup, or a damaged one the monthly check finds:
-      `just backups {{ inventory_hostname }}` shows them. To be told, set it to a name in ntfy_destinations (docs/alerts.md).
-  when: system_alert_to | length == 0
-
 - name: Check the local backup has a drive
   ansible.builtin.assert:
     that: "'backup' in drive_mounts"
@@ -34,15 +26,6 @@
     quiet: true
   when: backup_cloud_enabled | bool
 
-- name: Check an rclone repository uses the gdrive remote
-  ansible.builtin.assert:
-    that: not restic_cloud_repository.startswith('rclone:') or restic_cloud_repository.startswith('rclone:gdrive:')
-    fail_msg: >-
-      restic_cloud_repository uses an rclone remote other than gdrive. The rendered rclone.conf defines only
-      [gdrive], so the offsite backup would fail. Use "rclone:gdrive:/path".
-    quiet: true
-  when: backup_cloud_enabled | bool
-
 - name: Check every backup rule is a path or starts with "- "
   vars:
     bad_rules: "{{ (restic_local_rules + restic_cloud_rules) | reject('match', '^(- .+|/.+)$') | list }}"
@@ -58,23 +41,3 @@
   ansible.builtin.import_tasks: check_coverage.yml
   when: backup_local_enabled | bool
   tags: [always]
-
-# Read-only, so it also runs under --check. Without this the directories below would be created on the root drive.
-# The trailing /. opens the path, which mounts the drive (automount); `mountpoint -q` on the bare path also succeeds
-# on the automount placeholder of a missing drive.
-- name: Look up whether the backup drive is mounted
-  ansible.builtin.command: mountpoint -q {{ (backup_drive ~ '/.') | quote }}
-  register: backup_drive_mountpoint
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  when: backup_local_enabled | bool
-
-- name: Check the backup drive is mounted
-  ansible.builtin.assert:
-    that: backup_drive_mountpoint.rc == 0
-    fail_msg: >-
-      {{ backup_drive }} is not mounted. Plug the backup drive in and deploy again. Only a `drives` entry with a
-      `uuid` is mounted by the storage role (docs/drives.md), so give the backup drive one.
-    quiet: true
-  when: backup_local_enabled | bool

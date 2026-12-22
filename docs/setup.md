@@ -25,7 +25,7 @@ You also need a password manager; a Tailscale account, unless the host sets `tai
 
 ## 2. Install the OS on the host
 
-Install a Debian-family OS (Raspberry Pi OS, Debian, Ubuntu) on the host's root drive, with SSH, Python and your SSH key; Raspberry Pi Imager sets SSH and the key for a Pi. The deploy stops if Docker is installed as a snap.
+Install a Debian-family OS (Raspberry Pi OS, Debian, Ubuntu) on the host's root drive, with SSH, Python and your SSH key; Raspberry Pi Imager sets SSH and the key for a Pi.
 
 ## 3. Clone the repo and create `config/`
 

@@ -7,7 +7,7 @@
   "instance": {{ inventory_hostname | to_json }},
   "auth": {"disabled": true},
   "repos": [
-    {"id": "local", "uri": "/repo", "password": "${file:/password}", "flags": ["--no-lock"]}{{ ',' if backup_uses_rclone | bool else '' }}
+    {"id": "local", "uri": {{ restic_repo_path | to_json }}, "password": "${file:/password}", "flags": ["--no-lock"]}{{ ',' if backup_uses_rclone | bool else '' }}
 {% if backup_uses_rclone | bool %}
     {"id": "cloud", "uri": {{ restic_cloud_repository | to_json }}, "password": "${file:/password}", "flags": ["--no-lock", {{ rclone_option | to_json }}]}
 {% endif %}

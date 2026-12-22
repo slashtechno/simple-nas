@@ -25,6 +25,6 @@ Optional:
 
 ## If it breaks
 
-### The deploy stops: Gitea runs as uid and gid 1000
+### Gitea's log says `permission denied` on its data
 
-The Ansible user on the host must have uid and gid 1000, because Gitea writes its data as that user.
+Gitea runs as uid and gid 1000, and its data folders belong to the Ansible user, so that user must be uid and gid 1000 (`id` shows them).
