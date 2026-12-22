@@ -12,10 +12,10 @@ services:
       # At its own path, so it stays read-only on a drive that is also mounted whole below.
       - ${RESTIC_REPO_PATH:?}:${RESTIC_REPO_PATH:?}:ro
       - ${RESTIC_PASSWORD_FILE:?}:/password:ro
-{% for parent in data_drive_mounts | map('dirname') | unique %}
-      # The folder that holds the data drives, at its own path, so a restore lands on its drive. Not each drive: a missing
-      # one must not keep the page from starting. rslave shows drives and encrypted folders as they come and go.
-      - {{ parent }}:{{ parent }}:rslave
+{% for mount in data_drive_mounts %}
+      # Each data drive at its own path, so a restore lands on its drive; rslave shows an encrypted folder unlocked
+      # after the start. Not the folder holding the drives: that would reach the backup drive too.
+      - {{ mount }}:{{ mount }}:rslave
 {% endfor %}
 {% if backup_uses_rclone | bool %}
       # rclone's Google login, read-only: a token it refreshes stays in memory, and the backup's copy is never touched.

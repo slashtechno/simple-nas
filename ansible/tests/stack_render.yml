@@ -79,8 +79,8 @@
          | reject('match', '^(' ~ (data_dirs | map('regex_escape') | join('|') or '$^') ~ ')/')
          | reject('match', '^/(dev|run|var/run|sys|proc|etc)(/|$)') | reject('match', '^' ~ (project | regex_escape) ~ '(/|$)')
          | reject('in', restore_targets) | list }}
-    # The backups page mounts the folder holding the data drives as a place to restore to, not as data of its own.
-    restore_targets: "{{ data_drive_mounts | map('dirname') | unique | list if stack_dir | basename == 'backups' else [] }}"
+    # The backups page mounts the data drives as places to restore to, not as data of its own.
+    restore_targets: "{{ data_drive_mounts if stack_dir | basename == 'backups' else [] }}"
   ansible.builtin.assert:
     that: unnamed | length == 0
     fail_msg: >-
