@@ -1,2 +1,3 @@
-# The viewer only reads the backup's own logs (status.json); they are not app data, and the backup drive is not a backup source.
-{{ backup_logs_dir }}
+# Restores are copies of what the backup already holds; rclone's login is never backed up (roles/backup).
+{{ backups_restore_dir }}
+{{ rclone_config_dir }}

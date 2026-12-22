@@ -90,7 +90,7 @@
 - name: "{{ stack_dir | basename }} keeps no data in a named volume"
   vars:
     allowed:
-      backups: [cache]   # restic's index cache, rebuilt from the repository
+      backups: [data, cache]   # Backrest's record of what it ran, and restic's index cache: both rebuilt from the repositories
       immich: [model-cache]   # the machine-learning models, downloaded again when missing
     named: >-
       {{ (compose_config.stdout | from_json).services.values() | map(attribute='volumes', default=[]) | flatten

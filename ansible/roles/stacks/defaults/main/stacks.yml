@@ -25,7 +25,7 @@ caddy_private_domains: []
 
 # Who may open each app behind the login: {app: [people]}, an app being a stack's name or a caddy_sites address, and the
 # people vault_users entries with `tinyauth_login: true`. "*" is every app, including ones added later; anyone else opens only the
-# apps that name them, so a new person opens nothing (Dockge is root on the host, the backup viewer downloads any
-# backed-up file). Copyparty takes the people its folders name (copyparty_folders). A host with tinyauth needs a "*"
+# apps that name them, so a new person opens nothing (Dockge is root on the host, the backups page downloads and
+# restores any backed-up file). Copyparty takes the people its folders name (copyparty_folders). A host with tinyauth needs a "*"
 # entry (docs/login.md#decide-who-may-open-an-app). Example: {"*": [you], dozzle: [friend]}
 app_users: {}

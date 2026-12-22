@@ -138,15 +138,15 @@ app_users:
 
 The people are `vault_users` entries with `tinyauth_login: true`. An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forwarder`, written as it is there. An address that is a stack's own name (`http://dockge.<first private domain>`) is that stack, so `dockge` in `app_users` covers both.
 
-Then deploy Tinyauth, and any app that reads its list:
+Then deploy Tinyauth:
 
 ```bash
-just deploy tinyauth,backups --limit pinas   # tinyauth: the rules; backups: the viewer checks its list a second time
+just deploy tinyauth --limit pinas   # the rules
 ```
 
 **Where the rule is applied:**
 
-- **Apps behind the login** (Dozzle, Scrutiny, the backup viewer, the unlock page, your own with `tinyauth_forwarder`): Tinyauth refuses anyone the list leaves out, before the app sees the request. A GitHub or Google login counts as the user with that email.
+- **Apps behind the login** (Dozzle, Scrutiny, the backups page, the unlock page, your own with `tinyauth_forwarder`): Tinyauth refuses anyone the list leaves out, before the app sees the request. A GitHub or Google login counts as the user with that email.
 - **Copyparty** is never in `app_users`. Its folders name its people, and with `copyparty_sso_enabled` the login page lets through those people and the `"*"` ones ([its README](../ansible/stacks/copyparty/README.md#sign-in-with-tinyauth)).
 - **Apps that sign in through Tinyauth's OIDC** (your own stack, say): Tinyauth signs in any user, so the app must apply the list itself. Its `.env.j2` passes `app_access.<stack>`, the worked-out list of users who may open it, to the app.
 - **Apps with their own accounts** (Gitea, Immich): whoever has an account there gets in, and `app_users` cannot name them. For a friend who only uses Immich, make the Immich account. To let them use its "Sign in with Tinyauth" button too, add a `vault_users` entry with `tinyauth_login: true` and name it nowhere.

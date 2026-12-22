@@ -1,0 +1,46 @@
+# Backrest (https://garethgeorge.github.io/backrest/): a web page to browse, search, download and restore the snapshots
+# that resticprofile makes. It runs no backups of its own: its config (config.json, rendered by before.yml) names the
+# repositories and no plans. It has no login of its own: Caddy serves it only behind Tinyauth. The local repository is
+# mounted read-only, so a click on prune, forget or check fails there rather than change a backup; a restore writes only
+# to /restores.
+services:
+  backups:
+    image: ghcr.io/garethgeorge/backrest:v1.15.1
+    container_name: backups
+    restart: unless-stopped
+    volumes:
+      - ./config.json:/config/external.json:ro
+      - ${RESTIC_REPO_PATH:?}:/repo:ro
+      - ${RESTIC_PASSWORD_FILE:?}:/password:ro
+      - ${BACKUPS_RESTORE_DIR:?}:/restores
+{% if backups_cloud_shown | bool %}
+      # rclone's Google login, read-only: a token it refreshes stays in memory, and the backup's copy is never touched.
+      - ${RCLONE_CONFIG_DIR:?}:/rclone:ro
+{% endif %}
+      - data:/data     # Backrest's record of what it ran, rebuilt from the repositories
+      - cache:/cache   # restic's index cache, so a page does not re-read the whole index
+    environment:
+      TZ: ${TZ:?}
+      BACKREST_EXTERNAL_CONFIG: /config/external.json
+      BACKREST_DATA: /data
+      BACKREST_CONFIG: /data/config.json
+      XDG_CACHE_HOME: /cache
+      RCLONE_CONFIG: /rclone/rclone.conf
+    labels:
+      caddy: ${CADDY_HOST:?}
+      caddy.import: tinyauth_forwarder
+      caddy.reverse_proxy: backups:9898
+      homepage.group: ${HOST:?}
+      homepage.name: Backups
+      homepage.icon: backrest
+      homepage.href: https://${CADDY_HOST}
+      homepage.description: Browse and restore backups
+
+volumes:
+  data:
+  cache:
+
+networks:
+  default:
+    name: ${LOGIN_NETWORK:?}
+    external: true

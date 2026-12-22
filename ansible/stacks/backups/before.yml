@@ -1,8 +1,26 @@
 ---
-# The viewer mounts the local repository, the backup's logs and its password file (compose.yml). With the local backup
-# off none of them exists, and Docker would create each as an empty root-owned folder.
+# The page mounts the local repository and its password file (compose.yml.j2). With the local backup off neither
+# exists, and Docker would create each as an empty root-owned folder.
 - name: Check the local backup is on
   ansible.builtin.assert:
     that: backup_local_enabled | bool
-    fail_msg: The backup viewer reads the local backup; set backup_local_enabled on this host (docs/backups.md#add-the-backup-viewer).
+    fail_msg: The backups page reads the local backup; set backup_local_enabled on this host (docs/backups.md#add-the-backups-page).
     quiet: true
+
+# Docker would make a missing folder owned by root.
+- name: Create the folder restores go to
+  ansible.builtin.file:
+    path: "{{ backups_restore_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+
+- name: Render Backrest's config
+  ansible.builtin.template:
+    src: "{{ stack_src }}/config.json.j2"
+    dest: "{{ stack_dest }}/config.json"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  register: backups_config

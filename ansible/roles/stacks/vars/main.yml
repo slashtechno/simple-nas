@@ -93,3 +93,6 @@ cloudflare_api_url: https://api.cloudflare.com/client/v4
 # The file a deploy writes in each stack folder it creates (tasks/stack.yml). A deploy removes only folders that hold it, so
 # a Compose project you keep in stacks_dir yourself is never stopped or deleted.
 stack_marker: .deployed-by-ansible
+# The backups page shows the cloud repository only through rclone: an SFTP one would need the Ansible user's SSH key in
+# the container (ansible/stacks/backups).
+backups_cloud_shown: "{{ backup_cloud_enabled | bool and restic_cloud_repository.startswith('rclone:') }}"

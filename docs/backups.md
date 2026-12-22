@@ -69,7 +69,7 @@ rp local.find '*.pdf'                     # which snapshots hold a matching file
 rp local.diff <old-id> <new-id>           # what changed between two snapshots
 ```
 
-`latest` works in place of an ID. The [backup viewer](#add-the-backup-viewer) does the same in a browser.
+`latest` works in place of an ID. The [backups page](#add-the-backups-page) does the same in a browser.
 
 ## Choose what is backed up
 
@@ -126,13 +126,14 @@ Nothing checks it on a schedule, since a check reads it over the network. Run on
 rp cloud.check --read-data-subset=5%      # the structure, plus a 5% sample of the stored data
 ```
 
-## Add the backup viewer
+## Add the backups page
 
-Add `backups` to the host's `stacks` and deploy `caddy,tinyauth,backups` for a read-only page at `https://backups.<first caddy_private_domains entry>`: job results, snapshots, diffs, file search and downloads. Beside each file it shows the command that restores it, to run on the host.
+Add `backups` to the host's `stacks` and deploy `caddy,tinyauth,backups` for [Backrest](https://garethgeorge.github.io/backrest/) at `https://backups.<first caddy_private_domains entry>`: each repository's snapshots, the files in them, search, downloads and restores. Its own docs cover the page. Job results stay in `just backups`.
 
-- It needs `backup_local_enabled` and the `caddy` and `tinyauth` stacks: it has no login of its own.
-- Whoever gets in can download any backed-up file. Only the people `app_users` names for `backups`, or under `"*"`, do ([login.md](./login.md#decide-who-may-open-an-app)).
-- It mounts the repository read-only and never locks it, so it cannot change or block a backup.
+- It needs `backup_local_enabled` and the `caddy` and `tinyauth` stacks: it has no login of its own. It shows the cloud repository too when that is a Google Drive one.
+- Whoever gets in can download and restore any backed-up file. Only the people `app_users` names for `backups`, or under `"*"`, do ([login.md](./login.md#decide-who-may-open-an-app)).
+- It makes no backups and takes no locks. The local repository is mounted read-only, so its prune, forget and check buttons fail there. The cloud one is not: leave those buttons alone, since the weekly job does that work.
+- A restore writes to `backups_restore_dir` on the backup drive, with each file's owner and permissions; copy the files into place from there.
 
 ## Keep an offline copy
 

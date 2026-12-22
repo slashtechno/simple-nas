@@ -1,0 +1,15 @@
+{#- Backrest's config (https://garethgeorge.github.io/backrest/cookbooks/declarative-config), read-only in its UI.
+    No plans, so it never backs up or forgets; no prunePolicy or checkPolicy schedule, so it never prunes or checks.
+    --no-lock: reading takes no lock, so a page never blocks a backup, and the local repository can be mounted read-only.
+    The flags are split as a shell would, hence the quoted rclone.args. -#}
+{% set rclone_option = '--option=' ~ ('rclone.args=' ~ restic_cloud_rclone_args) | quote %}
+{
+  "instance": {{ inventory_hostname | to_json }},
+  "auth": {"disabled": true},
+  "repos": [
+    {"id": "local", "uri": "/repo", "password": "${file:/password}", "flags": ["--no-lock"]}{{ ',' if backups_cloud_shown | bool else '' }}
+{% if backups_cloud_shown | bool %}
+    {"id": "cloud", "uri": {{ restic_cloud_repository | to_json }}, "password": "${file:/password}", "flags": ["--no-lock", {{ rclone_option | to_json }}]}
+{% endif %}
+  ]
+}

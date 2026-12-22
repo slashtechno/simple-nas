@@ -94,7 +94,7 @@ To take a hostname down, delete its entry and deploy `cloudflared` again: the tu
 |---|---|---|---|---|
 | Own login, on `stacks` | Immich, Gitea, ntfy, Copyparty without single sign-on | Yes | Under every private domain | Yes, pointed at the container |
 | Own login on its port, Tinyauth on its name | Copyparty with single sign-on | Yes | Under the first private domain, behind the login | Yes, pointed at the container: the app's own login |
-| Behind the login only, on its own `login-<stack>` network | Dozzle, Glances, Scrutiny, Homepage, Dockge, the backup viewer, the unlock page, Garage's web UI; Crafty, whose own login comes second | No | Under the first private domain, behind the login | Only [through Caddy](#reach-an-app-from-a-device-off-the-tailnet) |
+| Behind the login only, on its own `login-<stack>` network | Dozzle, Glances, Scrutiny, Homepage, Dockge, the backups page, the unlock page, Garage's web UI; Crafty, whose own login comes second | No | Under the first private domain, behind the login | Only [through Caddy](#reach-an-app-from-a-device-off-the-tailnet) |
 | An API with its own keys | Garage's S3 API | Yes | No | Yes (`garage-cors-proxy`) |
 | Host network | Homebridge | Yes | No | No |
 

@@ -44,7 +44,7 @@
         - {"*": [alice, bob], garage: [bob]}
       loop_control: {loop_var: case}
 
-    # Closed by default: a new person signs in but opens only what names them, Dockge and the backup viewer included.
+    # Closed by default: a new person signs in but opens only what names them, Dockge and the backups page included.
     - name: A person opens only the apps that name them, and the "*" people every app
       ansible.builtin.assert:
         that:
