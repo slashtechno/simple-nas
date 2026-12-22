@@ -96,6 +96,15 @@
     group: "{{ ansible_user }}"
     mode: "0644"
 
+# A step of its own, since a large image takes a Pi many minutes; the old containers keep running until the start below.
+- name: Pull {{ stack }}'s images
+  community.docker.docker_compose_v2_pull:
+    project_src: "{{ stack_dest }}"
+    policy: "{{ docker_pull_policy }}"
+    ignore_buildable: true
+  # As for the start below.
+  when: not (ansible_check_mode and stack_folder is changed)
+
 # `build: always` only for a stack that builds an image: Docker's cache makes an unchanged build quick.
 # remove_orphans: a service taken out of compose.yml (a Copyparty remote) would keep running.
 - name: Start {{ stack }}
@@ -103,7 +112,7 @@
     project_src: "{{ stack_dest }}"
     state: present
     remove_orphans: true
-    pull: "{{ docker_pull_policy }}"
+    pull: missing
     recreate: "{{ docker_recreate }}"
     build: "{{ 'always' if 'build:' in lookup('ansible.builtin.file', compose_src) else 'never' }}"
   # A preview of a new stack has no folder on the host to start from.
