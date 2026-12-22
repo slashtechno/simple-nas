@@ -1,17 +1,17 @@
 ---
 # Every backup job; each is a systemd service and timer. `enabled`: whether this host runs it; a job that is off is removed.
-# `when` is a systemd calendar time (man systemd.time): `systemd-analyze calendar "Sun 04:00"` shows the next runs.
+# `when`: a systemd calendar time, from the backup_*_when settings.
 # lock: the job runs restic, so it waits for the lock on scripts_dir that unlock.sh --lock and the encrypted-folder
 # scripts hold, and first gives backup_owned_dirs back to the backup user (backup-job.service.j2).
 # unlocked: the job reads the encrypted folders, so while one is locked it is skipped, not failed (backup-job.service.j2),
-# and unlocking runs it (backup-after-unlock.sh.j2). A run missed while the host was off starts at the next boot.
+# and unlocking runs it (backup-after-unlock.sh.j2).
 backup_all_jobs:
-  - {name: backup-local, description: Daily backup to the backup drive, when: "*-*-* 02:00", lock: true, unlocked: true,
+  - {name: backup-local, description: Daily backup to the backup drive, when: "{{ backup_local_when }}", lock: true, unlocked: true,
      enabled: "{{ backup_local_enabled | bool }}", command: "{{ resticprofile_command }} local.backup"}
-  - {name: backup-check, description: Monthly full read of the local backup, when: "*-*-15 05:00", lock: true, unlocked: false,
+  - {name: backup-check, description: Monthly full read of the local backup, when: "{{ backup_check_when }}", lock: true, unlocked: false,
      enabled: "{{ backup_local_enabled | bool }}", command: "{{ resticprofile_command }} local.check"}
-  - {name: backup-cloud, description: Weekly offsite backup, when: "Sun 04:00", lock: true, unlocked: true,
-     enabled: "{{ backup_cloud_enabled | bool }}", command: "{{ resticprofile_command }} --name cloud backup"}
+  - {name: backup-cloud, description: Weekly offsite backup, when: "{{ backup_cloud_when }}", lock: true, unlocked: true,
+     enabled: "{{ backup_cloud_enabled | bool }}", command: "{{ resticprofile_command }} cloud.backup"}
   - {name: backup-stale, description: Alert when a backup has not run, when: "*-*-* 09:00", lock: false, unlocked: false,
      enabled: true, command: "{{ scripts_dir }}/backup-stale.py"}
 # The jobs this host runs, and the names of all of them (to remove the ones that are off).
@@ -22,17 +22,14 @@ backup_unlocked_jobs: "{{ backup_jobs | selectattr('unlocked') | map(attribute='
 resticprofile_command: "/usr/local/bin/resticprofile --no-ansi -c {{ (scripts_dir ~ '/profiles.yaml') | quote }}"
 # The hours each profile's jobs may go without a run before backup-stale alerts, {profile: {job: hours}}: a day and a few
 # hours for the daily backup, five weeks for the monthly check (a host off on the 15th skips it), a week and a day for
-# the weekly cloud backups.
+# the weekly cloud backup.
 backup_stale_limits: >-
   {{ ({'local': {'backup': 30, 'check': 840}} if backup_local_enabled | bool else {})
-     | combine(backup_cloud_profile_names | each_mapped_to({'backup': 192})) }}
+     | combine({'cloud': {'backup': 192}} if backup_cloud_enabled | bool else {}) }}
 # What the local profile copies (profiles.yaml.j2): each path of restic_local_rules, then the dumps.
 backup_local_paths: "{{ (restic_local_rules | reject('match', '^- ') | list + [stack_dumps_dir]) | unique }}"
-# One cloud profile per path, in order: the dumps first, then each path of restic_cloud_rules.
+# What the cloud profile copies (profiles.yaml.j2): the dumps, then each path of restic_cloud_rules.
 backup_cloud_paths: "{{ [stack_dumps_dir] + restic_cloud_rules | reject('match', '^- ') | list }}"
-# The names of the cloud profiles, one per path of backup_cloud_paths: [cloud-1, cloud-2, ...].
-backup_cloud_profile_names: >-
-  {{ range(1, 1 + backup_cloud_paths | length) | prefix_each('cloud-') if backup_cloud_enabled | bool else [] }}
 # The data folders of the stacks this host runs: each line of a stack's .env whose name ends in _DIR (a convention
 # tests/stack_render.yml enforces: every writable folder a stack mounts is one), less the folders its backup-exclude.j2
 # leaves out on purpose. Example: the scrutiny stack gives [/mnt/fast/appdata/scrutiny/config].

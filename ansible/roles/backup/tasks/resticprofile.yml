@@ -48,7 +48,7 @@
 - name: Create each repository if it is new
   ansible.builtin.command:
     cmd: "{{ resticprofile_command }} {{ item }}.init"
-  loop: "{{ (['local'] if backup_local_enabled | bool else []) + (['cloud-1'] if backup_cloud_enabled | bool else []) }}"
+  loop: "{{ (['local'] if backup_local_enabled | bool else []) + (['cloud'] if backup_cloud_enabled | bool else []) }}"
   register: backup_repo_init
   changed_when: "'created restic repository' in backup_repo_init.stdout"
   failed_when:
@@ -65,7 +65,7 @@
     msg: >-
       The offsite repository did not answer ({{ (item.stderr | default('')).splitlines() | select('search', 'Fatal') | first | default('no message') }}).
       The deploy goes on; if this repeats, check the rclone login (docs/backups.md#set-up-the-cloud-repository).
-  loop: "{{ backup_repo_init.results | default([]) | selectattr('item', 'equalto', 'cloud-1') | selectattr('rc', 'defined') | list }}"
+  loop: "{{ backup_repo_init.results | default([]) | selectattr('item', 'equalto', 'cloud') | selectattr('rc', 'defined') | list }}"
   loop_control:
     label: "{{ item.item }}"
   when: item.rc != 0 and 'already exists' not in item.stderr ~ item.stdout

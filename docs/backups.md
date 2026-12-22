@@ -16,7 +16,7 @@ flowchart LR
 
 The two backups are not nested. The local one holds the data drives, so it restores a file or a drive. It sits in the same box as the data: theft, fire, a power fault or a bad batch of drives takes both, and only the cloud or an [offline copy](#keep-an-offline-copy) survives that. The cloud one is small by default: the dumps and the rendered files, enough to rebuild the apps but not your photos, until you add paths to it. A live database server is never copied as files; its stack's `dump.sh` writes a dump first and the backup takes that.
 
-Every backup first checks that each data drive is mounted and each [encrypted folder](./encryption.md) unlocked, and stops otherwise: a snapshot of an empty folder would push good ones out. Old snapshots are forgotten only after a backup that succeeded. `backup-stale` (daily 09:00) alerts when the local backup has not run for 30 hours, its check for 5 weeks, or a cloud backup for 8 days. With `system_alert_to` unset nothing is pushed: `just backups <host>` shows each failed and late job.
+Each run makes one snapshot of every path in its list, and only when each data drive is mounted and each [encrypted folder](./encryption.md) unlocked: a snapshot of an empty folder would push good ones out. After a run that succeeded, restic forgets the old snapshots that `restic_local_keep` or `restic_cloud_keep` does not keep, counting all of a host's snapshots together, so a changed path list needs nothing. `backup-stale` (daily 09:00) alerts when the local backup has not run for 30 hours, its check for 5 weeks, or a cloud backup for 8 days. With `system_alert_to` unset nothing is pushed: `just backups <host>` shows each failed and late job.
 
 ## Switch backups on
 
@@ -56,7 +56,7 @@ On the host (`rp` is the alias from [recover.md](./recover.md#before-you-start))
 
 ```bash
 journalctl -u backup-local -n 100    # a job's full log; also backup-cloud, backup-check, backup-stale
-rp local.snapshots --tag daily       # the snapshots themselves; cloud: rp cloud-1.snapshots --tag weekly
+rp local.snapshots                   # the snapshots themselves; cloud: rp cloud.snapshots
 sudo systemctl start backup-cloud    # run a whole job now, with its alert (skipped while a folder is locked)
 ```
 
@@ -94,12 +94,7 @@ restic_cloud_extra_rules:
   - "{{ immich_photos_dir }}"               # upload Immich's photos too
 ```
 
-restic groups snapshots by host and paths. Adding or removing a path line starts a new snapshot group; the old one keeps its snapshots until you remove them. A `- ` line never splits a group.
-
-```bash
-rp local.snapshots --group-by host,paths   # one block per group
-rp local.forget <snapshot-id> --prune      # remove one snapshot and free its space
-```
+After a path line changes, the next run reads the moved or added files in full, which takes time but stores unchanged content only once. A removed path stays restorable until its last snapshot ages out.
 
 The local backup must cover every stack's data folders, the lines of its `.env.j2` whose name ends in `_DIR`. The deploy fails when one of them, or an encrypted folder, lies outside every local path, so data moved to a drive without a role cannot drop out unnoticed. To leave a folder out on purpose, add `"- /that/folder"` to `restic_local_extra_rules`. Each deploy prints the stack data the cloud leaves out.
 
@@ -128,7 +123,7 @@ SFTP (`sftp:backup@server:/srv/restic`) uses the Ansible user's SSH setup: a key
 Nothing checks it on a schedule, since a check reads it over the network. Run one now and then:
 
 ```bash
-rp cloud-1.check --read-data-subset=5%    # the structure, plus a 5% sample of the stored data
+rp cloud.check --read-data-subset=5%      # the structure, plus a 5% sample of the stored data
 ```
 
 ## Add the backup viewer
@@ -213,8 +208,7 @@ Google expires the token after 7 days for an app in "Testing" status, and after 
 A repository opens only with the password it was made with. The deploy kept the replaced file beside the new one as `~/.restic-password.<number>.<date>~`: copy it back over `~/.restic-password`, and put the old value back in the vault.
 
 <details>
-<summary>Rule order and the cloud profiles</summary>
+<summary>Rule order</summary>
 
 - Your `- ` lines come after the built-in excludes (`ansible/roles/backup/templates/restic-excludes-*.txt.j2`), so `- !` can undo a default. The syntax is [restic's](https://restic.readthedocs.io/en/stable/040_backup.html), not gitignore's: `- !` cannot bring back a file inside a folder left out whole.
-- In the cloud each path is its own profile and snapshot group: `cloud-1` is the dumps, then one per path. All share one repository, so any `cloud-<n>` reads every snapshot.
 </details>

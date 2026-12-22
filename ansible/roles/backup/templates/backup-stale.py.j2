@@ -48,9 +48,9 @@ def parse_time(text):
 if "--failed" in sys.argv:   # backup-alert@.service, with the name of the unit that failed
     unit = sys.argv[sys.argv.index("--failed") + 1]
     # Only this unit's profiles, so an older failure of another job is not named as the cause.
-    own = "cloud-" if unit.startswith("backup-cloud") else "local"
+    own = "cloud" if unit.startswith("backup-cloud") else "local"
     failed = [f"{profile} {job}: {cause(run)[:200]}" for profile, jobs in sorted(profiles.items())
-              if profile.startswith(own) for job, run in jobs.items() if not run.get("success")]
+              if profile == own for job, run in jobs.items() if not run.get("success")]
     try:   # backup-stacks.sh lists the dump scripts that failed; the backup itself ran (backup-after.sh)
         with open(FAILED_DUMPS) as f:
             dumps = f.read().split()

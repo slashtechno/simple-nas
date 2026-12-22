@@ -4,7 +4,6 @@
 # directories are always skipped (roles/backup/templates/restic-excludes-*.txt.j2).
 # Default: the primary and fast drives; a host with neither role backs up the user's home. The backup runs as
 # the ansible user, with a restic copy that can read files only root can read (backup_read_all_files_enabled, docs/backups.md#root-only-files).
-# Adding or removing a "/path" line starts a new snapshot group: docs/backups.md#choose-what-is-backed-up
 # To add to the default instead of replacing it, set restic_local_extra_rules.
 # Example: primary on /mnt/big and fast on /mnt/fast give [/mnt/big, /mnt/fast]; a host with neither gives [/home/<user>].
 restic_local_rules: >-
@@ -13,8 +12,7 @@ restic_local_rules: >-
      + restic_local_extra_rules }}
 # Rules added after the default local rules. Same line format; most hosts only need this.
 restic_local_extra_rules: []
-# The same rules for the weekly offsite backup. Each path is its own snapshot group, and a "- " line applies to
-# every path. Default: this host's base directory (compose files, credentials) and Copyparty's config. Add more
+# The same rules for the weekly offsite backup. Default: this host's base directory (compose files, credentials) and Copyparty's config. Add more
 # paths to upload more, e.g. a drive's data on a host with no local backup; Immich's photos are not included
 # (they are large): add "{{ immich_photos_dir }}" to restic_cloud_extra_rules.
 restic_cloud_rules: >-
@@ -43,6 +41,16 @@ backup_local_enabled: false
 # Weekly backup to restic_cloud_repository (what it copies: docs/backups.md).
 backup_cloud_enabled: false
 
+# When each job runs, as a systemd calendar time (man systemd.time); `systemd-analyze calendar "Sun 04:00"` shows the next
+# runs. A run missed while the host was off starts at the next boot. The stale-backup alert expects the local backup
+# within 30 hours, the check within 5 weeks and the cloud backup within 8 days, so keep them daily, monthly and weekly.
+# The daily local backup.
+backup_local_when: "*-*-* 02:00"
+# The monthly check that reads the whole local repository.
+backup_check_when: "*-*-15 05:00"
+# The weekly cloud backup.
+backup_cloud_when: "Sun 04:00"
+
 # Local repository; used only when a backup drive is claimed.
 restic_repo_path: "{{ backup_drive }}/restic-repo"
 
@@ -64,10 +72,13 @@ backup_logs_dir: "{{ backup_work_dir }}/logs"
 # without sudo. false: the packaged restic runs, root-only files make a run exit 3, and each one needs an exclude (docs/backups.md#root-only-files).
 backup_read_all_files_enabled: true
 
-# Snapshots the local repository keeps, per period: restic forget's --keep-<period> options (daily, weekly, monthly, yearly, last).
-restic_local_keep: {daily: 7, weekly: 4, monthly: 1}
+# Which snapshots the local repository keeps after each successful backup: the newest of each of the last 7 days, the
+# newest of each of the last 4 weeks and the newest of each of the last 6 months. A period with no snapshot (the host was
+# off) is not counted. All of a host's snapshots are counted together, so after a path is added, moved or removed its old
+# snapshots age out the same way. Keys are restic forget's --keep-<period> options: last, hourly, daily, weekly, monthly, yearly.
+restic_local_keep: {daily: 7, weekly: 4, monthly: 6}
 
-# Snapshots the offsite repository keeps, per period, as restic_local_keep.
+# The same for the offsite repository: the newest of each of the last 12 weeks and of each of the last 6 months.
 restic_cloud_keep: {weekly: 12, monthly: 6}
 
 # resticprofile's record of each backup job's last run: the viewer and the stale-backup check read it.

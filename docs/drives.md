@@ -105,8 +105,6 @@ With `usb_automount_enabled`, the host may mount the new filesystem as a [plugge
 
 5. After a good backup, delete the old copy, or it is backed up twice.
 
-Moving `fast` or `primary` to a drive of its own adds a path to the local backup, which starts a new [snapshot group](./backups.md#choose-what-is-backed-up).
-
 ## Retire a drive
 
 Remove its `drives` entry and deploy. The role never removes an fstab line: delete the drive's line from `/etc/fstab` by hand, then [detach it](#detach-a-drive).

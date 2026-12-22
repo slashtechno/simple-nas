@@ -76,7 +76,7 @@ status.write_text(json.dumps({"profiles": {
     "local": {"backup": {"time": ago(1), "success": False, "stderr":
         '{"message_type":"error","error":{"message":"lstat /data/x: permission denied"}}\n'
         '{"message_type":"exit_error","code":3,"message":"Warning: at least one source file could not be read"}\n'}},
-    "cloud-1": {"backup": {"time": ago(48), "success": False, "stderr": "googleapi: Error 500"}}}}))
+    "cloud": {"backup": {"time": ago(48), "success": False, "stderr": "googleapi: Error 500"}}}}))
 alerts.unlink(missing_ok=True)
 subprocess.run([sys.executable, "-I", str(script), "--failed", "backup-local"], check=True, timeout=30)
 sent = alerts.read_text()

@@ -42,11 +42,6 @@ def oauth_providers(environment):
     return providers
 
 
-def each_mapped_to(keys, value):
-    """A dict giving every key the same value: ['cloud-1', 'cloud-2'] | each_mapped_to(5) gives {'cloud-1': 5, 'cloud-2': 5}."""
-    return {key: value for key in keys}
-
-
 def data_mounts(drives):
     """The mount points of the drives that hold app data (role fast or primary), each once, in the order of `drives`."""
     mounts = []
@@ -393,7 +388,6 @@ class FilterModule:
             "mounts_by_role": mounts_by_role,
             "prefix_each": prefix_each,
             "oauth_providers": oauth_providers,
-            "each_mapped_to": each_mapped_to,
             "data_mounts": data_mounts,
             "encrypted_pairs": encrypted_pairs,
             "stack_dirs": stack_dirs,

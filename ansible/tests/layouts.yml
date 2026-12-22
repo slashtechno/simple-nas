@@ -136,8 +136,10 @@
               - >-
                 offsite_script | regex_findall('(?m)^require_mounted /') | length
                 == data_drive_mounts | length + (1 if backup_local_enabled | bool else 0) + encrypted_folders | length
-              - "not offsite_paths is search('source: \\[\"- ')"
-              - "(offsite_paths | from_yaml).groups.cloud | length > 0 if backup_cloud_enabled | bool else true"
+              # Every source is a path: a "- " rule that leaked into the list would be backed up as a folder name.
+              - >-
+                (offsite_paths | from_yaml).cloud.backup.source | reject('match', '/') | list == []
+                if backup_cloud_enabled | bool else true
               - left_out | select('in', offsite_excludes) | list | length == left_out | length
 
         - name: Read the local exclude list

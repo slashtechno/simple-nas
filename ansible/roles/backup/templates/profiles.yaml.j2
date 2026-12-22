@@ -29,7 +29,6 @@ local:
       - "{{ scripts_dir }}/backup-before.sh local"
     run-after:
       - "{{ scripts_dir }}/backup-after.sh"
-    # Keep this list stable: restic groups snapshots by host and paths, so a change starts a new group (docs/backups.md).
     source:
 {% for path in backup_local_paths %}
       - {{ path | to_json }}
@@ -40,6 +39,9 @@ local:
   # Runs only after a backup that read every file: a run that exits 3 (some files unreadable) alerts and keeps every snapshot.
   retention:
     after-backup: true
+    # All of the host's snapshots count together, so a path added, moved or removed needs nothing: its old ones age out.
+    group-by: host
+    path: false
 {% for unit, count in restic_local_keep.items() %}
     keep-{{ unit }}: {{ count }}
 {% endfor %}
@@ -50,8 +52,8 @@ local:
 {% endif %}
 {% if backup_cloud_enabled | bool %}
 
-# The weekly offsite backup. Each path is its own profile, so its own snapshot group, as restic_cloud_rules lists them.
-cloud-base:
+# The weekly offsite backup.
+cloud:
   inherit: base
   repository: {{ restic_cloud_repository | to_json }}
   # Google Drive counts requests per minute: 64 MiB packs need a quarter as many as restic's 16 MiB.
@@ -59,34 +61,25 @@ cloud-base:
 {% if restic_cloud_repository.startswith('rclone:') %}
   option: {{ ('rclone.args=' ~ restic_cloud_rclone_args) | to_json }}
 {% endif %}
-{% for path in backup_cloud_paths %}
-
-cloud-{{ loop.index }}:
-  inherit: cloud-base
   backup:
-{% if loop.first %}
     run-before:
       - "{{ scripts_dir }}/backup-before.sh cloud"
     run-after:
       - "{{ scripts_dir }}/backup-after.sh"
-{% endif %}
-    source: [{{ path | to_json }}]
+    source:
+{% for path in backup_cloud_paths %}
+      - {{ path | to_json }}
+{% endfor %}
     exclude-file: {{ scripts_dir }}/restic-excludes-cloud.txt
     tag: [weekly]
     extended-status: true
   retention:
     after-backup: true
+    # As the local profile's.
+    group-by: host
+    path: false
 {% for unit, count in restic_cloud_keep.items() %}
     keep-{{ unit }}: {{ count }}
 {% endfor %}
-    # Pruning reads the whole index from the remote, so only the last path prunes, once for all.
-    prune: {{ loop.last | lower }}
-{% endfor %}
-
-groups:
-  # Stops at the first path that fails, so nothing is pruned after a failure.
-  cloud:
-{% for path in backup_cloud_paths %}
-    - cloud-{{ loop.index }}
-{% endfor %}
+    prune: true
 {% endif %}

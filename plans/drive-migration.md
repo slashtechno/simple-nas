@@ -44,22 +44,16 @@ Done: pinas's `backup` drive is the IronWolf at `/mnt/backup`, and the daily bac
 - [ ] After a good backup and a check that the copies match (`diff -rq` or file counts and sizes), delete the old folders from the T7 (the bulk parts, `files`, `shared`): left behind they are backed up twice and fill the SSD.
 - [ ] Docker's images and layers stay on the root drive unless `docker_data_root` is set ([drives.md](../docs/drives.md#move-dockers-storage)); the table above does not assume it. Setting it means Docker does not start when the T7 is missing.
 
-## 3. Backup follow-up after the split
+## 3. Encryption (optional, after steps 1 and 2)
 
-The default `restic_local_rules` lists the `primary` and `fast` mounts as separate paths. While both roles are on the T7 that is one path. Once they are different drives it is two, so the first backup starts a new restic snapshot group ([backups.md](../docs/backups.md#choose-what-is-backed-up)).
-
-- [ ] After that backup, list the groups with `resticprofile -c /opt/stacks/scripts/profiles.yaml local.snapshots --group-by host,paths`, then remove the old group's snapshots by hand (`local.forget <snapshot-id> --prune`). The retention policy never touches a group that no longer grows.
-
-## 4. Encryption (optional, after steps 1 to 3)
-
-Do this only once the new repository has verified snapshots and the old snapshot group is gone, and one folder at a time ([encryption.md](../docs/encryption.md#set-up-a-folder)). Doing it during step 2 would move the data twice.
+Do this only once the new repository has verified snapshots, and one folder at a time ([encryption.md](../docs/encryption.md#set-up-a-folder)). Doing it during step 2 would move the data twice.
 
 - [ ] Pick the folders ([encryption.md](../docs/encryption.md#which-folders-to-list)); they must sit under `/mnt/primary` or `/mnt/fast`, which the default backup rules cover. To encrypt `stack_dumps_dir` as well, add it to `restic_local_extra_rules`.
 - [ ] Decide on `/mnt/fast/appdata`: it holds Immich's Postgres, which would then run on the encrypted view. `docker_data_root` must stay outside every listed folder.
 - [ ] After each reboot of pinas, nothing is backed up and the encrypted apps stay down until someone runs `sudo /opt/stacks/scripts/unlock.sh`. Point `unlock_alert_to` at a destination on a host that stays up so a locked pinas raises an alert.
 - [ ] After the first backup of each encrypted folder, check that the snapshot holds its `gocryptfs.conf`.
 
-## 5. Retire the old 500GB HDD
+## 4. Retire the old 500GB HDD
 
 - [ ] Use it as an offline copy: [backups.md](../docs/backups.md#keep-an-offline-copy).
 - [ ] Unplug the drive and store it elsewhere.

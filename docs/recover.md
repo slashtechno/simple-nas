@@ -20,12 +20,12 @@ Restores run on the host. SSH in as the Ansible user (not root) and set this ali
 alias rp='resticprofile -c /opt/stacks/scripts/profiles.yaml'
 ```
 
-`rp local.<command>` runs a restic command on the local repository, `rp cloud-1.<command>` on the cloud one.
+`rp local.<command>` runs a restic command on the local repository, `rp cloud.<command>` on the cloud one.
 
 The Ansible user cannot write into root-owned folders such as Immich's photos. Restore those as root, with the long form (an alias does not survive `sudo`):
 
 ```bash
-# local.restore: or cloud-1.restore. --no-cache: keep root out of the Ansible user's restic cache
+# local.restore: or cloud.restore. --no-cache: keep root out of the Ansible user's restic cache
 # --include: only this path. --target /: back to the original place
 sudo resticprofile -c /opt/stacks/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include <path> --target /
 ```
@@ -173,11 +173,11 @@ For a move, add the new host to `config/inventory.yml` under a new name and copy
    sudo systemctl stop backup-cloud.timer   # a deploy that includes the backup role starts it
    ```
 
-2. Each path in the cloud is its own snapshot group. Restore each group's newest snapshot.
+2. Restore the newest snapshot.
 
    ```bash
-   rp cloud-1.snapshots --group-by paths    # one block per path; note each block's newest ID
-   sudo resticprofile -c /opt/stacks/scripts/profiles.yaml cloud-1.restore <snapshot-id> --no-cache --target /   # once per group
+   # latest: the newest snapshot, or an ID from `rp cloud.snapshots`
+   sudo resticprofile -c /opt/stacks/scripts/profiles.yaml cloud.restore latest --no-cache --target /
    sudo chown "$USER:" ~/.config/rclone/rclone.conf   # rclone saves a refreshed login as root under sudo; the weekly job runs as you
    ```
 
