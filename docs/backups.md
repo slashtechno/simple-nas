@@ -94,7 +94,7 @@ restic_cloud_extra_rules:
   - "{{ immich_photos_dir }}"               # upload Immich's photos too
 ```
 
-After a path line changes, the next run reads the moved or added files in full, which takes time but stores unchanged content only once. A removed path stays restorable until its last snapshot ages out.
+After the path list changes, the next run reads every file again: slower, but unchanged content is stored only once. A removed path stays restorable until its last snapshot ages out.
 
 The local backup must cover every stack's data folders, the lines of its `.env.j2` whose name ends in `_DIR`. The deploy fails when one of them, or an encrypted folder, lies outside every local path, so data moved to a drive without a role cannot drop out unnoticed. To leave a folder out on purpose, add `"- /that/folder"` to `restic_local_extra_rules`. Each deploy prints the stack data the cloud leaves out.
 
@@ -161,7 +161,6 @@ restic -r /mnt/offline/restic-repo copy \
 - The local repository is one copy on one drive. A damaged piece is found by the monthly check, up to a month later, and is rebuilt only from files still on the data drive. Times are in the host's `timezone`.
 - A cloud-only host keeps its dumps and logs in `/var/lib/backup-work` on the root drive, and nothing checks its repository.
 - A job is stopped after `restic_command_timeout`, so a stalled drive or network cannot hold the repository lock past the next run.
-- Job times are not settings: they are the `when` fields of `backup_all_jobs` in `ansible/roles/backup/vars/main.yml`, in systemd's calendar format (`systemd-analyze calendar "Sun 04:00"` checks one).
 
 ## If it breaks
 
