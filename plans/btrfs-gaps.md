@@ -56,12 +56,6 @@ mkdir -p "$(dirname "$sock")"
 gocryptfs -allow_other -ctlsock "$sock" "$cipher" "$mount" <<<"$PASS" >/dev/null   # -ctlsock: lets disk-check.sh ask for readable names
 ```
 
-`ansible/roles/encryption/tasks/check.yml`: one more assert per folder, since a Unix socket path holds at most 107 bytes and a longer one would fail the mount at unlock:
-
-```yaml
-that: (encryption_ctlsock_dir ~ item.mount ~ '.sock').encode('utf-8') | length < 108
-```
-
 `ansible/roles/base/templates/disk-check.sh.j2`: one function beside `damaged_files`, and two lines at the top of the repair loop that swap the readable path in:
 
 ```bash

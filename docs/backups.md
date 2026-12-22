@@ -106,7 +106,7 @@ The backup runs as the Ansible user, which cannot read root-only files such as a
 
 ## Set up the cloud repository
 
-`restic_cloud_repository` takes one of two backends: Google Drive (`rclone:gdrive:/<path>`) or SFTP (`sftp:<user>@<host>:/<path>`). Google Drive goes through rclone, whose login needs a browser, so the token comes from the vault.
+`restic_cloud_repository` is any restic repository; the deploy sets up two: Google Drive (`rclone:gdrive:/<path>`) and SFTP (`sftp:<user>@<host>:/<path>`). Google Drive goes through rclone, whose login needs a browser, so the token comes from the vault.
 
 ```bash
 rclone authorize "drive" --drive-scope drive.file   # on your laptop: sign in; it prints a JSON token. drive.file: only files rclone made
@@ -132,7 +132,7 @@ Add `backups` to the host's `stacks` and deploy `caddy,tinyauth,backups` for [Ba
 
 - It needs `backup_local_enabled` and the `caddy` and `tinyauth` stacks. It shows the cloud repository too when that is a Google Drive one.
 - The people `app_users` names for `backups` can download and restore any backed-up file ([login.md](./login.md#decide-who-may-open-an-app)).
-- Backrest restores only into a new folder: restore next to the original (`/mnt/primary/shared/files-restored`), then move what you need. Files keep their owners and permissions.
+- Backrest restores only into a new folder: restore next to the original (`/mnt/primary/shared/files-restored`), then move what you need. Files keep their owners and permissions. A host with no data drive offers the restore as a download instead.
 
 ## Keep an offline copy
 
@@ -205,6 +205,15 @@ Google expires the token after 7 days for an app in "Testing" status, and after 
 ### Every backup fails after `vault_restic_password` changed
 
 A repository opens only with the password it was made with. The deploy kept the replaced file beside the new one as `~/.restic-password.<number>.<date>~`: copy it back over `~/.restic-password`, and put the old value back in the vault.
+
+### The backups page logs `URI changed while external config omits guid`
+
+Backrest remembers each repository's address, and `restic_repo_path` or `restic_cloud_repository` changed. Delete that memory, which holds only the page's own history, and deploy the page again:
+
+```bash
+cd /opt/stacks/backups && docker compose down && docker volume rm backups_data   # on the host: stop the page, delete its record
+just deploy backups --limit pinas                                               # on your laptop
+```
 
 <details>
 <summary>Rule order</summary>

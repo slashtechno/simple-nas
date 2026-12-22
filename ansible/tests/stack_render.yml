@@ -63,8 +63,8 @@
   when: stack_dir | basename == 'tinyauth'
 
 # The backup's coverage check (backup_stack_dirs in roles/backup/vars/main.yml) knows a stack's data folders only by
-# their .env names ending in _DIR. So every folder a stack mounts writable must be one or inside one, or a system path,
-# or a file the stack ships.
+# their .env names ending in _DIR. So every folder a stack mounts writable must be one or inside one, a system path,
+# a file the stack ships, or the backups page's restore target.
 - name: Every writable folder {{ stack_dir | basename }} mounts is a *_DIR setting
   vars:
     project: "{{ stack_out }}"
@@ -77,7 +77,10 @@
     unnamed: >-
       {{ writable | map('regex_replace', '/$', '') | reject('in', data_dirs)
          | reject('match', '^(' ~ (data_dirs | map('regex_escape') | join('|') or '$^') ~ ')/')
-         | reject('match', '^/(dev|run|var/run|sys|proc|etc)(/|$)') | reject('match', '^' ~ (project | regex_escape) ~ '(/|$)') | list }}
+         | reject('match', '^/(dev|run|var/run|sys|proc|etc)(/|$)') | reject('match', '^' ~ (project | regex_escape) ~ '(/|$)')
+         | reject('in', restore_targets) | list }}
+    # The backups page mounts the folder holding the data drives as a place to restore to, not as data of its own.
+    restore_targets: "{{ data_drive_mounts | map('dirname') | unique | list if stack_dir | basename == 'backups' else [] }}"
   ansible.builtin.assert:
     that: unnamed | length == 0
     fail_msg: >-

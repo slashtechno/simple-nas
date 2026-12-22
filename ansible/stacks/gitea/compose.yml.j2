@@ -11,7 +11,7 @@ services:
       - ${GITEA_DATA_DIR:?}:/data
     environment:
       TZ: ${TZ:?}
-      # The uid and gid of the Ansible user, who owns GITEA_DATA_DIR; before.yml checks they are 1000.
+      # The uid and gid of the Ansible user, who owns GITEA_DATA_DIR (README.md: If it breaks).
       USER_UID: 1000
       USER_GID: 1000
       GITEA__server__ROOT_URL: ${GITEA_ROOT_URL:?}

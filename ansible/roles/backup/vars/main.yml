@@ -47,7 +47,7 @@ backup_stack_dirs: >-
 # The directories the backup must cover: the data of every stack this host runs (backup_stack_dirs), plus the folders in
 # encrypted_folders, which can be anywhere, and the hidden folder next to each that holds its gocryptfs.conf (the backups
 # keep the conf, docs/encryption.md).
-# Used by roles/backup/tasks/check_coverage.yml and the offsite notice in rclone.yml.
+# Used by roles/backup/tasks/check_coverage.yml.
 # Example: with Gitea and an encrypted folder /mnt/primary/photos it gives
 # [/mnt/fast/appdata/gitea/data, /mnt/fast/appdata/gitea/runner, /mnt/primary/photos, /mnt/primary/.photos.gocryptfs].
 backup_required_dirs: >-

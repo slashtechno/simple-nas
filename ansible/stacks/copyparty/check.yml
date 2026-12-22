@@ -19,6 +19,16 @@
   vars:
     missing: "{{ copyparty_named_logins | difference(copyparty_logins) }}"
 
+# Each folder's host path reaches the container as one .env variable named from the folder (copyparty_folder_vars), so
+# two names that differ only in - , _ or / would give both folders one host folder, each with its own access list.
+- name: Check no two folders share an .env variable
+  ansible.builtin.assert:
+    that: copyparty_folder_vars.values() | unique | list | length == copyparty_folder_vars | length
+    fail_msg: >-
+      Two copyparty_folders names differ only in - , _ or / (such as my-app and my_app), so both would mount the
+      same host folder. Each name and its variable: {{ copyparty_folder_vars }}. Rename one.
+    quiet: true
+
 # Copyparty's folders say who may open it, on the login page too, so a list in app_users would be a second one.
 - name: Check app_users leaves Copyparty to its folders
   ansible.builtin.assert:
