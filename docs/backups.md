@@ -132,7 +132,7 @@ Add `backups` to the host's `stacks` and deploy `caddy,tinyauth,backups` for [Ba
 
 - It needs `backup_local_enabled` and the `caddy` and `tinyauth` stacks: it has no login of its own. It shows the cloud repository too when that is a Google Drive one.
 - Whoever gets in can download and restore any backed-up file. Only the people `app_users` names for `backups`, or under `"*"`, do ([login.md](./login.md#decide-who-may-open-an-app)).
-- It makes no backups and takes no locks. The local repository is mounted read-only, so its prune, forget and check buttons fail there. The cloud one is not: leave those buttons alone, since the weekly job does that work.
+- It makes no backups, and browsing takes no locks. The local repository is mounted read-only, so its prune, forget and check buttons fail there. The cloud one is not: leave those buttons alone, since the weekly job does that work.
 - A restore writes to `backups_restore_dir` on the backup drive, with each file's owner and permissions; copy the files into place from there.
 
 ## Keep an offline copy
