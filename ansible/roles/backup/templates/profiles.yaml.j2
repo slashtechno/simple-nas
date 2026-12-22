@@ -34,7 +34,6 @@ local:
       - {{ path | to_json }}
 {% endfor %}
     exclude-file: {{ scripts_dir }}/restic-excludes-local.txt
-    tag: [daily]
     extended-status: true
   # Runs only after a backup that read every file: a run that exits 3 (some files unreadable) alerts and keeps every snapshot.
   retention:
@@ -71,7 +70,6 @@ cloud:
       - {{ path | to_json }}
 {% endfor %}
     exclude-file: {{ scripts_dir }}/restic-excludes-cloud.txt
-    tag: [weekly]
     extended-status: true
   retention:
     after-backup: true

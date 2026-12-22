@@ -75,10 +75,12 @@ backup_read_all_files_enabled: true
 # Which snapshots the local repository keeps after each successful backup: the newest of each of the last 7 days, the
 # newest of each of the last 4 weeks and the newest of each of the last 6 months. A period with no snapshot (the host was
 # off) is not counted. All of a host's snapshots are counted together, so after a path is added, moved or removed its old
-# snapshots age out the same way. Keys are restic forget's --keep-<period> options: last, hourly, daily, weekly, monthly, yearly.
+# snapshots age out the same way. This only chooses what is kept; when a backup runs is backup_local_when. Keys are
+# restic forget's --keep-<period> options: last, hourly, daily, weekly, monthly, yearly.
 restic_local_keep: {daily: 7, weekly: 4, monthly: 6}
 
 # The same for the offsite repository: the newest of each of the last 12 weeks and of each of the last 6 months.
+# When it runs is backup_cloud_when.
 restic_cloud_keep: {weekly: 12, monthly: 6}
 
 # resticprofile's record of each backup job's last run: the viewer and the stale-backup check read it.
