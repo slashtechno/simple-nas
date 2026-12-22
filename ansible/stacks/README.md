@@ -4,7 +4,7 @@ A host runs the stacks named in its `stacks` setting, in that order ([deploy.md]
 
 | Stack | What it is | Needs | Notes |
 |---|---|---|---|
-| `backups` | Browse, download and restore the backups in a browser (Backrest) | `caddy`, `tinyauth` | [backups.md](../../docs/backups.md#add-the-backups-page) |
+| `backups` | Browse, download and restore the backups in a browser (Backrest) | the local backup, `caddy`, `tinyauth` | [backups.md](../../docs/backups.md#add-the-backups-page) |
 | `caddy` | Reverse proxy: HTTPS names for apps, from container labels | | [web-access.md](../../docs/web-access.md#give-the-host-a-private-domain) |
 | `cloudflared` | Cloudflare Tunnel: public hostnames without port forwarding | | [web-access.md](../../docs/web-access.md#publish-a-public-hostname) |
 | `copyparty` | File sharing in the browser, over WebDAV and in apps | | [README](copyparty/README.md) |

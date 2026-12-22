@@ -1,8 +1,7 @@
 # Backrest (https://garethgeorge.github.io/backrest/): a web page to browse, search, download and restore the snapshots
 # that resticprofile makes. It runs no backups of its own: its config (config.json, rendered by before.yml) names the
 # repositories and no plans. It has no login of its own: Caddy serves it only behind Tinyauth. The local repository is
-# mounted read-only, so a click on prune, forget or check fails there rather than change a backup; a restore writes only
-# to /restores.
+# read-only because Backrest runs as root, and a file it wrote there would belong to root, not to the backup's user.
 services:
   backups:
     image: ghcr.io/garethgeorge/backrest:v1.15.1
@@ -12,8 +11,11 @@ services:
       - ./config.json:/config/external.json:ro
       - ${RESTIC_REPO_PATH:?}:/repo:ro
       - ${RESTIC_PASSWORD_FILE:?}:/password:ro
-      - ${BACKUPS_RESTORE_DIR:?}:/restores
-{% if backups_cloud_shown | bool %}
+{% for mount in data_drive_mounts %}
+      # At its own path, so a restore lands on its drive; rslave shows an encrypted folder unlocked after the start.
+      - ${BACKUPS_DATA_{{ loop.index }}_DIR:?}:{{ mount }}:rslave
+{% endfor %}
+{% if backup_uses_rclone | bool %}
       # rclone's Google login, read-only: a token it refreshes stays in memory, and the backup's copy is never touched.
       - ${RCLONE_CONFIG_DIR:?}:/rclone:ro
 {% endif %}

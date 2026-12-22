@@ -66,7 +66,7 @@ A floating tag such as `latest` moves only when asked:
 just deploy <stack> -e docker_pull_policy=always   # pull even when the host has an image with this tag
 ```
 
-The stacks that build their image on the host (backups, caddy, copyparty, unlock-page) rebuild on every deploy.
+The stacks that build their image on the host (caddy, copyparty, unlock-page) rebuild on every deploy.
 
 ## Upgrade the OS
 

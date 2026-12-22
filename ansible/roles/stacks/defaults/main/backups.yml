@@ -1,5 +1,0 @@
----
-# Settings of the backups stack (ansible/stacks/backups). `just settings backups` prints them with their values.
-
-# Where a restore from the backups page writes files, on the backup drive: copy them into place from there.
-backups_restore_dir: "{{ backup_work_dir }}/restores"
