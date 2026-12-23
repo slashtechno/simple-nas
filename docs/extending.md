@@ -132,7 +132,17 @@ List the stack in each host's `stacks`. An app with a hub and agents on other ho
 
 ## Change a shipped stack
 
-Put a `compose.override.yml` in `config/stacks/<shipped name>/`: Compose merges it over the shipped file (an environment variable, a mount, a port, a label). Delete it and deploy to undo it.
+Look for a setting first (`just settings <stack>`). For anything else, put a `compose.override.yml` in `config/stacks/<shipped name>/`. Compose merges it over the shipped file, so write only what you add or change: an environment variable, a mount, a port, a label.
+
+```yaml
+# config/stacks/dozzle/compose.override.yml
+services:
+  dozzle:                    # the service's name in the shipped Compose file
+    environment:
+      DOZZLE_LEVEL: debug    # a variable from the app's own docs
+```
+
+Deploy the stack to apply it, on every host that runs it. To undo it, delete the file and deploy. An app that saves its variables keeps the old value: [Gitea](../ansible/stacks/gitea/README.md#change-any-gitea-option) does.
 
 ## Keep stacks elsewhere
 
