@@ -32,7 +32,7 @@ just deploy caddy,tinyauth,dozzle --limit pinas   # behind the login: Caddy join
 ```
 
 - Settings: the stack's file in [`ansible/roles/stacks/defaults/main/`](../roles/stacks/defaults/main), printed by `just settings <name>`.
-- Anything without a setting: a `compose.override.yml` ([extending.md](../../docs/extending.md#change-a-shipped-stack)).
+- The app's other options, which `just settings` does not list: a `compose.override.yml` ([extending.md](../../docs/extending.md#change-a-shipped-stack)).
 - A public name: a `cloudflared_ingress` entry pointed at the tunnel service its README names ([web-access.md](../../docs/web-access.md#publish-a-public-hostname)).
 - Restore its data: [recover.md](../../docs/recover.md).
 - Who may open it: [login.md](../../docs/login.md#decide-who-may-open-an-app).

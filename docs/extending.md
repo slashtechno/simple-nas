@@ -132,7 +132,7 @@ List the stack in each host's `stacks`. An app with a hub and agents on other ho
 
 ## Change a shipped stack
 
-Look for a setting first (`just settings <stack>`). For anything else, put a `compose.override.yml` in `config/stacks/<shipped name>/`. Compose merges it over the shipped file, so write only what you add or change: an environment variable, a mount, a port, a label.
+`just settings <stack>` prints the settings this repo has for a stack, not every option of the app. When one fits, set it in a `vars.yml`. For any other option, look it up in the app's own docs and put it in a `compose.override.yml` in `config/stacks/<shipped name>/`. Compose merges it over the shipped file, so write only what you add or change: an environment variable, a mount, a port, a label.
 
 ```yaml
 # config/stacks/dozzle/compose.override.yml
