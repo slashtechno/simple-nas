@@ -31,23 +31,23 @@ stack_dump_scripts_dir: "{{ scripts_dir }}/dump.d"
 # behind the login gets a network of its own instead (login_networks in roles/stacks/vars/main.yml).
 docker_network: stacks
 
-# Log rotation for every container: json-file keeps 3 files of 10m per container. Docker's default
-# never rotates, and logs fill the root drive. Allowed: json-file options (strings).
-# CAUTION: applies only to containers created after the change; recreate the rest with
-# `docker compose up -d --force-recreate` in each project.
-docker_log_opts:
-  max-size: "10m"
-  max-file: "3"
+# Docker's settings: this becomes /etc/docker/daemon.json as written (https://docs.docker.com/reference/cli/dockerd/#daemon-configuration-file).
+# A host's own value replaces the whole dict, so copy these lines and change or add to them.
+# log-opts: keep 3 log files of 10 MB per container; Docker's default never rotates, and logs fill the root drive. It applies
+# to containers created after the change (docs/deploy.md#recreate-containers).
+# default-address-pools: each new network gets 254 addresses, room for 4096 networks. Docker's own pools run out near 31
+# networks, and every stack behind the login has one.
+# data-root: /mnt/data/docker-root would move Docker's images and layers to a drive (docs/drives.md#move-dockers-storage).
+docker_options:
+  log-driver: json-file
+  log-opts: {max-size: "10m", max-file: "3"}
+  default-address-pools:
+    - {base: 172.16.0.0/12, size: 24}
 
 # Where journald keeps the system log: persistent (on disk, kept across reboots, so a host that froze or reset leaves a
 # record) or volatile (in memory only, which spares the root drive the writes). Raspberry Pi OS defaults to
 # volatile. Other values are in `man journald.conf`.
 journal_storage: persistent
-
-# Where Docker and containerd keep images and layers. Empty keeps /var/lib/docker on the root drive; set it per host to a
-# directory on a mounted drive (docs/drives.md#move-dockers-storage).
-# CAUTION: changing it hides existing images and containers until they are pulled/created again.
-docker_data_root: ""
 
 # The ntfy topics alerts can go to, by name: {name: {url, token}}. Put it in config/group_vars/all/vars.yml (a host's own value replaces it
 # whole, so list every name that host needs). The url is the full address of a topic, such as

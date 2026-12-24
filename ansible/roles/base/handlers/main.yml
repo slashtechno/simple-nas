@@ -5,11 +5,6 @@
     name: systemd-journald
     state: restarted
 
-- name: Restart containerd
-  ansible.builtin.systemd_service:
-    name: containerd
-    state: restarted
-
 - name: Restart direct-link dnsmasq
   ansible.builtin.systemd_service:
     name: dnsmasq

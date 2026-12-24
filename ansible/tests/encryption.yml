@@ -40,7 +40,7 @@
       vars:
         check: ../roles/encryption/tasks/check.yml
         encrypted_folders: "{{ case.folders }}"
-        docker_data_root: "{{ case.docker_data_root | default('') }}"
+        docker_options: "{{ case.docker_options | default({}) }}"
         stacks: "{{ ['unlock-page'] if case.page | default(false) else [] }}"
         caddy_data_dir: /mnt/data/appdata/caddy
         tinyauth_data_dir: /mnt/data/appdata/tinyauth
@@ -52,7 +52,7 @@
         - {folders: [/opt/stacks], expect: /opt/stacks/scripts}
         - {folders: [/home], expect: /home/pi}
         - {folders: [/var/lib/docker], expect: /var/lib/docker}
-        - {folders: [/mnt/docker], docker_data_root: /mnt/docker/data, expect: /mnt/docker/data}
+        - {folders: [/mnt/docker], docker_options: {data-root: /mnt/docker/data}, expect: /mnt/docker/data}
         # The unlock page on this host: a folder that holds Caddy's or Tinyauth's data would lock the page out of its own login.
         - {folders: [/mnt/data/appdata], page: true, expect: /mnt/data/appdata/caddy}
         - {folders: [/mnt/data/appdata], page: true, expect: /mnt/data/appdata/tinyauth}

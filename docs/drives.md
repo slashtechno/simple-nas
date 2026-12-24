@@ -188,19 +188,30 @@ ext4 keeps 5% of a drive for root. With only that share left, a program running 
 
 ## Move Docker's storage
 
-Docker keeps images, layers and volumes in `/var/lib/docker` and `/var/lib/containerd` on the root drive. A deploy can re-create all of it: state lives in bind mounts, and named volumes hold only caches. `docker_data_root` moves both folders to a drive; Docker then does not start while that drive is missing.
+Docker keeps images, layers and volumes in `/var/lib/docker` and `/var/lib/containerd` on the root drive. A deploy can re-create all of it: state lives in bind mounts, and named volumes hold only caches. Two settings, Docker's and containerd's own, move them to a drive; Docker then does not start while that drive is missing.
 
 1. Add the drive to `drives` and run `just deploy storage --limit pinas`.
-2. Set `docker_data_root: "/mnt/data/docker-root"` in the host's `vars.yml`.
+2. Copy `docker_options` (`just settings docker_options` names its file) into the host's `vars.yml` and add the folder:
+
+   ```yaml
+   docker_options:   # becomes /etc/docker/daemon.json and replaces the default whole, so keep its other lines
+     data-root: /mnt/data/docker-root
+     log-driver: json-file
+     log-opts: {max-size: "10m", max-file: "3"}
+     default-address-pools:
+       - {base: 172.16.0.0/12, size: 24}
+   ```
+
 3. Stop Docker and containerd on the host, so neither keeps running on the old location.
 
    ```bash
    sudo systemctl stop docker.service docker.socket containerd.service   # docker.socket too, or it restarts Docker
    ```
 
-4. Write the new location, start them, and deploy everything so the images are pulled and the containers recreated.
+4. Write the new locations, start them, and deploy everything so the images are pulled and the containers recreated.
 
    ```bash
+   sudo sed -i '1i root = "/mnt/data/docker-root/containerd"' /etc/containerd/config.toml   # on the host; 1i: insert as the first line. Edit a `root =` line already there instead
    just deploy base --limit pinas                           # from your laptop
    sudo systemctl start containerd.service docker.service   # on the host
    just deploy '' --limit pinas                             # from your laptop
@@ -208,7 +219,7 @@ Docker keeps images, layers and volumes in `/var/lib/docker` and `/var/lib/conta
 
 5. When the stacks are healthy, delete the old contents of `/var/lib/docker` and `/var/lib/containerd`.
 
-To go back, set `docker_data_root: ""` and repeat, then delete the folder on the data drive: the backup leaves it out only while the setting names it. Do not rsync layers: whiteouts, hard links and extended attributes copy badly.
+To go back, take `docker_options` out of `vars.yml` and the `root =` line out of `/etc/containerd/config.toml`, and repeat, then delete the folder on the data drive: the backup leaves it out only while the setting names it. Do not rsync layers: whiteouts, hard links and extended attributes copy badly.
 
 ## Mount plugged-in USB drives
 

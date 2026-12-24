@@ -17,9 +17,9 @@
 {{ cloudflared_token_file }}
 # The alert script holds the destinations and their tokens; a deploy writes it again from the vault.
 {{ scripts_dir }}/alert.sh
-{% if docker_data_root | length > 0 %}
+{% if 'data-root' in docker_options %}
 # Docker's images and layers: root-owned and rebuilt by pulling.
-{{ docker_data_root }}
+{{ docker_options['data-root'] }}
 {% endif %}
 # What each stack this host runs leaves out: its backup-exclude.j2 (docs/extending.md), shipped or your own.
 {% for stack in stacks %}
