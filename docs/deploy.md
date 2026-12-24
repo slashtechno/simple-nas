@@ -103,7 +103,7 @@ Two tools are pinned in role defaults instead: `zellij_version` (deploy `base`) 
 
 | Switch | Off removes | Stays | Then |
 |---|---|---|---|
-| `backup_local_enabled` and `backup_cloud_enabled`, both off | the backup jobs and scripts | repositories, dumps, logs, the password file, the rclone login | |
+| `backup_local_enabled` and `backup_cloud_enabled`, both off | the backup jobs and scripts | repositories, dumps, the times of the last good runs (`/var/lib/backup`), the password file, the rclone login | |
 | `encrypted_folders: []` | the unlock scripts and the unlock page's socket | the encrypted data | Decrypt each folder with its script first: [encryption.md](./encryption.md) |
 | `tailscale_enabled` | Tailscale's apt source and key, the forwarding file for an exit node or routes | the package, its login and the connection | |
 | `pi_enabled: false` | the memory cgroup arguments | | Reboot |
