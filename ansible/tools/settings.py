@@ -114,6 +114,7 @@ def main():
                     print("    " + " ".join(comment))
             shown += 1
     footer = f"\n{shown} settings" + (f" matching '{word}'" if word else "") + ". The value after = is the default; an 'overridden' line is a host or all hosts overriding it."
+    footer += "\nAn app's own options are not listed: docs/extending.md#change-a-shipped-stack."
     console.print(footer, style="dim") if console else print(footer)
 
 
