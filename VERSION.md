@@ -44,7 +44,7 @@ One commit per item, labelled with its number (B4 and T3 share one). `git revert
 
 ## Settings to change in `config/`
 
-`just preview` names each of these it finds.
+`just preview` warns about most of these. It says nothing about `reserved_percent` (a key inside `drives`), `stacks_dir`, `scripts_dir`, `stack_dump_scripts_dir` or `encryption_hooks_dir`, which a value in `config/` does not change; `pi_enabled: auto` stops the run. So search `config/` for each.
 
 | Remove | Instead |
 |---|---|
