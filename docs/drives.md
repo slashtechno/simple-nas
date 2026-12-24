@@ -33,7 +33,6 @@ Containers keep their data in bind mounts on these drives, where the backup read
 | `mount` | The mount point (required) |
 | `uuid` | The ID written when the drive was formatted. `/dev/sdb1` changes with plug order; the UUID changes only on a reformat. Without it the entry is a folder on the root drive |
 | `fstype` | The filesystem the drive was formatted with, `btrfs` or `ext4` (required with a `uuid`; [which to pick](./drive-health.md#choose-btrfs-or-ext4)) |
-| `reserved_percent` | ext4 only: the share kept for root ([below](#set-an-ext4-drives-reserved-space)) |
 | `options` | Mount options, `defaults` unless set |
 | `roles` | Any of `fast`, `primary`, `backup`. None: the drive is only mounted |
 
@@ -107,7 +106,7 @@ With `usb_automount_enabled`, the host may mount the new filesystem as a [plugge
 
 ## Retire a drive
 
-Remove its `drives` entry and deploy. The role never removes an fstab line: delete the drive's line from `/etc/fstab` by hand, then [detach it](#detach-a-drive).
+Remove its `drives` entry and deploy. The role never removes an fstab line: delete the drive's line from `/etc/fstab` by hand, then [detach it](#detach-a-drive). When it was the host's last btrfs drive, also empty `BTRFS_SCRUB_MOUNTPOINTS` and set `BTRFS_DEFRAG_PERIOD="none"` in `/etc/default/btrfsmaintenance`, then `sudo systemctl restart btrfsmaintenance-refresh`.
 
 ## Detach a drive
 
@@ -166,7 +165,7 @@ Format the drive fresh and copy the files back onto it. `btrfs-convert`, which c
   1. [Copy](#copy-a-folder-between-drives) everything to a drive with room (a locked [encrypted folder](./encryption.md) copies as its `.gocryptfs` folder and keeps its key).
   2. [Detach](#detach-a-drive) the drive.
   3. Format it with its old UUID ([`mkfs.btrfs -U`](./drive-health.md#a-drive-will-not-mount)), so the `drives` entry stays right.
-  4. In its `drives` entry, set `fstype: btrfs` and drop `reserved_percent`, then deploy:
+  4. In its `drives` entry, set `fstype: btrfs`, then deploy:
 
      ```bash
      just deploy storage --limit pinas   # mounts it as btrfs
@@ -184,7 +183,11 @@ sudo btrfs filesystem defragment -r -czstd -f <mount>
 
 ## Set an ext4 drive's reserved space
 
-ext4 keeps 5% of a drive for root. With only that share left, a program running as another user, such as a database in a container, fails with `No space left on device` while `df` shows free space. On a data drive set `reserved_percent: 1` on its entry and run `just deploy storage`; it applies without a remount.
+ext4 keeps 5% of a drive for root. With only that share left, a program running as another user, such as a database in a container, fails with `No space left on device` while `df` shows free space. [Preparing a drive](#prepare-a-drive) as shown keeps no share. For a drive formatted another way, set it once on the host; the drive remembers it, and it applies without a remount:
+
+```bash
+sudo tune2fs -m 1 /dev/disk/by-uuid/<uuid>   # -m 1: keep 1% for root instead of 5%
+```
 
 ## Move Docker's storage
 

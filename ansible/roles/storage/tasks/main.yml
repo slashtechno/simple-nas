@@ -53,29 +53,6 @@
   loop: "{{ mounted_drives }}"
   changed_when: false
 
-# ext4 keeps a share of each drive (5% unless set) for root alone, so a program running as another user, such as a database
-# in a container, fails with "No space left" while df still shows free space. `reserved_percent` on a drive sets the share
-# (tune2fs -m); a drive without it is left as it is. The write happens only when the reserved blocks differ.
-- name: Read the reserved blocks of the drives that set reserved_percent
-  ansible.builtin.command: tune2fs -l /dev/disk/by-uuid/{{ item.uuid }}
-  loop: "{{ mounted_drives | selectattr('reserved_percent', 'defined') | list }}"
-  loop_control:
-    label: "{{ item.mount }}"
-  register: drive_fs
-  changed_when: false
-  check_mode: false
-
-- name: Set the reserved share of those drives
-  vars:
-    drive_blocks: "{{ item.stdout | regex_search('Block count:\\s+(\\d+)', '\\1') | first | int }}"
-    drive_reserved: "{{ item.stdout | regex_search('Reserved block count:\\s+(\\d+)', '\\1') | first | int }}"
-  ansible.builtin.command: tune2fs -m {{ item.item.reserved_percent }} /dev/disk/by-uuid/{{ item.item.uuid }}
-  loop: "{{ drive_fs.results }}"
-  loop_control:
-    label: "{{ item.item.mount }}"
-  when: drive_reserved | int != (drive_blocks | int * item.item.reserved_percent / 100) | int
-  changed_when: true   # it runs only when the value differs
-
 # btrfs checks each block against its checksum when it is read; the scrub reads every block, so a file nobody opens is
 # checked too (docs/drive-health.md#choose-btrfs-or-ext4). A file rewritten in pieces keeps the whole old extent of each
 # piece until it is defragmented, so the weekly defragment gives that space back. Debian's btrfsmaintenance runs both on
@@ -87,13 +64,11 @@
     state: present
   when: btrfs_mounts | length > 0
 
-# Each line the deploy writes ends in this tag, so a host whose btrfs drives left `drives` sets back only those lines,
-# and a btrfsmaintenance you set up yourself keeps its settings. The package stays (a deploy removes no package).
 - name: Scrub and defragment every btrfs drive
   ansible.builtin.lineinfile:
     path: /etc/default/btrfsmaintenance
     regexp: "^{{ item.name }}="
-    line: '{{ item.name }}="{{ item.value }}"  # roles/storage'
+    line: '{{ item.name }}="{{ item.value }}"'
     create: true   # a preview installs nothing, so the package's file is not there yet
     mode: "0644"
   loop:
@@ -101,24 +76,6 @@
     - {name: BTRFS_DEFRAG_PATHS, value: "{{ btrfs_mounts | join(':') }}"}
     - {name: BTRFS_DEFRAG_PERIOD, value: weekly}
   when: btrfs_mounts | length > 0
-  notify: Apply the btrfs maintenance schedule
-
-- name: Check for the btrfs maintenance settings
-  ansible.builtin.stat:
-    path: /etc/default/btrfsmaintenance
-  register: storage_btrfsmaintenance
-  when: btrfs_mounts | length == 0
-
-# replace, not lineinfile: a line without the tag is yours and is left as it is.
-- name: Scrub and defragment no drive
-  ansible.builtin.replace:
-    path: /etc/default/btrfsmaintenance
-    regexp: '^{{ item.name }}=.*# roles/storage$'
-    replace: '{{ item.name }}="{{ item.value }}"  # roles/storage'
-  loop:
-    - {name: BTRFS_SCRUB_MOUNTPOINTS, value: ""}
-    - {name: BTRFS_DEFRAG_PERIOD, value: none}   # none: its timer is off, so its paths are never read
-  when: btrfs_mounts | length == 0 and storage_btrfsmaintenance.stat.exists
   notify: Apply the btrfs maintenance schedule
 
 - name: Create each drive's folder and give it to the Ansible user  # noqa: risky-file-permissions (mode is left as the filesystem's)

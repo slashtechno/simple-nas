@@ -103,7 +103,7 @@ Check: `just check`.
 
 - One sentence: format a drive fresh and copy the files onto it; `btrfs-convert` is not used here, because it packs neighbouring files into shared extents whose space is freed only when all of them are rewritten.
 - With a second drive: [Add or replace a drive](../docs/drives.md#add-or-replace-a-drive), the new one formatted btrfs.
-- On the same drive: [copy](../docs/drives.md#copy-a-folder-between-drives) everything to a drive with room (a locked encrypted folder copies as its `.gocryptfs` folder and keeps its key), [detach](../docs/drives.md#detach-a-drive), format with the old UUID (a link to the `mkfs.btrfs -U` line in [drive-health.md](../docs/drive-health.md#a-drive-will-not-mount), not a second copy), set `fstype: btrfs`, drop `reserved_percent`, `just deploy storage`, copy back. With no spare drive, the local backup is the copy: [recover.md section 3](../docs/recover.md#3-replace-a-lost-drive).
+- On the same drive: [copy](../docs/drives.md#copy-a-folder-between-drives) everything to a drive with room (a locked encrypted folder copies as its `.gocryptfs` folder and keeps its key), [detach](../docs/drives.md#detach-a-drive), format with the old UUID (a link to the `mkfs.btrfs -U` line in [drive-health.md](../docs/drive-health.md#a-drive-will-not-mount), not a second copy), set `fstype: btrfs`, `just deploy storage`, copy back. With no spare drive, the local backup is the copy: [recover.md section 3](../docs/recover.md#3-replace-a-lost-drive).
 
 `docs/drive-health.md` needs no edit. `docs/research/data-integrity.md` is a research note and is left alone.
 
