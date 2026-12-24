@@ -12,4 +12,4 @@ Dozzle reads the Docker socket. The mount is read-only, but that does not limit 
 
 ## Data
 
-`dozzle_data_dir` (fast drive) holds each user's Dozzle settings. The backup covers it, and little is lost without it. The logs themselves stay with Docker, which rotates them.
+`dozzle` in the fast drive's app data folder holds each user's Dozzle settings. The backup covers it, and little is lost without it. The logs themselves stay with Docker, which rotates them.

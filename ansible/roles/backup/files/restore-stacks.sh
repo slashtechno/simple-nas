@@ -26,7 +26,7 @@ case "$TARGET" in
   immich)
     IMMICH_SERVER_CONTAINER=immich_server
     IMMICH_DB_CONTAINER=immich_postgres
-    # Must match POSTGRES_USER in ansible/stacks/immich/compose.yml.j2 (and its dump.sh).
+    # Must match POSTGRES_USER in ansible/stacks/immich/compose.yml (and its dump.sh).
     IMMICH_DB_USER=immich
 
     echo "Restoring Immich DB from: $DUMPFILE"

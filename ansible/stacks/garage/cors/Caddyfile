@@ -1,0 +1,20 @@
+# The CORS proxy in front of Garage's S3 API: a page on any origin may use it. Caddy reads this file again when it changes.
+:3900 {
+    # A browser's preflight request.
+    @options {
+        method OPTIONS
+    }
+
+    handle @options {
+        header Access-Control-Allow-Origin "*"
+        header Access-Control-Allow-Methods "GET, PUT, DELETE, HEAD"
+        header Access-Control-Allow-Headers "*"
+        header Access-Control-Max-Age "3600"
+        respond 200
+    }
+
+    handle {
+        reverse_proxy garage:3900
+        header Access-Control-Allow-Origin "*"
+    }
+}

@@ -22,7 +22,7 @@ for _ in $(seq 60); do
 done
 
 echo "Dumping Immich DB..."
-# Only the `immich` database (POSTGRES_DB in compose.yml.j2). pg_dumpall would also drop and recreate the
+# Only the `immich` database (POSTGRES_DB in compose.yml). pg_dumpall would also drop and recreate the
 # role and the maintenance database, which the restore cannot do while connected as that role.
 # Write to a .tmp name and rename on success, so a half-written dump never
 # looks like a good one (and never counts toward the "keep 3").

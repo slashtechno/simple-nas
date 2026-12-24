@@ -17,7 +17,6 @@ services:
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: example:80
       # Its tile on Homepage.
-      homepage.group: ${HOST:?}
       homepage.name: Example
       homepage.icon: mdi-test-tube
       homepage.href: https://${CADDY_HOST}

@@ -21,7 +21,7 @@ To move `immich_photos_dir` ([drives.md](../../../docs/drives.md)), copy the who
 
 ## Settings worth knowing
 
-`immich_sso_enabled`, `immich_job_concurrency`, `immich_transcode_policy` and `immich_accepted_video_codecs` are written through Immich's API at every deploy. Any of them needs `vault_immich_api_key`, an admin's API key with only the permissions `systemConfig.read` and `systemConfig.update`, made in Immich after its first start, and `immich_port` must stay set.
+`immich_sso_enabled`, `immich_job_concurrency`, `immich_transcode_policy` and `immich_accepted_video_codecs` are written through Immich's API at every deploy. Any of them needs `vault_immich_api_key`, an admin's API key with only the permissions `systemConfig.read` and `systemConfig.update`, made in Immich after its first start.
 
 On a small host, run fewer jobs at once and pick a light transcode policy (`just settings immich` explains each policy).
 
@@ -29,7 +29,7 @@ On a small host, run fewer jobs at once and pick a light transcode policy (`just
 - `immich_machine_learning_memory_limit`: on a Raspberry Pi it needs the memory cgroup ([host.md](../../../docs/host.md)).
 - `immich_transcode_policy`, `immich_accepted_video_codecs`: transcoding runs `ffmpeg` on the CPU, so `all` keeps a small host busy for hours. Under `required`, accepting `hevc` and `av1` stops copies of most phone video; HDR video still gets one.
 
-Before raising the version in `compose.yml.j2`, read the [release notes](https://github.com/immich-app/immich/releases). The server and machine-learning images take the same version; change the Postgres and Valkey images only when the notes say so.
+Before raising the version in `compose.yml`, read the [release notes](https://github.com/immich-app/immich/releases). The server and machine-learning images take the same version; change the Postgres and Valkey images only when the notes say so.
 
 ## If it breaks
 

@@ -9,6 +9,3 @@ scrutiny_influx_dir: "{{ fast_appdata_dir }}/scrutiny/influxdb"
 
 # Scrutiny's drive alerts.
 scrutiny_alert_to: ""
-
-# How often Scrutiny reads every drive, as a cron expression.
-scrutiny_collect_schedule: "0 */6 * * *"

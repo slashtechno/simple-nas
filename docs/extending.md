@@ -115,7 +115,6 @@ To add "Sign in with Tinyauth", copy `ansible/stacks/gitea/oidc-client.yml.j2` (
 A tile comes from the container's `homepage.*` labels and shows after the next deploy of `homepage` ([Homepage](../ansible/stacks/homepage/README.md)).
 
 ```yaml
-      homepage.group: ${HOST:?}           # one group per host
       homepage.name: My App
       homepage.icon: myapp                # a name from github.com/homarr-labs/dashboard-icons, or mdi-<icon>, si-<icon>
       homepage.href: https://${CADDY_HOST}
@@ -182,7 +181,7 @@ Only the Compose file is required. A deploy handles them in this order (`ansible
 | `tasks/` | Not run by itself and not copied: more task files, which `before.yml`, `setup.yml` or `remove.yml` import (`ansible/stacks/cloudflared/`). |
 | `compose.yml`, other files | Copies them. A `*.j2` is never copied as it is. |
 | `.env.j2` | Renders it to `.env`, mode 0600; a preview never shows it. It reads settings only: the backup check renders it before `before.yml` runs. |
-| `compose.yml.j2` | Renders it in place of `compose.yml`, for mounts or labels that follow a setting (`ansible/stacks/glances/compose.yml.j2` mounts the drives). Like `.env.j2`, it reads settings only. |
+| `compose.yml.j2` | Renders it in place of `compose.yml`, for mounts or labels that follow a setting (`ansible/stacks/copyparty/compose.yml.j2` mounts its folders). Like `.env.j2`, it reads settings only. |
 | `dump.sh` | Installs it as the dump run before every backup. |
 | (start) | `docker compose up -d`, building when the file has `build:`. |
 | `setup.yml` | Runs its tasks after the start, for an app configured through its API, or restarted for a changed file (`ansible/stacks/garage/setup.yml`). |

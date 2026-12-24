@@ -1,7 +1,6 @@
 # Immich: photos and videos. Its own accounts, optionally signed in through Tinyauth (setup.yml writes the sign-in and
 # job settings through Immich's API). Its database is Postgres in IMMICH_POSTGRES_DIR; the backup runs dump.sh instead of copying
-# it. A template only for the optional host port, memory limit and Caddy labels; secrets stay in .env. On the shared
-# network: the tunnel and Caddy reach it as immich_server:2283.
+# it. Secrets stay in .env. On the shared network: the tunnel and Caddy reach it as immich_server:2283.
 # The server and machine-learning images use the same version (release notes: https://github.com/immich-app/immich/releases).
 # Postgres and Valkey are pinned by digest: change them only when Immich's notes say so.
 services:
@@ -19,18 +18,14 @@ services:
       DB_USERNAME: immich
       DB_PASSWORD: ${DB_PASSWORD:?}
       DB_DATABASE_NAME: immich
-{% if immich_port | string | length > 0 %}
     ports:
       - "${IMMICH_PORT:?}:2283"
-{% endif %}
     depends_on: [immich_postgres, immich_redis, immich_machine_learning]
     labels:
-{% if has_private_names | bool and immich_subdomain | length > 0 %}
-      caddy: ${CADDY_HOSTS:?}
+      # Without a private domain, a name nobody can open.
+      caddy: ${CADDY_HOSTS:-http://immich.invalid}
       caddy.reverse_proxy: immich_server:2283
       caddy.import: strip_login_cookie   # its own login: it never needs Tinyauth's cookies (Caddyfile.j2)
-{% endif %}
-      homepage.group: ${HOST:?}
       homepage.name: Immich
       homepage.icon: immich
       homepage.href: ${IMMICH_URL:?}
@@ -40,9 +35,7 @@ services:
     image: ghcr.io/immich-app/immich-machine-learning:v3.1.0
     container_name: immich_machine_learning
     restart: unless-stopped
-{% if immich_machine_learning_memory_limit | length > 0 %}
-    mem_limit: ${IMMICH_MACHINE_LEARNING_MEMORY_LIMIT:?}
-{% endif %}
+    mem_limit: ${IMMICH_MACHINE_LEARNING_MEMORY_LIMIT:-0}   # 0 is no limit
     volumes:
       - model-cache:/cache   # the downloaded models: Immich fetches them again when the volume is gone
     environment:

@@ -10,7 +10,7 @@ HomeKit for devices Apple does not support ([Homebridge](https://homebridge.io))
 
 ## Data
 
-`homebridge_data_dir` (fast drive) holds the configuration, plugins and HomeKit pairings. The backup covers it.
+`homebridge` in the fast drive's app data folder holds the configuration, plugins and HomeKit pairings. The backup covers it.
 
 ## If it breaks
 

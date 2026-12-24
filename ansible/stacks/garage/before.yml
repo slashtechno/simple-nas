@@ -16,7 +16,7 @@
       the metadata dump, docs/recover.md#garage), then deploy again.
     quiet: true
 
-# cors/ holds the CORS proxy's Caddyfile; compose.yml mounts the folder.
+# cors/ holds the CORS proxy's Caddyfile, which the deploy copies next.
 - name: Create Garage's folders
   ansible.builtin.file:
     path: "{{ item }}"
@@ -25,11 +25,3 @@
     group: "{{ ansible_user }}"
     mode: "0755"
   loop: ["{{ stack_dest }}/cors", "{{ garage_meta_dir }}", "{{ garage_blocks_dir }}"]
-
-- name: Render the CORS proxy's Caddyfile
-  ansible.builtin.template:
-    src: "{{ stack_src }}/Caddyfile.j2"
-    dest: "{{ stack_dest }}/cors/Caddyfile"
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0644"

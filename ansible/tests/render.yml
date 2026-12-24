@@ -123,7 +123,6 @@
 
     - name: Turn on the optional settings that change a template
       ansible.builtin.set_fact:
-        homepage_links: [{name: Example, href: "https://example.com", description: "a: b", icon: mdi-star, monitor: true}]
         vault_gitea_runner_token: "runner$token"
         caddy_private_domains: [pi.example.com, second.example.com]
         caddy_sites:
@@ -135,7 +134,6 @@
                                     'second': {'password': 'second-password', 'totp': 'JBSWY3DPEHPK3PXP', 'tinyauth_login': true}}) }}
         app_users: {"*": [owner], garage: [you, second], backups: [owner]}   # backups: rendered here though not in stacks
         tinyauth_environment: {TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET: "s$ecret"}
-        immich_port: ""
         immich_extra_origins: ["https://photos.example.org"]
         # Copyparty's single sign-on, with a $ in the secret to check the compose escaping.
         copyparty_sso_enabled: true
@@ -314,7 +312,7 @@
           # Homepage: the labelled container on this host is the one tile; the peer is down in the fixture, so it has none.
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml | map('dict2items') | map('first') | map(attribute='key') | list)
-            == ['render-full', 'Links']
+            == ['render-full']
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[0]['render-full']
             | length == 1

@@ -12,15 +12,6 @@ The deploy reads the `homepage.*` labels (`name`, `href`, `icon`, `description`)
 
 A deploy writes every file Homepage reads, so an edit made on the host is lost and nothing needs a backup.
 
-## Settings worth knowing
-
-`homepage_links` adds a "Links" group after the containers' tiles:
-
-```yaml
-homepage_links:
-  - {name: Router, href: "http://192.168.1.1", icon: mdi-router, monitor: true}   # description and icon are optional; monitor shows the dot
-```
-
 ## If it breaks
 
 ### Host validation failed

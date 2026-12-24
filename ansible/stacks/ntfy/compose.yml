@@ -1,5 +1,5 @@
 # ntfy: push notifications, which the backups and the other alerts send (docs/alerts.md). Its users, access and
-# token come from .env at every start; it denies everyone else. A template only for the lines Caddy adds.
+# token come from .env at every start; it denies everyone else.
 services:
   ntfy:
     image: binwiederhier/ntfy:v2.33.1
@@ -14,11 +14,9 @@ services:
       TZ: ${TZ:?}
       NTFY_BASE_URL: ${NTFY_BASE_URL:?}
       NTFY_LISTEN_HTTP: ":80"
-{% if has_private_names | bool %}
-      # Behind Caddy: the visitor is the rightmost X-Forwarded-For address, which Caddy sets, so rate limits are per client.
-      # Only then: without a proxy in front, a client could write that header itself.
-      NTFY_BEHIND_PROXY: "true"
-{% endif %}
+      # True behind Caddy (.env): the visitor is the rightmost X-Forwarded-For address, which Caddy sets, so rate limits are per client.
+      # Otherwise false: without a proxy in front, a client could write that header itself.
+      NTFY_BEHIND_PROXY: ${NTFY_BEHIND_PROXY:?}
       NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
       NTFY_AUTH_FILE: /var/lib/ntfy/user.db
       NTFY_AUTH_DEFAULT_ACCESS: deny-all
@@ -27,12 +25,10 @@ services:
       NTFY_AUTH_TOKENS: ${AUTH_TOKENS:?}
       NTFY_UPSTREAM_BASE_URL: ${NTFY_UPSTREAM_BASE_URL:-}
     labels:
-{% if has_private_names | bool %}
-      caddy: ${CADDY_HOSTS:?}
+      # Without a private domain, a name nobody can open.
+      caddy: ${CADDY_HOSTS:-http://ntfy.invalid}
       caddy.reverse_proxy: ntfy:80
       caddy.import: strip_login_cookie   # its own login: it never needs Tinyauth's cookies (Caddyfile.j2)
-{% endif %}
-      homepage.group: ${HOST:?}
       homepage.name: ntfy
       homepage.icon: ntfy
       homepage.href: ${NTFY_BASE_URL:?}

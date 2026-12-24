@@ -6,7 +6,7 @@ Minecraft servers in one container, managed from a web panel ([Crafty Controller
 
 1. [Turn the stack on](../README.md#turn-a-stack-on).
 2. Sign in to the panel with the first admin login, which is in `<crafty_data_dir>/config/default-creds.txt` on the host. Change the password in the panel, then delete the file.
-3. Create a server in the panel on a port inside `crafty_mc_ports`.
+3. Create a server in the panel on a port from 25565 to 25575.
 
 Players join at `<host>:<port>` over the LAN, Tailscale or a router port-forward of the game port. The panel has no host port: it opens only at its name, behind the login.
 
@@ -20,7 +20,7 @@ Bedrock servers use UDP: publish `"19132:19132/udp"` in `config/stacks/crafty/co
 
 ### Players cannot connect to a server
 
-Its port is outside `crafty_mc_ports`, or it is a Bedrock server without the UDP port published.
+Its port is outside 25565 to 25575, or it is a Bedrock server without the UDP port published.
 
 ### A server stops or restarts under load
 

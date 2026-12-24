@@ -34,7 +34,6 @@ services:
       caddy: ${CADDY_HOST:?}
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: backups:9898
-      homepage.group: ${HOST:?}
       homepage.name: Backups
       homepage.icon: backrest
       homepage.href: https://${CADDY_HOST}

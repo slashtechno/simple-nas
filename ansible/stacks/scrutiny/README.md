@@ -11,7 +11,7 @@ A dashboard of every drive's SMART health and history ([Starosdev's fork](https:
    docker exec scrutiny curl -X POST localhost:8080/api/health/notify   # -X POST: ask Scrutiny to send a test alert
    ```
 
-3. In the dashboard's settings, set Repeat Notifications to off: a failing drive then alerts when its failing value changes, not at every reading (`scrutiny_collect_schedule`, every 6 hours).
+3. In the dashboard's settings, set Repeat Notifications to off: a failing drive then alerts when its failing value changes, not at every reading (every 6 hours).
 
 It reads every drive, one plugged in later included. What the SMART counters mean, and how to read them through a USB adapter: [drive-health.md](../../../docs/drive-health.md#read-a-drives-smart-counters).
 

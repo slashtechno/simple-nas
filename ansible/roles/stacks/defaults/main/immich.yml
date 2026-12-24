@@ -7,9 +7,8 @@ immich_photos_dir: "{{ primary_appdata_dir }}/immich/photos"
 # Immich's Postgres data directory.
 immich_postgres_dir: "{{ fast_appdata_dir }}/immich/postgres"
 
-# The host port of Immich's web UI and API, on every interface: http://<host-tailscale-name>:<port>. "" publishes none,
-# leaving only its Caddy name. The mobile app connects here. Keep it set when any setting the deploy writes through Immich's
-# API is used (stacks/immich/README.md, Settings worth knowing): the deploy calls the API on it.
+# The host port of Immich's web UI and API, on every interface: http://<host-tailscale-name>:<port>. The
+# mobile app connects here, and the deploy calls Immich's API on it (stacks/immich/README.md, Settings worth knowing).
 immich_port: 2283
 
 # Immich's name under each caddy_private_domains entry (docs/web-access.md#give-the-host-a-private-domain). "" gives it none.

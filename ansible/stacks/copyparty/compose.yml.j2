@@ -40,7 +40,6 @@ services:
 {% elif has_private_names | bool %}
       caddy.import: strip_login_cookie   # its own login: it never needs Tinyauth's cookies (Caddyfile.j2)
 {% endif %}
-      homepage.group: ${HOST:?}
       homepage.name: Copyparty
       homepage.icon: copyparty
       homepage.href: ${COPYPARTY_URL:?}

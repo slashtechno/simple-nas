@@ -11,9 +11,6 @@ gitea_runner_data_dir: "{{ fast_appdata_dir }}/gitea/runner"
 # runs no runner.
 gitea_runner_token: "{{ vault_gitea_runner_token | default('') }}"
 
-# The host port of Gitea's web UI.
-gitea_port: 3000
-
 # Gitea's name. Gitea builds its links from one address, gitea_root_url, which defaults to this name under the first
 # private domain; the other private domains also reach it.
 gitea_subdomain: git
@@ -29,9 +26,6 @@ gitea_root_url: >-
 # Host name shown in SSH clone URLs. Default: the host name in gitea_root_url. Set it when SSH clones use a different name than the web page
 # (a Cloudflare tunnel carries only HTTP, so SSH needs a name that points at the host itself).
 gitea_ssh_domain: "{{ gitea_root_url | urlsplit('hostname') }}"
-
-# SSH port for git clones, published on the host.
-gitea_ssh_port: 2222
 
 # Gitea's login also accepts a Tinyauth login (docs/login.md#let-an-app-sign-in-through-tinyauth).
 gitea_sso_enabled: false

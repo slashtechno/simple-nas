@@ -18,7 +18,6 @@ services:
       caddy: ${CADDY_HOST:?}
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: unlock-page:8080
-      homepage.group: ${HOST:?}
       homepage.name: Unlock
       homepage.icon: mdi-lock-open-variant
       homepage.href: https://${CADDY_HOST}

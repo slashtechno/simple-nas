@@ -28,13 +28,12 @@ caddy_dns_names: "{{ caddy_private_domains + caddy_private_domains | prefix_each
 # reach it, so the app may trust the user Caddy names in a header (docs/login.md).
 login_network: "login-{{ stack }}"
 # Every such network on this host, one per stack whose .env.j2 has a LOGIN_NETWORK line, named as login_network is. The
-# stacks role creates them before any stack starts; Caddy's compose.yml.j2 joins each.
+# stacks role creates them before any stack starts; Caddy joins each.
 login_networks: "{{ stacks | stacks_behind_login(stack_dirs) | prefix_each('login-') }}"
-# The networks Caddy joins besides docker_network: each login network, and with Dockge the one stacks made in it share.
-caddy_login_networks: "{{ login_networks + ([dockge_login_network] if 'dockge' in stacks else []) }}"
-# The network a stack made in Dockge joins to sit behind the login, shared with Caddy and the other such stacks
-# (ansible/stacks/dockge/README.md). Compose files outside this repo name it, so it stays this name.
-dockge_login_network: tinyauth-apps
+# The networks Caddy joins besides docker_network: each login network, and tinyauth-apps.
+# tinyauth-apps is for a plain compose.yml, made in Dockge or in config/stacks, that names its network itself
+# (ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile). Files outside this repo name it, so it stays this name.
+caddy_login_networks: "{{ login_networks + (['tinyauth-apps'] if 'tinyauth' in stacks else []) }}"
 
 # vault_users as a list, [{user, password, ...}], so templates and filters can loop over it.
 logins: "{{ vault_users | login_list }}"

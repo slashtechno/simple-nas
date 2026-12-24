@@ -28,7 +28,6 @@
 - name: Take Caddy and what needs it off the host
   ansible.builtin.set_fact:
     stacks: [immich, ntfy, copyparty]
-    immich_port: 2283
     copyparty_sso_enabled: false
     copyparty_folders: "{{ copyparty_folders | combine({'*': {'access': {'you-dav': 'A'}}}) }}"
 
@@ -44,5 +43,5 @@
 # With no proxy in front, ntfy would take the address a client writes in X-Forwarded-For as the visitor's.
 - name: Without Caddy, ntfy trusts no forwarded address
   ansible.builtin.assert:
-    that: "'NTFY_BEHIND_PROXY' not in lookup('ansible.builtin.file', out_dir ~ '/no-caddy/ntfy/compose.yml')"
+    that: "'NTFY_BEHIND_PROXY=false' in lookup('ansible.builtin.file', out_dir ~ '/no-caddy/ntfy/.env')"
     quiet: true

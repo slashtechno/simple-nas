@@ -3,7 +3,7 @@
 title: {{ inventory_hostname | to_json }}
 disableUpdateCheck: true
 layout:
-{% for host in groups['servers'] + ['Links'] %}
+{% for host in groups['servers'] %}
   {{ host | to_json }}:
     style: row
     columns: 3

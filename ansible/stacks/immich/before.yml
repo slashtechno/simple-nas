@@ -2,14 +2,12 @@
 # The key is first read by a no_log task (setup.yml), which would hide Ansible's own "is undefined".
 - name: Check what the Immich API settings need
   ansible.builtin.assert:
-    that:
-      - vault_immich_api_key is defined
-      - immich_port != ''
+    that: vault_immich_api_key is defined
     fail_msg: >-
       The Immich API settings (immich_sso_enabled, immich_job_concurrency, immich_transcode_policy,
       immich_accepted_video_codecs) need vault_immich_api_key (an admin's API key with the permissions
-      systemConfig.read and systemConfig.update) and a non-empty immich_port, because the deploy sets them through Immich's
-      API on that port (docs/login.md#let-an-app-sign-in-through-tinyauth, ansible/stacks/immich/README.md#settings-worth-knowing).
+      systemConfig.read and systemConfig.update), because the deploy sets them through Immich's API
+      (docs/login.md#let-an-app-sign-in-through-tinyauth, ansible/stacks/immich/README.md#settings-worth-knowing).
     quiet: true
   when: immich_api_settings_set
 
