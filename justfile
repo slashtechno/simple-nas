@@ -12,6 +12,10 @@ ruff := "ruff==0.17.3"
 # Where the hosts keep their scripts: the default of scripts_dir. Change it here too if you set scripts_dir or stacks_dir.
 scripts_dir := "/opt/stacks/scripts"
 
+# ansible.cfg names config/.vault-pass as the vault password, and Ansible stops when that file is missing. The checks open no
+# vault, so they name this one instead and also run on a fresh clone and in CI.
+no_vault := "ANSIBLE_VAULT_PASSWORD_FILE=tests/not-a-vault-password"
+
 # bash, so the recipes that pass your flags on can keep their quoting ("${@:2}").
 set shell := ["bash", "-uc"]
 
@@ -31,13 +35,13 @@ deps:
 # (Steps of `check`; private, run one with e.g. `just _lint`.)
 # Style and bug checks: ansible-lint, shellcheck on shipped scripts, ruff on the shipped Python
 _lint:
-    uvx {{ ansible_lint }}
+    {{ no_vault }} uvx {{ ansible_lint }}
     find roles stacks -name '*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
     uvx {{ ruff }} check --isolated --select F,B stacks roles tools tests filter_plugins
 
 # The playbooks parse
 _syntax:
-    ansible-playbook --syntax-check site.yml
+    {{ no_vault }} ansible-playbook --syntax-check site.yml
 
 # Render every template and stack with the example vars and check the output, run every tests/test_*.py (the scripts'
 # behaviour tests; each gets the rendered folder), the drive layouts, the settings checks' good and bad cases and the
@@ -45,6 +49,7 @@ _syntax:
 _test:
     #!/usr/bin/env bash
     set -euo pipefail
+    export {{ no_vault }}
     out="$(mktemp -d)"
     ansible-playbook -i tests/inventory.yml tests/render.yml -e "out_dir=$out"
     for t in tests/test_*.py; do python3 -I "$t" "$out"; done
@@ -70,28 +75,13 @@ check: _lint _syntax _vars _links _test
 
 # Deploy everything or one stack or role: `just deploy immich`, `just deploy '' --limit pinas`
 [positional-arguments]
-deploy tags='' *flags: (_tags tags)
-    ansible-playbook site.yml --vault-password-file ../config/.vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} "${@:2}"
-
-# Stops a deploy or preview whose tag matches no role: ansible runs nothing for an unknown tag and exits 0.
-_tags tags:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    [ -n "{{ tags }}" ] || exit 0
-    case "{{ tags }}" in -*) echo "Flags go after the tags; for every role and stack pass '' first: just deploy '' {{ tags }}" >&2; exit 1;; esac
-    known=$(ansible-playbook site.yml --list-tags | sed -n 's/.*TASK TAGS: \[\(.*\)\]/\1/p' | tr -d ',')
-    [ -n "$known" ] || { echo "Could not read the tags from 'ansible-playbook --list-tags' (its output format changed?)." >&2; exit 1; }
-    # A looped include shows only `always` here: a stack's tag is its name, valid when some host lists it in `stacks`.
-    known="$known stacks $(ansible-inventory --list --vault-password-file ../config/.vault-pass \
-      | python3 -c 'import json, sys; print(*sorted({s for v in json.load(sys.stdin)["_meta"]["hostvars"].values() for s in v.get("stacks", [])}))')"
-    for tag in $(echo "{{ tags }}" | tr ',' ' '); do
-      echo "$known" | tr ' ' '\n' | grep -qx -- "$tag" || { echo "No tag '$tag' in site.yml. Tags: $known" >&2; exit 1; }
-    done
+deploy tags='' *flags:
+    ansible-playbook site.yml {{ if tags == '' { '' } else { '--tags ' + tags } }} "${@:2}"
 
 # apt upgrade on every server, or one: `just os-upgrade pinas`. Reboot afterwards if the kernel or firmware changed.
 [positional-arguments]
 os-upgrade limit='servers' *flags:
-    ansible {{ limit }} --vault-password-file ../config/.vault-pass --become -m ansible.builtin.apt -a "update_cache=yes upgrade=safe" "${@:2}"
+    ansible {{ limit }} --become -m ansible.builtin.apt -a "update_cache=yes upgrade=safe" "${@:2}"
 
 # First-run setup for a host: config/.vault-pass, config/host_vars/<host>/vars.yml, random vault secrets. Safe to rerun.
 setup host:
@@ -104,8 +94,8 @@ edit *args:
 
 # Show what a deploy would change on the hosts, changing nothing there. Same arguments as deploy.
 [positional-arguments]
-preview tags='' *flags: (_tags tags)
-    ansible-playbook site.yml --check --diff --vault-password-file ../config/.vault-pass {{ if tags == '' { '' } else { '--tags ' + tags } }} "${@:2}"
+preview tags='' *flags:
+    ansible-playbook site.yml --check --diff {{ if tags == '' { '' } else { '--tags ' + tags } }} "${@:2}"
 
 # Unlock a host's encrypted folders over SSH; it asks for the passphrase here: `just unlock pinas` (docs/encryption.md)
 unlock host:
@@ -130,4 +120,4 @@ encryption-status host:
 
 # Prints user@address for a host, from the inventory (the same ones `deploy` uses).
 _ssh_target host:
-    @ansible-inventory --host {{ host }} --vault-password-file ../config/.vault-pass | python3 -c 'import json, sys; h = json.loads(sys.stdin.read() or "{}"); sys.exit("ansible-inventory gave no host {{ host }} (its error, if any, is above).") if not h else print((h["ansible_user"] + "@" if "ansible_user" in h else "") + h.get("ansible_host", "{{ host }}"))'
+    @ansible-inventory --host {{ host }} | python3 -c 'import json, sys; h = json.loads(sys.stdin.read() or "{}"); sys.exit("ansible-inventory gave no host {{ host }} (its error, if any, is above).") if not h else print((h["ansible_user"] + "@" if "ansible_user" in h else "") + h.get("ansible_host", "{{ host }}"))'

@@ -1,6 +1,6 @@
 ---
 # Full deployment playbook.
-# Run with: just deploy, or ansible-playbook site.yml.
+# Run with: just deploy, or in ansible/: ansible-playbook site.yml   (--check --diff: a preview).
 #
 # One play over every server. Each host role except `base` has a switch (docs/overview.md lists them): on installs its
 # part, off removes the files it wrote (never data, drives or packages); `storage` off is skipped and keeps its mounts.
@@ -14,6 +14,19 @@
   become: true
 
   pre_tasks:
+    # Ansible runs nothing for a tag it does not know and reports success.
+    - name: Check every tag names a role or a stack
+      vars:
+        role_tags: [storage, base, pi, zram, tailscale, encryption, connectivity_watchdog, backup, stacks]
+        stack_tags: "{{ groups.servers | map('extract', hostvars) | map(attribute='stacks', default=[]) | flatten | unique }}"
+      ansible.builtin.assert:
+        that: ansible_run_tags | difference(['all'] + role_tags + stack_tags) | length == 0
+        fail_msg: >-
+          No tag '{{ ansible_run_tags | difference(['all'] + role_tags + stack_tags) | join(', ') }}' in site.yml.
+          Tags: {{ (role_tags + stack_tags) | join(' ') }}
+        quiet: true
+      tags: [always]
+
     # The example vaults are public, as this repo is, so a secret still set to one of their change-me values is no secret.
     - name: Check no secret is still an example value
       ansible.builtin.assert:

@@ -30,6 +30,13 @@ just deploy '' --limit pinas              # everything on one host
 - **Flags** come after the tags and go to `ansible-playbook` as they are. `--limit <host>` runs on one host (`--limit pinas,otherhost` on two). `-K` asks for the sudo password, which only a host's first deploy needs. `-e name=value` sets a setting for this run only.
 - **`''`** is an empty tag list: the first argument is always the tags, so a deploy of everything with flags needs the placeholder.
 
+Without `just`, the same in Ansible's own words, in `ansible/`, whose `ansible.cfg` names the inventory and the vault password:
+
+```bash
+ansible-playbook site.yml --tags immich --limit pinas                  # just deploy immich --limit pinas
+ansible-playbook site.yml --tags immich --limit pinas --check --diff   # just preview immich --limit pinas
+```
+
 ## Preview a deploy
 
 ```bash
@@ -153,7 +160,11 @@ Read the last red message first: the checks name the setting or file to fix.
 
 ### `No tag '<name>' in site.yml`
 
-The tag matches no role and no stack in any host's `stacks`; the message lists the valid ones. A flag where the tags go is refused with its own message: pass `''` first (`just deploy '' --limit pinas`).
+The tag matches no role and no stack in any host's `stacks`; the message lists the valid ones.
+
+### `argument -t/--tags: expected one argument`
+
+A flag stands where the tags go. Pass `''` first (`just deploy '' --limit pinas`).
 
 ### `Missing sudo password`
 

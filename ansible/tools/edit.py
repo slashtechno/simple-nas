@@ -145,8 +145,8 @@ def main():
     password_file = CONFIG / ".vault-pass"
     if not password_file.exists():
         fail(".vault-pass does not exist; `just setup <host>` creates it")
-    env = {**os.environ, "EDITOR": shlex.join(editor)}
-    sys.exit(subprocess.call(["ansible-vault", "edit", "--vault-password-file", str(password_file), str(path)], env=env))
+    env = {**os.environ, "EDITOR": shlex.join(editor), "ANSIBLE_VAULT_PASSWORD_FILE": str(password_file)}
+    sys.exit(subprocess.call(["ansible-vault", "edit", str(path)], env=env))
 
 
 if __name__ == "__main__":
