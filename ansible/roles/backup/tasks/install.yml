@@ -21,14 +21,6 @@
        + [restic_cache_dir, backup_logs_dir, stack_dumps_dir]
        + ([restic_repo_path] if backup_local_enabled | bool else []) }}
 
-- name: Install the dump script
-  ansible.builtin.template:
-    src: backup-stacks.sh.j2
-    dest: "{{ scripts_dir }}/backup-stacks.sh"
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0755"
-
 - name: Install the restore script
   ansible.builtin.copy:
     src: restore-stacks.sh

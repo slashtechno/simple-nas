@@ -13,7 +13,6 @@ import sys
 LIMITS_HOURS = {{ backup_stale_limits | to_json }}
 STATUS_FILE = {{ backup_status_file | to_json }}
 ALERT_SH = {{ (scripts_dir ~ '/alert.sh') | to_json }}
-FAILED_DUMPS = {{ (stack_dumps_dir ~ '/.failed-dumps') | to_json }}
 UNLOCKED_JOBS = {{ backup_unlocked_jobs | to_json }}   # skipped, not failed, while an encrypted folder is locked
 
 try:
@@ -51,13 +50,6 @@ if "--failed" in sys.argv:   # backup-alert@.service, with the name of the unit 
     own = "cloud" if unit.startswith("backup-cloud") else "local"
     failed = [f"{profile} {job}: {cause(run)[:200]}" for profile, jobs in sorted(profiles.items())
               if profile == own for job, run in jobs.items() if not run.get("success")]
-    try:   # backup-stacks.sh lists the dump scripts that failed; the backup itself ran (backup-after.sh)
-        with open(FAILED_DUMPS) as f:
-            dumps = f.read().split()
-    except OSError:
-        dumps = []
-    if dumps and unit != "backup-check":
-        failed.insert(0, "dump script " + ", ".join(dumps) + " failed")
     message = (f"{unit} failed. Last failed runs: {'; '.join(failed) or 'none recorded (it failed before restic ran)'}."
                f" Log: journalctl -u {unit} (docs/backups.md#if-it-breaks)")
     subprocess.run(["/bin/bash", ALERT_SH, "system", "backup", "backup failed", message], check=False)

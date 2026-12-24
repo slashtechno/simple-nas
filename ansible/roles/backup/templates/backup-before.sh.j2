@@ -1,10 +1,10 @@
 #!/bin/bash
-# Ansible-managed. resticprofile runs this before a backup (profiles.yaml, run-before); a non-zero exit stops the backup.
+# Ansible-managed. resticprofile runs this before a backup (profiles.yaml, run-before): it checks that
+# everything to back up is mounted, then dumps the databases. A non-zero exit stops the backup.
 # Usage: backup-before.sh local|cloud
 set -euo pipefail
-# The last run's list of failed dump scripts (backup-stacks.sh) goes first, so a job that stops before the dumps is not
-# reported as a dump failure. `|| true`: on a missing drive the mount check below says so.
-rm -f {{ (stack_dumps_dir ~ '/.failed-dumps') | quote }} 2>/dev/null || true
+here=$(dirname "$(readlink -f "$0")")
+dump_dir={{ stack_dumps_dir | quote }}
 
 # require_mounted <path> <what would go wrong> [<what to do>]
 # The trailing /. opens the path, which mounts the drive (automount) or fails when it is missing; `mountpoint -q`
@@ -41,6 +41,23 @@ if [ "${1:-}" = local ]; then
 fi
 
 {% endif %}
-# The database dumps, which the backup then copies. A failed one does not stop the backup: everything else, and that
-# stack's older dumps, are still saved. backup-after.sh fails the job once the backup has run, so it still alerts.
-bash {{ (scripts_dir ~ '/backup-stacks.sh') | quote }} || echo "Backing up anyway; the job fails at the end." >&2
+# The database dumps, which the backup then copies. Each stack with a live database has a script in dump.d, which gets the dump
+# folder as $1 and names its output <stack>-* (docs/backups.md). A failed one alerts and does not stop the backup: everything
+# else, and that stack's older dumps, are still saved.
+mkdir -p "$dump_dir"
+# A dump stopped from outside (the job's timeout, a reboot) leaves a .tmp file, which would be backed up every run. No dump is
+# being written now, since the backup jobs never run at once.
+rm -f "$dump_dir"/*.tmp
+shopt -s nullglob
+for script in "$here"/dump.d/*.sh; do
+  stack=$(basename "$script" .sh)
+  echo "Dumping $stack"
+  if ! bash "$script" "$dump_dir"; then
+    echo "ERROR: dump script $stack failed" >&2
+    "$here/alert.sh" system backup "dump failed" \
+      "dump script $stack failed. The backup goes on, with that stack's older dumps. Log: journalctl -u backup-${1:-local} (docs/backups.md#error-dump-script-name-failed)" || true
+    continue   # keep the old dumps: they may be the only good ones
+  fi
+  # Keep the newest 3 dumps of this stack: their names end in the date.
+  find "$dump_dir" -maxdepth 1 -name "$stack-*" -type f | sort -r | tail -n +4 | while IFS= read -r old; do rm -f "$old"; done
+done

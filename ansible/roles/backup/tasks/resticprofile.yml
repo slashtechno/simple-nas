@@ -34,7 +34,6 @@
   loop: >-
     {{ [{'src': 'profiles.yaml.j2', 'dest': 'profiles.yaml', 'mode': '0644'},
         {'src': 'backup-before.sh.j2', 'dest': 'backup-before.sh', 'mode': '0755'},
-        {'src': 'backup-after.sh.j2', 'dest': 'backup-after.sh', 'mode': '0755'},
         {'src': 'backup-stale.py.j2', 'dest': 'backup-stale.py', 'mode': '0755'},
         {'src': 'restic-excludes.txt.j2', 'dest': 'restic-excludes.txt', 'mode': '0644'}] }}
   loop_control:

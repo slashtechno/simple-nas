@@ -13,6 +13,6 @@
     state: absent
   loop: >-
     {{ ['/usr/local/bin/resticprofile']
-       + ['backup-stacks.sh', 'restore-stacks.sh', 'backup-before.sh', 'backup-after.sh', 'backup-stale.py', 'profiles.yaml',
+       + ['restore-stacks.sh', 'backup-before.sh', 'backup-stale.py', 'profiles.yaml',
           'restic-excludes.txt'] | prefix_each(scripts_dir ~ '/')
        + [encryption_hooks_dir ~ '/50-backups.sh'] }}
