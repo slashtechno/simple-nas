@@ -30,12 +30,13 @@ The host is `pi`, the private domain `pi.example.com`, the people `you` and `fri
 
 ### 1. Add an app from its upstream Compose file
 
-New file `config/stacks/uptime-kuma/compose.yml`: the upstream example with one line changed, the volume (`./data` became `${FAST}/appdata/uptime-kuma`).
+New file `config/stacks/uptime-kuma/compose.yml`: the upstream example with one line changed, the volume (`./data` became `${FAST}/appdata/uptime-kuma`), and `container_name` for `just tunnel` and `docker logs`.
 
 ```yaml
 services:
   uptime-kuma:
     image: louislam/uptime-kuma:2
+    container_name: uptime-kuma
     restart: unless-stopped
     volumes:
       - ${FAST}/appdata/uptime-kuma:/app/data
@@ -50,10 +51,11 @@ stacks: [caddy, tinyauth, ntfy, dozzle, uptime-kuma, homepage]
 ```
 
 ```bash
+just check-config                    # the deploy's own checks, on the laptop alone
 just deploy uptime-kuma --limit pi   # opens at http://pi:3001
 ```
 
-Left as `./data`, the deploy stops before it changes anything and prints the line to write. The local backup covers the folder once `backup_local_enabled` is on, as part of the drive.
+Left as `./data`, the deploy stops before it changes anything and prints the line to write. The local backup covers the folder once `backup_local_enabled` is on, as part of the drive. Uptime Kuma's SQLite database is then copied while it runs; a [`dump.sh`](./docs/extending.md#dump-a-database) is yours to write.
 
 ### 2. Put it behind the login, for you and friend, and close its port
 
@@ -63,6 +65,7 @@ Left as `./data`, the deploy stops before it changes anything and prints the lin
 services:
   uptime-kuma:
     image: louislam/uptime-kuma:2
+    container_name: uptime-kuma
     restart: unless-stopped
     volumes:
       - ${FAST}/appdata/uptime-kuma:/app/data
@@ -97,6 +100,8 @@ If friend has no login yet, `just edit vault --all` and, under `vault_users`:
 just deploy caddy,tinyauth,uptime-kuma --limit pi
 ```
 
+With `ports:` left in, the deploy stops. A port that is meant to be open, such as ssh, is allowed with `x-open-ports: [2222]` beside it.
+
 ### 3. Move Gitea's web page from port 3000 to 3300
 
 `ansible/stacks/gitea/compose.yml`, one line under `ports:`:
@@ -109,7 +114,7 @@ just deploy caddy,tinyauth,uptime-kuma --limit pi
 just deploy gitea --limit pi
 ```
 
-For this host only, the change goes in `config/stacks/gitea/compose.pi.yml` instead, where `ports: !override ["2222:22", "3300:3000"]` replaces the list.
+The edit reaches every host that runs Gitea. For this host only, the change goes in `config/stacks/gitea/compose.pi.yml` instead, where `ports: !override ["2222:22", "3300:3000"]` replaces the list.
 
 ### 4. Update Immich
 
@@ -129,7 +134,7 @@ just deploy immich --limit pi
 
 ### 5. Set an option the repo never heard of
 
-`ansible/stacks/dozzle/compose.yml`, one line under `environment:`:
+`ansible/stacks/dozzle/compose.yml`, one line under `environment:`, for every host that runs Dozzle:
 
 ```yaml
       DOZZLE_LEVEL: debug
@@ -184,19 +189,7 @@ It works for any running app, by its container's name and the port in its `caddy
 
 ### 9. Stop managing an app and run it by hand
 
-On the host:
-
-```bash
-rm /opt/stacks/gitea/.deployed-by-ansible   # a deploy removes only folders that hold this file
-```
-
-On the laptop, take `gitea` out of `stacks` in `config/host_vars/pi/vars.yml`:
-
-```bash
-just deploy '' --limit pi
-```
-
-The folder, `.env` and containers stay as they are, and `docker compose` in `/opt/stacks/gitea` is yours. The dump before each backup stops, and the backup then copies the live files. "Sign in with Tinyauth" ends for Gitea and Immich, whose own passwords still work, unless you name the app as a client in `tinyauth_config` ([the form](./docs/extending.md#choose-how-people-sign-in)). [Handing it back](./docs/deploy.md#run-an-app-by-hand) starts with copying its `compose.yml` into the repo. An app behind the login needs two lines changed first, in its `compose.yml` on the host, then `docker compose up -d`:
+For Dozzle, which is behind the login, two lines change first in `/opt/stacks/dozzle/compose.yml` on the host:
 
 ```yaml
     labels:
@@ -205,6 +198,19 @@ networks:
   default:
     name: tinyauth-apps                       # was login-dozzle
 ```
+
+```bash
+cd /opt/stacks/dozzle && docker compose up -d
+rm .deployed-by-ansible   # a deploy removes only folders that hold this file
+```
+
+An app with its own login, such as Gitea, needs only the `rm`. On the laptop, take the app out of `stacks` in `config/host_vars/pi/vars.yml`:
+
+```bash
+just deploy '' --limit pi
+```
+
+The folder, `.env`, containers and web name stay as they are, and `docker compose` in the folder is yours. The dump before each backup stops, and the backup then copies the live files. "Sign in with Tinyauth" ends for Gitea and Immich, whose own passwords still work, unless you name the app as a client in `tinyauth_config` ([the form](./docs/extending.md#choose-how-people-sign-in)). [Handing it back](./docs/deploy.md#run-an-app-by-hand) starts with copying its `compose.yml` into the repo.
 
 ## What was removed, and what that costs
 
@@ -219,7 +225,9 @@ networks:
 - **The check for a misspelt app in `app_users`.** An unknown name is taken as an app you run by hand. It opens nothing to anyone extra, but nothing says so.
 - **Gitea's runner inside Gitea's stack.** It is a stack of its own, `gitea-runner`.
 
-Two things are added that were not there: every deploy and preview needs the Docker command line with Compose on the laptop (no engine running), and Tinyauth's read-only Docker proxy container now runs on every host with Tinyauth, not only with Dockge.
+Added: `just check-config`, which runs the deploy's laptop-side checks on `config/` without a host, and three stops: an open port on an app behind the login, one host port in two stacks, and, with a backup on, a Postgres, MySQL or MariaDB image with no `dump.sh`.
+
+Two more things are new: every deploy and preview needs the Docker command line with Compose on the laptop (no engine running), and Tinyauth's read-only Docker proxy container now runs on every host with Tinyauth, not only with Dockge.
 
 All features stay: single sign-on, encryption, backups with database dumps, bit rot repair, alerts, the direct link, the tunnel.
 
@@ -228,9 +236,9 @@ All features stay: single sign-on, encryption, backups with database dumps, bit 
 - **Adding or changing an app:** none. Compose YAML, one `vars.yml` line, `just deploy`.
 - **`vars.yml` and the vault:** YAML. `"{{ vault_... }}"` appears in three places only: a provider login or an OpenID client in `tinyauth_config`, an alert destination's token, and a Copyparty remote's password.
 - **The error text of a failed deploy** is Ansible's, with the check's own sentence at the top.
-- **An app that needs a step Compose cannot do** (an API call after the start, a folder with a given owner): `before.yml` and `setup.yml`, Ansible tasks. Twelve shipped stacks have one.
+- **An app that needs a step Compose cannot do** (an API call after the start, a folder with a given owner): `before.yml` and `setup.yml`, Ansible tasks. Eleven shipped stacks have one. A `check.yml` holds the asserts on a stack's settings; nine have one.
 - **How the lists become files:** eleven templates in `ansible/stacks/` (Caddy 2, Copyparty 3, Homepage 2, the backups page 2, Tinyauth 1, ntfy 1). You open them only to change how the repo itself works. `compose.lists.yml` on the host is the readable result for caddy, copyparty and backups.
-- **New Python to maintain:** `ansible/filter_plugins/compose.py`, 366 lines, which runs `docker compose config` and reads the result.
+- **New Python to maintain:** `ansible/filter_plugins/compose.py`, 395 lines, which runs `docker compose config` and reads the result.
 - **The host roles** (drives, backups, encryption, Tailscale) are unchanged Ansible, switched in `vars.yml`.
 
 ## Moving the two running hosts
@@ -262,8 +270,8 @@ Container names, image versions, data folders and networks are the same as today
    | `caddy_dns_api_token` naming another vault entry | that entry renamed to `vault_caddy_dns_api_token` in the host's vault |
    | a runner token in the vault | `gitea-runner` after `gitea` in `stacks` |
 
-4. Convert each stack of your own: write the `.env.j2` values into its `compose.yml`, keep secrets as `${<STACK>_<WHAT>}`, take `env_file: .env` out and write its variables under `environment:`, turn `backup-exclude.j2` into `x-not-backed-up`, an `oidc-client.yml.j2` into `tinyauth_config.oidc.clients`, and delete the three files. The deploy stops while a `.env.j2` is there. Its lines in `vars.yml` go too.
-5. Run `just check`, then `just preview '' --limit <host>`. Read the diff of each `compose.yml`: **every line under `volumes:` must name the folder in use today.** On the host, `docker inspect -f '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' <container>` prints it.
+4. Convert each stack of your own: write the `.env.j2` values into its `compose.yml`, keep secrets as `${<STACK>_<WHAT>}`, take `env_file: .env` out and write its variables under `environment:`, turn `backup-exclude.j2` into `x-not-backed-up`, an `oidc-client.yml.j2` into `tinyauth_config.oidc.clients`, and delete the three files. Give one that runs a database a `dump.sh`, and one behind the login that keeps a port open on purpose an `x-open-ports`. The deploy stops while a `.env.j2` is there. Its lines in `vars.yml` go too.
+5. Run `just check` and `just check-config`, then `just preview '' --limit <host>`. Read the diff of each `compose.yml`: **every line under `volumes:` must name the folder in use today.** On the host, `docker inspect -f '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' <container>` prints it.
 6. Note which containers run, since some may be stopped on purpose (`docker ps -a`), and take a backup (`sudo systemctl start backup-local`).
 7. Deploy the less important host first, in parts, and look after each:
 
@@ -288,7 +296,7 @@ Container names, image versions, data folders and networks are the same as today
 ## Not verified without a host
 
 - No container was started. Tinyauth's file was parsed with Tinyauth 5.2.0's own config loader, and ntfy's was used to run ntfy, built from source, on the laptop: right and wrong passwords, a token, and a closed topic behaved. Logging in through Caddy was not tried.
-- `just tunnel` was printed, not run.
+- `just tunnel` was printed, not run. The `dump.sh` for an app of your own was run with a stand-in for `docker`; its restore commands were not run.
 - A container recreated for its `files-checksum` label, Tinyauth reading `config.yaml` through a file mount, and Dozzle without its proxy mode, on a real host.
 - Folders on a new host: some that a task created are now left to Docker, which makes them owned by root. Existing hosts already have them.
 - The runner's move between Compose projects: its registration folder is the same, so it should come back under the same name.
