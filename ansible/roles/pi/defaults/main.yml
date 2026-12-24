@@ -1,7 +1,4 @@
 ---
-# Raspberry Pi tuning (memory cgroup, so a container's mem_limit works). auto: runs on a Raspberry Pi and skips other hosts;
-# false: off (docs/host.md#cap-an-apps-memory).
-pi_enabled: auto
-
-# The Raspberry Pi firmware's kernel command line: one line of arguments (the pi role edits it, and reverts it with pi_enabled: false).
-pi_cmdline_file: /boot/firmware/cmdline.txt
+# Turn on the memory cgroup on a Raspberry Pi, so a container's memory limit works (docs/host.md#enforce-memory-limits-on-a-raspberry-pi).
+# true: on a Raspberry Pi image, and nothing on any other host. false: taken out again.
+pi_enabled: true

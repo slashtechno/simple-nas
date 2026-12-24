@@ -9,7 +9,7 @@ The `base` role prepares every host: sudo and your SSH keys for the Ansible user
 Memory is handled in four steps, in the order they act:
 
 1. **Limit.** A container that passes its memory limit is killed alone; the rest of the host carries on.
-2. **Cgroup.** The kernel's memory cgroup enforces the limit. Raspberry Pi firmware starts the kernel with it off, so on a Pi Docker accepts a limit and ignores it. The `pi` role turns it on (`auto` applies on a Pi, which the role tells from `/proc/device-tree/model`).
+2. **Cgroup.** The kernel's memory cgroup enforces the limit. Raspberry Pi firmware starts the kernel with it off, so on a Pi Docker accepts a limit and ignores it. The `pi` role turns it on. It acts only where `/boot/firmware/cmdline.txt` exists, which is a Raspberry Pi image.
 3. **Swap.** When RAM runs short, the kernel moves idle memory to swap. The `zram` role makes that swap a compressed part of RAM, on any host.
 4. **Kill.** With RAM and swap full, the kernel kills the process that holds the most memory.
 
@@ -44,7 +44,7 @@ shell-integration-features = ssh-env,ssh-terminfo
 
 ## Enforce memory limits on a Raspberry Pi
 
-With `pi_enabled: auto` a deploy adds `cgroup_enable=memory cgroup_memory=1` to the kernel command line (`pi_cmdline_file`).
+With `pi_enabled: true`, the default, a deploy adds `cgroup_enable=memory cgroup_memory=1` to the end of the kernel command line, `/boot/firmware/cmdline.txt`.
 
 1. Deploy, then reboot the host. Unlock its encrypted folders if it has any ([encryption.md](./encryption.md)).
 
@@ -65,7 +65,7 @@ With `pi_enabled: auto` a deploy adds `cgroup_enable=memory cgroup_memory=1` to 
    docker inspect <container> --format '{{.HostConfig.Memory}}'   # the limit in bytes; 0 means none
    ```
 
-`pi_enabled: false`, a deploy and a reboot take the two arguments out again, also if you added them by hand.
+`pi_enabled: false`, a deploy and a reboot take the two arguments out again.
 
 ## Cap an app's memory
 
@@ -110,4 +110,4 @@ Then take a stack out of `stacks`, [cap one](#cap-an-apps-memory), [enforce the 
 
 ### A Pi does not boot after a deploy changed its command line
 
-The deploy keeps the old file beside the new one, as `cmdline.txt.bak`. Put the root drive in another machine and copy it over `cmdline.txt` in the boot partition.
+The deploy keeps the file as it first found it beside the new one, as `cmdline.txt.bak`. Put the root drive in another machine and copy it over `cmdline.txt` in the boot partition.

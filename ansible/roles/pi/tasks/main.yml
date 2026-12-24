@@ -1,33 +1,38 @@
 ---
-# Raspberry Pi tweaks (pi_enabled). auto, the default, applies them on a Pi (install.yml); false takes them out again (remove.yml). A host that
-# is not a Pi is left alone either way.
-- name: Check pi_enabled is auto or false
+# Raspberry Pi tweaks (pi_enabled). Add a new Pi-only tweak as a task here, with the task that undoes it.
+# Pi firmware passes cgroup_disable=memory to the kernel, so Docker cannot enforce a memory limit. Two arguments at the end of
+# the kernel command line turn the memory cgroup on at the next boot. The file is one line, and a stray newline can stop the
+# Pi booting, so each edit changes only the text on that line.
+- name: Check pi_enabled is true or false
   ansible.builtin.assert:
-    that: pi_enabled | string | lower in ['auto', 'false']
-    fail_msg: "pi_enabled is {{ pi_enabled }}; use auto, or false to skip the Pi tweaks (docs/host.md#cap-an-apps-memory)."
+    that: pi_enabled | string | lower in ['true', 'false']
+    fail_msg: "pi_enabled is {{ pi_enabled }}; set true, which does nothing on a host that is not a Pi, or false (docs/host.md)."
     quiet: true
 
-# No file means no board model: not a Pi, and that is fine. A file that cannot be read stops the deploy instead of being taken for
-# "not a Pi", which would leave the memory cgroup off without a word.
-- name: Look for the board model
+# Only a Raspberry Pi image has this file.
+- name: Look for the Raspberry Pi's kernel command line
   ansible.builtin.stat:
-    path: /proc/device-tree/model
-  register: pi_model_stat
+    path: /boot/firmware/cmdline.txt
+  register: pi_cmdline
 
-- name: Read the board model
-  ansible.builtin.slurp:
-    src: /proc/device-tree/model
-  register: pi_model
-  when: pi_model_stat.stat.exists
+- name: Keep the original command line beside it  # noqa: risky-file-permissions (FAT boot partition: mount options set the mode)
+  ansible.builtin.copy:
+    src: /boot/firmware/cmdline.txt
+    dest: /boot/firmware/cmdline.txt.bak
+    remote_src: true
+    force: false   # the first one is the original
+  when: pi_cmdline.stat.exists and pi_enabled | bool
 
-- name: Note whether this host is a Raspberry Pi
-  ansible.builtin.set_fact:
-    pi_is_raspberry: "{{ pi_model_stat.stat.exists and 'Raspberry Pi' in (pi_model.content | b64decode) }}"
+- name: Turn on the memory cgroup (applies after a reboot)
+  ansible.builtin.replace:
+    path: /boot/firmware/cmdline.txt
+    regexp: '^(?!.*cgroup_enable=memory)(.+)$'   # the line, unless it has the argument
+    replace: '\1 cgroup_enable=memory cgroup_memory=1'
+  when: pi_cmdline.stat.exists and pi_enabled | bool
 
-- name: Tune a Raspberry Pi
-  ansible.builtin.import_tasks: install.yml
-  when: pi_is_raspberry and pi_enabled | string | lower == 'auto'
-
-- name: Take the tweaks out again when pi_enabled is false
-  ansible.builtin.import_tasks: remove.yml
-  when: pi_is_raspberry and pi_enabled | string | lower == 'false'
+- name: Take the memory cgroup arguments out again when pi_enabled is false (applies after a reboot)
+  ansible.builtin.replace:
+    path: /boot/firmware/cmdline.txt
+    regexp: ' cgroup_enable=memory cgroup_memory=1'
+    replace: ''
+  when: pi_cmdline.stat.exists and not pi_enabled | bool

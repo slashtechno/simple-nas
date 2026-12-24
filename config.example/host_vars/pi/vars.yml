@@ -16,7 +16,7 @@ caddy_private_domains: [pi.example.com]
 # Turn one on for this host with `true`; every switch: docs/overview.md#the-parts.
 
 # --- Memory (docs/host.md#cap-an-apps-memory) ---
-# A Raspberry Pi gets its memory cgroup by default (pi_enabled: auto); false skips it. For a host short of RAM:
+# A Raspberry Pi gets its memory cgroup by default (pi_enabled: true); false skips it. For a host short of RAM:
 # zram_enabled: true
 # immich_job_concurrency: {thumbnailGeneration: 1, smartSearch: 1}
 
