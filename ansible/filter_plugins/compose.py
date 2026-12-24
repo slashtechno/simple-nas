@@ -1,9 +1,9 @@
-"""What the deploy reads from the stacks' compose files, and the .env values it writes for them.
+"""What the deploy reads from the stacks' compose files.
 
 `docker compose config` does the reading (roles/stacks/tasks/read_compose.yml), on your computer: it merges a stack's files
 and fills in the ${...} the way Compose does on the host. The result, stack_compose, is {stack: its configuration}; the
 functions below take one stack's configuration, or all of them, and pick something out: the folders it mounts, its web names,
-its login networks. Each function is one filter, as in worked_out.py.
+its login networks. Each function is one filter, as in worked_out.py. `just facts <stack>` prints what they find.
 """
 
 import glob
@@ -62,68 +62,6 @@ def misplaced_compose_files(shipped_dir, owner_dir, hosts):
     return problems
 
 
-def folders_in(parents):
-    """The names of the folders in each of `parents`, a parent that does not exist left out: every stack there is a folder for."""
-    return sorted({entry.name for parent in parents if os.path.isdir(parent) for entry in os.scandir(parent) if entry.is_dir()})
-
-
-def stack_secrets(vault, stack, stack_names):
-    """The .env lines a stack gets from the vault, {NAME: value}: vault_immich_db_password is IMMICH_DB_PASSWORD.
-
-    `vault` is {vault name: value}. A name belongs to the stack with the longest matching name, so vault_gitea_runner_token
-    is gitea-runner's when `stack_names` has both gitea and gitea-runner. An empty value gives no line.
-    """
-    def prefix(name):
-        return f"vault_{name.replace('-', '_')}_"
-
-    secrets = {}
-    for name, value in vault.items():
-        owners = [other for other in stack_names if name.startswith(prefix(other))]
-        if not owners or max(owners, key=len) != stack or value in ("", None):
-            continue
-        if isinstance(value, (dict, list)):
-            raise AnsibleFilterError(f"{name} goes to the {stack} stack as one .env line, so it must be a text, not a list or mapping.")
-        secrets[name[len("vault_"):].upper()] = str(value)
-    return secrets
-
-
-def names_used(files, stack_dir):
-    """The names of the ${...} in a stack's compose files (compose_files) and in any other .yml in its folder, which they may
-    extend or include. Only the secrets named there go to the host: a token only a deploy needs stays on your computer."""
-    others = glob.glob(f"{stack_dir}/**/*.yml", recursive=True) + glob.glob(f"{stack_dir}/**/*.yaml", recursive=True)
-    names = set()
-    for path in {file["src"] for file in files if os.path.isfile(file["src"])} | set(others):
-        with open(path, encoding="utf-8", errors="replace") as file:
-            names |= set(re.findall(r"\$\{?([A-Z][A-Z0-9_]*)", file.read()))
-    return sorted(names)
-
-
-def alert_env(target, stack):
-    """The .env lines of a stack with a <stack>_alert_to setting, {NAME: value}; {} when it sends no alerts.
-
-    `target` is its entry in alert_targets, {url, token}. MYAPP_ALERT_URL and MYAPP_ALERT_TOKEN are for an app that posts to
-    ntfy itself; MYAPP_ALERT_SHOUTRRR is both in one address, for an app that sends through Shoutrrr:
-    http://host:8090/alerts with a token is ntfy://:<token>@host:8090/alerts?scheme=http.
-    """
-    if not target or not target["url"]:
-        return {}
-    prefix = stack.replace("-", "_").upper()
-    scheme, address = target["url"].split("://", 1)
-    login = f":{target['token']}@" if target["token"] else ""
-    lines = {f"{prefix}_ALERT_URL": target["url"], f"{prefix}_ALERT_SHOUTRRR": f"ntfy://{login}{address}?scheme={scheme}"}
-    if target["token"]:
-        lines[f"{prefix}_ALERT_TOKEN"] = target["token"]
-    return lines
-
-
-def env_value(value):
-    """A value as Compose reads it back unchanged from a .env file: in double quotes, with \\, " and $ escaped, unless it is plain."""
-    value = str(value)
-    if re.fullmatch(r"[A-Za-z0-9_./:@%+=,-]*", value):
-        return value
-    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$") + '"'
-
-
 def compose_config(files, stack, folder, shared, secrets, lists=""):
     """What Compose makes of one stack's `files` (compose_files): its configuration as a dict.
 
@@ -138,7 +76,7 @@ def compose_config(files, stack, folder, shared, secrets, lists=""):
     for name in (".env", ".env.j2"):
         if os.path.exists(f"{where}/{name}"):
             raise AnsibleFilterError(f"{os.path.normpath(where)}/{name} would do nothing: the deploy writes the .env itself. Write plain "
-                                     "values in compose.yml and secrets in the vault (docs/extending.md#what-a-compose-file-can-use).")
+                                     "values in compose.yml and secrets in the vault (docs/apps.md#what-a-compose-file-can-use).")
     # Not your shell's environment, which Compose would let win over .env; Docker needs these three to find its plugins.
     env = {name: os.environ[name] for name in ("PATH", "HOME", "DOCKER_CONFIG") if name in os.environ}
     env.update({name: str(value) for name, value in shared.items()})
@@ -180,7 +118,7 @@ def _why_unset(name, stack):
         return f"${{{name}}} comes from the setting {prefix.lower()}_alert_to, which is not set (docs/alerts.md)."
     if name.startswith(f"{prefix}_"):
         return f"${{{name}}} is a secret: add vault_{name.lower()} to the vault (just edit vault), with a value."
-    return (f"${{{name}}} is not one of the names a compose file can use (docs/extending.md#what-a-compose-file-can-use). Write a "
+    return (f"${{{name}}} is not one of the names a compose file can use (docs/apps.md#what-a-compose-file-can-use). Write a "
             f"plain value in its place, put a secret in the vault as vault_{prefix.lower()}_<what> and write "
             f"${{{prefix}_<WHAT>}}, or write $$ for a real dollar sign.")
 
@@ -281,6 +219,8 @@ def login_networks(stack_compose):
 
 def _port_numbers(ports):
     """The numbers in a list of ports and ranges: [2222, "25565-25567"] is {2222, 25565, 25566, 25567}."""
+    if not isinstance(ports, list) or not all(re.fullmatch(r"\d+(-\d+)?", str(port)) for port in ports):
+        raise AnsibleFilterError(f'x-open-ports must be a list of port numbers, such as [2222] or ["25565-25575"], without /tcp or /udp: {ports}')
     ranges = [str(port).split("-") for port in ports]
     return {number for ends in ranges for number in range(int(ends[0]), int(ends[-1]) + 1)}
 
@@ -290,18 +230,6 @@ def _open_ports(service):
     published = [port.get("published") or port["target"] for port in service.get("ports", [])
                  if not port.get("host_ip", "").startswith(("127.", "::1"))]
     return sorted(_port_numbers(published) - _port_numbers(service.get("x-open-ports", [])))
-
-
-def _bad_open_ports(service):
-    """Whether a service's x-open-ports is not a list of ports and ranges, such as [2222, "25565-25567"]."""
-    ports = service.get("x-open-ports", [])
-    return not isinstance(ports, list) or not all(re.fullmatch(r"\d+(-\d+)?", str(port)) for port in ports)
-
-
-def _same_address(one, other):
-    """Whether two published ports with these host_ip values meet: a port with none is on every address of the host."""
-    every = (None, "0.0.0.0")
-    return one == other or one in every or other in every
 
 
 def web_name(address):
@@ -342,49 +270,79 @@ def access_rules(users, app_users, stack_compose, caddy_sites, private_domain, n
 
 def compose_problems(stack_compose, stacks_dir, has_private_names, docker_root="/var/lib/docker"):
     """What would go wrong with this host's stacks without an error from Docker, one sentence each; [] when nothing."""
+    has_caddy = "caddy" in stack_compose
+    has_login = has_caddy and "tinyauth" in stack_compose and has_private_names
     problems = []
-    has_login = "caddy" in stack_compose and "tinyauth" in stack_compose and has_private_names
-    published = []   # (stack, address, port, protocol) of each port read so far
     for stack, config in stack_compose.items():
-        folder = f"{stacks_dir}/{stack}"
-        for directory in data_dirs(config, docker_root):
-            if _inside(directory, folder):
-                problems.append(f"{stack} keeps data in {directory}, which goes when the stack is removed and is not backed up: write "
-                                f"${{FAST}}/appdata/{stack} (or ${{PRIMARY}}/appdata/{stack}) in its place, or name the path in the "
-                                "container under x-not-backed-up if it can be made again")
-        if login_sites(config) and not has_login:
-            problems.append(f"{stack} is behind the login, which needs caddy and tinyauth in `stacks` and a private_domain")
-        for name, settings in config["services"].items():
-            if _bad_open_ports(settings):
-                problems.append(f"{stack}: x-open-ports of {name} must be a list of port numbers, such as [2222] or [\"25565-25575\"], "
-                                f"without /tcp or /udp: {settings['x-open-ports']}")
-            elif login_sites(config) and _open_ports(settings):
-                problems.append(f"{stack} is behind the login, but {name} publishes a port that skips it: {_open_ports(settings)}. Take it out "
-                                "of ports, or allow one that is meant to be open with x-open-ports (docs/extending.md#choose-how-people-sign-in)")
-            for port in settings.get("ports", []):
-                number, address, protocol = port.get("published"), port.get("host_ip"), port["protocol"]
-                holders = [other for other, its_address, *its_port in published
-                           if other != stack and its_port == [number, protocol] and _same_address(address, its_address)]
-                if number and holders:
-                    problems.append(f"{holders[0]} and {stack} both publish port {number} on the host: change the left number in one")
-                published.append((stack, address, number, protocol))
-            if any(os.path.basename(file["path"] if isinstance(file, dict) else file) == ".env" for file in settings.get("env_file") or []):
-                problems.append(f"{stack}: {name} reads .env with `env_file:`, which holds only the names its compose files use as "
-                                "${...}. Take that line out and write each variable under environment")
-        for site in _sites(config) if "caddy" in stack_compose else []:
-            service = config["services"][site["service"]]
-            names = [config["networks"][network].get("name", "") for network in service.get("networks") or {}]
-            reached = any(name in ("stacks", "tinyauth-apps") or name.startswith("login-") for name in names)
-            if not reached and "network_mode" not in service:
-                problems.append(f"{stack} asks for the web name {site['names'][0]}, but {site['service']} is on no network Caddy joins: "
-                                f"put it on login-{stack} (behind the login) or stacks (its own login)")
-        if not has_private_names:
-            for name, settings in config["services"].items():
-                for setting, value in (settings.get("environment") or {}).items():
-                    if ".localhost" in str(value):
-                        problems.append(f"{stack} gets {setting}={value}, because this host has no private names (they need caddy in `stacks` and a private_domain): give {name} the "
-                                        f"address people use in config/stacks/{stack}/compose.<host>.yml")
+        problems += _data_problems(stack, config, f"{stacks_dir}/{stack}", docker_root)
+        problems += _login_problems(stack, config, has_login)
+        problems += _env_file_problems(stack, config)
+        problems += _network_problems(stack, config) if has_caddy else []
+        problems += _address_problems(stack, config) if not has_private_names else []
     return problems
+
+
+def _data_problems(stack, config, folder, docker_root):
+    """Data in the stack's own folder, such as ./data."""
+    return [f"{stack} keeps data in {directory}, which goes when the stack is removed and is not backed up: write "
+            f"${{FAST}}/appdata/{stack} (or ${{PRIMARY}}/appdata/{stack}) in its place, or name the path in the "
+            "container under x-not-backed-up if it can be made again"
+            for directory in data_dirs(config, docker_root) if _inside(directory, folder)]
+
+
+def _login_problems(stack, config, has_login):
+    """An app behind the login on a host without one, or with a port that skips it."""
+    if not login_sites(config):
+        return []
+    problems = [] if has_login else [f"{stack} is behind the login, which needs caddy and tinyauth in `stacks` and a private_domain"]
+    for name, service in config["services"].items():
+        if _open_ports(service):
+            problems.append(f"{stack} is behind the login, but {name} publishes a port that skips it: {_open_ports(service)}. Take it out "
+                            "of ports, or allow one that is meant to be open with x-open-ports (docs/apps.md#choose-how-people-sign-in)")
+    return problems
+
+
+def _env_file_problems(stack, config):
+    """`env_file: .env`, which would give the container only a few of the variables it expects."""
+    return [f"{stack}: {name} reads .env with `env_file:`, which holds only the names its compose files use as "
+            "${...}. Take that line out and write each variable under environment"
+            for name, service in config["services"].items() for file in service.get("env_file") or []
+            if os.path.basename(file["path"] if isinstance(file, dict) else file) == ".env"]
+
+
+def _network_problems(stack, config):
+    """A web name for a service that Caddy cannot reach."""
+    problems = []
+    for site in _sites(config):
+        service = config["services"][site["service"]]
+        names = [config["networks"][network].get("name", "") for network in service.get("networks") or {}]
+        reached = any(name in ("stacks", "tinyauth-apps") or name.startswith("login-") for name in names)
+        if not reached and "network_mode" not in service:
+            problems.append(f"{stack} asks for the web name {site['names'][0]}, but {site['service']} is on no network Caddy joins: "
+                            f"put it on login-{stack} (behind the login) or stacks (its own login)")
+    return problems
+
+
+def _address_problems(stack, config):
+    """An app told its address is under ${DOMAIN}, on a host that has no private domain."""
+    return [f"{stack} gets {setting}={value}, because this host has no private names (they need caddy in `stacks` and a "
+            f"private_domain): give {name} the address people use in config/stacks/{stack}/compose.<host>.yml"
+            for name, service in config["services"].items() for setting, value in (service.get("environment") or {}).items()
+            if ".localhost" in str(value)]
+
+
+def stack_facts(config, rules, docker_root="/var/lib/docker"):
+    """What the deploy found in one stack's compose files, for `just facts` to print. `rules` is what access_rules gives."""
+    people = {rule["domain"]: rule["users"] for rule in rules}
+    return {
+        "web_names": {name: people.get(web_name(name), []) if site["login"] else "no login page in front"
+                      for site in _sites(config) for name in site["names"]},
+        "networks": sorted(network.get("name", "") for network in config.get("networks", {}).values()),
+        "open_ports": sorted({str(port.get("published") or port["target"]) for service in config["services"].values()
+                              for port in service.get("ports", [])}),
+        "data_folders": data_dirs(config, docker_root),
+        "left_out_of_backup": left_out_dirs(config, docker_root),
+    }
 
 
 class FilterModule:
@@ -394,11 +352,6 @@ class FilterModule:
         return {
             "compose_files": compose_files,
             "misplaced_compose_files": misplaced_compose_files,
-            "folders_in": folders_in,
-            "stack_secrets": stack_secrets,
-            "names_used": names_used,
-            "alert_env": alert_env,
-            "env_value": env_value,
             "compose_config": compose_config,
             "host_path": host_path,
             "left_out_dirs": left_out_dirs,
@@ -410,4 +363,5 @@ class FilterModule:
             "web_name": web_name,
             "access_rules": access_rules,
             "compose_problems": compose_problems,
+            "stack_facts": stack_facts,
         }

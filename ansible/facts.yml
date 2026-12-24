@@ -1,0 +1,37 @@
+---
+# `just facts`: prints what a deploy reads from each stack's compose files. It reaches no host and writes nothing.
+- name: Show what the deploy knows about each stack
+  hosts: servers
+  become: false
+  gather_facts: false
+  vars:
+    ansible_connection: local
+    only: ""   # one stack's name, or "" for all
+  tasks:
+    # Loads the roles' defaults and worked-out values, as site.yml does; when: false runs no task.
+    - name: Load the base settings
+      ansible.builtin.import_role:
+        name: base
+      when: false
+
+    - name: Load the drive settings
+      ansible.builtin.import_role:
+        name: storage
+      when: false
+
+    - name: Read the stacks' compose files
+      ansible.builtin.import_role:
+        name: stacks
+        tasks_from: read_compose.yml
+
+    - name: Print the facts
+      ansible.builtin.debug:
+        msg: "{{ {'read_from': stack_files | map(attribute='src') | map('realpath') | list,
+                  'env_names': (stack_shared_env.keys() | list) + (stack_secret_env.keys() | list)}
+                 | combine(stack_compose[stack] | stack_facts(rules, docker_storage_dir)) }}"
+      vars:
+        rules: "{{ tinyauth_rules if 'tinyauth' in stacks else [] }}"
+      loop: "{{ stacks | select('equalto', only) | list if only else stacks }}"
+      loop_control:
+        loop_var: stack
+      changed_when: true   # `just facts` hides every task that changes nothing, so this one alone is shown

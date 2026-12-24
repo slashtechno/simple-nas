@@ -37,7 +37,7 @@ _lint:
 
 # The playbooks parse
 _syntax:
-    ansible-playbook --syntax-check site.yml check-config.yml
+    ansible-playbook --syntax-check site.yml check-config.yml facts.yml
 
 # Render every template and stack with the example vars and check the output, run every tests/test_*.py (the scripts'
 # behaviour tests; each gets the rendered folder), the drive layouts, the settings checks' good and bad cases and the
@@ -103,6 +103,13 @@ os-upgrade limit='servers' *flags:
 check-config *flags:
     @ANSIBLE_DISPLAY_OK_HOSTS=false ANSIBLE_DISPLAY_SKIPPED_HOSTS=false \
       ansible-playbook check-config.yml --vault-password-file ../config/.vault-pass "$@" && echo "No problem found."
+
+# What the deploy found in an app's Compose files: web names and who may open them, ports, data folders, the names in its .env.
+# Reaches no host and prints no secret: `just facts dozzle`, or `just facts '' --limit pinas` for every app of a host
+[positional-arguments]
+facts stack='' *flags:
+    @ANSIBLE_DISPLAY_OK_HOSTS=false ANSIBLE_DISPLAY_SKIPPED_HOSTS=false \
+      ansible-playbook facts.yml --vault-password-file ../config/.vault-pass -e only={{ quote(stack) }} "${@:2}"
 
 # First-run setup for a host: config/.vault-pass, config/host_vars/<host>/vars.yml, random vault secrets. Safe to rerun.
 setup host:
