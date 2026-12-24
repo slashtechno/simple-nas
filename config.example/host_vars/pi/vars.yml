@@ -2,7 +2,7 @@
 # Secrets for one host (a wifi password) go in vault.yml beside this file.
 
 # The stacks this host runs, in order (ansible/stacks/ holds the shipped ones; your own go in config/stacks/). An app's port, web
-# name, data folder and limits are in its compose.yml there (docs/extending.md#change-a-shipped-stack).
+# name, data folder and limits are in its compose.yml there (docs/apps.md#change-a-shipped-stack).
 # Caddy first, tinyauth before the apps that sign in through it (Gitea, Immich), homepage last. One taken out is
 # removed at the next full deploy or `just deploy stacks`; its data stays (docs/deploy.md#switch-a-part-off).
 stacks: [caddy, tinyauth, ntfy, dozzle, homepage]

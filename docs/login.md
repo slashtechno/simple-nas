@@ -111,7 +111,7 @@ A provider accepts any of its accounts, so the deploy lets in only the emails of
 
 ## Let an app sign in through Tinyauth
 
-For Gitea and Immich. The app's password login stays, so a Tinyauth problem does not lock you out. An app of your own becomes a client as [extending.md](./extending.md#choose-how-people-sign-in) describes.
+For Gitea and Immich. The app's password login stays, so a Tinyauth problem does not lock you out. An app of your own becomes a client as [apps.md](./apps.md#choose-how-people-sign-in) describes.
 
 1. Set `gitea_sso_enabled: true` or `immich_sso_enabled: true` in the host's `vars.yml`.
 2. Check the vault has `vault_gitea_oidc_secret` or `vault_immich_oidc_secret` (`just setup pinas` fills in missing random secrets). Immich also needs `vault_immich_api_key`: [its README](../ansible/stacks/immich/README.md).
@@ -217,7 +217,7 @@ docker start tinyauth
 
 ## Limits
 
-- **One cookie domain.** A browser sends Tinyauth's cookie only to names under the parent of the login page's name, so every name behind the login is there. Caddy removes it from every site's requests, `caddy_sites` included, but a site from labels you write yourself needs `caddy.import: tinyauth_forwarder` or `strip_login_cookie` ([extending.md](./extending.md#choose-how-people-sign-in)). A server under that domain that Caddy does not serve receives it: with the login page one level under a zone, keep that zone for your own. Each host's login page has its own cookie name, so hosts in one zone do not log each other out.
+- **One cookie domain.** A browser sends Tinyauth's cookie only to names under the parent of the login page's name, so every name behind the login is there. Caddy removes it from every site's requests, `caddy_sites` included, but a site from labels you write yourself needs `caddy.import: tinyauth_forwarder` or `strip_login_cookie` ([apps.md](./apps.md#choose-how-people-sign-in)). A server under that domain that Caddy does not serve receives it: with the login page one level under a zone, keep that zone for your own. Each host's login page has its own cookie name, so hosts in one zone do not log each other out.
 - **A public login page is seen by Cloudflare.** Cloudflare ends the TLS of every public name, so it sees the passwords and codes typed there.
 - **A public login page signs in through Cloudflare.** The tunnel carries every sign-in, also for a private name or the unlock page. That adds little: a private name already needs the internet, for its DNS record in Cloudflare and for the tailnet. A device already signed in keeps its session, which Caddy checks with Tinyauth on the host; `just unlock <host>` works over SSH ([encryption.md](./encryption.md#unlock-after-a-boot)).
 - **Made-up emails follow the cookie domain.** A user without an `email` gets `<user>@<cookie domain>`; moving the login page changes it, and Immich, which matches accounts by email, then sees a new person.

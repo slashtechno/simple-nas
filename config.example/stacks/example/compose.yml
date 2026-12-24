@@ -1,6 +1,6 @@
 # A stack of your own is one folder with a compose.yml: copy this one to config/stacks/<name>/, rename `example` throughout, and
-# add <name> to the host's `stacks` list (docs/extending.md). It runs a tiny web app that shows each request it gets.
-# The ${...} are filled in from the .env the deploy writes; which names there are: docs/extending.md#what-a-compose-file-can-use.
+# add <name> to the host's `stacks` list (docs/apps.md). It runs a tiny web app that shows each request it gets.
+# The ${...} are filled in from the .env the deploy writes; which names there are: docs/apps.md#what-a-compose-file-can-use.
 services:
   example:
     image: traefik/whoami:v1.11.0   # pin a version: a deploy then changes nothing you did not change
@@ -14,7 +14,7 @@ services:
       # A secret: vault_example_password in the vault (just edit vault).
       # APP_PASSWORD: ${EXAMPLE_PASSWORD}
     labels:
-      # Its web name, through Caddy, behind the Tinyauth login (docs/extending.md#choose-how-people-sign-in).
+      # Its web name, through Caddy, behind the Tinyauth login (docs/apps.md#choose-how-people-sign-in).
       caddy: example.${DOMAIN}
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: example:80

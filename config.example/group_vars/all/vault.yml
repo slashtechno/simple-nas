@@ -1,6 +1,6 @@
 # Secrets every host uses. `just setup <host>` encrypts this file and fills in random secrets; `just edit vault --all` edits it.
 # Secrets for one host go in host_vars/<host>/vault.yml. Same password for all.
-# A secret named vault_<stack>_<what> reaches that stack's compose file as ${<STACK>_<WHAT>} (docs/extending.md).
+# A secret named vault_<stack>_<what> reaches that stack's compose file as ${<STACK>_<WHAT>} (docs/apps.md).
 # A key defined in both files takes the host's value, so move a key here, do not copy it.
 
 # Cloudflare API token with Zone:DNS:Edit on every zone in cloudflare_zones and Account:Cloudflare Tunnel:Edit.

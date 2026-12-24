@@ -63,7 +63,7 @@ just deploy caddy,tinyauth --limit pinas   # caddy: the sites; tinyauth: the rul
 
 - A value is one string, the directive's arguments as a Caddyfile has them. `{uri}` takes single braces.
 - `import: tinyauth_forwarder` puts the name behind the login. It needs the `tinyauth` stack and a private domain on the host; the deploy stops without them, because Caddy would reject its whole config.
-- Homepage answers only on the addresses in `HOMEPAGE_ALLOWED_HOSTS`, and Gitea and ntfy build their links from `GITEA__server__ROOT_URL` and `NTFY_BASE_URL`: change that line in the app's `compose.yml` too ([how](./extending.md#change-a-shipped-stack)).
+- Homepage answers only on the addresses in `HOMEPAGE_ALLOWED_HOSTS`, and Gitea and ntfy build their links from `GITEA__server__ROOT_URL` and `NTFY_BASE_URL`: change that line in the app's `compose.yml` too ([how](./apps.md#change-a-shipped-stack)).
 - An `https` name outside the zones `vault_caddy_dns_api_token` covers gets no certificate: write it with `http://`, or add `tls: internal` (Caddy's own certificate, which browsers warn about).
 
 ## Publish a public hostname
@@ -110,7 +110,7 @@ A port is a line in the app's `compose.yml`, `"host:container"`. This one moves 
       - "3300:3000"   # the web page: http://pinas:3300, and the same port on the host's LAN address
 ```
 
-Deploy the stack. To move it on one host only, or to give a stack made in Dockge a port, the same line goes in another file: [extending.md](./extending.md#change-a-shipped-stack). Publish only an app with a login of its own, or one you mean to leave open: a port skips Tinyauth ([why that matters](./login.md#how-it-works)), so the deploy stops for one on an app behind the login unless [`x-open-ports`](./extending.md#choose-how-people-sign-in) allows it. To keep an app off the home network, give it no port and reach it through its private name.
+Deploy the stack. To move it on one host only, or to give a stack made in Dockge a port, the same line goes in another file: [apps.md](./apps.md#change-a-shipped-stack). Publish only an app with a login of its own, or one you mean to leave open: a port skips Tinyauth ([why that matters](./login.md#how-it-works)), so the deploy stops for one on an app behind the login unless [`x-open-ports`](./apps.md#choose-how-people-sign-in) allows it. To keep an app off the home network, give it no port and reach it through its private name.
 
 ## Reach an app without Caddy or the login
 

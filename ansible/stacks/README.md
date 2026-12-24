@@ -32,7 +32,7 @@ just deploy immich --limit pinas            # this one stack, on the host pinas
 just deploy caddy,tinyauth,dozzle --limit pinas   # behind the login: Caddy joins its network, Tinyauth opens its name
 ```
 
-- Its port, version, limits, data folders, name and the app's own options: `compose.yml` in its folder here ([extending.md](../../docs/extending.md#change-a-shipped-stack)).
+- Its port, version, limits, data folders, name and the app's own options: `compose.yml` in its folder here ([apps.md](../../docs/apps.md#change-a-shipped-stack)).
 - The settings a few stacks have besides (people, folders, single sign-on): `just settings <name>`.
 - A public name: a `cloudflared_ingress` entry pointed at the tunnel service its README names ([web-access.md](../../docs/web-access.md#publish-a-public-hostname)).
 - Restore its data: [recover.md](../../docs/recover.md).

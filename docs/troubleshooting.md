@@ -42,15 +42,15 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `ntfy_access is {user: {topic: ...}}` | [alerts.md](alerts.md#run-your-own-ntfy-server) |
 | `copyparty_folders needs a "*" entry ...` or `app_users names copyparty ...` | [Copyparty README](../ansible/stacks/copyparty/README.md#folders-and-logins) |
 | `The drive at ... has no fstype` | [drives.md](drives.md#write-the-drives-list) |
-| `<stack> is behind the login, but <service> publishes a port that skips it` | [extending.md](extending.md#stack-is-behind-the-login-but-service-publishes-a-port-that-skips-it) |
+| `<stack> is behind the login, but <service> publishes a port that skips it` | [apps.md](apps.md#stack-is-behind-the-login-but-service-publishes-a-port-that-skips-it) |
 | `These stacks run a database and have no dump.sh` | [extending.md](extending.md#dump-a-database) |
-| `${...} is a secret: add vault_... to the vault` | [extending.md](extending.md#myapp_-is-a-secret-add-vault_myapp_-to-the-vault) |
-| `${...} is not one of the names a compose file can use` | [extending.md](extending.md#-is-not-one-of-the-names-a-compose-file-can-use) |
-| `A deploy would ignore these files` | [extending.md](extending.md#change-a-shipped-stack) |
-| `<stack>: <service> reads .env with env_file` | [extending.md](extending.md#change-the-apps-own-compose-file) |
-| `<stack> keeps data in /opt/stacks/...` | [extending.md](extending.md#stack-keeps-data-in-optstacks) |
+| `${...} is a secret: add vault_... to the vault` | [apps.md](apps.md#myapp_-is-a-secret-add-vault_myapp_-to-the-vault) |
+| `${...} is not one of the names a compose file can use` | [apps.md](apps.md#-is-not-one-of-the-names-a-compose-file-can-use) |
+| `A deploy would ignore these files` | [apps.md](apps.md#change-a-shipped-stack) |
+| `<stack>: <service> reads .env with env_file` | [apps.md](apps.md#change-the-apps-own-compose-file) |
+| `<stack> keeps data in /opt/stacks/...` | [apps.md](apps.md#stack-keeps-data-in-optstacks) |
 | `The deploy reads the stacks with docker compose ...` | [deploy.md](deploy.md#the-deploy-reads-the-stacks-with-docker-compose-which-is-not-installed-on-this-computer) |
-| `<stack> gets ...localhost, because this host has no private names` | [extending.md](extending.md#change-a-shipped-stack), or [alerts.md](alerts.md#run-your-own-ntfy-server) for ntfy |
+| `<stack> gets ...localhost, because this host has no private names` | [apps.md](apps.md#change-a-shipped-stack), or [alerts.md](alerts.md#run-your-own-ntfy-server) for ntfy |
 | `These data directories are outside every path in restic_local_rules` | [backups.md](backups.md#choose-what-is-backed-up) |
 | SSH: the host's key changed | [network.md](network.md#ssh-says-the-hosts-key-changed) |
 | The encryption scripts: `is not empty`, `A backup is running`, a checksum mismatch | [encryption.md](encryption.md#if-it-breaks) |
@@ -60,7 +60,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `403 RATE_LIMIT_EXCEEDED` from Google Drive | [backups.md](backups.md#403-rate_limit_exceeded-from-google-drive) |
 | The cloud backup fails with an auth error | [backups.md](backups.md#the-cloud-backup-fails-with-an-auth-error) |
 | Every backup fails after `vault_restic_password` changed | [backups.md](backups.md#every-backup-fails-after-vault_restic_password-changed) |
-| `<stack> is behind the login, which needs caddy and tinyauth ...` | [extending.md](extending.md#stack-is-behind-the-login-which-needs-caddy-and-tinyauth-in-stacks-and-a-private_domain) |
+| `<stack> is behind the login, which needs caddy and tinyauth ...` | [apps.md](apps.md#stack-is-behind-the-login-which-needs-caddy-and-tinyauth-in-stacks-and-a-private_domain) |
 | A stack's own deploy check (Garage, Gitea, Immich) | its README in [ansible/stacks/](../ansible/stacks/README.md) |
 
 ## Something does not open

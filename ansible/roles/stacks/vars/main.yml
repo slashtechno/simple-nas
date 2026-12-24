@@ -1,5 +1,5 @@
 ---
-# --- What every stack's .env holds (docs/extending.md#what-a-compose-file-can-use) ---
+# --- What every stack's .env holds (docs/apps.md#what-a-compose-file-can-use) ---
 
 # The values shared by all stacks, under the same names in each. A drive role this host does not have gives no line. On a
 # host without private names (has_private_names), they end in .localhost, which nobody can open.

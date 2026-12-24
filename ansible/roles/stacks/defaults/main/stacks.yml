@@ -6,7 +6,7 @@
 # They deploy in this order: list homepage last, since it reads the tiles from the others' labels.
 stacks: []
 
-# Where your own stacks, and your compose.override.yml for a shipped stack, live (docs/extending.md).
+# Where your own stacks, and your compose.override.yml for a shipped stack, live (docs/apps.md).
 stacks_owner_dir: "{{ playbook_dir }}/../config/stacks"
 
 # The shipped stacks, ansible/stacks. Not a setting: the tests, which run from ansible/tests, set it to the same folder.

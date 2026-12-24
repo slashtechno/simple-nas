@@ -3,5 +3,5 @@
 
 # Extra sites Caddy serves, as address: {Caddy directive: arguments} (examples: docs/web-access.md#add-a-name-of-your-own).
 # A directive with no arguments takes "". A name under private_domain gets a Let's Encrypt certificate.
-# An app you run yourself takes a name with labels instead (docs/extending.md#choose-how-people-sign-in).
+# An app you run yourself takes a name with labels instead (docs/apps.md#choose-how-people-sign-in).
 caddy_sites: {}

@@ -22,7 +22,7 @@ config/                              yours, private, its own git repository
 ansible/stacks/<app>/compose.yml     a shipped app: the plain place to change its port, version, limit or options
 ```
 
-Each stack's `.env` is written by the deploy, the same way for all: six values about the host (`TZ`, `HOST`, `ADDRESS`, `DOMAIN`, `FAST`, `PRIMARY`), then the secrets of that stack its Compose files name. You never edit one. The table of names: [docs/extending.md](./docs/extending.md#what-a-compose-file-can-use).
+Each stack's `.env` is written by the deploy, the same way for all: six values about the host (`TZ`, `HOST`, `ADDRESS`, `DOMAIN`, `FAST`, `PRIMARY`), then the secrets of that stack its Compose files name. You never edit one. The table of names: [docs/extending.md](./docs/apps.md#what-a-compose-file-can-use).
 
 ## The nine jobs
 
@@ -210,7 +210,7 @@ An app with its own login, such as Gitea, needs only the `rm`. On the laptop, ta
 just deploy '' --limit pi
 ```
 
-The folder, `.env`, containers and web name stay as they are, and `docker compose` in the folder is yours. The dump before each backup stops, and the backup then copies the live files. "Sign in with Tinyauth" ends for Gitea and Immich, whose own passwords still work, unless you name the app as a client in `tinyauth_config` ([the form](./docs/extending.md#choose-how-people-sign-in)). [Handing it back](./docs/deploy.md#run-an-app-by-hand) starts with copying its `compose.yml` into the repo.
+The folder, `.env`, containers and web name stay as they are, and `docker compose` in the folder is yours. The dump before each backup stops, and the backup then copies the live files. "Sign in with Tinyauth" ends for Gitea and Immich, whose own passwords still work, unless you name the app as a client in `tinyauth_config` ([the form](./docs/apps.md#choose-how-people-sign-in)). [Handing it back](./docs/deploy.md#run-an-app-by-hand) starts with copying its `compose.yml` into the repo.
 
 ## What was removed, and what that costs
 
@@ -225,7 +225,7 @@ The folder, `.env`, containers and web name stay as they are, and `docker compos
 - **The check for a misspelt app in `app_users`.** An unknown name is taken as an app you run by hand. It opens nothing to anyone extra, but nothing says so.
 - **Gitea's runner inside Gitea's stack.** It is a stack of its own, `gitea-runner`.
 
-Added: `just check-config`, which runs the deploy's laptop-side checks on `config/` without a host, and three stops: an open port on an app behind the login, one host port in two stacks, and, with a backup on, a Postgres, MySQL or MariaDB image with no `dump.sh`.
+Added: `just check-config`, which runs the deploy's laptop-side checks on `config/` without a host, `just facts <app>`, which prints what the deploy read from an app's Compose files, and two stops: an open port on an app behind the login and, with a backup on, a Postgres, MySQL or MariaDB image with no `dump.sh`.
 
 Two more things are new: every deploy and preview needs the Docker command line with Compose on the laptop (no engine running), and Tinyauth's read-only Docker proxy container now runs on every host with Tinyauth, not only with Dockge.
 
@@ -238,7 +238,7 @@ All features stay: single sign-on, encryption, backups with database dumps, bit 
 - **The error text of a failed deploy** is Ansible's, with the check's own sentence at the top.
 - **An app that needs a step Compose cannot do** (an API call after the start, a folder with a given owner): `before.yml` and `setup.yml`, Ansible tasks. Eleven shipped stacks have one. A `check.yml` holds the asserts on a stack's settings; nine have one.
 - **How the lists become files:** eleven templates in `ansible/stacks/` (Caddy 2, Copyparty 3, Homepage 2, the backups page 2, Tinyauth 1, ntfy 1). You open them only to change how the repo itself works. `compose.lists.yml` on the host is the readable result for caddy, copyparty and backups.
-- **New Python to maintain:** `ansible/filter_plugins/compose.py`, 413 lines, which runs `docker compose config` and reads the result.
+- **New Python to maintain:** `ansible/filter_plugins/compose.py`, 367 lines, which runs `docker compose config` and reads the result, and `env.py`, 85 lines, which makes the `.env` values. [docs/how-it-works.md](./docs/how-it-works.md) explains both to someone new to Ansible.
 - **The host roles** (drives, backups, encryption, Tailscale) are unchanged Ansible, switched in `vars.yml`.
 
 ## Moving the two running hosts

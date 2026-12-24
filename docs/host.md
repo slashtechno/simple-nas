@@ -65,7 +65,7 @@ With `pi_enabled: auto` a deploy adds `cgroup_enable=memory cgroup_memory=1` to 
 
 ## Cap an app's memory
 
-A limit is `mem_limit` under a service in the app's `compose.yml`, such as `mem_limit: 3g`, which Crafty ships with; `compose.<host>.yml` sets it on one host ([extending.md](./extending.md#change-a-shipped-stack)). Immich's machine learning is the one to cap on a small host: `mem_limit` under `immich_machine_learning`.
+A limit is `mem_limit` under a service in the app's `compose.yml`, such as `mem_limit: 3g`, which Crafty ships with; `compose.<host>.yml` sets it on one host ([apps.md](./apps.md#change-a-shipped-stack)). Immich's machine learning is the one to cap on a small host: `mem_limit` under `immich_machine_learning`.
 
 Size a limit to the app's peak, not its average: below the peak the kernel kills the app.
 

@@ -6,7 +6,7 @@
 
 The repo holds the code and every default; `config/` holds only your values, and the repo's git ignores it. `just setup <host>` creates it from `config.example/`.
 
-There are two places to look. Everything about one app (port, version, limits, data folder, web name, its own options) is in its [Compose file](./extending.md#change-a-shipped-stack). What spans apps or hosts (drives, people, which stacks run, folders, tunnel hostnames, backups, host parts) is a setting in `vars.yml`.
+There are two places to look. Everything about one app (port, version, limits, data folder, web name, its own options) is in its [Compose file](./apps.md#change-a-shipped-stack). What spans apps or hosts (drives, people, which stacks run, folders, tunnel hostnames, backups, host parts) is a setting in `vars.yml`.
 
 A setting's default and comment are in `ansible/roles/<role>/defaults/main.yml`; those the stacks read are in `ansible/roles/stacks/defaults/main/`. You never edit those files. A value in a host's `vars.yml` beats the shared `vars.yml`, which beats the default.
 
@@ -23,7 +23,7 @@ Secrets are in vault files: one shared, one per host, all encrypted with the pas
 | `config/host_vars/<host>/vars.yml` | One host's values: `stacks`, `drives`, the switches |
 | `config/group_vars/all/vault.yml` | Secrets every host shares |
 | `config/host_vars/<host>/vault.yml` | One host's secrets |
-| `config/stacks/<name>/` | Your own stacks, and your Compose files for shipped ones ([extending.md](./extending.md)) |
+| `config/stacks/<name>/` | Your own stacks, and your Compose files for shipped ones ([apps.md](./apps.md)) |
 
 A host's nickname in the inventory is not a DNS name; it names its `host_vars/<nickname>/` folder and is what `--limit` and `just <command> <host>` take.
 
@@ -45,7 +45,7 @@ just edit vault --host pinas   # one host's vault
 
 The vault is encrypted again when the editor closes. The comments in `config.example/`'s vaults say what each secret is for.
 
-- Every name that signs in to Tinyauth, Copyparty or ntfy, with its password or token, is an entry of `vault_users` ([login.md](./login.md#add-a-user-or-change-a-password)). Any other app's secrets are `vault_<app>_<what>`, a login's two names together: `vault_<app>_user` and `vault_<app>_password`. They reach that app, and no other, as `${<APP>_<WHAT>}` ([extending.md](./extending.md#what-a-compose-file-can-use)).
+- Every name that signs in to Tinyauth, Copyparty or ntfy, with its password or token, is an entry of `vault_users` ([login.md](./login.md#add-a-user-or-change-a-password)). Any other app's secrets are `vault_<app>_<what>`, a login's two names together: `vault_<app>_user` and `vault_<app>_password`. They reach that app, and no other, as `${<APP>_<WHAT>}` ([apps.md](./apps.md#what-a-compose-file-can-use)).
 - Names are flat (`vault_gitea_oidc_secret`, not a nested `vault_gitea`): Ansible replaces a dictionary whole and never merges two.
 - A name in both vaults takes the host's value, so move a secret between vaults; do not copy it.
 - `just setup <host>` adds missing random secrets and never changes an existing one.

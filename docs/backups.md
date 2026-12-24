@@ -98,7 +98,7 @@ After the path list changes, the next run reads every file again: slower, but un
 
 The local backup must cover every folder a stack's containers can write to, which the deploy reads from the Compose files. It fails when one of them, or an encrypted folder, lies outside every local path, so data moved to a drive without a role cannot drop out unnoticed. To leave a folder out on purpose, add `"- /that/folder"` to `restic_local_extra_rules`.
 
-A stack leaves out what a restore rebuilds with `x-not-backed-up` in its Compose file, a list of paths in the container, and dumps a live database with its `dump.sh` ([extending.md](./extending.md)). Caddy's certificates and Tinyauth's OIDC keys are left out too, and both are made again.
+A stack leaves out what a restore rebuilds with `x-not-backed-up` in its Compose file, a list of paths in the container, and dumps a live database with its `dump.sh` ([extending.md](./extending.md#dump-a-database)). Caddy's certificates and Tinyauth's OIDC keys are left out too, and both are made again.
 
 ### Root-only files
 

@@ -5,7 +5,7 @@
 - name: Check a deploy would read every compose file
   ansible.builtin.assert:
     that: misplaced | length == 0
-    fail_msg: "A deploy would ignore these files (docs/extending.md#change-a-shipped-stack). {{ misplaced | join('. ') }}."
+    fail_msg: "A deploy would ignore these files (docs/apps.md#change-a-shipped-stack). {{ misplaced | join('. ') }}."
     quiet: true
   vars:
     misplaced: "{{ stacks_shipped_dir | misplaced_compose_files(stacks_owner_dir, groups['all']) }}"

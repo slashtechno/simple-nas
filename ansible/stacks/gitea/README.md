@@ -39,7 +39,7 @@ These are [Gitea options](#change-any-gitea-option), not in the admin pages:
 
 ## Change any Gitea option
 
-Write an option from [Gitea's list](https://docs.gitea.com/administration/config-cheat-sheet) as `GITEA__<section>__<KEY>` under `environment:` in [`compose.yml`](../../../docs/extending.md#change-a-shipped-stack), then deploy:
+Write an option from [Gitea's list](https://docs.gitea.com/administration/config-cheat-sheet) as `GITEA__<section>__<KEY>` under `environment:` in [`compose.yml`](../../../docs/apps.md#change-a-shipped-stack), then deploy:
 
 ```yaml
 # ansible/stacks/gitea/compose.yml

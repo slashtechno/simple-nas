@@ -26,7 +26,7 @@ just deploy immich,dozzle --limit pinas   # two stacks, on one host
 just deploy '' --limit pinas              # everything on one host
 ```
 
-- **Tags** are the first argument, separated by commas: a host role by name ([the list](./overview.md#the-order-of-a-deploy)), a stack by its folder name, or `stacks` for all stacks.
+- **Tags** are the first argument, separated by commas: a host role by name ([the list](./how-it-works.md#what-a-deploy-does)), a stack by its folder name, or `stacks` for all stacks.
 - **Flags** come after the tags and go to `ansible-playbook` as they are. `--limit <host>` runs on one host (`--limit pinas,otherhost` on two). `-K` asks for the sudo password, which only a host's first deploy needs. `-e name=value` sets a setting for this run only.
 - **`''`** is an empty tag list: the first argument is always the tags, so a deploy of everything with flags needs the placeholder.
 
@@ -63,7 +63,7 @@ just preview dozzle --limit pinas     # shows no change to compose.yml: the host
 git commit -am "Dozzle: ..."
 ```
 
-A shipped app's file is the one every host runs. For a change to this host alone, write it in `config/stacks/dozzle/compose.pinas.yml` instead ([extending.md](./extending.md#change-a-shipped-stack)).
+A shipped app's file is the one every host runs. For a change to this host alone, write it in `config/stacks/dozzle/compose.pinas.yml` instead ([apps.md](./apps.md#change-a-shipped-stack)).
 
 To drop it, run `just deploy dozzle --limit pinas`, which puts the repo's file back. `.env` and `compose.lists.yml` are written by the deploy: a change to them starts in the vault or in `vars.yml`.
 
@@ -186,7 +186,7 @@ The folder, its `.env`, its containers and its web name stay, and from then on y
 
 - **Its data** is still in the local backup, as part of the drive. The dump before each backup stops, and so does leaving out its live files (`x-not-backed-up`): back its database up yourself, or add rules ([backups.md](./backups.md#choose-what-is-backed-up)).
 - **Its secrets** are no longer updated from the vault: they are the lines in its `.env`.
-- **Its sign-in through Tinyauth** (`gitea_sso_enabled`, `immich_sso_enabled`) ends: Tinyauth drops the app as a client. The app's own passwords work. To keep it, add the client to `tinyauth_config` yourself, with the app's id, secret and return addresses ([the form](./extending.md#choose-how-people-sign-in)).
+- **Its sign-in through Tinyauth** (`gitea_sso_enabled`, `immich_sso_enabled`) ends: Tinyauth drops the app as a client. The app's own passwords work. To keep it, add the client to `tinyauth_config` yourself, with the app's id, secret and return addresses ([the form](./apps.md#choose-how-people-sign-in)).
 
 To hand it back, first copy your changes to where the repo reads them, since the next deploy writes over the folder on the host. A shipped app's `compose.yml` goes to `ansible/stacks/<app>/`, as in [Try a change on the server](#try-a-change-on-the-server); a stack of your own goes to `config/stacks/<app>/`, without its `.env`. If you changed a data folder, check that the copied file names it: the app starts empty on any other. Then add the app to `stacks` and deploy it.
 

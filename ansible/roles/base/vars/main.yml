@@ -44,5 +44,5 @@ host_address: "{{ ansible_host | default(inventory_hostname) }}"
 
 # Where each stack in `stacks` is read from, {stack: folder}: ansible/stacks/<name> when a shipped stack has that name,
 # else config/stacks/<name>. A shipped stack wins over a folder of yours with the same name, which then holds only its
-# compose.override.yml (docs/extending.md). Every role and stack that reads a stack's files goes through this.
+# compose.override.yml (docs/apps.md). Every role and stack that reads a stack's files goes through this.
 stack_dirs: "{{ stacks | stack_dirs(stacks_shipped_dir, stacks_owner_dir) }}"

@@ -6,11 +6,11 @@
 - **Host**: a Debian-family machine Ansible manages over SSH.
 - **`config/`**: the laptop folder with your inventory, settings, secrets and own stacks ([config.md](./config.md)).
 - **Setting**: a named value with a default, overridden in `config/`: the hosts' parts, drives, people and folders ([config.md](./config.md#find-or-change-a-setting)). An app's port, version, limits and names are in its Compose file instead.
-- **Compose file**: an app's `compose.yml`, in `ansible/stacks/<app>/` or `config/stacks/<app>/` ([extending.md](./extending.md)).
+- **Compose file**: an app's `compose.yml`, in `ansible/stacks/<app>/` or `config/stacks/<app>/` ([apps.md](./apps.md)).
 - **Vault**: an encrypted file of secrets in `config/` ([config.md](./config.md#edit-a-secret)).
 - **Host role**: a part of the host outside Docker (drives, Tailscale, backups), switched by one setting.
 - **App**: a program you use, such as Immich or Gitea.
-- **Stack**: one app as a Docker Compose folder (`compose.yml` and any files it needs), run by each host that lists it in `stacks` ([shipped](../ansible/stacks/README.md), [your own](./extending.md)).
+- **Stack**: one app as a Docker Compose folder (`compose.yml` and any files it needs), run by each host that lists it in `stacks` ([shipped](../ansible/stacks/README.md), [your own](./apps.md)).
 - **Drive role**: what a drive is for: `fast`, `primary` or `backup` ([drives.md](./drives.md)).
 - **Deploy**: one playbook run that makes each host match `config/` ([deploy.md](./deploy.md)).
 - **Tailnet**: your Tailscale network, how you reach a host and its apps ([network.md](./network.md)).
@@ -36,13 +36,7 @@ flowchart LR
   end
 ```
 
-## The order of a deploy
-
-`ansible/site.yml` runs on every host, in this order:
-
-1. The checks: secrets, drives, and what every stack's Compose files say, read on the laptop. A mistake stops the deploy here.
-2. The host roles: `storage`, `base`, `pi`, `zram`, `tailscale`, `encryption`, `connectivity_watchdog`, `backup`. On, a role sets its part up; off, it removes the files it wrote.
-3. The stacks: those taken out of `stacks` are removed, then the listed ones are deployed in list order.
+What a deploy does, step by step: [how-it-works.md](./how-it-works.md#what-a-deploy-does).
 
 ## The parts
 
