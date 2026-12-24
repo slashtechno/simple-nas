@@ -4,7 +4,7 @@ A smaller host half: the host roles, the tools, the `just` recipes, the tests an
 
 **Nothing here has run on a host.** `just check` passes; the items marked "try first" below change something only a host can show.
 
-One commit per item, labelled with its number (B4 and T3 share one). `git revert <commit>` drops an item. The last column says what git does then, tried on a copy of this branch: "clean" means it reverts alone; for the others it names the files where git stops and you choose between the two texts, because a later item changed the same lines. The easiest way to drop several backup items is newest first: B1, B2, B5, B6, B7, B4. An item may have a later commit with its label and "fix" (`git log --oneline --grep "^H1"` lists both): revert that one first, then the item.
+One commit per item, labelled with its number (B4 and T3 share one). `git revert <commit>` drops an item. The last column says what git does then, tried on a copy of this branch: "clean" means it reverts alone; for the others it names the files where git stops and you choose between the two texts, because a later item changed the same lines. The easiest way to drop several backup items is newest first: B1, B2, B5, B6, B7, B4. An item may have a later commit with its label and "fix" (`git log --oneline --grep "^H1[: ]"` lists both): revert that one first, then the item.
 
 ## What each item changes for you
 
@@ -23,7 +23,7 @@ One commit per item, labelled with its number (B4 and T3 share one). `git revert
 
 | Item | For you | Risk | Reverting it |
 |---|---|---|---|
-| H1 | `unlock.sh`, `alert.sh`, `disk-check.sh` and five more are ordinary bash files you can read, run and edit in `ansible/roles/*/files/`. The folders to unlock are in `/opt/stacks/scripts/encrypted-folders`, the drives checked for space in `drive-mounts`, the alert addresses in `alert.conf`. How full a drive may get, and the watchdog's numbers, are at the top of their script | **Medium, try first.** Unlocking is what every encrypted app waits for | Clean after `alert.sh's test` and the backup items; without those, stops in `ansible/tests/render.yml` |
+| H1 | `unlock.sh`, `alert.sh`, `disk-check.sh` and five more are ordinary bash files you can read, run and edit in `ansible/roles/*/files/`. The folders to unlock are in `/opt/stacks/scripts/encrypted-folders`, the drives checked for space in `drive-mounts`, the alert addresses in `alert.conf`. How full a drive may get, and the watchdog's numbers, are at the top of their script | **Medium, try first.** Unlocking is what every encrypted app waits for | Clean after `alert.sh's test` and the backup items; without those, stops in `ansible/tests/render.yml` and `test_alert_sh.py` |
 | H4 | `docker_options` is `/etc/docker/daemon.json`, word for word. Any Docker option works without a new setting | Low. Moving Docker's storage takes one more line by hand, for containerd | Stops in four files |
 | H5 | Tailscale is installed by Tailscale's own command. One third-party collection fewer | None on a host that has Tailscale (skipped). **Not tried on a new host** | Stops in `AGENTS.md` only |
 | H7 | `pi_enabled` is `true` or `false`, and the role is one file | Low: it edits the boot line. The preview must show no change | Clean |
