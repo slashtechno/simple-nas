@@ -20,5 +20,6 @@ ExecStartPre=+/usr/bin/chown -R {{ ansible_user }}: {{ backup_owned_dirs | map('
 # flock: the lock unlock.sh --lock holds on the scripts folder, so a backup never runs while encrypted folders are being locked.
 # A job with lock: false (the stale check, which only reads a file) must not wait behind a hung backup.
 ExecStart={{ ('/usr/bin/flock ' ~ (scripts_dir | quote) ~ ' ') if job.lock else '' }}{{ job.command }}
-# A hung restic (a stalled drive or network) must end as a failed run: while it hangs it holds the repository lock.
-TimeoutStartSec={{ restic_command_timeout }}
+# A hung restic (a stalled drive or network) must end as a failed run: while it hangs it holds the repository lock past
+# the next daily run. Long on purpose: the first backup, or one after a big change, can take many hours on a slow USB drive.
+TimeoutStartSec=23h

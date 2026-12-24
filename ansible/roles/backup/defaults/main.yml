@@ -19,10 +19,6 @@ restic_cloud_extra_paths: []
 # What both backups leave out, in restic's own syntax: "/path", "**/*.iso", or "!/path" to put back what an earlier
 # line left out. Added after the built-in list (caches, live databases: roles/backup/templates/restic-excludes.txt.j2).
 restic_extra_excludes: []
-# The longest a backup job may run (TimeoutStartSec of its systemd unit), so a stalled
-# rclone or network pipe cannot hold the repo lock past the next daily run. It is long on purpose: the first backup
-# into an empty repository, or one after a big change, can run for many hours on a slow USB drive.
-restic_command_timeout: "23h"
 # restic's index and snapshot cache. On the fast drive it keeps cache reads off the backup drive and
 # off Google Drive; it only helps once the fast and backup roles are different drives. Not backed up.
 # A host without a fast drive keeps it in the user's ~/.cache.
@@ -84,8 +80,3 @@ restic_cloud_keep: {weekly: 12, monthly: 6}
 
 # resticprofile's record of each backup job's last run: `just backups` and the stale-backup check read it.
 backup_status_file: "{{ backup_logs_dir }}/status.json"
-
-# rclone's default Google Drive client is shared by all rclone users, so a burst of small uploads can
-# fail with 403 RATE_LIMIT_EXCEEDED. This throttle avoids that without a custom OAuth client.
-# Leave it alone unless you see that error.
-restic_cloud_rclone_args: "serve restic --stdio --tpslimit=4"

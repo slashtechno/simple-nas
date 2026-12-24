@@ -163,7 +163,7 @@ restic -r /mnt/offline/restic-repo copy \
 - A job missed while the host was off runs at the next boot. A backup that finds an [encrypted folder](./encryption.md) locked is skipped, not failed, and sends no alert of its own (the [unlock alert](./encryption.md#unlock-after-a-boot) and `backup-stale` do); `just backups` shows it as `SKIPPED`, and unlocking runs it once. A backup that ran or failed is not run again by an unlock.
 - The local repository is one copy on one drive. A damaged piece is found by the monthly check, up to a month later, and is rebuilt only from files still on the data drive. Times are in the host's `timezone`.
 - A cloud-only host keeps its dumps and logs in `/var/lib/backup-work` on the root drive, and nothing checks its repository.
-- A job is stopped after `restic_command_timeout`, so a stalled drive or network cannot hold the repository lock past the next run.
+- A job is stopped after 23 hours, so a stalled drive or network cannot hold the repository lock past the next run.
 
 ## If it breaks
 
