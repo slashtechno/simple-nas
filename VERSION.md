@@ -22,7 +22,7 @@ config/                              yours, private, its own git repository
 ansible/stacks/<app>/compose.yml     a shipped app: the plain place to change its port, version, limit or options
 ```
 
-Each stack's `.env` is written by the deploy, the same way for all: six values about the host (`TZ`, `HOST`, `ADDRESS`, `DOMAIN`, `FAST`, `PRIMARY`), then that stack's own secrets. You never edit one. The table of names: [docs/extending.md](./docs/extending.md#what-a-compose-file-can-use).
+Each stack's `.env` is written by the deploy, the same way for all: six values about the host (`TZ`, `HOST`, `ADDRESS`, `DOMAIN`, `FAST`, `PRIMARY`), then the secrets of that stack its Compose files name. You never edit one. The table of names: [docs/extending.md](./docs/extending.md#what-a-compose-file-can-use).
 
 ## The nine jobs
 
@@ -165,7 +165,7 @@ docker compose up -d
 To keep it, from the repo root on the laptop:
 
 ```bash
-scp <user>@pi:/opt/stacks/dozzle/compose.yml ansible/stacks/dozzle/compose.yml   # config/stacks/<app>/ for an app of yours
+scp <user>@pi:/opt/stacks/dozzle/compose.yml ansible/stacks/dozzle/compose.yml   # an app of yours: config/stacks/<app>/ in its place
 git diff                                                                         # your change and nothing else
 just preview dozzle --limit pi                                                   # shows no change to compose.yml
 ```
@@ -196,7 +196,7 @@ On the laptop, take `gitea` out of `stacks` in `config/host_vars/pi/vars.yml`:
 just deploy '' --limit pi
 ```
 
-The folder, `.env` and containers stay as they are, and `docker compose` in `/opt/stacks/gitea` is yours. The dump before each backup stops, and the backup then copies the live files. An app behind the login needs two lines changed first, in its `compose.yml` on the host, then `docker compose up -d`:
+The folder, `.env` and containers stay as they are, and `docker compose` in `/opt/stacks/gitea` is yours. The dump before each backup stops, and the backup then copies the live files. "Sign in with Tinyauth" ends for Gitea and Immich, whose own passwords still work, unless you name the app as a client in `tinyauth_config` ([the form](./docs/extending.md#choose-how-people-sign-in)). [Handing it back](./docs/deploy.md#run-an-app-by-hand) starts with copying its `compose.yml` into the repo. An app behind the login needs two lines changed first, in its `compose.yml` on the host, then `docker compose up -d`:
 
 ```yaml
     labels:
@@ -211,7 +211,9 @@ networks:
 - **36 of the stacks' 62 settings.** Ports, data folders, memory limits, web names, base URLs. `just settings` no longer lists them; you find them by opening the app's `compose.yml`. Changing one in this repo makes a git change that a later upstream merge can conflict with; `compose.override.yml` avoids that.
 - **Every `.env.j2`, `backup-exclude.j2` and `oidc-client.yml.j2`** (71 Jinja templates in the repo, now 44). An app of yours that signs in through Tinyauth's OpenID Connect is now named by hand in `tinyauth_config`.
 - **Several private domains on one host.** There is one, `private_domain`. A second takes a `caddy_sites` entry or another name in the `caddy:` label.
-- **`${...:?}` and the `_DIR` rule** for backups. The deploy reads the real mounts instead, so a folder you forget to declare is still seen.
+- **`${...:?}` and the `_DIR` rule** for backups. The deploy reads the real mounts instead, so a folder you forget to declare is still seen, a whole drive without a role included.
+- **`env_file: .env` in an app of yours.** The `.env` holds only the names the Compose files use, so a token only the deploy needs stays on the laptop. The deploy stops for such a line and says to write the variables under `environment:`.
+- **The restart tasks of Tinyauth, ntfy, Garage, cloudflared and the backups page.** A `files-checksum` label makes Compose recreate the container when a file beside `compose.yml` changed, also after a deploy that stopped halfway. Copyparty and Homepage, whose config is elsewhere, keep a restart task.
 - **Dozzle's per-user settings.** It ran in a mode that took the user from Tinyauth and refused everyone without one, so it could not be opened past Caddy. It runs with no login of its own now; settings saved in it are shared and start fresh.
 - **Moving the data of every app with one setting** (`fast_appdata_dir`). The folder is always `appdata` on the drive; moving one app is a line in its Compose file.
 - **The check for a misspelt app in `app_users`.** An unknown name is taken as an app you run by hand. It opens nothing to anyone extra, but nothing says so.
@@ -228,12 +230,12 @@ All features stay: single sign-on, encryption, backups with database dumps, bit 
 - **The error text of a failed deploy** is Ansible's, with the check's own sentence at the top.
 - **An app that needs a step Compose cannot do** (an API call after the start, a folder with a given owner): `before.yml` and `setup.yml`, Ansible tasks. Twelve shipped stacks have one.
 - **How the lists become files:** eleven templates in `ansible/stacks/` (Caddy 2, Copyparty 3, Homepage 2, the backups page 2, Tinyauth 1, ntfy 1). You open them only to change how the repo itself works. `compose.lists.yml` on the host is the readable result for caddy, copyparty and backups.
-- **New Python to maintain:** `ansible/filter_plugins/compose.py`, 312 lines, which runs `docker compose config` and reads the result.
+- **New Python to maintain:** `ansible/filter_plugins/compose.py`, 366 lines, which runs `docker compose config` and reads the result.
 - **The host roles** (drives, backups, encryption, Tailscale) are unchanged Ansible, switched in `vars.yml`.
 
 ## Moving the two running hosts
 
-Container names, image versions, data folders and networks are the same as today. Comparing what Compose makes of every stack before and after, on the test host, only these differ: Tinyauth, ntfy, Gitea and Dozzle (environment or mounts), the runner's project, and names under a second private domain.
+Container names, image versions, data folders and networks are the same as today. Comparing what Compose makes of every stack before and after, on the test host, only these differ: Tinyauth, ntfy, Gitea and Dozzle (environment or mounts), a `files-checksum` label on five stacks, the runner's project, and names under a second private domain.
 
 1. Install the Docker command line on the laptop ([docs/setup.md](./docs/setup.md#1-install-the-tools-on-the-laptop)); `docker compose version` must answer.
 2. Work in this version's own folder, so today's setup stays usable. From the main repo's root:
@@ -260,7 +262,7 @@ Container names, image versions, data folders and networks are the same as today
    | `caddy_dns_api_token` naming another vault entry | that entry renamed to `vault_caddy_dns_api_token` in the host's vault |
    | a runner token in the vault | `gitea-runner` after `gitea` in `stacks` |
 
-4. Convert each stack of your own: write the `.env.j2` values into its `compose.yml`, keep secrets as `${<STACK>_<WHAT>}`, turn `backup-exclude.j2` into `x-not-backed-up`, an `oidc-client.yml.j2` into `tinyauth_config.oidc.clients`, and delete the three files. The deploy stops while a `.env.j2` is there. Its lines in `vars.yml` go too.
+4. Convert each stack of your own: write the `.env.j2` values into its `compose.yml`, keep secrets as `${<STACK>_<WHAT>}`, take `env_file: .env` out and write its variables under `environment:`, turn `backup-exclude.j2` into `x-not-backed-up`, an `oidc-client.yml.j2` into `tinyauth_config.oidc.clients`, and delete the three files. The deploy stops while a `.env.j2` is there. Its lines in `vars.yml` go too.
 5. Run `just check`, then `just preview '' --limit <host>`. Read the diff of each `compose.yml`: **every line under `volumes:` must name the folder in use today.** On the host, `docker inspect -f '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' <container>` prints it.
 6. Note which containers run, since some may be stopped on purpose (`docker ps -a`), and take a backup (`sudo systemctl start backup-local`).
 7. Deploy the less important host first, in parts, and look after each:
@@ -278,7 +280,7 @@ Container names, image versions, data folders and networks are the same as today
 
 **Risks**
 
-- A data folder left out of step 3 makes its app start empty on the default folder. The old data is untouched, but Immich or ntfy would write in the wrong place until noticed. Steps 3 and 5 are the guard.
+- A data folder left out of step 3 makes its app start empty on the default folder. The deploy stops for a misnamed `compose.<host>.yml`, but not for a missing one. The old data is untouched, but Immich or ntfy would write in the wrong place until noticed. Steps 3 and 5 are the guard.
 - Tinyauth starts from a new kind of config. If it fails, every name behind the login is closed until it is fixed; `just tunnel`, host ports and SSH still work. Keep an SSH session open.
 - A deploy starts every stack in `stacks`, also ones stopped on purpose.
 - On a host with encrypted folders, unlock them before deploying, as today.
@@ -287,7 +289,7 @@ Container names, image versions, data folders and networks are the same as today
 
 - No container was started. Tinyauth's file was parsed with Tinyauth 5.2.0's own config loader, and ntfy's was used to run ntfy, built from source, on the laptop: right and wrong passwords, a token, and a closed topic behaved. Logging in through Caddy was not tried.
 - `just tunnel` was printed, not run.
-- Tinyauth reading `config.yaml` through a file mount after a restart, and Dozzle without its proxy mode, on a real host.
+- A container recreated for its `files-checksum` label, Tinyauth reading `config.yaml` through a file mount, and Dozzle without its proxy mode, on a real host.
 - Folders on a new host: some that a task created are now left to Docker, which makes them owned by root. Existing hosts already have them.
 - The runner's move between Compose projects: its registration folder is the same, so it should come back under the same name.
 - `just preview` against a host, including the time `docker compose config` adds (under a second per stack on the laptop).
