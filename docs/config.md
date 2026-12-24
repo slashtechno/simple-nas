@@ -32,6 +32,8 @@ just edit vars --all          # open the shared vars.yml in your editor
 just edit vars --host pinas   # open one host's vars.yml
 ```
 
+A deploy and a preview print a `WARNING` for a setting no role or stack reads, such as a misspelt one, and go on; `just check` fails on it.
+
 `just edit` asks for what you leave out and opens `$VISUAL` or `$EDITOR` (`--editor <command>` names another); `just setup <host>` creates a missing file. A `CAUTION:` in a setting's comment says what changing the value later does. To apply a change, [deploy](./deploy.md).
 
 ## Edit a secret

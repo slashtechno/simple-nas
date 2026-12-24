@@ -62,9 +62,12 @@ _test:
     uvx {{ ruff }} check --isolated --select F,B "$out"
     echo "Rendered templates are in $out"
 
-# Fail if a setting has a default in two roles, or a vault name or a setting with no default is missing from config.example
+# Fail if a setting has a default in two roles, a vault name or a setting with no default is missing from config.example, or
+# a setting in config/ or config.example/ is read by nothing (misspelt)
 _vars:
     python3 tools/check_vars.py
+    python3 tools/check_config.py ../config.example
+    python3 tools/check_config.py
 
 # Fail if a `file.md#anchor` reference names a heading that does not exist
 _links:
@@ -76,6 +79,7 @@ check: _lint _syntax _vars _links _test
 # Deploy everything or one stack or role: `just deploy immich`, `just deploy '' --limit pinas`
 [positional-arguments]
 deploy tags='' *flags:
+    @python3 tools/check_config.py || true   # names a misspelt setting and goes on
     ansible-playbook site.yml {{ if tags == '' { '' } else { '--tags ' + tags } }} "${@:2}"
 
 # apt upgrade on every server, or one: `just os-upgrade pinas`. Reboot afterwards if the kernel or firmware changed.
@@ -95,6 +99,7 @@ edit *args:
 # Show what a deploy would change on the hosts, changing nothing there. Same arguments as deploy.
 [positional-arguments]
 preview tags='' *flags:
+    @python3 tools/check_config.py || true
     ansible-playbook site.yml --check --diff {{ if tags == '' { '' } else { '--tags ' + tags } }} "${@:2}"
 
 # Unlock a host's encrypted folders over SSH; it asks for the passphrase here: `just unlock pinas` (docs/encryption.md)

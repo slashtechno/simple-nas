@@ -3,8 +3,6 @@
 # Runs on your machine only (no Pi, no vault): `just _test` runs this, then
 # shellchecks the rendered scripts. It catches:
 #   - a template using a variable that isn't defined in a role's defaults/ or vars/, or in config.example
-#   - a key in a vars.yml of config/ (group_vars/all, host_vars/<host>) that no example or role defaults
-#     file declares
 #   - template syntax errors
 # The zone check below needs the role values on the second host; the Homepage only needs it in `servers`.
 - name: Prepare the second server
@@ -174,21 +172,6 @@
       ansible.builtin.assert:
         that: data_drive_mounts == ['/mnt/fast', '/mnt/primary']
         quiet: true
-
-    # A copy of the repo with no vars.yml of its own has none to check.
-    - name: Find every vars.yml (shared and per host)
-      ansible.builtin.find:
-        paths: ["{{ repo }}/../config/group_vars", "{{ repo }}/../config/host_vars"]
-        patterns: ["vars.yml"]
-        recurse: true
-      register: host_vars_found
-
-    # include_tasks, not import_tasks: each file in the loop is checked with its own variables.
-    - name: Every key in each vars.yml must also be in its example
-      ansible.builtin.include_tasks: check_keys.yml
-      loop: "{{ host_vars_found.files | map(attribute='path') | list }}"
-      loop_control:
-        loop_var: real_file
 
     - name: Create one output directory per role
       ansible.builtin.file:
