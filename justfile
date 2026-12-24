@@ -21,7 +21,7 @@ default:
 
 # List every setting with its default, file and overrides; a word filters by name: `just settings gitea`
 settings word='':
-    @if command -v uv >/dev/null; then uv run --quiet tools/settings.py "{{ word }}"; else python3 tools/settings.py "{{ word }}"; fi
+    @python3 tools/settings.py "{{ word }}"
 
 # Install the Ansible collections and roles this repo needs
 deps:
