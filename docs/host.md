@@ -36,7 +36,13 @@ journalctl -b -1   # on the host: the log of the previous boot
 
 ## Use the terminal tools
 
-The Ansible user's interactive shell on the host has `sdu <folder>` (what fills a drive, folder by folder: gdu as root, its delete key off), `zellij` (sessions that survive a dropped SSH connection), `cd <word>` (zoxide: jumps to the most-used folder matching the word) and bat and eza as `cat` and `ls` (`\cat` runs the real one), plus the Ghostty terminfo entry. Scripts, timers and `ssh pinas <command>` get the real commands. `terminal_tools_enabled: false` and a deploy of `base` take all of it out.
+The Ansible user's interactive shell on the host has `sdu <folder>` (what fills a drive, folder by folder: gdu as root, its delete key off), `zellij` (sessions that survive a dropped SSH connection), `cd <word>` (zoxide: jumps to the most-used folder matching the word) and bat and eza as `cat` and `ls` (`\cat` runs the real one). Scripts, timers and `ssh pinas <command>` get the real commands. `terminal_tools_enabled: false` and a deploy of `base` take all of it out.
+
+A host does not know the Ghostty terminal, so full-screen programs misbehave there until it has Ghostty's entry. Ghostty installs that itself at the first `ssh` to a host, with this line in its config on your laptop:
+
+```
+shell-integration-features = ssh-env,ssh-terminfo
+```
 
 ## Enforce memory limits on a Raspberry Pi
 

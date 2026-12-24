@@ -1,20 +1,5 @@
 ---
-# Terminal tools: the Ghostty terminfo entry, zellij, zoxide, bat, eza and gdu.
-
-# Terminals send TERM=xterm-ghostty, which a fresh Debian does not know: without it, full-screen
-# programs (zellij, vim) misbehave over SSH. Compiled from the Mac's own entry (infocmp -x xterm-ghostty).
-- name: Install the Ghostty terminfo entry
-  ansible.builtin.copy:
-    src: xterm-ghostty.terminfo
-    dest: /usr/local/share/xterm-ghostty.terminfo
-    owner: root
-    group: root
-    mode: "0644"
-
-- name: Compile the Ghostty terminfo entry
-  ansible.builtin.command:
-    cmd: tic -x -o /etc/terminfo /usr/local/share/xterm-ghostty.terminfo
-    creates: /etc/terminfo/x/xterm-ghostty
+# Terminal tools: zellij, zoxide, bat, eza and gdu.
 
 # Zellij is not in Debian's apt. Each version gets its own directory and /usr/local/bin/zellij
 # points at the current one, so a new zellij_version installs next to the old one.

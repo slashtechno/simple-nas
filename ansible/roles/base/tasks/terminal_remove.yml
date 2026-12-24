@@ -7,12 +7,10 @@
     marker: "# {mark} ANSIBLE MANAGED: terminal tools"
     state: absent
 
-- name: Remove zellij and the Ghostty terminfo entry
+- name: Remove zellij
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
   loop:
     - /usr/local/bin/zellij
     - /opt/zellij
-    - /usr/local/share/xterm-ghostty.terminfo
-    - /etc/terminfo/x/xterm-ghostty
