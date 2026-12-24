@@ -120,7 +120,7 @@ When Caddy or Tinyauth is down, or to look at an app past them, open a tunnel ov
 just tunnel pinas dozzle 8080   # the host, the container, and the port in its caddy.reverse_proxy label
 ```
 
-Then open `http://localhost:8080`; Ctrl-C closes it. It needs only SSH and a running container, no published port. Without `just`, the same two steps:
+Then open `http://localhost:8080`; Ctrl-C closes it. It needs only SSH and a running container, no published port. The container is the `container_name` in the app's Compose file; one without it has a name Compose made, which `docker ps` on the host lists. Without `just`, the same two steps:
 
 ```bash
 ssh pi@pinas "docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' dozzle"   # the container's address, say 172.20.0.2

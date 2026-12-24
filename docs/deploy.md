@@ -36,7 +36,7 @@ just deploy '' --limit pinas              # everything on one host
 just preview immich --limit pinas   # the same arguments as deploy
 ```
 
-A preview runs the playbook with `--check --diff`: it shows each file's changes and changes nothing. Of a file with secrets (a stack's `.env`, Tinyauth's and ntfy's settings) it says only that it changed. Two limits:
+`just check-config` first finds what is wrong in `config/` without the host ([extending.md](./extending.md#check-a-change)). A preview runs the playbook with `--check --diff`: it shows each file's changes and changes nothing. Of a file with secrets (a stack's `.env`, Tinyauth's and ntfy's settings) it says only that it changed. Two limits:
 
 - It does not start a stack new to the host, so nothing after the stack's files is shown.
 - On a host's first deploy it can fail where a step needs a folder or package that only a real run creates.
@@ -62,6 +62,8 @@ git diff                              # your change and nothing else
 just preview dozzle --limit pinas     # shows no change to compose.yml: the host already has it
 git commit -am "Dozzle: ..."
 ```
+
+A shipped app's file is the one every host runs. For a change to this host alone, write it in `config/stacks/dozzle/compose.pinas.yml` instead ([extending.md](./extending.md#change-a-shipped-stack)).
 
 To drop it, run `just deploy dozzle --limit pinas`, which puts the repo's file back. `.env` and `compose.lists.yml` are written by the deploy: a change to them starts in the vault or in `vars.yml`.
 
@@ -151,18 +153,39 @@ Before taking out `tinyauth`, remove `caddy.import: tinyauth_forwarder` from con
 
 ## Run an app by hand
 
-To take one app away from this repo and keep it running, on the host:
+To take one app away from this repo and keep it running, here `dozzle`:
 
-```bash
-rm /opt/stacks/gitea/.deployed-by-ansible   # a deploy removes only folders that hold this file
-```
+1. **Only for an app behind the login**, whose `compose.yml` has `caddy.import: tinyauth_forwarder`: the deploy in step 4 removes the network it shares with Caddy, and its rule for who may open it. On the host, change two lines in `/opt/stacks/dozzle/compose.yml`:
 
-Then take `gitea` out of the host's `stacks` and run `just deploy '' --limit pinas`. The folder, its `.env` and its containers stay, and from then on you change it there with `docker compose`. What the repo did for it ends:
+   ```yaml
+       labels:
+         tinyauth.apps.dozzle.users.allow: you   # add: who may open it (you,friend for two); dozzle: the first part of its web name
+   networks:
+     default:
+       name: tinyauth-apps                       # was login-dozzle
+   ```
+
+   ```bash
+   cd /opt/stacks/dozzle && docker compose up -d   # apply it, then check that the web name still opens
+   ```
+
+2. On the host, take the folder out of the deploy's hands:
+
+   ```bash
+   rm /opt/stacks/dozzle/.deployed-by-ansible   # a deploy removes only folders that hold this file
+   ```
+
+3. On the laptop, take `dozzle` out of the host's `stacks`. If `app_users` names it, leave that line: it still decides who may open the app, and the label then does nothing.
+4. Deploy everything:
+
+   ```bash
+   just deploy '' --limit pinas
+   ```
+
+The folder, its `.env`, its containers and its web name stay, and from then on you change it there with `docker compose`. What the repo did for it ends:
 
 - **Its data** is still in the local backup, as part of the drive. The dump before each backup stops, and so does leaving out its live files (`x-not-backed-up`): back its database up yourself, or add rules ([backups.md](./backups.md#choose-what-is-backed-up)).
-- **Its web name** stays for an app with its own login. One behind the login loses the network it shared with Caddy, so in its `compose.yml` change `name: login-<app>` to `name: tinyauth-apps`, and add a label that says who may open it, `tinyauth.apps.<app>.users.allow: you`. Do that and run `docker compose up -d` before the deploy.
 - **Its secrets** are no longer updated from the vault: they are the lines in its `.env`.
-
 - **Its sign-in through Tinyauth** (`gitea_sso_enabled`, `immich_sso_enabled`) ends: Tinyauth drops the app as a client. The app's own passwords work. To keep it, add the client to `tinyauth_config` yourself, with the app's id, secret and return addresses ([the form](./extending.md#choose-how-people-sign-in)).
 
 To hand it back, first copy your changes to where the repo reads them, since the next deploy writes over the folder on the host. A shipped app's `compose.yml` goes to `ansible/stacks/<app>/`, as in [Try a change on the server](#try-a-change-on-the-server); a stack of your own goes to `config/stacks/<app>/`, without its `.env`. If you changed a data folder, check that the copied file names it: the app starts empty on any other. Then add the app to `stacks` and deploy it.
