@@ -29,6 +29,15 @@ docker exec -u git gitea gitea admin user create --username alice --email alice@
 
 To let them use "Sign in with Tinyauth" too, give them a [Tinyauth login](../../../docs/login.md#add-a-user-or-change-a-password).
 
+## Stop a user creating repositories
+
+Edit the user under **Site Administration → User Accounts**: set **Maximum Number of Repositories** to `0` and untick **May Create Organizations**, since an organization has its own limit. Admins are exempt.
+
+These are [Gitea options](#change-any-gitea-option), not in the admin pages:
+
+- **The default for everyone:** `GITEA__repository__MAX_CREATION_LIMIT` is the limit for each user and organization left at `-1`. `GITEA__admin__DISABLE_REGULAR_ORG_CREATION: "true"` lets only admins create organizations.
+- **Forks** ignore the limit, and a fork of a public repository is public. `GITEA__repository__ALLOW_FORK_WITHOUT_MAXIMUM_LIMIT: "false"` makes them count.
+
 ## Change any Gitea option
 
 Write an option from [Gitea's list](https://docs.gitea.com/administration/config-cheat-sheet) as `GITEA__<section>__<KEY>` in a [`compose.override.yml`](../../../docs/extending.md#change-a-shipped-stack), then deploy:
