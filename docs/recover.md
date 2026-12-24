@@ -3,7 +3,7 @@
 | What was lost | Go to |
 |---|---|
 | A file or a folder | [1. Restore files or a folder](#1-restore-files-or-a-folder) |
-| An app's database (Immich, Gitea, Garage) | [2. Restore an app's database](#2-restore-an-apps-database) |
+| An app's database (Immich, Gitea, Garage, an app of your own) | [2. Restore an app's database](#2-restore-an-apps-database) |
 | A whole drive | [3. Replace a lost drive](#3-replace-a-lost-drive) |
 | A whole host, or you are moving it to new hardware | [4. Rebuild or move a host](#4-rebuild-or-move-a-host) |
 | The local backup too | [5. Restore from the cloud or an offline copy](#5-restore-from-the-cloud-or-an-offline-copy) |
@@ -112,6 +112,22 @@ docker start garage
 ```
 
 Delete `db.lmdb.old` and the scratch folder once buckets and keys show up in the web UI.
+
+### An app of your own
+
+For a Postgres dump made by [the `dump.sh` in extending.md](./extending.md#dump-a-database). `myapp` is the app's container, `myapp_db` its database's; the last two words of the `psql` line are `DB_USER` and `DB_NAME` from `dump.sh`.
+
+```bash
+ls -lh /mnt/backup/stack-dumps/myapp-db-*.sql.gz   # pick a dump
+docker stop myapp                                  # the app must not write meanwhile; stop every container that uses the database
+docker start myapp_db
+# gunzip -c: unpack to the pipe; -i: psql reads the pipe
+# ON_ERROR_STOP and --single-transaction: a restore that fails changes nothing
+gunzip -c /mnt/backup/stack-dumps/myapp-db-<timestamp>.sql.gz | docker exec -i myapp_db psql -v ON_ERROR_STOP=1 --single-transaction --username=myapp myapp
+docker start myapp                                 # once the line above ended without an error
+```
+
+It works on a fresh, empty database too.
 
 ## 3. Replace a lost drive
 

@@ -241,6 +241,13 @@ def data_dirs(config, docker_root="/var/lib/docker"):
     return list(dict.fromkeys(dirs))
 
 
+def databases_without_dump(stack_compose, stack_dirs):
+    """The stacks that run a Postgres, MySQL or MariaDB image and have no dump.sh in their folder."""
+    database = re.compile(r"(^|/)(postgres|postgresql|postgis|pgvector|mysql|mysql-server|mariadb)([:@]|$)")
+    return [stack for stack, config in stack_compose.items() if not os.path.isfile(f"{stack_dirs[stack]}/dump.sh")
+            and any(database.search(service.get("image", "")) for service in config["services"].values())]
+
+
 def _sites(config):
     """A stack's Caddy sites, from its labels: [{service, names, login}]. login: the site asks Tinyauth first.
 
@@ -378,6 +385,7 @@ class FilterModule:
             "host_path": host_path,
             "left_out_dirs": left_out_dirs,
             "data_dirs": data_dirs,
+            "databases_without_dump": databases_without_dump,
             "login_sites": login_sites,
             "stacks_behind_login": stacks_behind_login,
             "login_networks": login_networks,

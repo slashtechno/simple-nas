@@ -42,6 +42,8 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `ntfy_access is {user: {topic: ...}}` | [alerts.md](alerts.md#run-your-own-ntfy-server) |
 | `copyparty_folders needs a "*" entry ...` or `app_users names copyparty ...` | [Copyparty README](../ansible/stacks/copyparty/README.md#folders-and-logins) |
 | `The drive at ... has no fstype` | [drives.md](drives.md#write-the-drives-list) |
+| `<stack> is behind the login, but <service> publishes a port that skips it` | [extending.md](extending.md#stack-is-behind-the-login-but-service-publishes-a-port-that-skips-it) |
+| `These stacks run a database and have no dump.sh` | [extending.md](extending.md#dump-a-database) |
 | `${...} is a secret: add vault_... to the vault` | [extending.md](extending.md#myapp_-is-a-secret-add-vault_myapp_-to-the-vault) |
 | `${...} is not one of the names a compose file can use` | [extending.md](extending.md#-is-not-one-of-the-names-a-compose-file-can-use) |
 | `A deploy would ignore these files` | [extending.md](extending.md#change-a-shipped-stack) |

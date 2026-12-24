@@ -28,12 +28,15 @@ Your own stacks live in `config/stacks/<name>/`; the shipped ones in `ansible/st
    services:
      myapp:
        image: example/myapp:1.2.3
+       container_name: myapp              # the name `just tunnel` and `docker logs` take
        restart: unless-stopped
        ports:
          - "8080:80"                      # opens at http://pinas:8080, on the home network too
        volumes:
          - ${FAST}/appdata/myapp:/data    # in place of ./data:/data, so the backup covers it
    ```
+
+   Backups are off until you [switch them on](./backups.md#switch-backups-on).
 
 3. Add `myapp` to the host's `stacks` in `config/host_vars/pinas/vars.yml` (anywhere before `homepage`, which stays last), then check, preview and deploy:
 
@@ -151,7 +154,44 @@ Tinyauth signs in every user to such an app; whom it lets in is the app's own se
   ```
 
 - Docker creates a missing folder owned by root. For an app that runs as another user, create it in `before.yml` with its owner, or on the host (`sudo install -d -o 1000 -g 1000 /mnt/fast/appdata/myapp`).
-- A database is backed up by a dump, not its files: a `dump.sh` writes one kind of file, `<stack>-<date>...`, into the folder it gets as `$1` (`ansible/stacks/gitea/dump.sh`); the newest 3 files whose names start with `<stack>-` are kept, so no other stack with a dump may be named `<stack>-<word>`. List the live files under `x-not-backed-up`.
+- A database is backed up by a [dump](#dump-a-database), not its files.
+
+## Dump a database
+
+A `dump.sh` in the stack's folder runs before every backup. It writes one file, `<stack>-<what>-<date>...`, into the folder it gets as `$1`. The newest 3 files whose names start with `<stack>-` are kept, so no other stack with a dump may be named `<stack>-<word>`. With a backup on, the deploy stops for a stack that runs a Postgres, MySQL or MariaDB image and has none.
+
+For Postgres, change the four names at the top:
+
+```bash
+#!/bin/bash
+# config/stacks/myapp/dump.sh
+set -euo pipefail
+STACK=myapp           # the stack's name
+CONTAINER=myapp_db    # the database's container_name in compose.yml
+DB_USER=myapp         # its POSTGRES_USER
+DB_NAME=myapp         # its POSTGRES_DB
+DUMP="$1/$STACK-db-$(date +%Y%m%dT%H%M%S).sql.gz"
+
+# After an unlock the database may still be starting: wait up to 2 minutes.
+timeout 120 bash -c "until docker exec $CONTAINER pg_isready --quiet --username=$DB_USER; do sleep 2; done"
+# --clean --if-exists: a restore replaces the tables that are there.
+docker exec "$CONTAINER" pg_dump --clean --if-exists --username="$DB_USER" "$DB_NAME" | gzip > "$DUMP.tmp"
+mv "$DUMP.tmp" "$DUMP"   # only a finished dump gets the name that is kept
+```
+
+Beside it, leave the live files out of the backup, in `compose.yml`:
+
+```yaml
+  myapp_db:
+    image: postgres:17.6
+    container_name: myapp_db
+    volumes:
+      - ${FAST}/appdata/myapp/postgres:/var/lib/postgresql/data
+    x-not-backed-up:
+      - /var/lib/postgresql/data   # the live database, the same path as in the mount: dump.sh copies it
+```
+
+After the deploy, run a backup and look for the file ([backups.md](./backups.md)). Restoring it: [recover.md](./recover.md#an-app-of-your-own). For another kind of database, put its own dump command in the place of `pg_dump`; for SQLite, the app's own backup command where it has one (`ansible/stacks/gitea/dump.sh`).
 
 ## Give it a config file
 
@@ -191,9 +231,9 @@ Everything about an app that is not a list of people or folders is in its Compos
 
 | Change it in | For | Merging a newer version of this repo |
 |---|---|---|
-| `ansible/stacks/<name>/compose.yml` | your copy of this repo: the plain way, one file to read | git asks you when upstream changed the same lines |
-| `config/stacks/<name>/compose.override.yml` | every host, kept out of this repo | never conflicts |
-| `config/stacks/<name>/compose.<host>.yml` | one host, `<host>` its nickname in the inventory | never conflicts |
+| `ansible/stacks/<name>/compose.yml` | every host that runs it, in your copy of this repo: the plain way, one file to read | git asks you when upstream changed the same lines |
+| `config/stacks/<name>/compose.override.yml` | every host that runs it, kept out of this repo | never conflicts |
+| `config/stacks/<name>/compose.<host>.yml` | one host alone, `<host>` its nickname in the inventory | never conflicts |
 
 ```yaml
 # ansible/stacks/dozzle/compose.yml, under environment:, or the same lines in one of the other two files:

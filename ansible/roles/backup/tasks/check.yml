@@ -41,3 +41,15 @@
   ansible.builtin.import_tasks: check_coverage.yml
   when: backup_local_enabled | bool
   tags: [always]
+
+# A copy of a running database's files may not start again after a restore.
+- name: Check every database is dumped before a backup
+  ansible.builtin.assert:
+    that: undumped | length == 0
+    fail_msg: >-
+      These stacks run a database and have no dump.sh, so a backup would copy its live files, which may not restore: {{ undumped }}.
+      Add one (docs/extending.md#dump-a-database). For a database you can lose, a dump.sh holding only `exit 0` says so.
+    quiet: true
+  vars:
+    undumped: "{{ stack_compose | databases_without_dump(stack_dirs) }}"
+  tags: [always]
