@@ -33,20 +33,45 @@ List data folders, never a drive's mount point: the encrypted files would land o
 
 ```yaml
 encrypted_folders:
-  - /mnt/data/appdata  # fast_appdata_dir and primary_appdata_dir: every app's data
-  - /mnt/data/stacks   # dockge_stacks_dir
+  - /mnt/data/appdata  # every app's data
+  - /mnt/data/stacks   # your Dockge stacks
   - /mnt/data/shared   # copyparty_shared_dir
 ```
 
 With `fast` and `primary` on two drives, list `appdata` on each. A Copyparty folder with its own `dir` needs its own entry.
 
-An app stays up while locked only when its data is outside every listed folder. To keep one up, point its data setting (`just settings _dir`) at a plain folder such as `/mnt/data/plain/ntfy` and move the data there while it is stopped. Three whose data is under `appdata` by default:
+### Keep an app up while locked
 
-| Data | While it is locked |
+An app stays up while locked only when its data is outside every listed folder. Three whose data is under `appdata` as shipped:
+
+| App | While it is locked |
 |---|---|
-| `ntfy_data_dir` | No alerts from this host, the locked-folder alert included |
-| `caddy_data_dir` | No web access to any app |
-| `tinyauth_data_dir` | No Tinyauth login |
+| `ntfy` | No alerts from this host, the locked-folder alert included |
+| `caddy` | No web access to any app |
+| `tinyauth` | No Tinyauth login |
+
+To keep one up, mount a plain folder on that host in its place, and move the data there while the app is stopped ([drives.md](./drives.md#move-an-apps-data)). The three mounts:
+
+```yaml
+# config/stacks/ntfy/compose.pinas.yml
+services:
+  ntfy:
+    volumes: ["/mnt/data/plain/ntfy:/var/lib/ntfy"]
+```
+
+```yaml
+# config/stacks/caddy/compose.pinas.yml
+services:
+  caddy:
+    volumes: ["/mnt/data/plain/caddy:/data"]
+```
+
+```yaml
+# config/stacks/tinyauth/compose.pinas.yml
+services:
+  tinyauth:
+    volumes: ["/mnt/data/plain/tinyauth:/data"]
+```
 
 ## Set up a folder
 
@@ -107,9 +132,9 @@ Set `unlock_alert_to` to an `ntfy_destinations` name ([alerts.md](./alerts.md)) 
 
 ## Add the unlock page
 
-A web page that shows, unlocks and locks the host's folders, at `https://unlock-page.<first caddy_private_domains entry>` behind Tinyauth. Unlock asks for the passphrase, which nothing stores. Whoever `app_users` names for `unlock-page`, or under `"*"`, may open it, and so lock the folders ([login.md](./login.md#decide-who-may-open-an-app)). A request that another website makes your browser send is refused.
+A web page that shows, unlocks and locks the host's folders, at `https://unlock-page.<private domain>` behind Tinyauth. Unlock asks for the passphrase, which nothing stores. Whoever `app_users` names for `unlock-page`, or under `"*"`, may open it, and so lock the folders ([login.md](./login.md#decide-who-may-open-an-app)). A request that another website makes your browser send is refused.
 
-1. Keep `caddy_data_dir` and `tinyauth_data_dir` outside every listed folder. The deploy refuses otherwise.
+1. Keep [Caddy's and Tinyauth's data](#keep-an-app-up-while-locked) outside every listed folder. The deploy refuses otherwise.
 2. Add `unlock-page` to the host's `stacks` and deploy.
 
    ```bash

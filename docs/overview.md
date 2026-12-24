@@ -2,19 +2,20 @@
 
 ## Vocabulary
 
-- **Laptop**: where you run `just`; nothing is edited on a host.
+- **Laptop**: where you run `just` and keep every file.
 - **Host**: a Debian-family machine Ansible manages over SSH.
 - **`config/`**: the laptop folder with your inventory, settings, secrets and own stacks ([config.md](./config.md)).
-- **Setting**: a named value with a default, overridden in `config/` ([config.md](./config.md#find-or-change-a-setting)).
+- **Setting**: a named value with a default, overridden in `config/`: the hosts' parts, drives, people and folders ([config.md](./config.md#find-or-change-a-setting)). An app's port, version, limits and names are in its Compose file instead.
+- **Compose file**: an app's `compose.yml`, in `ansible/stacks/<app>/` or `config/stacks/<app>/` ([extending.md](./extending.md)).
 - **Vault**: an encrypted file of secrets in `config/` ([config.md](./config.md#edit-a-secret)).
 - **Host role**: a part of the host outside Docker (drives, Tailscale, backups), switched by one setting.
 - **App**: a program you use, such as Immich or Gitea.
-- **Stack**: one app as a Docker Compose folder (its containers and settings), run by each host that lists it in `stacks` ([shipped](../ansible/stacks/README.md), [your own](./extending.md)).
+- **Stack**: one app as a Docker Compose folder (`compose.yml` and any files it needs), run by each host that lists it in `stacks` ([shipped](../ansible/stacks/README.md), [your own](./extending.md)).
 - **Drive role**: what a drive is for: `fast`, `primary` or `backup` ([drives.md](./drives.md)).
 - **Deploy**: one playbook run that makes each host match `config/` ([deploy.md](./deploy.md)).
 - **Tailnet**: your Tailscale network, how you reach a host and its apps ([network.md](./network.md)).
 - **Private domain**: the name Caddy serves a host's apps under, on the tailnet ([web-access.md](./web-access.md)).
-- **Private name**: an app's `https://<stack>.<private domain>` address.
+- **Private name**: an app's `https://<name>.<private domain>` address.
 - **Public hostname**: a name the internet reaches through a Cloudflare Tunnel ([web-access.md](./web-access.md#publish-a-public-hostname)).
 - **Ansible user**: the account on the host that Ansible logs in as (`ansible_user` in the inventory). Backups run as it.
 - **Behind the login**: said of an app that Caddy serves only to users Tinyauth has signed in and allowed ([login.md](./login.md)).
@@ -39,8 +40,9 @@ flowchart LR
 
 `ansible/site.yml` runs on every host, in this order:
 
-1. The host roles: `storage`, `base`, `pi`, `zram`, `tailscale`, `encryption`, `connectivity_watchdog`, `backup`. On, a role sets its part up; off, it removes the files it wrote.
-2. The stacks: those taken out of `stacks` are removed, then the listed ones are deployed in list order.
+1. The checks: secrets, drives, and what every stack's Compose files say, read on the laptop. A mistake stops the deploy here.
+2. The host roles: `storage`, `base`, `pi`, `zram`, `tailscale`, `encryption`, `connectivity_watchdog`, `backup`. On, a role sets its part up; off, it removes the files it wrote.
+3. The stacks: those taken out of `stacks` are removed, then the listed ones are deployed in list order.
 
 ## The parts
 
@@ -84,7 +86,7 @@ drives:
 ```yaml
 stacks: [caddy, tinyauth, cloudflared, dockge]
 app_users: {"*": [you]}   # who opens the apps behind the login
-caddy_private_domains: [pinas.example.com]
+private_domain: pinas.example.com
 cloudflared_ingress:
   - hostname: app.example.com
     service: "http://myapp:8080"   # an app on the `stacks` Docker network

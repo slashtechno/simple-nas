@@ -103,7 +103,7 @@ Garage's metadata is backed up only as the `garage-meta-*.tar.gz` dump, which ho
 docker stop garage
 mkdir -p /mnt/fast/garage-restore
 tar -xzf /mnt/backup/stack-dumps/garage-meta-<timestamp>.tar.gz -C /mnt/fast/garage-restore   # -x: unpack; -z: gzip; -f: this file; -C: into this folder
-META=/mnt/fast/appdata/garage/meta                     # your garage_meta_dir
+META=/mnt/fast/appdata/garage/meta                     # the metadata folder in garage's compose.yml
 sudo mv $META/db.lmdb $META/db.lmdb.old                # keep the broken one until the restore checks out
 sudo mkdir $META/db.lmdb
 sudo cp /mnt/fast/garage-restore/snapshots/<newest>/db.lmdb $META/db.lmdb/data.mdb   # the newest snapshot is one LMDB file

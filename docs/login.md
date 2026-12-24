@@ -24,7 +24,7 @@ sequenceDiagram
 
 Caddy asks Tinyauth about every request to a name that imports `tinyauth_forwarder` (forward auth). The app gets the signed-in user in four headers and trusts them. That is safe because only Caddy can reach it: each app whose only login is Tinyauth has a network of its own, `login-<stack>`, shared with Caddy alone, and publishes no port. Caddy also removes Tinyauth's cookies from every request but Tinyauth's own, so no app gets your session.
 
-Tinyauth also decides which apps each user may open. Each deploy of `tinyauth` writes it one rule for every stack and `caddy_sites` address of the host ([Decide who may open an app](#decide-who-may-open-an-app)). On a host that runs Dockge, a stack made in Dockge takes its rule from its labels ([Dockge](../ansible/stacks/dockge/README.md#settings-worth-knowing)). A name with no rule is closed to everyone.
+Tinyauth also decides which apps each user may open. Each deploy of `tinyauth` writes it one rule for every web name behind the login, read from the Compose files and `caddy_sites` ([Decide who may open an app](#decide-who-may-open-an-app)). An app the deploy does not run may bring its rule in its labels ([Dockge](../ansible/stacks/dockge/README.md#settings-worth-knowing)). A name with no rule is closed to everyone.
 
 Gitea and Immich work the other way round: they keep their own accounts and add a "Sign in with Tinyauth" button (OpenID Connect, OIDC).
 
@@ -73,9 +73,9 @@ Only Tinyauth ever checks a `tinyauth_login` password, so its code always applie
    just deploy tinyauth,copyparty,ntfy --limit pinas   # --limit: this host only; leave out an app the host does not run
    ```
 
-A setting, or a stack of your own, reads a secret from the entry by name: `"{{ vault_users.hosts.token }}"`, `'{{ vault_users.myapp.password }}'`.
+A setting reads a secret from the entry by name: `"{{ vault_users.hosts.token }}"`. For a stack of your own, a vault entry can do the same: `vault_myapp_dav_password: "{{ vault_users.myapp.password }}"` is `${MYAPP_DAV_PASSWORD}` in its Compose file.
 
-An entry with an `email` needs a name of lower-case letters, digits and `-` only; the deploy stops otherwise. A name written twice stops every command that reads the vault. Other [Tinyauth settings](https://tinyauth.app/docs/reference/configuration/) go in `tinyauth_environment`; a secret among them goes in the vault and is written as `"{{ vault_my_secret }}"`.
+An entry with an `email` needs a name of lower-case letters, digits and `-` only; the deploy stops otherwise. A name written twice stops every command that reads the vault. Other [Tinyauth settings](https://tinyauth.app/docs/reference/configuration/) go in `tinyauth_config`, in the shape of Tinyauth's config file; a secret among them goes in the vault and is written as `"{{ vault_tinyauth_my_secret }}"`. Tinyauth reads one file, `config.yaml`, which the deploy writes; a `TINYAUTH_*` variable in its Compose file does nothing.
 
 ## Add two-factor codes
 
@@ -92,19 +92,22 @@ Only the login page asks for the code, and only a `tinyauth_login` entry takes o
 
 ## Add a provider login
 
-1. Make an OAuth app at the provider. Its callback URL is `tinyauth_url` plus `/api/oauth/callback/github` (or `google`): `https://auth.pinas.example.com/api/oauth/callback/github` by default.
+1. Make an OAuth app at the provider. Its callback URL is the login page's address plus `/api/oauth/callback/github` (or `google`): `https://auth.pinas.example.com/api/oauth/callback/github` by default.
 2. Put the client secret in the vault, and the client in the host's `vars.yml`:
 
    ```yaml
-   tinyauth_environment:
-     TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTID: "the client id"
-     TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET: "{{ vault_tinyauth_github_secret }}"
-     TINYAUTH_OAUTH_AUTOREDIRECT: github   # optional: skip the login page and go straight to GitHub
+   tinyauth_config:
+     oauth:
+       providers:
+         github:
+           clientId: "the client id"
+           clientSecret: "{{ vault_tinyauth_github_secret }}"
+       autoRedirect: github   # optional: skip the login page and go straight to GitHub
    ```
 
 3. Give each person who may sign in this way an `email` in `vault_users`, the address of their account at the provider, and deploy `tinyauth`. Apps see another user name for such a login ([Limits](#limits)). The user keeps a password too, which the login page still accepts.
 
-A provider accepts any of its accounts, so the deploy lets in only the emails of the people in `vault_users`. It stops if no user has one, or if `tinyauth_environment` sets a whitelist itself. Another provider (Pocket ID, Authentik, Keycloak) takes its own id in place of `GITHUB`, plus its URLs ([Tinyauth's guide](https://tinyauth.app/docs/guides/other-oauth/)).
+A provider accepts any of its accounts, so the deploy lets in only the emails of the people in `vault_users`. It stops if no user has one, or if `tinyauth_config` sets a whitelist itself. Another provider (Pocket ID, Authentik, Keycloak) takes its own id in place of `github`, plus its URLs ([Tinyauth's guide](https://tinyauth.app/docs/guides/other-oauth/)).
 
 ## Let an app sign in through Tinyauth
 
@@ -119,7 +122,7 @@ For Gitea and Immich. The app's password login stays, so a Tinyauth problem does
    ```
 
 4. Create each person's account in the app: neither app creates accounts on its own.
-   - Immich finds the account by email: the user's `email`, otherwise `<user>@<the parent of tinyauth_url>` (`alice@pinas.example.com` by default).
+   - Immich finds the account by email: the user's `email`, otherwise `<user>@<the parent of the login page's name>` (`alice@pinas.example.com` by default).
    - Gitea asks, at the first Tinyauth sign-in, for an existing Gitea name and password, and links the two.
 
 To change a secret, put the new value in the vault and run the same deploy. The deploy writes it into the app, so do not edit it there.
@@ -136,7 +139,7 @@ app_users:
   myapp: [friend, partner]
 ```
 
-The people are `vault_users` entries with `tinyauth_login: true`. An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forwarder`, written as it is there. An address that is a stack's own name (`http://dockge.<first private domain>`) is that stack, so `dockge` in `app_users` covers both.
+The people are `vault_users` entries with `tinyauth_login: true`. An app is a stack's name, or a `caddy_sites` address that imports `tinyauth_forwarder`, written as it is there. A name that is neither is taken as an app you run yourself, `<name>.<private domain>`, so check the spelling: a misspelt stack opens nothing and stops nothing. An address that is a stack's own name (`http://dockge.<private domain>`) is that stack, so `dockge` in `app_users` covers both.
 
 Then deploy Tinyauth:
 
@@ -148,20 +151,29 @@ just deploy tinyauth --limit pinas   # the rules
 
 - **Apps behind the login** (Dozzle, Scrutiny, the backups page, the unlock page, your own with `tinyauth_forwarder`): Tinyauth refuses anyone the list leaves out, before the app sees the request. A GitHub or Google login counts as the user with that email.
 - **Copyparty** is never in `app_users`. Its folders name its people, and with `copyparty_sso_enabled` the login page lets through those people and the `"*"` ones ([its README](../ansible/stacks/copyparty/README.md#sign-in-with-tinyauth)).
-- **Apps that sign in through Tinyauth's OIDC** (your own stack, say): Tinyauth signs in any user, so the app must apply the list itself. Its `.env.j2` passes `app_access.<stack>`, the worked-out list of users who may open it, to the app.
+- **Apps that sign in through Tinyauth's OIDC** (your own stack, say): Tinyauth signs in any user, so whom the app lets in is the app's own setting.
 - **Apps with their own accounts** (Gitea, Immich): whoever has an account there gets in, and `app_users` cannot name them. For a friend who only uses Immich, make the Immich account. To let them use its "Sign in with Tinyauth" button too, add a `vault_users` entry with `tinyauth_login: true` and name it nowhere.
-- **Stacks made in Dockge** say who may open them in their own labels ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)).
+- **Apps you run by hand or in Dockge** are named in `app_users` by the first part of their name (`blog` for `blog.pinas.example.com`), or say who may open them in their own labels ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)).
 
-The deploy stops, with a message that starts `Who may open what`, for a list without `"*"`; for a name that is no person; for an empty list; and for a named app whose files neither import `tinyauth_forwarder` nor read `app_access.<stack>`.
+The deploy stops, with a message that starts `Who may open what`, for a list without `"*"`; for a name that is no person; for an empty list; and for a named stack whose Compose files do not import `tinyauth_forwarder`.
 
 The rules are part of Tinyauth's settings: with a new stack or site behind the login, deploy everything or [deploy caddy and tinyauth with it](../ansible/stacks/README.md#turn-a-stack-on).
 
 ## Put the login in front of a public name
 
-Where a name opens is decided by DNS: a private name on the tailnet, a public one through the [tunnel](./web-access.md#publish-a-public-hostname). Who may open it is decided by [`app_users`](#decide-who-may-open-an-app), whichever way it is reached. The login only has to be able to see the name: its cookie goes to the names under the parent of `tinyauth_url`, the login page's one address. The default, `auth.<first private domain>`, covers the private names only. On a free Cloudflare plan a public name is one level under a zone (its certificate covers `*.example.com`, not `*.pinas.example.com`), so move the login page there too, named after the host. Its cookie then covers the whole zone, and one sign-in opens private and public names alike:
+Where a name opens is decided by DNS: a private name on the tailnet, a public one through the [tunnel](./web-access.md#publish-a-public-hostname). Who may open it is decided by [`app_users`](#decide-who-may-open-an-app), whichever way it is reached. The login only has to be able to see the name: its cookie goes to the names under the parent of the login page's one name. The shipped name, `auth.<private domain>`, covers the private names only. On a free Cloudflare plan a public name is one level under a zone (its certificate covers `*.example.com`, not `*.pinas.example.com`), so move the login page there too, named after the host. Its cookie then covers the whole zone, and one sign-in opens private and public names alike. The login page's name is its `caddy` label:
 
 ```yaml
-tinyauth_url: https://auth-pi.example.com            # its parent, example.com, holds every name behind the login
+# config/stacks/tinyauth/compose.pinas.yml
+services:
+  tinyauth:
+    labels:
+      caddy: http://auth-pi.example.com            # http://: Cloudflare ends the TLS. Its parent, example.com, holds every name behind the login
+      homepage.href: https://auth-pi.example.com
+```
+
+```yaml
+# config/host_vars/pinas/vars.yml
 cloudflared_ingress:                                    # the tunnel hands both names to Caddy; Tinyauth serves its own
   - {hostname: auth-pi.example.com, service: "http://caddy:80"}
   - {hostname: myapp.example.com, service: "http://caddy:80"}
@@ -176,7 +188,7 @@ app_users:                                              # a caddy_sites address 
 just deploy caddy,tinyauth,cloudflared --limit pinas   # Caddy gets the site, Tinyauth the new address, Cloudflare the two hostnames
 ```
 
-Deploy too each app that [signs in through Tinyauth](#let-an-app-sign-in-through-tinyauth), and change the callback URL of any [provider login](#add-a-provider-login): both follow `tinyauth_url`. Every device, on the tailnet too, then signs in on the public page.
+Deploy too each app that [signs in through Tinyauth](#let-an-app-sign-in-through-tinyauth), and change the callback URL of any [provider login](#add-a-provider-login): both follow the login page's name. Every device, on the tailnet too, then signs in on the public page.
 
 A public page can be tried from anywhere. Tinyauth locks a user name for 5 minutes after 3 wrong passwords, about 860 guesses a day, so give every user a [code](#add-two-factor-codes) or a long random password from a password manager. A code also protects a password that leaks; a provider login brings the provider's own two-factor.
 
@@ -184,26 +196,33 @@ Point every public hostname under the cookie's domain at `http://caddy:80` with 
 
 ## Change how long a session lasts
 
-`tinyauth_session_expiry` is the number of seconds you can stay away before signing in again; each visit pushes it out. Set it and deploy `tinyauth`. `TINYAUTH_AUTH_SESSIONEXPIRY` in `tinyauth_environment` wins over it. `TINYAUTH_AUTH_SESSIONMAXLIFETIME` there, a number of seconds no smaller, ends a session at that age whatever the visits.
+In the host's `vars.yml`, then deploy `tinyauth`:
+
+```yaml
+tinyauth_config:
+  auth:
+    sessionExpiry: 604800         # seconds you can stay away before signing in again; each visit pushes it out
+    sessionMaxLifetime: 2592000   # optional, no smaller: a session ends at this age whatever the visits
+```
 
 ## Log everyone out
 
-Sessions are a database in `tinyauth_data_dir`, which a deploy keeps. On the host:
+Sessions are a database in the folder Tinyauth mounts at `/data`, which a deploy keeps. On the host:
 
 ```bash
 docker stop tinyauth    # nothing writes the database while you delete it
-# delete the database file in tinyauth_data_dir (`just settings tinyauth_data_dir` prints the path); keep the oidc folder, whose keys Gitea and Immich check sign-ins with
+sudo rm /mnt/fast/appdata/tinyauth/tinyauth.db   # keep the oidc folder beside it, whose keys Gitea and Immich check sign-ins with
 docker start tinyauth
 ```
 
 ## Limits
 
-- **One cookie domain.** A browser sends Tinyauth's cookie only to names under the parent of `tinyauth_url`, so every name behind the login is there. Caddy removes it from every site's requests, `caddy_sites` included, but a site from labels you write yourself needs `caddy.import: tinyauth_forwarder` or `strip_login_cookie` ([extending.md](./extending.md#choose-how-people-sign-in)). A server under that domain that Caddy does not serve receives it: with the login page one level under a zone, keep that zone for your own. Each host's login page has its own cookie name, so hosts in one zone do not log each other out.
+- **One cookie domain.** A browser sends Tinyauth's cookie only to names under the parent of the login page's name, so every name behind the login is there. Caddy removes it from every site's requests, `caddy_sites` included, but a site from labels you write yourself needs `caddy.import: tinyauth_forwarder` or `strip_login_cookie` ([extending.md](./extending.md#choose-how-people-sign-in)). A server under that domain that Caddy does not serve receives it: with the login page one level under a zone, keep that zone for your own. Each host's login page has its own cookie name, so hosts in one zone do not log each other out.
 - **A public login page is seen by Cloudflare.** Cloudflare ends the TLS of every public name, so it sees the passwords and codes typed there.
 - **A public login page signs in through Cloudflare.** The tunnel carries every sign-in, also for a private name or the unlock page. That adds little: a private name already needs the internet, for its DNS record in Cloudflare and for the tailnet. A device already signed in keeps its session, which Caddy checks with Tinyauth on the host; `just unlock <host>` works over SSH ([encryption.md](./encryption.md#unlock-after-a-boot)).
 - **Made-up emails follow the cookie domain.** A user without an `email` gets `<user>@<cookie domain>`; moving the login page changes it, and Immich, which matches accounts by email, then sees a new person.
 - **Clients that cannot show a web page** (phone apps, git, WebDAV, webhooks) get a 401 from a name behind the login. Such an app keeps its own login on the `stacks` network, as Gitea and Immich do.
-- **Stacks made in Dockge share a network.** They join `tinyauth-apps` ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)), so they can reach each other; none of the deploy's stacks is on it. A compose file you run can also claim any name, `tinyauth` included, on a network it shares with Caddy: run only compose files you trust.
+- **Apps run by hand or in Dockge share a network.** Behind the login they join `tinyauth-apps` ([Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)), so they can reach each other; none of the deploy's stacks is on it. A compose file you run can also claim any name, `tinyauth` included, on a network it shares with Caddy: run only compose files you trust.
 - **No recovery codes.** For a lost phone, delete the user's `totp` line, deploy, and enrol with a new secret. Keep the vault password somewhere other than the phone.
 - **One person, several names.** A password login gives apps the entry's name. A provider login gives them the name at the provider: the GitHub login name, or for Google, which sends none, the email with `_` for `@` (`alice_example.com`). The two match only for a user named after a GitHub login of lower-case letters, digits and `-`. To Immich and Gitea another name, or a renamed user, is another person until you link the account by hand. Never give an `email` to someone whose provider login name equals another entry's name: they would be that user in every app.
 - **Provider emails are not checked.** A provider where anyone may register any address lets anyone in.
@@ -220,7 +239,7 @@ docker logs tinyauth                   # why
 just deploy tinyauth --limit pinas     # on the laptop
 ```
 
-Meanwhile, an app with a host port opens at `http://pinas:<port>` with its own login ([which apps](./web-access.md#choose-how-to-expose-an-app)), and `just unlock pinas` stands in for the unlock page.
+Meanwhile, an app with a host port opens at `http://pinas:<port>` with its own login ([which apps](./web-access.md#choose-how-to-expose-an-app)), `just tunnel pinas dozzle 8080` opens any other ([how](./web-access.md#reach-an-app-without-caddy-or-the-login)), and `just unlock pinas` stands in for the unlock page.
 
 ### A signed-in user is refused an app
 
@@ -228,5 +247,4 @@ Tinyauth has no rule that lets the user into that name.
 
 - `app_users` names the user neither for the app nor under `"*"` ([Decide who may open an app](#decide-who-may-open-an-app)).
 - The stack or site is new and `caddy` and `tinyauth` were not deployed since: deploy `caddy,tinyauth`.
-- The stack's name is not `<stack>.<first private domain>`, the name its rule is written for.
 - A stack made in Dockge has no `tinyauth.apps.<name>.users.allow` label, or `<name>` is not the first part of its private name.

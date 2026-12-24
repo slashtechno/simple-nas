@@ -12,7 +12,8 @@ A host runs the stacks named in its `stacks` setting, in that order ([deploy.md]
 | `dockge` | Web UI for your own Compose stacks | `caddy`, `tinyauth` | [README](dockge/README.md) |
 | `dozzle` | Every container's logs in a browser, read-only | `caddy`, `tinyauth` | [README](dozzle/README.md) |
 | `garage` | S3-compatible object storage | `caddy`, `tinyauth` | [README](garage/README.md) |
-| `gitea` | Git hosting with an optional Actions runner | | [README](gitea/README.md) |
+| `gitea` | Git hosting | | [README](gitea/README.md) |
+| `gitea-runner` | Runs Gitea's Actions workflows | `gitea` | [README](gitea-runner/README.md) |
 | `glances` | Live host view: CPU, memory, temperatures, processes, containers, how full each drive is | `caddy`, `tinyauth` | [README](glances/README.md) |
 | `homebridge` | HomeKit bridge | | [README](homebridge/README.md) |
 | `homepage` | Start page with a tile per web app on every host | `caddy`, `tinyauth` | [README](homepage/README.md) |
@@ -24,15 +25,15 @@ A host runs the stacks named in its `stacks` setting, in that order ([deploy.md]
 
 ## Turn a stack on
 
-Add its name to the host's `stacks`, after the stacks in its Needs column. A stack that needs `caddy` also needs a `caddy_private_domains` entry on the host. Add the vault names its README or page lists (`just setup pinas` fills the random ones), then deploy:
+Add its name to the host's `stacks`, after the stacks in its Needs column. A stack that needs `caddy` also needs `private_domain` on the host. Add the vault names its README or page lists (`just setup pinas` fills the random ones), then deploy:
 
 ```bash
 just deploy immich --limit pinas            # this one stack, on the host pinas
 just deploy caddy,tinyauth,dozzle --limit pinas   # behind the login: Caddy joins its network, Tinyauth opens its name
 ```
 
-- Settings: the stack's file in [`ansible/roles/stacks/defaults/main/`](../roles/stacks/defaults/main), printed by `just settings <name>`.
-- The app's other options, which `just settings` does not list: a `compose.override.yml` ([extending.md](../../docs/extending.md#change-a-shipped-stack)).
+- Its port, version, limits, data folders, name and the app's own options: `compose.yml` in its folder here ([extending.md](../../docs/extending.md#change-a-shipped-stack)).
+- The settings a few stacks have besides (people, folders, single sign-on): `just settings <name>`.
 - A public name: a `cloudflared_ingress` entry pointed at the tunnel service its README names ([web-access.md](../../docs/web-access.md#publish-a-public-hostname)).
 - Restore its data: [recover.md](../../docs/recover.md).
 - Who may open it: [login.md](../../docs/login.md#decide-who-may-open-an-app).

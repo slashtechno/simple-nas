@@ -72,12 +72,20 @@ A stack of your own gets a sender the same way: [extending.md](./extending.md#se
    just deploy ntfy --limit pinas
    ```
 
-Phones subscribe at `ntfy_base_url` (iPhone push is keyed by it). With `caddy` and a private domain ([web-access.md](./web-access.md#give-the-host-a-private-domain)) it is `https://ntfy.<first private domain>`; without, the host port, `http://<host>:<ntfy_port>`, which is unencrypted: use it over the tailnet or your own network only.
+Phones subscribe at one address, `NTFY_BASE_URL` in ntfy's `compose.yml` (iPhone push is keyed by it): `https://ntfy.<private domain>`. On a host with no `private_domain` the deploy stops until you give one, the host port, which is unencrypted, so use it over the tailnet or your own network only:
+
+```yaml
+# config/stacks/ntfy/compose.pinas.yml
+services:
+  ntfy:
+    environment:
+      NTFY_BASE_URL: http://pinas:8090
+```
 
 ## Set up the phone
 
-1. For the `ntfy` stack here, put the phone on a network that reaches `ntfy_base_url` (the tailnet, or for a host port the home network); ntfy.sh needs nothing.
-2. In the ntfy app, add the server: `ntfy_base_url` with the name `you-phone` and its password from `vault_users`, or ntfy.sh (with your account, for a paid topic).
+1. For the `ntfy` stack here, put the phone on a network that reaches `NTFY_BASE_URL` (the tailnet, or for a host port the home network); ntfy.sh needs nothing.
+2. In the ntfy app, add the server: `NTFY_BASE_URL` with the name `you-phone` and its password from `vault_users`, or ntfy.sh (with your account, for a paid topic).
 3. Subscribe to the topic in the destination's url.
 
 ## Send a test alert
@@ -94,7 +102,7 @@ Scrutiny's test is in [its README](../ansible/stacks/scrutiny/README.md).
 
 - Nothing reports a host that is down or off the network: every sender runs on the host itself.
 - A send gives up after 15 seconds and is not retried.
-- iPhone push for a self-hosted server passes through ntfy.sh, which sees a message ID and a hash of the topic, never the message. `ntfy_ios_push_enabled: false` stops that; the iPhone then shows messages only when the app refreshes.
+- iPhone push for a self-hosted server passes through ntfy.sh, which sees a message ID and a hash of the topic, never the message. Taking the `NTFY_UPSTREAM_BASE_URL` line out of ntfy's `compose.yml` stops that; the iPhone then shows messages only when the app refreshes.
 
 ## If it breaks
 
@@ -109,7 +117,7 @@ journalctl -t test -n 5   # the message, and below it "the alert could not be se
 | The log shows | Cause |
 |---|---|
 | Only the message, and the sender has no destination | `just settings alert_to` shows who sets what; deploy `base` after a change |
-| Only the message, and the sender has a destination | It was sent. Check the phone: on a network that reaches the server, subscribed to the same topic at the same server address. On an iPhone, that address must equal `ntfy_base_url` |
+| Only the message, and the sender has a destination | It was sent. Check the phone: on a network that reaches the server, subscribed to the same topic at the same server address. On an iPhone, that address must equal `NTFY_BASE_URL` |
 | `403` | The token or login is wrong |
 | A timeout or a name that does not resolve | The host cannot reach the url: the ntfy server is down, or on a network the host cannot reach |
 
@@ -119,8 +127,8 @@ A token moved to another user in `vault_users`, and ntfy's user database still g
 
 ```bash
 docker stop ntfy
-sudo mv <ntfy_data_dir>/user.db <ntfy_data_dir>/user.db.old   # rebuilt at the next start
-sudo rm -f <ntfy_data_dir>/user.db-wal <ntfy_data_dir>/user.db-shm
+sudo mv /mnt/fast/appdata/ntfy/user.db /mnt/fast/appdata/ntfy/user.db.old   # rebuilt at the next start
+sudo rm -f /mnt/fast/appdata/ntfy/user.db-wal /mnt/fast/appdata/ntfy/user.db-shm
 docker start ntfy
 ```
 

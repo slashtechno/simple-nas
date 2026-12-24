@@ -36,7 +36,7 @@ Done: pinas's `backup` drive is the IronWolf at `/mnt/backup`, and the daily bac
 ## 2. Primary drive and fast/primary split
 
 - [ ] Format the P10 btrfs (or ext4, per step 0). In `drives`, add `mount: /mnt/primary`, `roles: [primary]`, `fstype: btrfs`, and change the T7 to `roles: [fast]`.
-- [ ] `just deploy storage --limit <host>` mounts `/mnt/primary`. The bulk folders in `appdata` (`primary_appdata_dir`), `files` and `shared` come from the rsync below and from the stacks.
+- [ ] `just deploy storage --limit <host>` mounts `/mnt/primary`. The bulk folders in `appdata`, `files` and `shared` come from the rsync below and from the stacks.
 - [ ] Stop the stacks that write to the bulk folders, `files` and `shared`: `docker compose down` in `/opt/stacks/<stack>` for immich, copyparty, garage, crafty and pics.
 - [ ] Copy: `rsync -aHAX /mnt/fast/appdata/<app>/<part>/ /mnt/primary/appdata/<app>/<part>/` for each bulk part (Immich `photos`, Garage `data`, Crafty, pics `photos` and `trash`), the same for `files` and `shared`. Databases, Docker and config directories stay on the T7.
 - [ ] Run no full `just deploy` between changing `drives` and finishing the copy: the stacks would start again on the empty `/mnt/primary`. Deploy `storage` only until the copy is done.

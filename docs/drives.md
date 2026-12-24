@@ -8,11 +8,11 @@ A `drives` entry is a mount point, the drive's UUID and the roles the drive fill
 
 ```
 /mnt/fast/                 role fast: small, busy data
-├─ appdata/<app>/          fast_appdata_dir: databases and configs
-├─ stacks/<stack>/         dockge_stacks_dir: your Dockge stacks
+├─ appdata/<app>/          databases and configs
+├─ stacks/<stack>/         your Dockge stacks
 └─ restic-cache/
 /mnt/primary/              role primary: bulk data
-├─ appdata/<app>/          primary_appdata_dir: Immich's photos, Garage's blocks, Crafty's servers
+├─ appdata/<app>/          Immich's photos, Garage's blocks, Crafty's servers
 └─ shared/                 copyparty_shared_dir: your files in Copyparty
 /mnt/backup/               role backup
 ├─ restic-repo/            the local backup
@@ -24,7 +24,7 @@ A `drives` entry is a mount point, the drive's UUID and the roles the drive fill
 
 Each drive mounts on first access (a systemd automount). With the drive missing, that access fails after 30 seconds and nothing is written under the mount point. A filesystem too damaged to mount is the exception: systemd gives up and leaves a plain folder, and a container that starts then writes to the root drive ([the fix](./drive-health.md#a-drive-will-not-mount)).
 
-Containers keep their data in bind mounts on these drives, where the backup reads it. A container keeps the mount it was created with ([deploy.md](./deploy.md#recreate-containers)), so every move of data is the same four steps: stop the containers (a database copied while running is corrupt), copy, point the `drives` entry or the path setting at the new place, recreate the containers. The tasks below give what differs.
+Containers keep their data in bind mounts on these drives, where the backup reads it. A container keeps the mount it was created with ([deploy.md](./deploy.md#recreate-containers)), so every move of data is the same four steps: stop the containers (a database copied while running is corrupt), copy, point the `drives` entry or the app's mount at the new place, recreate the containers. The tasks below give what differs.
 
 ## Write the `drives` list
 
@@ -151,9 +151,17 @@ If it stops, run it again: it copies only what is missing or changed.
 
 ## Move an app's data
 
-Each stack's folders are settings (`just settings <stack>`, such as `immich_photos_dir`) and can point anywhere the [local backup covers](./backups.md#choose-what-is-backed-up).
+Each stack's folders are under `volumes:` in its `compose.yml` and can be anywhere the [local backup covers](./backups.md#choose-what-is-backed-up). For Immich's photos on one host:
 
-1. Set the new path in `config/host_vars/<host>/vars.yml`.
+```yaml
+# config/stacks/immich/compose.pinas.yml
+services:
+  immich_server:
+    volumes:
+      - /mnt/primary/photos:/data   # replaces the mount at /data; "folder on the host:path in the container"
+```
+
+1. Write the new path, as above, or in the stack's own `compose.yml` for every host.
 2. On the host, run `docker compose down` in `/opt/stacks/<stack>` and [copy the data](#copy-a-folder-between-drives).
 3. Run `just deploy <stack> --limit pinas`, which recreates its containers. Check it works, then delete the old copy.
 

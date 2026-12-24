@@ -1,21 +1,20 @@
 # Gitea
 
-Git hosting with its own accounts and an optional Actions runner ([Gitea](https://about.gitea.com)), at `https://git.<each private domain>` and on a host port.
+Git hosting with its own accounts ([Gitea](https://about.gitea.com)), at `https://git.<private domain>` and on a host port.
 
-- **Where it lives** (address, ports, folders, runner, Tinyauth sign-in) is set in `vars.yml`; `just settings gitea` lists it.
-- **How it behaves** is one of [Gitea's own options](#change-any-gitea-option), set in a `compose.override.yml`.
+- **Where it lives** (address, ports, folders) and **how it behaves** ([Gitea's own options](#change-any-gitea-option)) are in its [`compose.yml`](compose.yml).
 - **Who has an account** is kept in Gitea. Registration is off, so an admin [adds each user](#add-a-user).
 
 ## Turn it on
 
-1. [Turn the stack on](../README.md#turn-a-stack-on). Without Caddy, set `gitea_root_url` too.
+1. [Turn the stack on](../README.md#turn-a-stack-on). On a host without a private domain, give it its [address](#settings-worth-knowing) too.
 2. Open Gitea. On its one-time setup page, fill in **Administrator Account Settings** and install. Whoever does this first is the admin, so do it before you give Gitea a public name.
 
 Optional:
 
 - **Sign in with Tinyauth:** after step 2, set `gitea_sso_enabled: true`, with `gitea` after `tinyauth` in `stacks` ([login.md](../../../docs/login.md#let-an-app-sign-in-through-tinyauth)).
-- **Actions runner:** put a runner registration token from Gitea in `vault_gitea_runner_token` and deploy. The runner holds the Docker socket, so a workflow can control every container on the host: let only people you trust push workflows.
-- **A public name:** tunnel service `http://gitea:3000`, and `gitea_root_url` set to that name.
+- **Actions runner:** the [gitea-runner](../gitea-runner/README.md) stack.
+- **A public name:** tunnel service `http://gitea:3000`, and [its address](#settings-worth-knowing) set to that name.
 
 ## Add a user
 
@@ -40,10 +39,10 @@ These are [Gitea options](#change-any-gitea-option), not in the admin pages:
 
 ## Change any Gitea option
 
-Write an option from [Gitea's list](https://docs.gitea.com/administration/config-cheat-sheet) as `GITEA__<section>__<KEY>` in a [`compose.override.yml`](../../../docs/extending.md#change-a-shipped-stack), then deploy:
+Write an option from [Gitea's list](https://docs.gitea.com/administration/config-cheat-sheet) as `GITEA__<section>__<KEY>` under `environment:` in [`compose.yml`](../../../docs/extending.md#change-a-shipped-stack), then deploy:
 
 ```yaml
-# config/stacks/gitea/compose.override.yml
+# ansible/stacks/gitea/compose.yml
 services:
   gitea:
     environment:
@@ -54,14 +53,18 @@ To undo it, set the option to its default and deploy, then delete the line. Gite
 
 ## Data
 
-- `gitea_data_dir` (fast drive): repositories, settings and the SQLite database. The backup covers it, and `dump.sh` runs `gitea dump` before each backup for a consistent copy (`gitea-dump-*.zip`).
-- `gitea_runner_data_dir` (fast drive): the runner's registration. The backup covers it.
+- `<fast drive>/appdata/gitea/data`: repositories, settings and the SQLite database. The backup covers it, and `dump.sh` runs `gitea dump` before each backup for a consistent copy (`gitea-dump-*.zip`).
 - The SSH host keys are left out. Gitea makes new ones after a restore, and SSH clients warn once.
 
 ## Settings worth knowing
 
-- `gitea_root_url`: the one address Gitea puts in links, clone URLs and its Tinyauth sign-in. The Tinyauth sign-in works on this name only; the password login works on every name.
-- `gitea_ssh_domain`: the host name in SSH clone URLs. Set it when the web name does not point at the host itself: a Cloudflare tunnel carries only HTTP.
+Gitea has one address, which it puts in links, clone URLs and its Tinyauth sign-in. The Tinyauth sign-in works on this name only; the password login works on every name. To change it, change these lines of `compose.yml` together, here for a public name:
+
+```yaml
+      GITEA__server__ROOT_URL: https://git.example.com/
+      GITEA__server__DOMAIN: git.example.com
+      GITEA__server__SSH_DOMAIN: git.${DOMAIN}     # a name that points at the host itself: a Cloudflare tunnel carries only HTTP
+```
 
 ## If it breaks
 

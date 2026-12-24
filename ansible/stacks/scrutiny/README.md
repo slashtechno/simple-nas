@@ -1,6 +1,6 @@
 # Scrutiny
 
-A dashboard of every drive's SMART health and history ([Starosdev's fork](https://github.com/Starosdev/scrutiny) of Scrutiny), with an alert when a drive starts failing, at `https://scrutiny.<first private domain>` behind the Tinyauth login. Scrutiny has no login of its own.
+A dashboard of every drive's SMART health and history ([Starosdev's fork](https://github.com/Starosdev/scrutiny) of Scrutiny), with an alert when a drive starts failing, at `https://scrutiny.<private domain>` behind the Tinyauth login. Scrutiny has no login of its own.
 
 ## Turn it on
 
@@ -17,8 +17,8 @@ It reads every drive, one plugged in later included. What the SMART counters mea
 
 ## Data
 
-- `scrutiny_config_dir` (fast drive): its settings and the overrides you set per drive. The backup covers it.
-- `scrutiny_influx_dir` (fast drive): the SMART history. The backup leaves it out; the next readings start it again.
+- `<fast drive>/appdata/scrutiny/config`: its settings and the overrides you set per drive. The backup covers it.
+- `<fast drive>/appdata/scrutiny/influxdb`: the SMART history. The backup leaves it out; the next readings start it again.
 
 ## If it breaks
 

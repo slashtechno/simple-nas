@@ -10,16 +10,19 @@ On macOS:
 
 ```bash
 brew install ansible just uv rclone
+brew install docker docker-compose   # the command line only; Docker Desktop or OrbStack brings both too
 ```
 
-On Linux, install just, uv and rclone from your package manager, then Ansible:
+On Linux, install just, uv, rclone, and Docker's command line with its Compose plugin from your package manager, then Ansible:
 
 ```bash
 # --with-executables-from: also install ansible-playbook and ansible-vault; --with: the password hashing Tinyauth's users need
 uv tool install ansible --with-executables-from ansible-core --with passlib --with bcrypt
 ```
 
-Python 3 is needed too. `rclone` is only for a Google Drive backup, and the Docker CLI only for `just check` and `just platforms`.
+Python 3 is needed too. `rclone` is only for a Google Drive backup. `docker compose version` must print a version: every deploy reads the stacks with it. No Docker engine has to run on the laptop.
+
+Homebrew's `docker-compose` prints, when it installs, the line for `~/.docker/config.json` that lets `docker compose` find it.
 
 You also need a password manager; a Tailscale account, unless the host sets `tailscale_enabled: false` ([network.md](./network.md)); and for `https://` names a domain on Cloudflare, plus Tailscale for private names ([web-access.md](./web-access.md)).
 
@@ -50,7 +53,7 @@ What each file holds: [config.md](./config.md). `just settings <word>` finds a s
 
    ```yaml
    stacks: [caddy, tinyauth, ntfy, dozzle, homepage]   # caddy first, tinyauth before the apps that sign in through it, homepage last
-   caddy_private_domains: [pinas.example.com]
+   private_domain: pinas.example.com
    ```
 
    Each part's page says what it needs, such as a second drive for the [local backup](./backups.md); each app's notes are in [ansible/stacks/README.md](../ansible/stacks/README.md).

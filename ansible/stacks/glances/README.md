@@ -1,6 +1,6 @@
 # Glances
 
-The host's CPU, memory, temperatures, processes, containers and how full each drive is, live ([Glances](https://nicolargo.github.io/glances/)), at `https://glances.<first private domain>` behind the Tinyauth login.
+The host's CPU, memory, temperatures, processes, containers and how full each drive is, live ([Glances](https://nicolargo.github.io/glances/)), at `https://glances.<private domain>` behind the Tinyauth login.
 
 ## Turn it on
 

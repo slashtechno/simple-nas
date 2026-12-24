@@ -1,6 +1,6 @@
 # Homepage
 
-A start page ([Homepage](https://gethomepage.dev)) with a tile for each web app on every host and a dot that shows whether it answers, at `https://homepage.<first private domain>` behind the Tinyauth login.
+A start page ([Homepage](https://gethomepage.dev)) with a tile for each web app on every host and a dot that shows whether it answers, at `https://homepage.<private domain>` behind the Tinyauth login.
 
 ## Turn it on
 
@@ -16,7 +16,7 @@ A deploy writes every file Homepage reads, so an edit made on the host is lost a
 
 ### Host validation failed
 
-Homepage answers only on its private names and `homepage_host`. Set `homepage_host` to the address you open it at, such as a name in `caddy_sites`.
+Homepage answers only on the addresses in `HOMEPAGE_ALLOWED_HOSTS` in its `compose.yml`. Add the one you open it at, such as a name in `caddy_sites`.
 
 ### An app has no tile
 

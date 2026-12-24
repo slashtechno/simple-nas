@@ -6,7 +6,7 @@ A deploy makes each host match `config/`. Settings: `just settings docker_`. Nee
 
 `just deploy` runs the playbook `ansible/site.yml` on every host in the inventory: the host roles, then the stacks. It changes only what differs.
 
-Each deploy rewrites what Ansible put on a host: `/opt/stacks/<stack>/`, the scripts and the systemd units. Change those in the repo or in `config/`, never on the host.
+Each deploy rewrites what Ansible put on a host: `/opt/stacks/<stack>/`, the scripts and the systemd units. A change made on the host works until the next deploy of that part, which undoes it unless you [bring it back](#try-a-change-on-the-server).
 
 A tag narrows a deploy to some roles or stacks, and `--limit` to some hosts. Both only select: a role switched off, or a stack not in the host's `stacks`, still does nothing.
 
@@ -36,10 +36,32 @@ just deploy '' --limit pinas              # everything on one host
 just preview immich --limit pinas   # the same arguments as deploy
 ```
 
-A preview runs the playbook with `--check --diff`: it shows each file's changes and changes nothing. A stack's `.env` is not shown, since it may hold secrets. Two limits:
+A preview runs the playbook with `--check --diff`: it shows each file's changes and changes nothing. Of a file with secrets (a stack's `.env`, Tinyauth's and ntfy's settings) it says only that it changed. Two limits:
 
 - It does not start a stack new to the host, so nothing after the stack's files is shown.
 - On a host's first deploy it can fail where a step needs a folder or package that only a real run creates.
+
+## Try a change on the server
+
+`/opt/stacks/<app>` on the host is an ordinary Compose project, and `compose.yml` in it is the same file as in the repo.
+
+```bash
+ssh pi@pinas
+cd /opt/stacks/dozzle
+nano compose.yml          # change what you like
+docker compose up -d      # apply it; docker compose logs -f shows how it goes
+```
+
+To keep it, copy the file back over the repo's (`config/stacks/<app>/` for a stack of your own), from the repo root on the laptop:
+
+```bash
+scp pi@pinas:/opt/stacks/dozzle/compose.yml ansible/stacks/dozzle/compose.yml
+git diff                              # your change and nothing else
+just preview dozzle --limit pinas     # shows no change to compose.yml: the host already has it
+git commit -am "Dozzle: ..."
+```
+
+To drop it, run `just deploy dozzle --limit pinas`, which puts the repo's file back. `.env` and `compose.lists.yml` are written by the deploy: a change to them starts in the vault or in `vars.yml`.
 
 ## Recreate containers
 
@@ -53,7 +75,7 @@ Use it once, following the reboot and the [unlock](./encryption.md) where they a
 
 ## Update an image
 
-A deploy never moves a version by itself, and nothing announces a new one: watch the app's releases. Each version is pinned in its stack's `compose.yml` or `compose.yml.j2`, as an `image:` tag or, for an image built on the host, a build argument.
+A deploy never moves a version by itself, and nothing announces a new one: watch the app's releases. Each version is pinned in its stack's `compose.yml` (`ansible/stacks/<app>/`), as an `image:` tag or, for an image built on the host, a build argument.
 
 1. Read the release notes of every version you skip, and the app's [stack notes](../ansible/stacks/README.md).
 2. Before a major version, back up on the host. An app may convert its data on the first start, and the old version then cannot read it.
@@ -62,7 +84,7 @@ A deploy never moves a version by itself, and nothing announces a new one: watch
    sudo systemctl start backup-local   # dumps each app's database, then backs up; returns when done
    ```
 
-3. Change the version, then:
+3. Change the version in `compose.yml`, on every line that has it (Immich has two), then:
 
    ```bash
    just platforms                      # the new image has a build for each kind of host; needs Docker
@@ -112,7 +134,7 @@ just deploy stacks --limit pinas   # removes the stacks taken out of `stacks`, d
 ```
 
 - The deploy stops the stack's containers, deletes `/opt/stacks/<stack>` and removes its dump script.
-- Its data folders, named volumes and the dumps already written stay. The data paths are the `*_DIR` lines of the stack's `.env`, which goes with the folder: note them first, and delete the data yourself once you are sure.
+- Its data folders, named volumes and the dumps already written stay. The data paths are under `volumes:` in the stack's `compose.yml`; delete the data yourself once you are sure.
 - A deploy of other tags (`just deploy immich`) removes nothing. A preview shows the removal.
 - Stacks made in Dockge are never removed, nor is any folder in `/opt/stacks` without the `.deployed-by-ansible` file a deploy writes once a stack's compose file is in place: a Compose project you keep there yourself stays.
 
@@ -120,10 +142,26 @@ Two stacks keep something outside their folder, which their `remove.yml` cleans 
 
 | Stack | Also removed | Stays |
 |---|---|---|
-| `caddy` | this host's DNS records for its private domains | certificates in `caddy_data_dir` |
+| `caddy` | this host's DNS records for its private domain | certificates in Caddy's data folder |
 | `cloudflared` | the tunnel's rules and its DNS records | the empty tunnel, in the Cloudflare dashboard until you delete it there |
 
-Before taking out `tinyauth`, remove `caddy.import: tinyauth_forwarder` from containers the deploy does not run (stacks made in Dockge): Caddy refuses its whole config while a site imports a snippet that is gone. The unlock page's socket on the host is removed by the `encryption` role, so remove that stack with a full deploy. A stack with a public hostname also has a rule in `cloudflared_ingress`: take the rule out in the same change; its DNS record stays ([web-access.md](./web-access.md#limits)).
+Before taking out `tinyauth`, remove `caddy.import: tinyauth_forwarder` from containers the deploy does not run (yours, and stacks made in Dockge): Caddy refuses its whole config while a site imports a snippet that is gone. The unlock page's socket on the host is removed by the `encryption` role, so remove that stack with a full deploy. A stack with a public hostname also has a rule in `cloudflared_ingress`: take the rule out in the same change; its DNS record stays ([web-access.md](./web-access.md#limits)).
+
+## Run an app by hand
+
+To take one app away from this repo and keep it running, on the host:
+
+```bash
+rm /opt/stacks/gitea/.deployed-by-ansible   # a deploy removes only folders that hold this file
+```
+
+Then take `gitea` out of the host's `stacks` and run `just deploy '' --limit pinas`. The folder, its `.env` and its containers stay, and from then on you change it there with `docker compose`. What the repo did for it ends:
+
+- **Its data** is still in the local backup, as part of the drive. The dump before each backup stops, and so does leaving out its live files (`x-not-backed-up`): back its database up yourself, or add rules ([backups.md](./backups.md#choose-what-is-backed-up)).
+- **Its web name** stays for an app with its own login. One behind the login loses the network it shared with Caddy, so in its `compose.yml` change `name: login-<app>` to `name: tinyauth-apps`, and add a label that says who may open it, `tinyauth.apps.<app>.users.allow: you`. Do that and run `docker compose up -d` before the deploy.
+- **Its secrets** are no longer updated from the vault: they are the lines in its `.env`.
+
+To hand it back, copy the folder to `config/stacks/<app>/` without its `.env`, and add it to `stacks`; the next deploy writes over the folder on the host.
 
 ## Retire a host
 
@@ -151,6 +189,10 @@ Give the CI key and the Tailscale client only the access a deploy needs.
 ## If it breaks
 
 Read the last red message first: the checks name the setting or file to fix.
+
+### `The deploy reads the stacks with docker compose, which is not installed on this computer`
+
+Install the Docker CLI with its Compose plugin on the laptop ([setup.md](./setup.md#1-install-the-tools-on-the-laptop)). It starts nothing there.
 
 ### `No tag '<name>' in site.yml`
 

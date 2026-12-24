@@ -1,6 +1,6 @@
 # Garage
 
-S3-compatible object storage ([Garage](https://garagehq.deuxfleurs.fr)) with a web page for buckets and keys at `https://garage.<first private domain>`, behind the Tinyauth login, and the S3 API on a host port.
+S3-compatible object storage ([Garage](https://garagehq.deuxfleurs.fr)) with a web page for buckets and keys at `https://garage.<private domain>`, behind the Tinyauth login, and the S3 API on a host port.
 
 ## Turn it on
 
@@ -21,8 +21,8 @@ The proxy in front of the S3 API allows every origin (`cors/Caddyfile`).
 
 ## Data
 
-- `garage_blocks_dir` (primary drive): the objects' blocks, plain files. The backup covers it.
-- `garage_meta_dir` (fast drive): which blocks make which object. It is a live database that only root can read, so the backup leaves the folder out and `dump.sh` saves a Garage snapshot of it (`garage-meta-*.tar.gz`) before each backup.
+- `<primary drive>/appdata/garage/data`: the objects' blocks, plain files. The backup covers it.
+- `<fast drive>/appdata/garage/meta`: which blocks make which object. It is a live database that only root can read, so the backup leaves the folder out and `dump.sh` saves a Garage snapshot of it (`garage-meta-*.tar.gz`) before each backup.
 
 The two belong together: move or restore them as a pair ([recover.md](../../../docs/recover.md#garage)).
 

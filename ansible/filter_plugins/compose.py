@@ -112,7 +112,7 @@ def compose_config(files, stack, folder, shared, secrets, lists=""):
         done = subprocess.run(command, env=env, input=lists, capture_output=True, text=True, check=False)
     except FileNotFoundError as missing:
         raise AnsibleFilterError("The deploy reads the stacks with `docker compose`, which is not installed on this computer "
-                                 "(docs/setup.md#before-you-start).") from missing
+                                 "(docs/setup.md#1-install-the-tools-on-the-laptop).") from missing
 
     unset = re.findall(r'\\?"(\w+)\\?" variable is not set', done.stderr) + re.findall(r"required variable (\w+) is missing", done.stderr)
     if unset:

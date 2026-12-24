@@ -91,14 +91,14 @@ restic_local_extra_rules:
   - "- **/*.iso"                            # "- " and a pattern: leave it out (quote these lines)
   - "- !/mnt/primary/downloads/keep.iso"    # "- !": put back what an earlier line left out
 restic_cloud_extra_rules:
-  - "{{ immich_photos_dir }}"               # upload Immich's photos too
+  - /mnt/primary/appdata/immich/photos      # upload Immich's photos too
 ```
 
 After the path list changes, the next run reads every file again: slower, but unchanged content is stored only once. A removed path stays restorable until its last snapshot ages out.
 
-The local backup must cover every stack's data folders, the lines of its `.env.j2` whose name ends in `_DIR`. The deploy fails when one of them, or an encrypted folder, lies outside every local path, so data moved to a drive without a role cannot drop out unnoticed. To leave a folder out on purpose, add `"- /that/folder"` to `restic_local_extra_rules`.
+The local backup must cover every folder a stack's containers can write to, which the deploy reads from the Compose files. It fails when one of them, or an encrypted folder, lies outside every local path, so data moved to a drive without a role cannot drop out unnoticed. To leave a folder out on purpose, add `"- /that/folder"` to `restic_local_extra_rules`.
 
-A stack leaves out what a restore rebuilds with its `backup-exclude.j2`, one path per line, and dumps a live database with its `dump.sh` ([extending.md](./extending.md)). Each shipped stack's README lists what it leaves out; Caddy's certificates and Tinyauth's OIDC keys are left out too, and both are made again.
+A stack leaves out what a restore rebuilds with `x-not-backed-up` in its Compose file, a list of paths in the container, and dumps a live database with its `dump.sh` ([extending.md](./extending.md)). Caddy's certificates and Tinyauth's OIDC keys are left out too, and both are made again.
 
 ### Root-only files
 
@@ -128,7 +128,7 @@ rp cloud.check --read-data-subset=5%      # the structure, plus a 5% sample of t
 
 ## Add the backups page
 
-Add `backups` to the host's `stacks` and deploy `caddy,tinyauth,backups` for [Backrest](https://garethgeorge.github.io/backrest/) at `https://backups.<first caddy_private_domains entry>`: each repository's snapshots, the files in them, search, downloads and restores. Its own docs cover the page. Job results stay in `just backups`.
+Add `backups` to the host's `stacks` and deploy `caddy,tinyauth,backups` for [Backrest](https://garethgeorge.github.io/backrest/) at `https://backups.<private domain>`: each repository's snapshots, the files in them, search, downloads and restores. Its own docs cover the page. Job results stay in `just backups`.
 
 - It needs `backup_local_enabled` and the `caddy` and `tinyauth` stacks. It shows the cloud repository too when that is a Google Drive one.
 - The people `app_users` names for `backups` can download and restore any backed-up file ([login.md](./login.md#decide-who-may-open-an-app)).
