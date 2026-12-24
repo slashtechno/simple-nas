@@ -1,10 +1,9 @@
 ---
-# The example config as `just setup` copies it: renders each stack its example host lists,
-# and each stack in config.example/stacks/ (the template of an owner's stack), from the role defaults and config.example's
-# values only, and asks Compose to check the result. `just _test` runs it with
-# config.example/inventory.yml as the inventory, so config.example's group_vars and host_vars load the way config/'s do.
-# Needs the docker CLI with Compose; no daemon.
-- name: Render the example host's stacks
+# The example config as `just setup` copies it: reads each stack its example host lists, and each stack in
+# config.example/stacks/ (the template of an owner's stack), from the role defaults and config.example's values only, the way a
+# deploy does. `just _test` runs it with config.example/inventory.yml as the inventory, so config.example's group_vars and
+# host_vars load the way config/'s do. Needs the docker CLI with Compose; no daemon.
+- name: Read the example host's stacks
   hosts: servers
   become: false
   gather_facts: false
@@ -18,26 +17,15 @@
     - {name: Load the base settings, ansible.builtin.import_role: {name: base}, when: false}
     - {name: Load the encryption settings, ansible.builtin.import_role: {name: encryption}, when: false}
     - {name: Load the backup settings, ansible.builtin.import_role: {name: backup}, when: false}
-    - {name: Load the stack settings, ansible.builtin.import_role: {name: stacks}, when: false}
 
-    - name: The example host runs stacks
-      ansible.builtin.assert:
-        that: stacks | length > 0
-        quiet: true
+    - name: Run the example's own stacks beside the ones it lists
+      ansible.builtin.set_fact:
+        stacks: "{{ stacks + [stacks_owner_dir] | folders_in }}"
 
-    - name: Find the example's own stacks
-      ansible.builtin.find:
-        paths: "{{ stacks_owner_dir }}"
-        file_type: directory
-      register: example_own_stacks
+    - name: Read them
+      ansible.builtin.import_role:
+        name: stacks
+        tasks_from: read_compose.yml
 
-    - name: Render and check each stack
-      ansible.builtin.include_tasks: stack_render.yml
-      vars:
-        stack_out: "{{ out_dir }}/example/{{ stack_dir | basename }}"
-      loop: >-
-        {{ stacks | map('regex_replace', '^', stacks_shipped_dir ~ '/') | select('directory') | list
-           + example_own_stacks.files | map(attribute='path') | sort }}
-      loop_control:
-        loop_var: stack_dir
-        label: "{{ stack_dir | basename }}"
+    - name: The example names who may open what
+      ansible.builtin.import_tasks: ../stacks/tinyauth/check.yml

@@ -1,22 +1,26 @@
-# Gitea: git hosting with its own accounts, optionally signed in through Tinyauth (setup.yml adds the login source), and
-# an Actions runner when vault_gitea_runner_token is set (COMPOSE_PROFILES in .env). Its database is SQLite in GITEA_DATA_DIR;
-# the backup runs dump.sh first. On the shared network: the tunnel and Caddy reach it as gitea:3000. Gitea has
-# its own login, so it runs without Caddy too. Secrets stay in .env.
+# Gitea: git hosting with its own accounts, optionally signed in through Tinyauth (setup.yml adds the login source).
+# Its Actions runner is a stack of its own, gitea-runner. Its database is SQLite in its data folder; the backup runs dump.sh
+# first. On the shared network: the tunnel, Caddy and the runner reach it as gitea:3000. Gitea has its own login, so it runs
+# without Caddy too.
 services:
   gitea:
     image: gitea/gitea:28.5.0
     container_name: gitea
     restart: unless-stopped
     volumes:
-      - ${GITEA_DATA_DIR:?}:/data
+      - ${FAST}/appdata/gitea/data:/data   # repositories, settings and the database
+    x-not-backed-up:
+      - /data/ssh   # the SSH host keys: unsafe to copy, and Gitea makes them again
     environment:
-      TZ: ${TZ:?}
-      # The uid and gid of the Ansible user, who owns GITEA_DATA_DIR (README.md: If it breaks).
+      TZ: ${TZ}
+      # Who Gitea runs as, and who its data belongs to (README.md: If it breaks).
       USER_UID: 1000
       USER_GID: 1000
-      GITEA__server__ROOT_URL: ${GITEA_ROOT_URL:?}
-      GITEA__server__DOMAIN: ${GITEA_DOMAIN:?}
-      GITEA__server__SSH_DOMAIN: ${GITEA_SSH_DOMAIN:?}
+      # The one address Gitea puts in links and clone URLs, the name in it, which passkeys are tied to, and the name in SSH clone
+      # URLs. For a public name, change all three and the caddy label below (README.md: Settings worth knowing).
+      GITEA__server__ROOT_URL: https://git.${DOMAIN}/
+      GITEA__server__DOMAIN: git.${DOMAIN}
+      GITEA__server__SSH_DOMAIN: git.${DOMAIN}
       GITEA__server__SSH_PORT: 2222   # the host port of SSH clones, below
       GITEA__database__DB_TYPE: sqlite3
       GITEA__database__PATH: /data/gitea/gitea.db
@@ -25,36 +29,19 @@ services:
       GITEA__openid__ENABLE_OPENID_SIGNIN: "false"
       # A first Tinyauth login links to an existing account; it never creates one.
       GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION: "false"
-      GITEA_RUNNER_REGISTRATION_TOKEN: ${RUNNER_TOKEN:-}
     ports:
       - "2222:22"   # SSH clones
       - "3000:3000"   # the web page
     labels:
-      # Without a private domain, a name nobody can open.
-      caddy: ${CADDY_HOSTS:-http://gitea.invalid}
+      caddy: git.${DOMAIN}
       caddy.reverse_proxy: gitea:3000
       caddy.import: strip_login_cookie   # its own login: it never needs Tinyauth's cookies (Caddyfile.j2)
       homepage.name: Gitea
       homepage.icon: gitea
-      homepage.href: ${GITEA_ROOT_URL:?}
+      homepage.href: https://git.${DOMAIN}/
       homepage.description: Git
-
-  gitea-runner:
-    image: gitea/runner:6.2.1
-    container_name: gitea-runner
-    restart: unless-stopped
-    profiles: [runner]
-    environment:
-      GITEA_INSTANCE_URL: http://gitea:3000
-      GITEA_RUNNER_REGISTRATION_TOKEN: ${RUNNER_TOKEN:-}
-      GITEA_RUNNER_NAME: ${HOST:?}-runner
-      GITEA_RUNNER_EPHEMERAL: "1"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ${GITEA_RUNNER_DATA_DIR:?}:/data
-    depends_on: [gitea]
 
 networks:
   default:
-    name: ${DOCKER_NETWORK:?}
+    name: stacks
     external: true

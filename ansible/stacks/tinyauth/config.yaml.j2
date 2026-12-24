@@ -1,0 +1,76 @@
+# Tinyauth's settings (https://tinyauth.app/docs/reference/configuration/), written by the deploy from app_users and vault_users.
+# It holds password hashes and client secrets. Your own additions go in tinyauth_config, which the deploy lays over this file
+# (before.yml; the comments stay behind here).
+appUrl: {{ tinyauth_url | to_json }}
+analytics:
+  enabled: false
+# A name with no rule under `apps` below takes its rule from its container's tinyauth.apps.* labels (compose.yml: socket-proxy).
+labelProvider: docker
+
+auth:
+  # Seconds a login lasts. It slides: every visit pushes it out again, so this is how long you can stay away. Two weeks.
+  sessionExpiry: 1209600
+  acls:
+    policy: deny   # a name with no rule is closed to everyone
+  # name:bcrypt-hash[:totp-secret]. Tinyauth wants a hash, so the vault passwords are hashed here; the fixed salt keeps this file
+  # the same on every run, as for ntfy.
+  users:
+{% for person in tinyauth_users %}
+{%   set hash = person.password | password_hash('bcrypt', 'tinyauthtinyauthtinyau', ident='2b') %}
+{%   set code = ':' ~ person.totp if person.totp is defined else '' %}
+    - {{ (person.user ~ ':' ~ hash ~ code) | to_json }}
+{% endfor %}
+{% if tinyauth_users | selectattr('email', 'defined') %}
+  # The address apps get for each user (Immich matches accounts by it); without one Tinyauth makes <user>@<the parent of appUrl>.
+  userAttributes:
+{% endif %}
+{% for person in tinyauth_users if person.email is defined %}
+    {{ person.user | to_json }}: {email: {{ person.email | to_json }}}
+{% endfor %}
+
+{% if tinyauth_oauth_providers %}
+oauth:
+  # A GitHub or Google login is limited by email, not by user name: the people with `tinyauth_login: true` who have one.
+  whitelist: {{ tinyauth_users | selectattr('email', 'defined') | map(attribute='email') | list | to_json }}
+
+{% endif %}
+# Who may open each name behind the login (docs/login.md#decide-who-may-open-an-app). A name with no users is closed.
+apps: {{ '{}' if not tinyauth_rules else '' }}
+{% for rule in tinyauth_rules %}
+  {{ rule.domain | replace('.', '-') }}:
+    config: {domain: {{ rule.domain | to_json }}}
+    users: {allow: {{ rule.users | join(',') | to_json }}}
+{%   if tinyauth_oauth_providers and rule.emails %}
+    oauth: {whitelist: {{ rule.emails | join(',') | to_json }}}
+{%   endif %}
+{% endfor %}
+
+{% set gitea_signs_in = 'gitea' in stacks and gitea_sso_enabled | bool %}
+{% set immich_signs_in = 'immich' in stacks and immich_sso_enabled | bool %}
+{% if gitea_signs_in or immich_signs_in %}
+# The apps that sign in through Tinyauth (docs/login.md#let-an-app-sign-in-through-tinyauth). Declaring one starts Tinyauth's OpenID
+# Connect server. The redirect addresses must match the app's exactly, and a changed id would orphan the linked accounts.
+oidc:
+  clients:
+{% endif %}
+{% if gitea_signs_in %}
+    gitea:
+      clientId: gitea
+      clientSecret: {{ vault_gitea_oidc_secret | to_json }}
+      name: Gitea
+      trustedRedirectUris:
+        - {{ stack_compose.gitea.services.gitea.environment.GITEA__server__ROOT_URL }}user/oauth2/tinyauth/callback
+{% endif %}
+{% if immich_signs_in %}
+    immich:
+      clientId: immich
+      clientSecret: {{ vault_immich_oidc_secret | to_json }}
+      name: Immich
+      # Its web login and its "link OAuth" page at each address (the browser sends the one it was opened on), and the phone apps.
+      trustedRedirectUris:
+        - "app.immich:///oauth-callback"
+{%   for address in ['https://' ~ stack_compose.immich.services.immich_server.labels.caddy] + immich_extra_origins %}
+        - {{ address }}/auth/login
+        - {{ address }}/user-settings
+{%   endfor %}
+{% endif %}

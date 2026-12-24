@@ -1,5 +1,5 @@
 ---
-# The page mounts the local repository and its password file (compose.yml.j2). With the local backup off neither
+# The page mounts the local repository and its password file (compose.lists.yml.j2). With the local backup off neither
 # exists, and Docker would create each as an empty root-owned folder.
 - name: Check the local backup is on
   ansible.builtin.assert:

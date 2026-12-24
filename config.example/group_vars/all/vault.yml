@@ -1,12 +1,13 @@
 # Secrets every host uses. `just setup <host>` encrypts this file and fills in random secrets; `just edit vault --all` edits it.
 # Secrets for one host go in host_vars/<host>/vault.yml. Same password for all.
+# A secret named vault_<stack>_<what> reaches that stack's compose file as ${<STACK>_<WHAT>} (docs/extending.md).
 # A key defined in both files takes the host's value, so move a key here, do not copy it.
 
 # Cloudflare API token with Zone:DNS:Edit on every zone in cloudflare_zones and Account:Cloudflare Tunnel:Edit.
 vault_cloudflare_api_token: "change-me-paste-your-cloudflare-api-token"
-# The token that Caddy (caddy_private_domains) puts in its .env on the host: Zone:DNS:Edit on the zone of
-# caddy_private_domains and nothing else, so a thief of the host cannot edit other zones or tunnels. The same value as the
-# line above also works. Needed only on a host with caddy_private_domains.
+# The token Caddy gets on the host for its certificates: Zone:DNS:Edit on the zone of private_domain and nothing else, so a
+# thief of the host cannot edit other zones or tunnels. The same value as the line above also works. Needed only on a host
+# with a private_domain.
 vault_caddy_dns_api_token: "change-me-paste-your-dns-only-token"
 # ID of the Cloudflare account that owns the tunnel.
 vault_cloudflare_account_id: "change-me-paste-your-cloudflare-account-id"
@@ -21,8 +22,7 @@ vault_rclone_gdrive_token: ""
 # signs in on the login page, which then lets them into the apps that name them; only Tinyauth checks that password,
 # so its two-factor code (totp) always applies. Any other entry is a plain name and password (or, for ntfy, a token) that
 # an app checks itself: Copyparty over WebDAV and its host port, the ntfy app, a program. A login page person may add
-# totp (a base32 two-factor secret, docs/login.md#add-two-factor-codes) and email (the address apps see; the name then
-# uses lower-case letters, digits and - only). A stack or setting reads a secret as vault_users.<name>.password. The
+# totp (a base32 two-factor secret, docs/login.md#add-two-factor-codes) and email (the address apps see). A stack or setting reads a secret as vault_users.<name>.password. The
 # deploy hashes the passwords where the app allows.
 vault_users:
   # You on the login page.

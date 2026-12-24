@@ -14,17 +14,17 @@
 {{ restic_password_file }}*
 {{ rclone_config_dir }}
 # The Cloudflare tunnel token: a deploy writes it again from Cloudflare. A line for it stays when cloudflared is not in `stacks`.
-{{ cloudflared_token_file }}
+{{ stacks_dir }}/cloudflared/token
 # The alert script holds the destinations and their tokens; a deploy writes it again from the vault.
 {{ scripts_dir }}/alert.sh
 {% if docker_data_root | length > 0 %}
 # Docker's images and layers: root-owned and rebuilt by pulling.
 {{ docker_data_root }}
 {% endif %}
-# What each stack this host runs leaves out: its backup-exclude.j2 (docs/extending.md), shipped or your own.
-{% for stack in stacks %}
-{% set file = stack_dirs[stack] ~ '/backup-exclude.j2' %}
-{% if file is file %}
-{{ lookup('ansible.builtin.template', file) | trim }}
-{% endif %}
+# What each stack this host runs leaves out: x-not-backed-up in its compose files (docs/extending.md).
+{% for stack, config in stack_compose.items() %}
+{% for folder in config | left_out_dirs(docker_storage_dir) %}
+# {{ stack }}
+{{ folder }}
+{% endfor %}
 {% endfor %}

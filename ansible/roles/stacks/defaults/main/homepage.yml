@@ -1,6 +1,0 @@
----
-# Settings of the homepage stack (ansible/stacks/homepage). `just settings homepage` prints them with their values.
-
-# Another address you open Homepage at (one of your caddy_sites, say), besides its Caddy names. Default: the address
-# Ansible reaches the host at.
-homepage_host: "{{ host_address }}"

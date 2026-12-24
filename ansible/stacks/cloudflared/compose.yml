@@ -8,9 +8,10 @@ services:
     restart: unless-stopped
     command: tunnel run --token-file /etc/cloudflared/token
     volumes:
-      - ${CLOUDFLARED_TOKEN_FILE:?}:/etc/cloudflared/token:ro
+      # The tunnel token, which before.yml fetches from Cloudflare on every deploy.
+      - ./token:/etc/cloudflared/token:ro
 
 networks:
   default:
-    name: ${DOCKER_NETWORK:?}
+    name: stacks
     external: true

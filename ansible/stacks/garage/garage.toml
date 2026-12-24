@@ -1,6 +1,6 @@
 # Garage's settings, read at its start by Garage and by the web UI. The RPC secret and the admin token are not here:
 # Garage takes them from GARAGE_RPC_SECRET and GARAGE_ADMIN_TOKEN (compose.yml, from .env).
-# Paths inside the container: GARAGE_META_DIR and GARAGE_BLOCKS_DIR on the host (.env).
+# Paths inside the container; compose.yml says where they are on the host.
 metadata_dir = "/var/lib/garage/meta"
 data_dir = "/var/lib/garage/data"
 

@@ -1,5 +1,5 @@
 # ntfy: push notifications, which the backups and the other alerts send (docs/alerts.md). Its users, access and
-# token come from .env at every start; it denies everyone else.
+# tokens are in server.yml, which the deploy writes from ntfy_access and vault_users; it denies everyone else.
 services:
   ntfy:
     image: binwiederhier/ntfy:v2.33.1
@@ -7,34 +7,31 @@ services:
     restart: unless-stopped
     command: serve
     ports:
-      - "${NTFY_PORT:?}:80"   # the address the alerts of every host send to
+      - "8090:80"   # the address the alerts of every host send to
     volumes:
-      - ${NTFY_DATA_DIR:?}:/var/lib/ntfy
+      - ${FAST}/appdata/ntfy:/var/lib/ntfy   # the message history and the user database
+      - ./server.yml:/etc/ntfy/server.yml:ro
     environment:
-      TZ: ${TZ:?}
-      NTFY_BASE_URL: ${NTFY_BASE_URL:?}
+      TZ: ${TZ}
+      # The address phones subscribe at; iPhone push is relayed by this address plus the topic, so it must be the one the phone uses.
+      NTFY_BASE_URL: https://ntfy.${DOMAIN}
+      # iPhones get push for a self-hosted server only through ntfy.sh: it sees a message ID and a hash of the topic, never the
+      # message. Take the line away to keep everything on your server (no iPhone push).
+      NTFY_UPSTREAM_BASE_URL: https://ntfy.sh
       NTFY_LISTEN_HTTP: ":80"
-      # True behind Caddy (.env): the visitor is the rightmost X-Forwarded-For address, which Caddy sets, so rate limits are per client.
-      # Otherwise false: without a proxy in front, a client could write that header itself.
-      NTFY_BEHIND_PROXY: ${NTFY_BEHIND_PROXY:?}
       NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
       NTFY_AUTH_FILE: /var/lib/ntfy/user.db
       NTFY_AUTH_DEFAULT_ACCESS: deny-all
-      NTFY_AUTH_USERS: ${AUTH_USERS:?}
-      NTFY_AUTH_ACCESS: ${NTFY_AUTH_ACCESS:?}
-      NTFY_AUTH_TOKENS: ${AUTH_TOKENS:?}
-      NTFY_UPSTREAM_BASE_URL: ${NTFY_UPSTREAM_BASE_URL:-}
     labels:
-      # Without a private domain, a name nobody can open.
-      caddy: ${CADDY_HOSTS:-http://ntfy.invalid}
+      caddy: ntfy.${DOMAIN}
       caddy.reverse_proxy: ntfy:80
       caddy.import: strip_login_cookie   # its own login: it never needs Tinyauth's cookies (Caddyfile.j2)
       homepage.name: ntfy
       homepage.icon: ntfy
-      homepage.href: ${NTFY_BASE_URL:?}
+      homepage.href: https://ntfy.${DOMAIN}
       homepage.description: Alerts
 
 networks:
   default:
-    name: ${DOCKER_NETWORK:?}
+    name: stacks
     external: true

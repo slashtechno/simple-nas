@@ -16,12 +16,13 @@
   loop: >-
     {{ [repo + '/../config.example/group_vars/all/vars.yml', repo + '/../config.example/host_vars/pi/vars.yml'] + defaults_files }}
 
-# A stack's settings are the names its templates and setup.yml read, e.g. `{{ ntfy_data_dir | default(...) }}`.
+# An own stack's settings are the names its templates and setup.yml read, e.g. `{{ myapp_people | default(...) }}`, and its
+# <stack>_alert_to.
 # The owner's own stacks (config/stacks) count too, with their before.yml.
 - name: Find each stack's templates and setup.yml
   ansible.builtin.find:
     paths: ["{{ repo }}/stacks", "{{ repo }}/../config/stacks"]
-    patterns: ['*.j2', setup.yml, before.yml]
+    patterns: ['*.j2', setup.yml, before.yml, compose.yml]
     hidden: true
     recurse: true
   register: stack_env_files
@@ -30,7 +31,8 @@
   ansible.builtin.set_fact:
     # A name at the start of an expression, or anywhere with `| default(`: a setting the stack gives a default.
     known_keys: >-
-      {{ known_keys + lookup('ansible.builtin.file', item.path) | regex_findall('[{][{][ ]*([a-z][a-z0-9_]*)')
+      {{ known_keys + [item.path | dirname | basename | replace('-', '_') ~ '_alert_to']
+         + lookup('ansible.builtin.file', item.path) | regex_findall('[{][{][ ]*([a-z][a-z0-9_]*)')
          + lookup('ansible.builtin.file', item.path) | regex_findall('([a-z][a-z0-9_]*) *[|] *default[(]') }}
   loop: "{{ stack_env_files.files }}"
   loop_control:

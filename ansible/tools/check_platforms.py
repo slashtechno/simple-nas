@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that every image the stacks pin has arm64 and amd64 builds.
 
-The images are the `image:` lines and `*_IMAGE:` build args of each stack's compose.yml (or compose.yml.j2), and the
+The images are the `image:` lines and `*_IMAGE:` build args of each stack's compose files, and the
 `FROM` lines of its Dockerfile, in ansible/stacks and config/stacks. A name with no tag (an image a stack builds, such
 as myapp-hub) and a reference made of variables are skipped.
 
@@ -19,7 +19,7 @@ WANTED = {"arm64", "amd64"}
 
 images = {}
 for folder in FOLDERS:
-    for path in sorted(folder.glob("*/compose.yml")) + sorted(folder.glob("*/compose.yml.j2")) + sorted(folder.glob("*/Dockerfile")):
+    for path in sorted(folder.glob("*/compose*.y*ml*")) + sorted(folder.glob("*/Dockerfile")):
         text = path.read_text()
         found = re.findall(r"^\s*(?:image|[A-Z_]+_IMAGE): *\"?([^\"\s#]+)", text, re.M)
         found += re.findall(r"^FROM +([^\s]+)", text, re.M)

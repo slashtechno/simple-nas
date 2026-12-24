@@ -1,0 +1,28 @@
+# Written by a deploy and merged over compose.yml: the networks Caddy joins, and what follows private_domain.
+services:
+  caddy:
+    environment:
+      CADDY_INGRESS_NETWORKS: {{ (['stacks'] + caddy_login_networks) | join(',') }}
+{% if private_domain %}
+      CLOUDFLARE_API_TOKEN: ${CADDY_DNS_API_TOKEN}   # Caddy proves the names with it (Zone:DNS:Edit on their zone)
+{% endif %}
+    networks:
+      shared:
+{% if 'tinyauth' in stacks and tinyauth_private %}
+        # The login page's private name, which Docker's DNS resolves to this container for every other container on the
+        # network: Gitea and Immich read Tinyauth's settings from inside their own containers. A public name they reach
+        # through Cloudflare.
+        aliases: ["{{ tinyauth_host }}"]
+{% endif %}
+      # One for each stack behind the login, shared with Caddy alone, and tinyauth-apps for apps you run by hand.
+{% for network in caddy_login_networks %}
+      {{ network }}:
+{% endfor %}
+
+networks:
+  shared:
+{% for network in caddy_login_networks %}
+  {{ network }}:
+    name: {{ network }}
+    external: true
+{% endfor %}

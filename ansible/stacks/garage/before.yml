@@ -5,23 +5,16 @@
   ansible.builtin.find:
     path: "{{ item }}"
     file_type: any
-  loop: ["{{ garage_meta_dir }}", "{{ garage_blocks_dir }}"]
+  vars:
+    meta_dir: "{{ stack_compose.garage | host_path('garage', '/var/lib/garage/meta') }}"
+    blocks_dir: "{{ stack_compose.garage | host_path('garage', '/var/lib/garage/data') }}"
+  loop: ["{{ meta_dir }}", "{{ blocks_dir }}"]
   register: garage_contents
 
 - name: Stop if the data blocks are here but the metadata is not
   ansible.builtin.assert:
     that: not (garage_contents.results[0].matched == 0 and garage_contents.results[1].matched > 0)
     fail_msg: >-
-      {{ garage_blocks_dir }} has files but {{ garage_meta_dir }} is empty. Copy the old metadata folder over (or restore
+      {{ garage_contents.results[1].item }} has files but {{ garage_contents.results[0].item }} is empty. Copy the old metadata folder over (or restore
       the metadata dump, docs/recover.md#garage), then deploy again.
     quiet: true
-
-# cors/ holds the CORS proxy's Caddyfile, which the deploy copies next.
-- name: Create Garage's folders
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: directory
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0755"
-  loop: ["{{ stack_dest }}/cors", "{{ garage_meta_dir }}", "{{ garage_blocks_dir }}"]

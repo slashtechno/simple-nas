@@ -1,7 +1,9 @@
 ---
+# The network of the apps with their own login, with Caddy, Tinyauth and the tunnel. The compose files name it; an app behind the
+# login gets a network of its own instead (roles/stacks/tasks/main.yml).
 - name: Create the shared Docker network
   community.docker.docker_network:
-    name: "{{ docker_network }}"
+    name: stacks
     state: present
 
 # cloud-init (Raspberry Pi Imager, Ubuntu) sets up networking at first boot. From then on Ansible and

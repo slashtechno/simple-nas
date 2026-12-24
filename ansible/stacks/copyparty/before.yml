@@ -4,7 +4,7 @@
   ansible.builtin.assert:
     that: has_private_names | bool and 'tinyauth' in stacks
     fail_msg: >-
-      copyparty_sso_enabled needs the caddy and tinyauth stacks in `stacks` and an entry in caddy_private_domains on
+      copyparty_sso_enabled needs the caddy and tinyauth stacks in `stacks` and private_domain on
       {{ inventory_hostname }} (ansible/stacks/copyparty/README.md#sign-in-with-tinyauth).
     quiet: true
   when: copyparty_sso_enabled | bool
@@ -20,7 +20,7 @@
     state: directory
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
-  loop: "{{ [copyparty_config_dir, copyparty_hist_dir] + copyparty_volumes.values() | map(attribute='dir') | list }}"
+  loop: "{{ [copyparty_config_dir] + copyparty_volumes.values() | map(attribute='dir') | list }}"
 
 # Holds the account passwords. The container runs as root, so the owner-only mode is enough.
 - name: Render the Copyparty config
@@ -48,7 +48,7 @@
 # Root only: the cache holds files on their way to a remote.
 - name: Create the folders of the remotes
   ansible.builtin.file:
-    path: "{{ copyparty_remotes_dir }}/{{ item }}"
+    path: "{{ fast_drive }}/appdata/copyparty/remotes/{{ item }}"   # as in compose.lists.yml.j2
     state: directory
     owner: root
     group: root

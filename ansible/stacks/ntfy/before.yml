@@ -9,3 +9,13 @@
     quiet: true
   vars:
     problems: "{{ ntfy_access | ntfy_access_problems(logins) }}"
+
+- name: Write ntfy's users
+  ansible.builtin.template:
+    src: "{{ stack_src }}/server.yml.j2"
+    dest: "{{ stack_dest }}/server.yml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  diff: false   # it holds password hashes and tokens
+  register: ntfy_config

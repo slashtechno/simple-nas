@@ -1,4 +1,4 @@
-# The official image with HEIF and AVIF thumbnails added. Its version is COPYPARTY_IMAGE in compose.yml.j2; the iv image
+# The official image with HEIF and AVIF thumbnails added. Its version is COPYPARTY_IMAGE in compose.yml; the iv image
 # has ffmpeg, vips, pyvips and libraw (RAW thumbnails, including NEF).
 ARG COPYPARTY_IMAGE
 FROM ${COPYPARTY_IMAGE}

@@ -11,13 +11,15 @@ services:
     command: ["/garage", "server"]
     volumes:
       - ./garage.toml:/etc/garage.toml:ro
-      - ${GARAGE_META_DIR:?}:/var/lib/garage/meta
-      - ${GARAGE_BLOCKS_DIR:?}:/var/lib/garage/data
+      - ${FAST}/appdata/garage/meta:/var/lib/garage/meta
+      - ${PRIMARY}/appdata/garage/data:/var/lib/garage/data
+    x-not-backed-up:
+      - /var/lib/garage/meta   # a live database: the backup copies a snapshot of it instead (dump.sh)
     environment:
       GARAGE_CONFIG_FILE: /etc/garage.toml
       # Read by the server and by the `garage` CLI run with docker exec.
-      GARAGE_RPC_SECRET: ${RPC_SECRET:?}
-      GARAGE_ADMIN_TOKEN: ${ADMIN_TOKEN:?}
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
 
   garage-cors-proxy:
     image: caddy:2.11.7-alpine
@@ -42,21 +44,21 @@ services:
       API_BASE_URL: http://garage:3903
       S3_ENDPOINT_URL: http://garage:3900
       CONFIG_PATH: /etc/garage.toml
-      API_ADMIN_KEY: ${ADMIN_TOKEN:?}
+      API_ADMIN_KEY: ${GARAGE_ADMIN_TOKEN}
     networks: [default, login]
     labels:
-      caddy: ${CADDY_HOST:?}
+      caddy: garage.${DOMAIN}
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: garage-webui:3909
       homepage.name: Garage
       homepage.icon: garage
-      homepage.href: https://${CADDY_HOST}
+      homepage.href: https://garage.${DOMAIN}
       homepage.description: S3 storage
 
 networks:
   shared:
-    name: ${DOCKER_NETWORK:?}
+    name: stacks
     external: true
   login:
-    name: ${LOGIN_NETWORK:?}
+    name: login-garage
     external: true

@@ -1,5 +1,4 @@
 ---
-# Its need for the caddy stack and a private domain is login_domain's (roles/stacks/vars/main.yml), which tinyauth_url reads.
 - name: Check Tinyauth has at least one person who signs in
   ansible.builtin.assert:
     that:
@@ -8,15 +7,6 @@
       Tinyauth needs at least one person who signs in: an entry with `tinyauth_login: true` in vault_users, in
       config/group_vars/all/vault.yml (config.example/group_vars/all/vault.yml says how to make it).
     quiet: true
-
-# Tinyauth reads the setting name in lower case, so a user name with a capital or an underscore would get no email.
-- name: Check the Tinyauth users with an email have a plain name
-  ansible.builtin.assert:
-    that: item.user is match('^[a-z0-9-]+$')
-    fail_msg: "The Tinyauth user {{ item.user }} has an email, so its name may use only lower-case letters, digits and -."
-    quiet: true
-  loop: "{{ tinyauth_users | selectattr('email', 'defined') | list }}"
-  loop_control: {label: "{{ item.user }}"}
 
 - name: Check who may open what
   ansible.builtin.import_tasks: check.yml
@@ -27,18 +17,26 @@
   ansible.builtin.assert:
     that:
       - tinyauth_users | selectattr('email', 'defined') | list | length > 0
-      - tinyauth_environment.keys() | select('match', '^TINYAUTH_OAUTH_(WHITELIST|PROVIDERS_.*_WHITELIST)$') | list | length == 0
+      - "'whitelist' not in tinyauth_config.oauth"
+      - tinyauth_config.oauth.providers.values() | selectattr('whitelist', 'defined') | list | length == 0
     fail_msg: >-
-      tinyauth_environment sets an OAuth login, so give each person who may use it (at least one) an `email` in their
-      vault_users entry, and do not set TINYAUTH_OAUTH_WHITELIST or a provider whitelist yourself
+      tinyauth_config sets up a provider login, so give each person who may use it (at least one) an `email` in their
+      vault_users entry, and do not set a whitelist yourself
       (docs/login.md#add-a-provider-login).
     quiet: true
   when: tinyauth_oauth_providers | length > 0
 
-- name: Create the Tinyauth data folder
-  ansible.builtin.file:
-    path: "{{ tinyauth_data_dir }}"
-    state: directory
+# Tinyauth reads one file: ours, with tinyauth_config laid over it.
+- name: Write Tinyauth's settings
+  ansible.builtin.copy:
+    content: |
+      # Written by the deploy (stacks/tinyauth/config.yaml.j2 and tinyauth_config); changes made here are overwritten.
+      {{ settings | combine(tinyauth_config, recursive=true) | to_nice_yaml(indent=2, sort_keys=false, width=200) }}
+    dest: "{{ stack_dest }}/config.yaml"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
-    mode: "0755"
+    mode: "0600"
+  vars:
+    settings: "{{ lookup('ansible.builtin.template', stack_src ~ '/config.yaml.j2') | from_yaml }}"
+  diff: false   # it holds password hashes and client secrets
+  register: tinyauth_config_file

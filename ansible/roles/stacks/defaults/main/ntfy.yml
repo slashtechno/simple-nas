@@ -1,25 +1,9 @@
 ---
 # Settings of the ntfy stack (ansible/stacks/ntfy). `just settings ntfy` prints them with their values.
 
-# ntfy's message history and user database; little is lost without it.
-ntfy_data_dir: "{{ fast_appdata_dir }}/ntfy"
-
 # Who may use the ntfy server, and which topics: {user: {topic pattern: rw | ro | wo | deny}} (* matches every topic). Each
 # user is a vault_users entry and signs in with its password, or its token. Everyone else is refused. The default lets
 # the `hosts` entry, whose token every host sends its alerts with, post to any topic and read none; add a login for
 # the ntfy app, such as you-phone (docs/alerts.md#run-your-own-ntfy-server). A host's own value replaces this whole.
 ntfy_access:
   hosts: {"*": wo}
-
-# ntfy's port on the host. Alerts from every host use it: see ntfy_destinations.
-ntfy_port: 8090
-
-# The address phones subscribe at. iPhone push is relayed by this address plus the topic, so it must be the address the
-# phone uses. Default: its Caddy name on the first of caddy_private_domains, or without Caddy the host port.
-ntfy_base_url: >-
-  {{ ('https://ntfy.' ~ caddy_private_domains[0]) if has_private_names | bool
-     else ('http://' ~ host_address ~ ':' ~ ntfy_port) }}
-
-# iPhones get push for a self-hosted server only through ntfy.sh: it sees a message ID and a hash of the topic, never
-# the message. false keeps everything on your server (no iPhone push).
-ntfy_ios_push_enabled: true

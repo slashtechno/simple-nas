@@ -132,6 +132,17 @@ disks host:
 encryption-status host:
     target="$(just _ssh_target {{ host }})" && ssh "$target" sudo {{ scripts_dir }}/unlock.sh --status
 
+# Open an app past Caddy and the login, at http://localhost:<port> until Ctrl-C: `just tunnel pi dozzle 8080` (the container's
+# name, and the port its caddy.reverse_proxy label names; docs/web-access.md#reach-an-app-without-caddy-or-the-login)
+tunnel host container port:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    target="$(just _ssh_target {{ host }})"
+    address="$(ssh "$target" "docker inspect -f '{{{{range .NetworkSettings.Networks}}{{{{.IPAddress}} {{{{end}}' {{ container }}" | awk '{print $1}')"
+    [ -n "$address" ] || { echo "{{ container }} has no address here: it is not running, or it uses the host's network." >&2; exit 1; }
+    echo "Open http://localhost:{{ port }} (Ctrl-C closes it)"
+    ssh -N -L "{{ port }}:$address:{{ port }}" "$target"   # -N: no shell; -L: this port here goes to that address from the host
+
 # Prints user@address for a host, from the inventory (the same ones `deploy` uses).
 _ssh_target host:
     @ansible-inventory --host {{ host }} --vault-password-file ../config/.vault-pass | python3 -c 'import json, sys; h = json.loads(sys.stdin.read() or "{}"); sys.exit("ansible-inventory gave no host {{ host }} (its error, if any, is above).") if not h else print((h["ansible_user"] + "@" if "ansible_user" in h else "") + h.get("ansible_host", "{{ host }}"))'

@@ -90,7 +90,7 @@
               repo + '/../config.example/group_vars/all/vault.yml'] }}
 
     # Both backups on, so every backup template renders. Branches behind other settings (Copyparty's folders, extra ports
-    # and volumes, USB volumes; the Gitea runner; the optional Copyparty lines) are switched on in the tasks after this one.
+    # and volumes, USB volumes; the optional Copyparty lines) are switched on in the tasks after this one.
     - name: Enable both backups
       ansible.builtin.set_fact:
         "{{ item }}_enabled": true
@@ -118,13 +118,13 @@
         copyparty_extra_conf: "[global]\n  sftp: 3922"
         # storage elsewhere: its volume, its rclone service and its config section
         copyparty_remotes: {other: {writable: true, rclone: {type: webdav, url: "http://other:3923"}}}
-        stacks: [caddy, tinyauth, gitea, immich, copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude lists; the page needs its socket
         usb_automount_enabled: true
 
     - name: Turn on the optional settings that change a template
       ansible.builtin.set_fact:
         vault_gitea_runner_token: "runner$token"
-        caddy_private_domains: [pi.example.com, second.example.com]
+        vault_garage_admin_token: 'a$b ''c"d\e #f'   # every character .env treats specially
+        private_domain: pi.example.com
         caddy_sites:
           homepage.pi.example.com: {reverse_proxy: "homepage:3000"}
           "gh.pi.example.com": {redir: "https://github.com{uri}"}
@@ -132,8 +132,8 @@
         vault_users: >-
           {{ vault_users | combine({'owner': {'password': 'pass$word', 'email': 'owner@real.example', 'totp': 'GEZDGNBVGY3TQOJQ', 'tinyauth_login': true},
                                     'second': {'password': 'second-password', 'totp': 'JBSWY3DPEHPK3PXP', 'tinyauth_login': true}}) }}
-        app_users: {"*": [owner], garage: [you, second], backups: [owner]}   # backups: rendered here though not in stacks
-        tinyauth_environment: {TINYAUTH_OAUTH_PROVIDERS_GITHUB_CLIENTSECRET: "s$ecret"}
+        app_users: {"*": [owner], garage: [you, second], by-hand: [second]}   # by-hand: an app this repo does not run
+        tinyauth_config: {oauth: {providers: {github: {clientId: id, clientSecret: "s$ecret"}}}, auth: {sessionExpiry: 60}}
         immich_extra_origins: ["https://photos.example.org"]
         # Copyparty's single sign-on, with a $ in the secret to check the compose escaping.
         copyparty_sso_enabled: true
@@ -144,7 +144,6 @@
         vault_gitea_oidc_secret: "gitea$secret"
         vault_immich_oidc_secret: "immich$secret"
         cloudflare_api_token: render-test-token
-        caddy_dns_api_token: render-dns-token   # Caddy's token is its own setting, not the account token
         encrypted_folders: [/mnt/primary/immich/]   # the trailing slash is tolerated
 
     - name: Send every alert to the ntfy on this host
@@ -161,9 +160,10 @@
         restic_cloud_repository: "rclone:gdrive:/render-full-backups"
 
     # After include_vars, which would reset drives to the example's empty list and the stacks folder to tests/stacks.
-    - name: Claim every drive role on its own drive, and find the shipped stacks
+    - name: Claim every drive role on its own drive, and run every shipped stack
       ansible.builtin.set_fact:
         stacks_shipped_dir: "{{ repo }}/stacks"
+        stacks: "{{ [repo ~ '/stacks'] | folders_in }}"
         drives:
           - {uuid: "4444-DDDD", mount: /mnt/fast, fstype: ext4, roles: [fast]}
           - {uuid: "5555-EEEE", mount: /mnt/primary, fstype: ext4, roles: [primary]}
@@ -174,6 +174,9 @@
       ansible.builtin.assert:
         that: data_drive_mounts == ['/mnt/fast', '/mnt/primary']
         quiet: true
+
+    - name: Read the stacks as the deploy does
+      ansible.builtin.include_tasks: ../roles/stacks/tasks/read_compose.yml
 
     # A copy of the repo with no vars.yml of its own has none to check.
     - name: Find every vars.yml (shared and per host)
@@ -208,6 +211,7 @@
       vars:
         # The backup role renders its job units once per job (backup_jobs, from its vars/main.yml).
         job: "{{ backup_jobs | first }}"
+        stack: scrutiny   # the stacks role renders env.j2 once per stack; tests/stacks.yml does them all
 
     - name: Make a folder for the Caddy stack's files
       ansible.builtin.file:
@@ -258,15 +262,16 @@
 
     - name: Render the Tinyauth stack's settings
       ansible.builtin.template:
-        src: "{{ repo }}/stacks/tinyauth/.env.j2"
-        dest: "{{ out_dir }}/tinyauth.env"
+        src: "{{ repo }}/stacks/tinyauth/config.yaml.j2"
+        dest: "{{ out_dir }}/tinyauth.yaml"
         mode: "0644"
 
     # Values worked out from several settings, and lines that keep a backup whole, a secret out of a backup or a page behind its login.
     # What a template plainly says is not repeated here.
     - name: The worked-out values and the guards reached the rendered files
       vars:
-        tinyauth_env: "{{ lookup('ansible.builtin.file', out_dir ~ '/tinyauth.env') }}"
+        tinyauth: "{{ lookup('ansible.builtin.file', out_dir ~ '/tinyauth.yaml') | from_yaml }}"
+        rules: "{{ tinyauth.apps.values() | list }}"
         setup_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/setup-encrypted-folder.sh') }}"
         unlock_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock.sh') }}"
       ansible.builtin.assert:
@@ -281,7 +286,7 @@
           - >-
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
             in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')
-          - "cloudflared_token_file in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')"
+          - "'/opt/stacks/cloudflared/token' in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')"
           - "(scripts_dir ~ '/alert.sh') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')"
           - >-
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
@@ -306,9 +311,15 @@
             in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
           # Who may open an app reaches its rule: Copyparty its folders' people, Garage the "*" people and its own, the unlock
           # page the "*" people only; a provider login is let in by the owner's email.
-          - tinyauth_env is search("_DOMAIN='copyparty.pi.example.com'\n\S+_USERS_ALLOW='owner'\n\S+_OAUTH_WHITELIST='owner@real.example'\n")
-          - tinyauth_env is search("_DOMAIN='garage.pi.example.com'\n\S+_USERS_ALLOW='you,owner,second'\n")
-          - tinyauth_env is search("_DOMAIN='unlock-page.pi.example.com'\n\S+_USERS_ALLOW='owner'\n")
+          - "{'config': {'domain': 'copyparty.pi.example.com'}, 'users': {'allow': 'owner'}, 'oauth': {'whitelist': 'owner@real.example'}} in rules"
+          - "{'config': {'domain': 'garage.pi.example.com'}, 'users': {'allow': 'you,owner,second'}, 'oauth': {'whitelist': 'owner@real.example'}} in rules"
+          - "{'config': {'domain': 'unlock-page.pi.example.com'}, 'users': {'allow': 'owner'}, 'oauth': {'whitelist': 'owner@real.example'}} in rules"
+          - "{'config': {'domain': 'by-hand.pi.example.com'}, 'users': {'allow': 'owner,second'}, 'oauth': {'whitelist': 'owner@real.example'}} in rules"
+          - tinyauth.auth.acls.policy == 'deny'
+          - tinyauth.auth.users | select('match', 'owner:[$]2b[$].*:GEZDGNBVGY3TQOJQ$') | length == 1
+          # A secret keeps its $, and the redirect is under the address Gitea's compose.yml gives it.
+          - tinyauth.oidc.clients.gitea.clientSecret == 'gitea$secret'
+          - tinyauth.oidc.clients.gitea.trustedRedirectUris == ['https://git.pi.example.com/user/oauth2/tinyauth/callback']
           # Homepage: the labelled container on this host is the one tile; the peer is down in the fixture, so it has none.
           - >-
             (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml | map('dict2items') | map('first') | map(attribute='key') | list)
@@ -367,14 +378,14 @@
       vars:
         stack: scrutiny
       loop:
-        - {src: stacks/scrutiny/.env.j2, dest: scrutiny.env}
+        - {src: roles/stacks/templates/env.j2, dest: scrutiny.env}
         - {src: roles/base/templates/alert.sh.j2, dest: alert.sh}
 
     - name: Each sender uses its own URL and token
       ansible.builtin.assert:
         that:
           - >-
-            "SCRUTINY_NOTIFY_URLS='ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https&"
+            'SCRUTINY_ALERT_SHOUTRRR="ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https"'
             in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-scrutiny.env')
           - "alert_targets.fixture.url == 'https://ntfy.sh/fixture-topic'"
           # alert.sh has one branch per sender, with its own address and token (only the unlock destination has a token).

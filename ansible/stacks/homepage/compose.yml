@@ -8,15 +8,17 @@ services:
     restart: unless-stopped
     volumes:
       - ./config:/app/config
+    x-not-backed-up:
+      - /app/config   # written by every deploy (setup.yml)
     environment:
       # Homepage answers only on these exact addresses; any other gets a 400.
-      HOMEPAGE_ALLOWED_HOSTS: ${HOMEPAGE_ALLOWED_HOSTS:?}
+      HOMEPAGE_ALLOWED_HOSTS: homepage.${DOMAIN},${ADDRESS}
     labels:
-      caddy: ${CADDY_HOST:?}
+      caddy: homepage.${DOMAIN}
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: homepage:3000
 
 networks:
   default:
-    name: ${LOGIN_NETWORK:?}
+    name: login-homepage
     external: true

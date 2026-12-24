@@ -1,7 +1,7 @@
 ---
-# Run when caddy leaves `stacks`, before its container stops: the A records of the domains in caddy_private_domains are
-# deleted (every A record of each name; on your computer, as in tasks/dns.yml).
-- name: Delete the DNS records of the private domains
+# Run when caddy leaves `stacks`, before its container stops: the A records of private_domain are
+# deleted (every A record of the name and its wildcard; on your computer, as in tasks/dns.yml).
+- name: Delete the DNS records of the private domain
   community.general.cloudflare_dns:
     api_token: "{{ cloudflare_api_token }}"
     zone: "{{ cloudflare_zones_of_name[0] | default(undef(hint=zone_name ~ ' matches no domain in cloudflare_zones (config/group_vars/all/vars.yml).')) }}"

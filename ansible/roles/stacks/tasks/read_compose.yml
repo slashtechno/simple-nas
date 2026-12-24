@@ -1,0 +1,27 @@
+---
+# Asks Compose, on your computer, what each stack's files say on this host and keeps the answer in stack_compose. site.yml runs
+# it before any role, on every deploy and preview: the backup reads the folders the apps write to, Caddy and Tinyauth the web
+# names and login networks. So those are written once, in the compose files.
+- name: Start with no stacks read
+  ansible.builtin.set_fact:
+    stack_compose: {}
+
+# caddy last: its compose.lists.yml.j2 has a network for each stack that is behind the login, which it reads from the others.
+- name: Read the compose files of the stacks
+  ansible.builtin.set_fact:
+    stack_compose: "{{ stack_compose | combine({stack: config}) }}"
+  vars:
+    config: "{{ stack_files | compose_config(stack, stacks_dir ~ '/' ~ stack, stack_shared_env, stack_secret_env, lists_text) }}"
+    lists_file: "{{ stack_dirs[stack] }}/compose.lists.yml.j2"
+    lists_text: "{{ lookup('ansible.builtin.template', lists_file) if lists_file is file else '' }}"
+  loop: "{{ stacks | reject('equalto', 'caddy') | list + stacks | select('equalto', 'caddy') | list }}"
+  loop_control:
+    loop_var: stack
+
+- name: Check the stacks fit together
+  ansible.builtin.assert:
+    that: problems | length == 0
+    fail_msg: "{{ problems | join('. ') }}."
+    quiet: true
+  vars:
+    problems: "{{ stack_compose | compose_problems(stacks_dir, private_domain, docker_storage_dir) }}"

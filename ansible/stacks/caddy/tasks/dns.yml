@@ -1,15 +1,14 @@
 ---
-# For each caddy_private_domains entry: DNS-only A records <domain> and *.<domain> pointing at this host's Tailscale address,
+# DNS-only A records <private_domain> and *.<private_domain> pointing at this host's Tailscale address,
 # written by community.general.cloudflare_dns. It runs on your computer (delegate_to: localhost), so the token never
-# reaches a server. A record of a domain taken out of caddy_private_domains stays in Cloudflare (docs/web-access.md#limits).
-- name: Check that each private domain matches exactly one domain in cloudflare_zones
+# reaches a server. The records of a private_domain you change stay in Cloudflare (docs/web-access.md#limits).
+- name: Check that the private domain matches exactly one domain in cloudflare_zones
   ansible.builtin.assert:
     that: cloudflare_zones_of_name | length == 1
-    fail_msg: "{{ item }} must equal, or be a subdomain of, exactly one domain in cloudflare_zones (config/group_vars/all/vars.yml)."
+    fail_msg: "private_domain ({{ private_domain }}) must equal, or be a subdomain of, exactly one domain in cloudflare_zones (config/group_vars/all/vars.yml)."
     quiet: true
   vars:
-    zone_name: "{{ item }}"
-  loop: "{{ caddy_private_domains }}"
+    zone_name: "{{ private_domain }}"
 
 - name: Read this host's Tailscale address
   ansible.builtin.command: tailscale ip -4
@@ -23,12 +22,12 @@
     that: caddy_tailscale_ip.stdout | trim is match('^[0-9]+([.][0-9]+){3}$')
     fail_msg: >-
       `tailscale ip -4` did not print one address, and a private domain points at it. With tailscale_enabled, deploy
-      `tailscale` and join the host to your tailnet (`sudo tailscale up`); without Tailscale, leave caddy_private_domains empty.
+      `tailscale` and join the host to your tailnet (`sudo tailscale up`); without Tailscale, leave private_domain empty.
     quiet: true
 
 # DNS only (proxied: false): Cloudflare cannot proxy traffic to a Tailscale address, and the name must not work for anyone
 # outside the tailnet. solo: any other A record of the same name is deleted, so the name has this one address.
-- name: Point each private domain and its wildcard at this host's Tailscale address
+- name: Point the private domain and its wildcard at this host's Tailscale address
   community.general.cloudflare_dns:
     api_token: "{{ cloudflare_api_token }}"
     zone: "{{ cloudflare_zones_of_name | first }}"

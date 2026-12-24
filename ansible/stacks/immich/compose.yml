@@ -1,6 +1,6 @@
 # Immich: photos and videos. Its own accounts, optionally signed in through Tinyauth (setup.yml writes the sign-in and
-# job settings through Immich's API). Its database is Postgres in IMMICH_POSTGRES_DIR; the backup runs dump.sh instead of copying
-# it. Secrets stay in .env. On the shared network: the tunnel and Caddy reach it as immich_server:2283.
+# immich_settings through Immich's API). Its database is Postgres; the backup runs dump.sh instead of copying it. On the shared
+# network: the tunnel and Caddy reach it as immich_server:2283.
 # The server and machine-learning images use the same version (release notes: https://github.com/immich-app/immich/releases).
 # Postgres and Valkey are pinned by digest: change them only when Immich's notes say so.
 services:
@@ -10,36 +10,36 @@ services:
     restart: unless-stopped
     command: ["start.sh", "immich"]
     volumes:
-      - ${IMMICH_PHOTOS_DIR:?}:/data
+      - ${PRIMARY}/appdata/immich/photos:/data
     environment:
-      TZ: ${TZ:?}
+      TZ: ${TZ}
       DB_HOSTNAME: immich_postgres
       # The same role name as POSTGRES_USER below, dump.sh and restore-stacks.sh.
       DB_USERNAME: immich
-      DB_PASSWORD: ${DB_PASSWORD:?}
+      DB_PASSWORD: ${IMMICH_DB_PASSWORD}
       DB_DATABASE_NAME: immich
     ports:
-      - "${IMMICH_PORT:?}:2283"
+      - "2283:2283"   # the phone app connects here, and the deploy calls the API on it (setup.yml)
     depends_on: [immich_postgres, immich_redis, immich_machine_learning]
     labels:
-      # Without a private domain, a name nobody can open.
-      caddy: ${CADDY_HOSTS:-http://immich.invalid}
+      caddy: immich.${DOMAIN}
       caddy.reverse_proxy: immich_server:2283
       caddy.import: strip_login_cookie   # its own login: it never needs Tinyauth's cookies (Caddyfile.j2)
       homepage.name: Immich
       homepage.icon: immich
-      homepage.href: ${IMMICH_URL:?}
+      homepage.href: https://immich.${DOMAIN}
       homepage.description: Photos
 
   immich_machine_learning:
     image: ghcr.io/immich-app/immich-machine-learning:v3.1.0
     container_name: immich_machine_learning
     restart: unless-stopped
-    mem_limit: ${IMMICH_MACHINE_LEARNING_MEMORY_LIMIT:-0}   # 0 is no limit
     volumes:
-      - model-cache:/cache   # the downloaded models: Immich fetches them again when the volume is gone
+      - model-cache:/cache
+    x-not-backed-up:
+      - /cache   # the downloaded models: Immich fetches them again when the volume is gone
     environment:
-      TZ: ${TZ:?}
+      TZ: ${TZ}
     networks:
       default:
         # Immich looks up the machine-learning container by this name by default.
@@ -50,12 +50,14 @@ services:
     container_name: immich_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_PASSWORD: ${IMMICH_DB_PASSWORD}
       POSTGRES_USER: immich
       POSTGRES_DB: immich
       POSTGRES_INITDB_ARGS: --data-checksums
     volumes:
-      - ${IMMICH_POSTGRES_DIR:?}:/var/lib/postgresql/data
+      - ${FAST}/appdata/immich/postgres:/var/lib/postgresql/data
+    x-not-backed-up:
+      - /var/lib/postgresql/data   # the live database: the backup takes a dump of it instead (dump.sh)
 
   immich_redis:
     image: docker.io/valkey/valkey:8@sha256:81db6d39e1bba3b3ff32bd3a1b19a6d69690f94a3954ec131277b9a26b95b3aa
@@ -71,5 +73,5 @@ volumes:
 
 networks:
   default:
-    name: ${DOCKER_NETWORK:?}
+    name: stacks
     external: true

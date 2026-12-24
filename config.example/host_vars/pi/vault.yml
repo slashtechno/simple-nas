@@ -7,7 +7,7 @@ vault_immich_db_password: "change-me-generate-with-openssl-rand-base64-32"
 # address, which Copyparty expects (its idp-h-key setting). Hex only, because this becomes an HTTP header name and
 # base64's +, / and = are not allowed there: `openssl rand -hex 24`.
 vault_copyparty_idp_key: "change-me-generate-with-openssl-rand-hex-24"
-# Optional; leave empty to skip the Gitea runner.
+# Only used by the gitea-runner stack: a registration token from Gitea (ansible/stacks/gitea-runner/README.md).
 vault_gitea_runner_token: ""
 # Only used if gitea_sso_enabled is true (vars.yml): the client secret Tinyauth checks for Gitea's OpenID Connect login.
 # Any long random string; `openssl rand -hex 24`.
@@ -15,9 +15,8 @@ vault_gitea_oidc_secret: "change-me-generate-with-openssl-rand-hex-24"
 # Only used if immich_sso_enabled is true (vars.yml): the client secret Tinyauth checks for Immich's OpenID Connect
 # login. Any long random string; `openssl rand -hex 24`.
 vault_immich_oidc_secret: "change-me-generate-with-openssl-rand-hex-24"
-# Only used if immich_sso_enabled, immich_job_concurrency or a transcode setting is set (vars.yml): an API key of an Immich admin with
-# exactly the permissions systemConfig.read and systemConfig.update, which the deploy uses to set Immich's sign-in, job
-# concurrency and transcode policy (docs/login.md#let-an-app-sign-in-through-tinyauth). Create it in Immich after its first start.
+# Only used if immich_sso_enabled or immich_settings is set (vars.yml): an API key of an Immich admin with exactly the
+# permissions systemConfig.read and systemConfig.update, which the deploy uses to set Immich's sign-in and settings (docs/login.md#let-an-app-sign-in-through-tinyauth). Create it in Immich after its first start.
 vault_immich_api_key: "change-me-create-in-immich"
 # Shared secret for Garage's node-to-node RPC.
 vault_garage_rpc_secret: "change-me-generate-with-openssl-rand-hex-32"

@@ -1,51 +1,40 @@
-# Copyparty: your files in the browser, over WebDAV and in apps. Rendered by Ansible (a template for its mounts, one
-# host folder per entry of copyparty_folders, and its Caddy labels); the paths and secrets are in .env. Its own config, copyparty.conf, is
-# rendered into COPYPARTY_CONFIG_DIR by before.yml. It stays on the shared network: the tunnel reaches it as copyparty:3923, and
-# with single sign-on it trusts Remote-User only next to the secret header Caddy adds (copyparty.conf).
+# Written by a deploy and merged over compose.yml: a mount for each folder of copyparty_folders, a service for each entry of
+# copyparty_remotes, and what follows the other settings. Secrets stay in .env.
 services:
   copyparty:
-    build:
-      context: .
-      args:
-        COPYPARTY_IMAGE: copyparty/iv:1.20.26   # releases: https://github.com/9001/copyparty/releases
-    container_name: copyparty
-    restart: unless-stopped
     volumes:
-      - ${COPYPARTY_CONFIG_DIR:?}:/cfg:rw
-      - ${COPYPARTY_HIST_DIR:?}:/hist:rw
+{% for name, folder in copyparty_volumes.items() %}
+      - {{ (folder.dir ~ ':/vol/' ~ name) | replace('$', '$$') | to_json }}
+{% endfor %}
 {% if usb_automount_enabled | bool %}
       # USB drives plugged into the host; rslave shows one plugged in after the container started.
       - /run/media/system:/host/usb:rslave
 {% endif %}
 {% if copyparty_remotes %}
       # Other servers' folders, mounted by the remote-* services below; rslave shows a mount made after this container started.
-      - ${COPYPARTY_REMOTES_DIR:?}/mounts:/host/remotes:rslave
+      - ${FAST}/appdata/copyparty/remotes/mounts:/host/remotes:rslave
 {% endif %}
-{% for name in copyparty_volumes %}
-      - ${ {{- copyparty_folder_vars[name] -}} :?}:/vol/{{ name }}:rw
-{% endfor %}
-    environment:
-      TZ: ${TZ:?}
-    ports:
-      - "${COPYPARTY_PORT:?}:3923"
+{% if copyparty_remotes or not backup_read_all_files_enabled | bool %}
+    x-not-backed-up:
+{% endif %}
+{% if copyparty_remotes %}
+      - /host/remotes   # not this host's files
+{% endif %}
+{% if not backup_read_all_files_enabled | bool %}
+      # Its root-only folder, which the backup cannot read without backup_read_all_files_enabled: share links (shares.db) and the
+      # salts of file-key links. A restore without it makes new salts, and every link sent out stops working.
+      - /cfg/copyparty
+{% endif %}
     labels:
-{% if has_private_names | bool %}
-      caddy: ${CADDY_HOSTS:?}
-      caddy.reverse_proxy: copyparty:3923
-{% endif %}
 {% if copyparty_sso_enabled | bool %}
       # Behind Tinyauth, which names the user in a header Copyparty trusts when the secret header comes with it.
       caddy.import: tinyauth_forwarder
-      caddy.reverse_proxy.header_up: ${IDP_HEADER:?}
-{% elif has_private_names | bool %}
+      caddy.reverse_proxy.header_up: ${COPYPARTY_IDP_KEY} 1
+{% else %}
       caddy.import: strip_login_cookie   # its own login: it never needs Tinyauth's cookies (Caddyfile.j2)
 {% endif %}
-      homepage.name: Copyparty
-      homepage.icon: copyparty
-      homepage.href: ${COPYPARTY_URL:?}
-      homepage.description: Files
+{% for name in copyparty_remotes %}
 
-{% for name, remote in copyparty_remotes.items() %}
   # Mounts one entry of copyparty_remotes with rclone, where the container above serves it at /{{ name }}. What it mounts
   # is its section of rclone.conf. The flags after `mount` are the ones Copyparty's guide gives (rclone.md in
   # https://github.com/9001/copyparty/tree/hovudstraum/docs).
@@ -68,13 +57,9 @@ services:
         exec rclone mount {{ name }}: /remotes/{{ name }} --config /rclone.conf --cache-dir /cache
         --vfs-cache-mode writes --vfs-cache-max-age 5s --attr-timeout 5s --dir-cache-time 5s
     volumes:
-      - ${COPYPARTY_CONFIG_DIR:?}/rclone.conf:/rclone.conf:ro
-      - ${COPYPARTY_REMOTES_DIR:?}/cache:/cache
+      - ${FAST}/appdata/copyparty/config/rclone.conf:/rclone.conf:ro
+      - ${FAST}/appdata/copyparty/remotes/cache:/cache
       # shared: the mount made in this container shows on the host, and from there in Copyparty.
-      - ${COPYPARTY_REMOTES_DIR:?}/mounts:/remotes:shared
-
+      - ${FAST}/appdata/copyparty/remotes/mounts:/remotes:shared
+    x-not-backed-up: [/cache, /remotes]
 {% endfor %}
-networks:
-  default:
-    name: ${DOCKER_NETWORK:?}
-    external: true

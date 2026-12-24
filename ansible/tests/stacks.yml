@@ -1,47 +1,72 @@
 ---
-# Imported by render.yml for the fully configured example host: renders each shipped stack's .env.j2 and asks Compose
-# itself to check the result (`docker compose config`), which catches a missing ${VAR:?}, bad YAML or a wrong key.
+# Imported by render.yml for the fully configured example host, whose `stacks` is every shipped stack: writes each one's files and
+# lets Compose itself read them, which catches bad YAML, a wrong key or a value that .env garbles.
 # Needs the docker CLI with Compose; no daemon.
-# The checks before this switch Copyparty's single sign-on off, which hides a branch with a secret that could leak into
-# compose.yml.
+# The checks before this switch it off, which hides a branch with a secret that could leak into a compose file.
 - name: Switch Copyparty's single sign-on on
   ansible.builtin.set_fact:
     copyparty_sso_enabled: true
 
-- name: Find the stacks
-  ansible.builtin.find:
-    paths: "{{ repo }}/stacks"
-    file_type: directory
-  register: shipped_stacks
-
-- name: Render each stack into {{ out_dir }}/stacks
+- name: Write each stack into {{ out_dir }}/stacks
   ansible.builtin.include_tasks: stack_render.yml
   vars:
-    stack_out: "{{ out_dir }}/stacks/{{ stack_dir | basename }}"
-  loop: "{{ shipped_stacks.files | map(attribute='path') | sort }}"
+    stack_out: "{{ out_dir }}/stacks/{{ stack }}"
+  loop: "{{ stacks }}"
   loop_control:
-    loop_var: stack_dir
-    label: "{{ stack_dir | basename }}"
+    loop_var: stack
 
-# The stacks with their own login and a host port run on a host without Caddy. A Caddy name left outside its branch
-# (a label, a tile's address, a ${CADDY_HOSTS:?}) shows only in a render without the caddy stack.
+# Every folder and volume a shipped stack writes to is on a backed-up drive or named under x-not-backed-up.
+- name: The backup covers the data of every shipped stack
+  ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
+
+# The stacks with their own login and a host port run on a host without Caddy and a private domain.
 - name: Take Caddy and what needs it off the host
   ansible.builtin.set_fact:
     stacks: [immich, ntfy, copyparty]
+    private_domain: ""
     copyparty_sso_enabled: false
     copyparty_folders: "{{ copyparty_folders | combine({'*': {'access': {'you-dav': 'A'}}}) }}"
 
-- name: Render the stacks that run without Caddy into {{ out_dir }}/no-caddy
-  ansible.builtin.include_tasks: stack_render.yml
+# compose.render-full.yml in tests/owner_stacks is this host's own, for ntfy.
+- name: An address that would end in .localhost is refused
+  ansible.builtin.include_tasks: expect_failure.yml
   vars:
-    stack_out: "{{ out_dir }}/no-caddy/{{ stack_dir | basename }}"
-  loop: "{{ stacks | map('regex_replace', '^', repo ~ '/stacks/') | list }}"
-  loop_control:
-    loop_var: stack_dir
-    label: "{{ stack_dir | basename }}"
+    check: ../roles/stacks/tasks/read_compose.yml
+    expect: NTFY_BASE_URL=https://ntfy.localhost
+
+- name: Give ntfy its address on this host with a compose.<host>.yml
+  ansible.builtin.set_fact:
+    stacks_owner_dir: "{{ repo }}/tests/owner_stacks"
+
+- name: Read the stacks again
+  ansible.builtin.include_tasks: ../roles/stacks/tasks/read_compose.yml
 
 # With no proxy in front, ntfy would take the address a client writes in X-Forwarded-For as the visitor's.
-- name: Without Caddy, ntfy trusts no forwarded address
+- name: Without Caddy, ntfy has its own address and trusts no forwarded one
   ansible.builtin.assert:
-    that: "'NTFY_BEHIND_PROXY=false' in lookup('ansible.builtin.file', out_dir ~ '/no-caddy/ntfy/.env')"
+    that:
+      - stack_compose.ntfy.services.ntfy.environment.NTFY_BASE_URL == 'http://full.example.com:8090'
+      - (lookup('ansible.builtin.template', repo ~ '/stacks/ntfy/server.yml.j2') | from_yaml)['behind-proxy'] is false
     quiet: true
+
+- name: Write the stacks that run without Caddy into {{ out_dir }}/no-caddy
+  ansible.builtin.include_tasks: stack_render.yml
+  vars:
+    stack_out: "{{ out_dir }}/no-caddy/{{ stack }}"
+  loop: "{{ stacks }}"
+  loop_control:
+    loop_var: stack
+
+- name: Data in a stack's own folder, which goes with the stack, is refused
+  ansible.builtin.include_tasks: expect_failure.yml
+  vars:
+    check: ../roles/stacks/tasks/read_compose.yml
+    stacks: [data-in-folder]
+    expect: "data-in-folder keeps data in /opt/stacks/data-in-folder/data"
+
+- name: A name behind the login with no login on the host is refused
+  ansible.builtin.include_tasks: expect_failure.yml
+  vars:
+    check: ../roles/stacks/tasks/read_compose.yml
+    stacks: [dozzle]
+    expect: dozzle is behind the login

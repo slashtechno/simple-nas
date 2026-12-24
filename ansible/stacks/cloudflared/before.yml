@@ -37,7 +37,7 @@
 - name: Write the tunnel token
   ansible.builtin.copy:
     content: "{{ cloudflared_token.json.result }}"
-    dest: "{{ cloudflared_token_file }}"
+    dest: "{{ stack_dest }}/token"
     owner: "65532"
     group: "65532"
     mode: "0400"

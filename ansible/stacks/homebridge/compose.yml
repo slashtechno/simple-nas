@@ -7,11 +7,11 @@ services:
     restart: unless-stopped
     network_mode: host
     volumes:
-      - ${HOMEBRIDGE_DATA_DIR:?}:/homebridge
+      - ${FAST}/appdata/homebridge:/homebridge
     environment:
-      TZ: ${TZ:?}
+      TZ: ${TZ}
     labels:
       homepage.name: Homebridge
       homepage.icon: homebridge
-      homepage.href: ${HOMEBRIDGE_URL:?}
+      homepage.href: http://${ADDRESS}:8581
       homepage.description: HomeKit

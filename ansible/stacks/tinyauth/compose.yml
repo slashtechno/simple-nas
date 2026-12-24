@@ -1,6 +1,6 @@
 # Tinyauth: the login in front of every web app that has none of its own, and the OpenID Connect provider for the apps
-# that sign in through it (docs/login.md). Its settings, the users' password hashes included, are in .env
-# (mode 0600), which Compose also hands to the container whole.
+# that sign in through it (docs/login.md). All its settings, the users' password hashes included, are in config.yaml, which the
+# deploy writes from app_users and vault_users (mode 0600). It reads no TINYAUTH_* environment variable beside that file.
 # Caddy asks it about every protected request (the tinyauth_forwarder snippet), so it stays on the shared network, where
 # Caddy also answers the login's name for the apps that fetch its OpenID settings.
 services:
@@ -8,36 +8,39 @@ services:
     image: ghcr.io/tinyauthapp/tinyauth:v5.2.0
     container_name: tinyauth
     restart: unless-stopped
-    env_file: .env
     environment:
-      # Where Tinyauth reads container labels: the rule of a name that has none in .env (a stack made in Dockge).
-      # Used only with TINYAUTH_LABELPROVIDER=docker (.env).
+      TINYAUTH_CONFIGFILE: /config/config.yaml
+      # Where Tinyauth reads container labels: the rule of a name that config.yaml has none for (a stack made in Dockge).
       DOCKER_HOST: tcp://tinyauth-socket-proxy:2375
     # Tinyauth tries Docker three times in its first seconds and then runs without labels until it restarts.
-    depends_on:
-      socket-proxy:
-        condition: service_started
-        required: false   # its profile may be off
+    depends_on: [socket-proxy]
     volumes:
+      - ./config.yaml:/config/config.yaml:ro
       # The session database and the OIDC signing keys. Without it every container recreate logs everyone out.
-      - ${DATA_DIR:?}:/data
+      - ${FAST}/appdata/tinyauth:/data
+    x-not-backed-up:
+      # The OIDC signing keys: root-owned, and Tinyauth makes new ones when the folder is missing, which a restore that is
+      # not root could not write back into a root-owned folder.
+      - /data/oidc
     networks: [shared, socket]
     labels:
-      caddy: ${CADDY_HOSTS:?}
+      # The login page's address, its only one; every app that signs in through Tinyauth follows it. The login's cookie covers
+      # the names under its parent, so every name behind the login is there. For public names too, see
+      # docs/login.md#put-the-login-in-front-of-a-public-name.
+      caddy: auth.${DOMAIN}
       caddy.reverse_proxy: tinyauth:3000
       homepage.name: Tinyauth
       homepage.icon: mdi-shield-account
-      homepage.href: ${TINYAUTH_APPURL:?}
+      homepage.href: https://auth.${DOMAIN}
       homepage.description: Login
 
-  # Runs only with Dockge (COMPOSE_PROFILES in .env), whose stacks are the names no deploy knows. Read-only access to the containers part of the Docker
-  # API: no writes, but every read under /containers, which includes each container's environment (its secrets), logs
-  # and files. So only Tinyauth is on its network.
+  # Read-only access to the containers part of the Docker API, for the labels of apps no deploy knows: no writes, but every
+  # read under /containers, which includes each container's environment (its secrets), logs and files. So only Tinyauth is on
+  # its network.
   socket-proxy:
     image: tecnativa/docker-socket-proxy:v0.5.0
     container_name: tinyauth-socket-proxy
     restart: unless-stopped
-    profiles: [dockge]
     environment:
       CONTAINERS: 1
       # Off: every request that is not a read. The image also answers ping, version and events unless told not to;
@@ -52,7 +55,7 @@ services:
 
 networks:
   shared:
-    name: ${DOCKER_NETWORK:?}
+    name: stacks
     external: true
   # Tinyauth and its socket proxy only; no way out to the host's network.
   socket:

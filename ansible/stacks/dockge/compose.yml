@@ -1,7 +1,7 @@
 # Dockge: make and run compose stacks of your own from the browser. It has the Docker socket, so it controls every
 # container on this host. Tinyauth is its login (setup.yml switches Dockge's own off), so it is on a network only Caddy
-# shares (LOGIN_NETWORK) and publishes no port: do not publish one in a compose.override.yml.
-# Stacks you make in it are plain compose.yaml files in DOCKGE_STACKS_DIR; they are yours, not Ansible's.
+# shares (login-dockge) and publishes no port: do not publish one in a compose.override.yml.
+# Stacks you make in it are plain compose.yaml files in the fast drive's stacks/ folder; they are yours, not Ansible's.
 services:
   dockge:
     image: louislam/dockge:1.5.0
@@ -9,21 +9,21 @@ services:
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ${DOCKGE_DATA_DIR:?}:/app/data
+      - ${FAST}/appdata/dockge:/app/data
       # Dockge needs the same stacks path inside and outside its container.
-      - ${DOCKGE_STACKS_DIR:?}:${DOCKGE_STACKS_DIR:?}
+      - ${FAST}/stacks:${FAST}/stacks
     environment:
-      DOCKGE_STACKS_DIR: ${DOCKGE_STACKS_DIR:?}
+      DOCKGE_STACKS_DIR: ${FAST}/stacks
     labels:
-      caddy: ${CADDY_HOST:?}
+      caddy: dockge.${DOMAIN}
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: dockge:5001
       homepage.name: Dockge
       homepage.icon: dockge
-      homepage.href: https://${CADDY_HOST}
+      homepage.href: https://dockge.${DOMAIN}
       homepage.description: Compose stacks
 
 networks:
   default:
-    name: ${LOGIN_NETWORK:?}
+    name: login-dockge
     external: true

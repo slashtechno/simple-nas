@@ -13,23 +13,27 @@ services:
     volumes:
       - /dev:/dev
       - /run/udev:/run/udev:ro
-      - ${SCRUTINY_CONFIG_DIR:?}:/opt/scrutiny/config
-      - ${SCRUTINY_INFLUX_DIR:?}:/opt/scrutiny/influxdb
+      - ${FAST}/appdata/scrutiny/config:/opt/scrutiny/config
+      - ${FAST}/appdata/scrutiny/influxdb:/opt/scrutiny/influxdb
+    x-not-backed-up:
+      - /opt/scrutiny/influxdb   # the history database: live, and rebuilt by the next reading
     environment:
-      TZ: ${TZ:?}
+      TZ: ${TZ}
       COLLECTOR_CRON_SCHEDULE: "0 */6 * * *"   # when every drive is read, as a cron expression
-      COLLECTOR_HOST_ID: ${HOST:?}   # names this host in the dashboard
-      SCRUTINY_NOTIFY_URLS: ${SCRUTINY_NOTIFY_URLS:-}
+      COLLECTOR_HOST_ID: ${HOST}   # names this host in the dashboard
+      # Where a failing drive is reported: the ntfy destination scrutiny_alert_to names (docs/alerts.md), nothing without one.
+      # Tapping the alert opens the dashboard (click).
+      SCRUTINY_NOTIFY_URLS: ${SCRUTINY_ALERT_SHOUTRRR:+${SCRUTINY_ALERT_SHOUTRRR}&click=https://scrutiny.${DOMAIN}}
     labels:
-      caddy: ${CADDY_HOST:?}
+      caddy: scrutiny.${DOMAIN}
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: scrutiny:8080
       homepage.name: Scrutiny
       homepage.icon: scrutiny
-      homepage.href: https://${CADDY_HOST}
+      homepage.href: https://scrutiny.${DOMAIN}
       homepage.description: Disk health
 
 networks:
   default:
-    name: ${LOGIN_NETWORK:?}
+    name: login-scrutiny
     external: true

@@ -1,6 +1,7 @@
 # The unlock page: shows, unlocks and locks this host's encrypted folders (docs/encryption.md#add-the-unlock-page). It has no SSH
 # key and stores no passphrase: it talks to a socket only root can use, which the encryption role installs, and a script on
-# the host runs the fixed unlock.sh command. It has no login of its own: Caddy serves it only behind Tinyauth.
+# the host runs the fixed unlock.sh command. It has no login of its own: Caddy serves it only behind Tinyauth, since
+# anyone who reaches the page can unlock and lock the folders.
 services:
   unlock-page:
     build:
@@ -10,20 +11,20 @@ services:
     container_name: unlock-page
     restart: unless-stopped
     environment:
-      TZ: ${TZ:?}
+      TZ: ${TZ}
     volumes:
-      # The socket's folder, read-only: the page can ask the host for three things and nothing else.
-      - ${UNLOCK_PAGE_SOCKET_DIR:?}:/run/unlock:ro
+      # The folder of the socket (roles/encryption), read-only: the page can ask the host for three things and nothing else.
+      - /run/unlock-page:/run/unlock:ro
     labels:
-      caddy: ${CADDY_HOST:?}
+      caddy: unlock-page.${DOMAIN}
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: unlock-page:8080
       homepage.name: Unlock
       homepage.icon: mdi-lock-open-variant
-      homepage.href: https://${CADDY_HOST}
+      homepage.href: https://unlock-page.${DOMAIN}
       homepage.description: Unlock encrypted folders
 
 networks:
   default:
-    name: ${LOGIN_NETWORK:?}
+    name: login-unlock-page
     external: true

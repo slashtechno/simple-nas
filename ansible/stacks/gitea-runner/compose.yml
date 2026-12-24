@@ -1,0 +1,20 @@
+# Gitea's Actions runner, for a host that also runs the gitea stack (list it after gitea). It registers with the token in the
+# vault, vault_gitea_runner_token (README.md). It has the Docker socket, so a workflow controls every container on this host.
+services:
+  gitea-runner:
+    image: gitea/runner:6.2.1
+    container_name: gitea-runner
+    restart: unless-stopped
+    environment:
+      GITEA_INSTANCE_URL: http://gitea:3000
+      GITEA_RUNNER_REGISTRATION_TOKEN: ${GITEA_RUNNER_TOKEN}
+      GITEA_RUNNER_NAME: ${HOST}-runner
+      GITEA_RUNNER_EPHEMERAL: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${FAST}/appdata/gitea/runner:/data   # its registration
+
+networks:
+  default:
+    name: stacks
+    external: true

@@ -1,15 +1,4 @@
 ---
-- name: Create Gitea's folders
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: directory
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0755"
-  loop:
-    - "{{ gitea_data_dir }}"
-    - "{{ gitea_runner_data_dir }}"
-
 # Signing in through Tinyauth needs Tinyauth on this host, deployed before Gitea (earlier in `stacks`): setup.yml registers
 # the login source by fetching its OpenID settings.
 - name: Check Gitea's Tinyauth sign-in has Tinyauth before it

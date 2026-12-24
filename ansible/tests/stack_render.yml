@@ -1,29 +1,40 @@
----
-# One stack, for tests/stacks.yml and tests/example.yml: `stack_dir` is its folder, `stack_out` where its files are rendered.
-- name: Make {{ stack_dir | basename }}'s folder
+# One stack, `stack`, for tests/stacks.yml: writes its files into `stack_out` as a deploy does (roles/stacks/tasks/stack.yml),
+# then lets Compose read them there as it does on a host, from .env.
+- name: Make {{ stack }}'s folder
   ansible.builtin.file:
     path: "{{ stack_out }}"
     state: directory
     mode: "0755"
 
-- name: Copy or render {{ stack_dir | basename }}'s compose.yml
-  ansible.builtin.template:
-    src: "{{ stack_dir }}/{{ 'compose.yml' if (stack_dir ~ '/compose.yml') is file else 'compose.yml.j2' }}"
-    dest: "{{ stack_out }}/compose.yml"
+- name: Copy {{ stack }}'s compose files
+  ansible.builtin.copy:
+    src: "{{ file.src }}"
+    dest: "{{ stack_out }}/{{ file.name }}"
     mode: "0644"
+  loop: "{{ stack_files | rejectattr('name', 'equalto', 'compose.lists.yml') }}"
+  loop_control: {loop_var: file, label: "{{ file.name }}"}
 
-# compose.yml is readable and shows in a preview's diff; secrets belong in .env. User names are not secrets.
-- name: "{{ stack_dir | basename }}'s compose.yml holds no vault value"
+- name: Write {{ stack }}'s compose.lists.yml
+  ansible.builtin.template:
+    src: "{{ stack_dirs[stack] }}/compose.lists.yml.j2"
+    dest: "{{ stack_out }}/compose.lists.yml"
+    mode: "0644"
+  when: (stack_dirs[stack] ~ '/compose.lists.yml.j2') is file
+
+- name: Write {{ stack }}'s .env
+  ansible.builtin.template:
+    src: "{{ repo }}/roles/stacks/templates/env.j2"
+    dest: "{{ stack_out }}/.env"
+    mode: "0600"
+
+# The compose files are readable and show in a preview's diff; secrets belong in .env. User names are not secrets.
+- name: "{{ stack }}'s compose files hold no vault value"
   vars:
-    compose_text: "{{ lookup('ansible.builtin.file', stack_out ~ '/compose.yml') }}"
-    # Every vault value, the passwords and tokens in vault_users, and Caddy's DNS token, which a host may set without the
-    # vault.
+    compose_text: "{{ query('ansible.builtin.file', *(stack_files | map(attribute='name') | map('regex_replace', '^', stack_out ~ '/'))) | join('\n') }}"
     vault_names: "{{ query('ansible.builtin.varnames', '^vault_') | reject('search', '_users?$') }}"
     login_secrets: >-
       {{ logins | map(attribute='password', default='') | list + logins | map(attribute='token', default='') | list }}
-    secrets: >-
-      {{ (query('ansible.builtin.vars', *vault_names) + login_secrets + [caddy_dns_api_token])
-         | select('string') | select('match', '.{6}') | list }}
+    secrets: "{{ (query('ansible.builtin.vars', *vault_names) + login_secrets) | select('string') | select('match', '.{6}') | list }}"
     # The users' emails are not secrets but are personal, and a password hash is made here, not stored in the vault.
     emails: "{{ tinyauth_users | selectattr('email', 'defined') | map(attribute='email') | list }}"
   ansible.builtin.assert:
@@ -33,79 +44,24 @@
       - secrets | select('in', compose_text | replace('$$', '$')) | list | length == 0
       - emails | select('in', compose_text) | list | length == 0
       - "'$2b$' not in compose_text"
-    fail_msg: "{{ stack_dir | basename }}'s compose.yml holds a vault value, an email or a password hash; pass it through .env.j2 instead."
+    fail_msg: "{{ stack }}'s compose files hold a vault value, an email or a password hash; name it as ${...} instead."
     quiet: true
 
-- name: Render {{ stack_dir | basename }}'s settings
-  ansible.builtin.template:
-    src: "{{ stack_dir }}/.env.j2"
-    dest: "{{ stack_out }}/.env"
-    mode: "0600"
-  vars:
-    stack: "{{ stack_dir | basename }}"   # as the stacks role sets it
-  when: (stack_dir ~ '/.env.j2') is file
-
-# A `$` in a value (a password hash, a token) that Compose reads as a variable gives this warning and a wrong value.
-- name: Compose accepts {{ stack_dir | basename }}
+- name: Compose reads {{ stack }} from its folder
   ansible.builtin.command:
-    cmd: docker compose --project-directory {{ stack_out | quote }} config --format json
+    cmd: docker compose config --format json
+    chdir: "{{ stack_out }}"
   register: compose_config
   changed_when: false
   failed_when: compose_config.rc != 0 or 'variable is not set' in compose_config.stderr
 
-# Tinyauth's users reach the container as written: a single-quoted .env value keeps each $ of the bcrypt hash. Compose
-# prints its result as a compose file, where a literal $ is written $$.
-- name: Tinyauth gets its users' hashes whole
+# Compose prints a literal $ as $$. A secret that .env garbles would reach the app wrong, and the app would only refuse logins.
+- name: A secret with every awkward character reaches Garage as it is in the vault
   ansible.builtin.assert:
-    that: (compose_config.stdout | from_json).services.tinyauth.environment.TINYAUTH_AUTH_USERS
-      is match('^' ~ (tinyauth_users[0].user | regex_escape) ~ ':[$][$]2b[$][$]')
+    that: (compose_config.stdout | from_json).services.garage.environment.GARAGE_ADMIN_TOKEN | replace('$$', '$') == vault_garage_admin_token
     quiet: true
-  when: stack_dir | basename == 'tinyauth'
+  when: stack == 'garage'
 
-# The backup's coverage check (backup_stack_dirs in roles/backup/vars/main.yml) knows a stack's data folders only by
-# their .env names ending in _DIR. So every folder a stack mounts writable must be one or inside one, a system path,
-# a file the stack ships, or the backups page's restore target.
-- name: Every writable folder {{ stack_dir | basename }} mounts is a *_DIR setting
-  vars:
-    project: "{{ stack_out }}"
-    data_dirs: "{{ (lookup('ansible.builtin.file', project ~ '/.env') if (project ~ '/.env') is file else '') | dir_settings }}"
-    writable: >-
-      {{ (compose_config.stdout | from_json).services.values() | map(attribute='volumes', default=[]) | flatten
-         | selectattr('type', 'equalto', 'bind') | rejectattr('read_only', 'defined') | map(attribute='source') | list
-         + (compose_config.stdout | from_json).services.values() | map(attribute='volumes', default=[]) | flatten
-         | selectattr('type', 'equalto', 'bind') | selectattr('read_only', 'defined') | rejectattr('read_only') | map(attribute='source') | list }}
-    unnamed: >-
-      {{ writable | map('regex_replace', '/$', '') | reject('in', data_dirs)
-         | reject('match', '^(' ~ (data_dirs | map('regex_escape') | join('|') or '$^') ~ ')/')
-         | reject('match', '^/(dev|run|var/run|sys|proc|etc)(/|$)') | reject('match', '^' ~ (project | regex_escape) ~ '(/|$)')
-         | reject('in', restore_targets) | list }}
-    # The backups page mounts the data drives as places to restore to, not as data of its own.
-    restore_targets: "{{ data_drive_mounts if stack_dir | basename == 'backups' else [] }}"
-  ansible.builtin.assert:
-    that: unnamed | length == 0
-    fail_msg: >-
-      {{ stack_dir | basename }} mounts {{ unnamed }} writable, but no .env line ending in _DIR names it, so the backup would
-      not check it is covered. Give the folder a <NAME>_DIR line in .env.j2, or mount it read-only.
-    quiet: true
-
-# A named volume lives under /var/lib/docker, outside every backed-up path, so only rebuildable data may use one. Each
-# allowed volume is listed here with its reason.
-- name: "{{ stack_dir | basename }} keeps no data in a named volume"
-  vars:
-    allowed:
-      backups: [data, cache]   # Backrest's record of what it ran, and restic's index cache: both rebuilt from the repositories
-      immich: [model-cache]   # the machine-learning models, downloaded again when missing
-    named: >-
-      {{ (compose_config.stdout | from_json).services.values() | map(attribute='volumes', default=[]) | flatten
-         | selectattr('type', 'equalto', 'volume') | map(attribute='source') | list }}
-    unlisted: "{{ named | reject('in', allowed[stack_dir | basename] | default([])) | list }}"
-  ansible.builtin.assert:
-    that: unlisted | length == 0
-    fail_msg: >-
-      {{ stack_dir | basename }} keeps {{ unlisted }} in a named volume, which no backup covers. Mount a *_DIR folder
-      instead, or list the volume in tests/stack_render.yml with the reason it can be rebuilt.
-    quiet: true
-
-- name: The deploy's checks accept {{ stack_dir | basename }}
-  ansible.builtin.include_tasks: "{{ stack_dir }}/check.yml"
-  when: (stack_dir ~ '/check.yml') is file
+- name: The deploy's checks accept {{ stack }}
+  ansible.builtin.include_tasks: "{{ stack_dirs[stack] }}/check.yml"
+  when: (stack_dirs[stack] ~ '/check.yml') is file

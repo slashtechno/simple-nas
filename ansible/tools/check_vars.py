@@ -3,6 +3,7 @@
 
   - no setting has a default in two roles (the role imported later would silently win),
   - every `vault_*` name the roles and stacks use appears in a vault.yml of config.example,
+  - so does every secret a shipped compose file names, `${IMMICH_DB_PASSWORD}` as vault_immich_db_password,
   - every setting with no default (`undef(hint=...)`) appears in config.example's vars.yml files.
 """
 import re
@@ -39,6 +40,12 @@ for path in sources:
         continue
     for name in sorted(set(re.findall(r"\bvault_[a-z0-9_]+\b", text)) - documented):
         problems.append(f"{name} is used in {path.relative_to(ANSIBLE)} but is in no vault.yml of config.example")
+
+for path in sorted(ANSIBLE.glob("stacks/*/compose*")):
+    prefix = path.parent.name.replace("-", "_").upper() + "_"
+    for name in sorted(set(re.findall(r"\$\{(" + prefix + r"(?!ALERT_)[A-Z0-9_]+)", path.read_text()))):
+        if f"vault_{name.lower()}" not in documented:
+            problems.append(f"${{{name}}} in {path.relative_to(ANSIBLE)} is vault_{name.lower()}, which is in no vault.yml of config.example")
 
 example_keys = set()
 for path in VARS_EXAMPLES:

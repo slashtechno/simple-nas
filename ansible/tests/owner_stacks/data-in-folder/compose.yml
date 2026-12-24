@@ -1,0 +1,6 @@
+# For tests/stacks.yml: an upstream compose file as it often comes, with its data beside it.
+services:
+  app:
+    image: traefik/whoami:v1.11.0
+    volumes:
+      - ./data:/data

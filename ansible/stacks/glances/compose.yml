@@ -15,18 +15,18 @@ services:
       # shows the drives' mounts as they come and go. For a drive mounted elsewhere, add its folder in a compose.override.yml.
       - /mnt:/mnt:ro,rslave
     environment:
-      TZ: ${TZ:?}
+      TZ: ${TZ}
       GLANCES_OPT: -w   # the web page, on port 61208
     labels:
-      caddy: ${CADDY_HOST:?}
+      caddy: glances.${DOMAIN}
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: glances:61208
       homepage.name: Glances
       homepage.icon: glances
-      homepage.href: https://${CADDY_HOST}
+      homepage.href: https://glances.${DOMAIN}
       homepage.description: CPU, memory, drives, containers
 
 networks:
   default:
-    name: ${LOGIN_NETWORK:?}
+    name: login-glances
     external: true

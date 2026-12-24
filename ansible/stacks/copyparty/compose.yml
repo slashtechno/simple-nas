@@ -1,0 +1,33 @@
+# Copyparty: your files in the browser, over WebDAV and in apps. The folders it serves come from copyparty_folders, so a deploy
+# writes their mounts, and what else follows the settings, in compose.lists.yml beside this file. Its own config is
+# copyparty.conf in the folder mounted at /cfg (before.yml). It stays on the shared network: the tunnel reaches it as
+# copyparty:3923, and with single sign-on it trusts Remote-User only next to the secret header Caddy adds (copyparty.conf).
+services:
+  copyparty:
+    build:
+      context: .
+      args:
+        COPYPARTY_IMAGE: copyparty/iv:1.20.26   # releases: https://github.com/9001/copyparty/releases
+    container_name: copyparty
+    restart: unless-stopped
+    volumes:
+      - ${FAST}/appdata/copyparty/config:/cfg
+      - ${FAST}/appdata/copyparty/hist:/hist
+    x-not-backed-up:
+      - /hist   # thumbnails, databases and the transcode cache: rebuilt from the files
+    environment:
+      TZ: ${TZ}
+    ports:
+      - "3923:3923"   # with Copyparty's own passwords
+    labels:
+      caddy: copyparty.${DOMAIN}
+      caddy.reverse_proxy: copyparty:3923
+      homepage.name: Copyparty
+      homepage.icon: copyparty
+      homepage.href: https://copyparty.${DOMAIN}
+      homepage.description: Files
+
+networks:
+  default:
+    name: stacks
+    external: true

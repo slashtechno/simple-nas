@@ -1,13 +1,14 @@
 # One host's settings: its folder is named after the host in inventory.yml. Keep only the options this host needs.
 # Secrets for one host (a wifi password) go in vault.yml beside this file.
 
-# The stacks this host runs, in order (ansible/stacks/ holds the shipped ones; your own go in config/stacks/).
+# The stacks this host runs, in order (ansible/stacks/ holds the shipped ones; your own go in config/stacks/). An app's port, web
+# name, data folder and limits are in its compose.yml there (docs/extending.md#change-a-shipped-stack).
 # Caddy first, tinyauth before the apps that sign in through it (Gitea, Immich), homepage last. One taken out is
 # removed at the next full deploy or `just deploy stacks`; its data stays (docs/deploy.md#switch-a-part-off).
 stacks: [caddy, tinyauth, ntfy, dozzle, homepage]
 # The domain Caddy serves this host's stacks under (dozzle.pi.example.com, ...): a domain or subdomain of one in
 # cloudflare_zones, which gets DNS records pointing at this host and Let's Encrypt certificates (docs/web-access.md#give-the-host-a-private-domain).
-caddy_private_domains: [pi.example.com]
+private_domain: pi.example.com
 
 # Direct Ethernet link, a cable from the Pi to a laptop (its address and port settings are in roles/base/defaults/main.yml).
 # direct_link_enabled: true
@@ -18,7 +19,7 @@ caddy_private_domains: [pi.example.com]
 # --- Memory (docs/host.md#cap-an-apps-memory) ---
 # A Raspberry Pi gets its memory cgroup by default (pi_enabled: auto); false skips it. For a host short of RAM:
 # zram_enabled: true
-# immich_job_concurrency: {thumbnailGeneration: 1, smartSearch: 1}
+# immich_settings: {job: {thumbnailGeneration: {concurrency: 1}, smartSearch: {concurrency: 1}}}
 
 # --- Drives ---
 # Drives are listed per host. Each entry is mounted through fstab and says which roles it fills with

@@ -1,57 +1,91 @@
 ---
+# --- What every stack's .env holds (docs/extending.md#what-a-compose-file-can-use) ---
+
+# The values shared by all stacks, under the same names in each. A drive role this host does not have gives no line. Without a
+# private domain, names end in .localhost, which nobody can open.
+stack_shared_env: "{{ stack_shared_values | dict2items | selectattr('value') | items2dict }}"
+stack_shared_values:
+  TZ: "{{ timezone }}"
+  HOST: "{{ inventory_hostname }}"
+  ADDRESS: "{{ host_address }}"
+  DOMAIN: "{{ private_domain or 'localhost' }}"
+  FAST: "{{ drive_mounts.fast | default('') }}"
+  PRIMARY: "{{ drive_mounts.primary | default('') }}"
+
+# The lines of one stack, `stack`: each vault entry vault_<stack>_<what> as <STACK>_<WHAT>, and with a <stack>_alert_to
+# setting where its alerts go.
+stack_secret_env: >-
+  {{ dict(stack_vault_names | zip(query('ansible.builtin.vars', *stack_vault_names))) | stack_secrets(stack, stack_names)
+     | combine(alert_targets[stack | replace('-', '_')] | default({}) | alert_env(stack)) }}
+stack_vault_names: "{{ query('ansible.builtin.varnames', '^vault_' ~ stack | replace('-', '_') ~ '_') }}"
+# Every stack there is a folder for, on this host or not: vault_gitea_runner_token is gitea-runner's, also where only gitea runs.
+stack_names: "{{ [stacks_shipped_dir, stacks_owner_dir] | folders_in }}"
+
+# --- One stack, `stack` ---
+
+# Its compose files in the order Compose merges them, [{name, src}].
+stack_files: "{{ stack_dirs[stack] | compose_files(stacks_owner_dir ~ '/' ~ stack, inventory_hostname) }}"
+# Its other files, which a deploy copies as they are (docs/extending.md#the-files-a-stack-can-hold), [{path, src, ...}].
+stack_own_files: >-
+  {{ lookup('community.general.filetree', stack_dirs[stack], wantlist=true) | selectattr('state', 'equalto', 'file')
+     | rejectattr('path', 'in', ['before.yml', 'check.yml', 'setup.yml', 'remove.yml', 'dump.sh', 'README.md'])
+     | rejectattr('path', 'match', '(compose[.].*yml|tasks/.*|.*[.]j2)$') | rejectattr('path', 'search', '__pycache__') | list }}
+
+# The file a deploy writes in each stack folder it creates (tasks/stack.yml). A deploy removes only folders that hold it, so
+# a Compose project you keep in stacks_dir yourself, or an app you took over by deleting the file, is never stopped or deleted.
+stack_marker: .deployed-by-ansible
+
+# --- Web names and the login ---
+
+# Whether this host has private https:// names: caddy is in `stacks` and private_domain is set (docs/web-access.md).
+has_private_names: "{{ 'caddy' in stacks and private_domain | length > 0 }}"
+
+# The networks Caddy joins besides `stacks`: login-<stack> for each stack behind the login, shared by the two and nothing else, so
+# the app may trust the user Caddy names in a header (docs/login.md), and tinyauth-apps, for an app you run by hand or in Dockge.
+caddy_login_networks: "{{ stack_compose | login_networks + (['tinyauth-apps'] if 'tinyauth' in stacks else []) }}"
+
+# The names Caddy's A records are written for (stacks/caddy/tasks/dns.yml): the private domain and its wildcard.
+caddy_dns_names: "{{ [private_domain, '*.' ~ private_domain] if private_domain else [] }}"
+
 # The cloudflare_zones domains that zone_name equals or is a subdomain of (example.com does not match notexample.com).
 # Set zone_name where you read this; exactly one domain is a match.
 cloudflare_zones_of_name: "{{ cloudflare_zones | zones_of(zone_name) }}"
+cloudflare_api_url: https://api.cloudflare.com/client/v4
 
-# True when the deploy sets something through Immich's API (stacks/immich/setup.yml), which needs vault_immich_api_key and a port.
-immich_api_settings_set: >-
-  {{ immich_sso_enabled | bool or immich_job_concurrency | length > 0 or immich_transcode_policy != ""
-  or immich_accepted_video_codecs | length > 0 }}
-
-# The domain an app behind the Tinyauth login is named under: the first of caddy_private_domains, whose parent the login's
-# cookie covers. A stack's .env.j2 writes its name as CADDY_HOST=<stack>.{{ login_domain }}, the name Tinyauth's rule for
-# it is written for (stacks/tinyauth/.env.j2). Using it on a host without the caddy and tinyauth stacks or a private domain stops the deploy.
-login_domain: >-
-  {{ caddy_private_domains[0] if 'tinyauth' in stacks and has_private_names | bool
-     else undef(hint=(stack | default('This stack')) ~ ' is served behind the Tinyauth login: the host needs the caddy and tinyauth '
-                     ~ 'stacks in `stacks` and an entry in caddy_private_domains (docs/web-access.md).') }}
-
-# Whether this host has private https:// names: caddy is in `stacks` and caddy_private_domains has an entry
-# (docs/web-access.md). A stack with its own login writes its Caddy labels only then, or asserts it in its before.yml when
-# it cannot run without a name.
-has_private_names: "{{ 'caddy' in stacks and caddy_private_domains | length > 0 }}"
-
-# The names Caddy's A records are written for (stacks/caddy/tasks/dns.yml): each private domain and its wildcard.
-caddy_dns_names: "{{ caddy_private_domains + caddy_private_domains | prefix_each('*.') }}"
-
-# The network a stack behind the login shares with Caddy and with nothing else: its LOGIN_NETWORK line. No other app can
-# reach it, so the app may trust the user Caddy names in a header (docs/login.md).
-login_network: "login-{{ stack }}"
-# Every such network on this host, one per stack whose .env.j2 has a LOGIN_NETWORK line, named as login_network is. The
-# stacks role creates them before any stack starts; Caddy joins each.
-login_networks: "{{ stacks | stacks_behind_login(stack_dirs) | prefix_each('login-') }}"
-# The networks Caddy joins besides docker_network: each login network, and tinyauth-apps.
-# tinyauth-apps is for a plain compose.yml, made in Dockge or in config/stacks, that names its network itself
-# (ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile). Files outside this repo name it, so it stays this name.
-caddy_login_networks: "{{ login_networks + (['tinyauth-apps'] if 'tinyauth' in stacks else []) }}"
+# The login page's address as its `caddy` label has it (stacks/tinyauth/compose.yml): auth.pi.example.com, a private name with
+# Caddy's certificate, or http://auth-pi.example.com, a public one that the tunnel hands to Caddy as plain http.
+tinyauth_label: "{{ stack_compose.tinyauth.services.tinyauth.labels.caddy }}"
+tinyauth_private: "{{ not tinyauth_label.startswith('http://') }}"
+tinyauth_host: "{{ tinyauth_label | web_name }}"
+tinyauth_url: "https://{{ tinyauth_host }}"
+# Tinyauth's session cookie is set for its name less the first label (auth.a.example.com: a.example.com).
+tinyauth_cookie_domain: "{{ tinyauth_host.split('.')[1:] | join('.') }}"
 
 # vault_users as a list, [{user, password, ...}], so templates and filters can loop over it.
 logins: "{{ vault_users | login_list }}"
 # The people who sign in on Tinyauth's login page: the vault_users entries with `tinyauth_login: true` (docs/login.md).
 # Any other entry's password opens no app behind the login page.
 tinyauth_users: "{{ logins | selectattr('tinyauth_login', 'defined') | selectattr('tinyauth_login') | list }}"
-
-# Who may open each app, {app: [user names]}: the people app_users lists under "*" and under the app, and for Copyparty
-# the people its own settings name (docs/login.md#decide-who-may-open-an-app). Tinyauth gets one rule for each app here
-# (stacks/tinyauth/.env.j2).
-app_access: "{{ tinyauth_users | app_access(app_users, stacks, caddy_sites, caddy_private_domains, apps_own_lists) }}"
+# Who may open each web name behind the login, [{domain, users, emails}] (docs/login.md#decide-who-may-open-an-app).
+tinyauth_rules: "{{ tinyauth_users | access_rules(app_users, stack_compose, caddy_sites, private_domain, apps_own_lists) }}"
 # The apps whose own settings say who may open them, also on the login page.
 apps_own_lists: "{{ {'copyparty': copyparty_named_logins} if 'copyparty' in stacks else {} }}"
+# The provider logins tinyauth_config sets up, such as [github]; [] for none (docs/login.md#add-a-provider-login).
+tinyauth_oauth_providers: "{{ ((tinyauth_config.oauth | default({})).providers | default({})).keys() | list }}"
 
-# The OAuth logins tinyauth_environment sets up, such as [github]; [] for none. With one, the email whitelist is made
-# from the emails in tinyauth_users (docs/login.md#add-a-provider-login).
-tinyauth_oauth_providers: "{{ tinyauth_environment | oauth_providers }}"
+# ntfy's logins: each user ntfy_access names, from vault_users, with its topics and its password or token.
+ntfy_logins: "{{ logins | ntfy_logins(ntfy_access) }}"
 
+# True when the deploy sets something through Immich's API (stacks/immich/setup.yml), which needs vault_immich_api_key.
+immich_api_settings_set: "{{ immich_sso_enabled | bool or immich_settings | length > 0 }}"
+
+# Dockge's database on the host, where stacks/dockge/setup.yml switches its own login off.
+dockge_db: "{{ stack_compose.dockge | host_path('dockge', '/app/data/dockge.db') }}"
+
+# --- Copyparty ---
+
+# Where its configuration is on the host: the folder its compose files mount at /cfg.
+copyparty_config_dir: "{{ stack_compose.copyparty | host_path('copyparty', '/cfg') }}"
 # The "*" entry of copyparty_folders, {login: permissions}: what each of its logins gets in every folder, on the
 # plugged-in drives and on the remotes (stacks/copyparty/copyparty.conf.j2).
 copyparty_everywhere: "{{ (copyparty_folders['*'] | default({}, true)).access | default({}) }}"
@@ -62,33 +96,12 @@ copyparty_named_logins: "{{ copyparty_everywhere | copyparty_named_logins(copypa
 copyparty_accounts: "{{ logins | copyparty_accounts(copyparty_named_logins) }}"
 # The names that are a Copyparty login: each account, and with copyparty_sso_enabled each person the login page lets
 # through to it (signed in by Tinyauth's header). A name in both is one login, reached either way.
-copyparty_account_names: "{{ copyparty_accounts | map(attribute='user') | list }}"
-copyparty_sso_names: "{{ app_access.copyparty | default([]) if copyparty_sso_enabled | bool else [] }}"
-copyparty_logins: "{{ (copyparty_account_names + copyparty_sso_names) | unique | list }}"
-
-# ntfy's logins: each user ntfy_access names, from vault_users, with its topics and its password or token.
-ntfy_logins: "{{ logins | ntfy_logins(ntfy_access) }}"
-
+copyparty_logins: "{{ (copyparty_accounts | map(attribute='user') | list + copyparty_sso_names) | unique | list }}"
+copyparty_sso_names: >-
+  {{ tinyauth_users | map(attribute='user') | select('in', copyparty_named_logins + (app_users['*'] | default([]))) | list
+     if copyparty_sso_enabled | bool else [] }}
 # copyparty_folders with every dir, access and root filled in: {name: {dir, access, root}}. The container mounts each dir.
 copyparty_volumes: "{{ copyparty_folders | copyparty_volumes(copyparty_shared_dir) }}"
-
-# The .env name of each folder's host path (stacks/copyparty): photos is COPYPARTY_FOLDER_PHOTOS_DIR.
-copyparty_folder_vars: "{{ copyparty_volumes | copyparty_folder_vars }}"
-
 # Parents of nested folder names (myapp for myapp/photos) that are not folders themselves: {parent: [logins]}. Each becomes a
 # read-only volume so the parent address opens and lists its children. The logins are those named in the children's access.
 copyparty_parents: "{{ copyparty_volumes | copyparty_parents }}"
-
-# The login page's name, and the domain Tinyauth's session cookie is set for: that name less its first label
-# (auth.a.example.com: a.example.com).
-tinyauth_host: "{{ tinyauth_url | urlsplit('hostname') }}"
-tinyauth_cookie_domain: "{{ tinyauth_host.split('.')[1:] | join('.') }}"
-# Whether the login page is a private name, served over the tailnet with Caddy's certificate; otherwise it is a public
-# name the tunnel hands to Caddy as plain http.
-tinyauth_private: "{{ tinyauth_cookie_domain in caddy_private_domains }}"
-
-cloudflare_api_url: https://api.cloudflare.com/client/v4
-
-# The file a deploy writes in each stack folder it creates (tasks/stack.yml). A deploy removes only folders that hold it, so
-# a Compose project you keep in stacks_dir yourself is never stopped or deleted.
-stack_marker: .deployed-by-ansible

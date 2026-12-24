@@ -1,0 +1,5 @@
+# For tests/stacks.yml: ntfy's address on a host with no private domain.
+services:
+  ntfy:
+    environment:
+      NTFY_BASE_URL: http://${ADDRESS}:8090

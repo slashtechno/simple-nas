@@ -8,6 +8,10 @@
   vars:
     repo: "{{ playbook_dir }}/.."
     ansible_user: pi
+    # What the deploy reads from the compose files (roles/stacks/tasks/read_compose.yml).
+    stack_compose:
+      caddy: {services: {caddy: {volumes: [{type: bind, source: /mnt/data/appdata/caddy, target: /data}]}}}
+      tinyauth: {services: {tinyauth: {volumes: [{type: bind, source: /mnt/data/appdata/tinyauth, target: /data}]}}}
   tasks:
     # The include_tasks below pass their values as include parameters, which outrank include_vars.
     - name: Load the defaults and values the encryption checks read
@@ -19,6 +23,7 @@
         stack_defaults: "{{ query('ansible.builtin.fileglob', repo ~ '/roles/stacks/defaults/main/*.yml') }}"
         files:
           - "{{ repo }}/roles/base/defaults/main.yml"
+          - "{{ repo }}/roles/base/vars/main.yml"
           - "{{ repo }}/roles/encryption/defaults/main.yml"
           - "{{ repo }}/roles/encryption/vars/main.yml"
 
@@ -32,8 +37,6 @@
       vars:
         encrypted_folders: [/mnt/data/appdata]
         stacks: []
-        caddy_data_dir: /mnt/data/appdata/caddy
-        tinyauth_data_dir: /mnt/data/appdata/tinyauth
 
     - name: A bad list is refused, and the message names the problem
       ansible.builtin.include_tasks: expect_failure.yml
@@ -42,8 +45,6 @@
         encrypted_folders: "{{ case.folders }}"
         docker_data_root: "{{ case.docker_data_root | default('') }}"
         stacks: "{{ ['unlock-page'] if case.page | default(false) else [] }}"
-        caddy_data_dir: /mnt/data/appdata/caddy
-        tinyauth_data_dir: /mnt/data/appdata/tinyauth
         expect: "{{ case.expect }}"
       loop:
         - {folders: [photos], expect: must be an absolute path}

@@ -1,0 +1,17 @@
+# Written by a deploy from the backup settings and merged over compose.yml.
+services:
+  backups:
+    volumes:
+      # The local repository, read-only because Backrest runs as root, and a file it wrote there would belong to root, not to the
+      # backup's user. At its own path, so it stays read-only on a drive that is also mounted whole below.
+      - {{ restic_repo_path }}:{{ restic_repo_path }}:ro
+      - {{ restic_password_file }}:/password:ro
+      # Each data drive at its own path, so a restore lands on its drive; rslave shows an encrypted folder unlocked
+      # after the start. Not the folder holding the drives: that would reach the backup drive too.
+{% for mount in data_drive_mounts %}
+      - {{ mount }}:{{ mount }}:rslave
+{% endfor %}
+{% if backup_uses_rclone | bool %}
+      # rclone's Google login, read-only: a token it refreshes stays in memory, and the backup's copy is never touched.
+      - {{ rclone_config_dir }}:/rclone:ro
+{% endif %}

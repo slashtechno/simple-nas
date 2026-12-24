@@ -50,8 +50,11 @@
     - name: Give the host the fixture's stacks
       ansible.builtin.set_fact:
         stacks: "{{ expect.stacks | default([]) }}"
-        gitea_root_url: https://git.example.com/   # the fixture hosts have no Caddy name for Gitea to default to
-        vault_immich_db_password: layout-test   # Immich's .env needs one to render
+        private_domain: example.com
+        vault_immich_db_password: layout-test
+
+    - name: Read the stacks as the deploy does
+      ansible.builtin.include_tasks: ../roles/stacks/tasks/read_compose.yml
 
     - name: The paths follow the claimed roles
       vars:
@@ -81,16 +84,8 @@
     # which need the drive's path, and backs up its own data to the cloud instead.
     - name: Render the backup templates
       vars:
-        # Every line the host's stacks leave out of the backup (their backup-exclude.j2).
-        left_out: >-
-          {%- set out = [] -%}
-          {%- for stack in stacks if (stacks_shipped_dir ~ '/' ~ stack ~ '/backup-exclude.j2') is file -%}
-          {%-   for line in lookup('ansible.builtin.template', stacks_shipped_dir ~ '/' ~ stack ~ '/backup-exclude.j2').splitlines()
-                  if line | trim and not line.startswith('#') -%}
-          {%-     set _ = out.append(line | trim) -%}
-          {%-   endfor -%}
-          {%- endfor -%}
-          {{ out }}
+        # Every folder the host's stacks leave out of the backup: their x-not-backed-up.
+        left_out: "{{ stack_compose.values() | map('left_out_dirs') | flatten }}"
       block:
         - name: Find the backup templates
           ansible.builtin.find:
@@ -140,7 +135,8 @@
               - >-
                 (offsite_paths | from_yaml).cloud.backup.source | reject('match', '/') | list == []
                 if backup_cloud_enabled | bool else true
-              - left_out | select('in', offsite_excludes) | list | length == left_out | length
+              - left_out | difference(offsite_excludes.splitlines()) | length == 0
+              - "'immich' not in stacks or fast_drive ~ '/appdata/immich/postgres' in left_out"
 
         - name: Read the local exclude list
           ansible.builtin.slurp:
@@ -155,7 +151,7 @@
           ansible.builtin.assert:
             that:
               - "fixture_excludes | select('in', local_excludes) | list | length == fixture_excludes | length"
-              - left_out | select('in', local_excludes) | list | length == left_out | length
+              - left_out | difference(local_excludes.splitlines()) | length == 0
           when: backup_local_enabled | bool
 
         - name: The repository is left out of the local backup
@@ -170,42 +166,32 @@
           ansible.builtin.import_tasks: ../roles/backup/tasks/check_coverage.yml
           when: backup_local_enabled | bool
 
-        - name: A data directory outside every backed-up path is refused
-          when: backup_local_enabled | bool
+        # compose.three-drives.yml moves Immich's photos and its database, on this host alone.
+        - name: Data that a compose.<host>.yml moves outside every backed-up path is refused, and what the stack leaves out is not named
+          when: inventory_hostname == 'three-drives'
           block:
-            # include_tasks, not import_tasks: the vars below must override the host's values at run time, which a static import does not do.
-            - name: Move Immich's photos to an uncovered path
-              ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
+            - name: Read the stacks with the host's own compose files
+              ansible.builtin.include_tasks: ../roles/stacks/tasks/read_compose.yml
               vars:
-                stacks: [immich]
-                immich_photos_dir: /not-backed-up/photos
+                stacks_owner_dir: "{{ repo }}/tests/owner_stacks"
+            - name: Check the backup covers them
+              ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
             - name: The coverage check must have failed
               ansible.builtin.fail:
                 msg: check_coverage.yml accepted a directory outside restic_local_rules
           rescue:
             - name: Only the coverage check may fail here
               ansible.builtin.assert:
-                that: "'/not-backed-up/photos' in ansible_failed_result.msg"
-
-        - name: A stack's data folder outside every backed-up path is refused, and one it leaves out is not named
-          when: backup_local_enabled | bool
-          block:
-            - name: Run Scrutiny with its settings on an uncovered path
-              ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
-              vars:
-                stacks: [caddy, tinyauth, scrutiny]
-                caddy_private_domains: [example.com]
-                scrutiny_config_dir: /not-backed-up/scrutiny
-                scrutiny_influx_dir: /not-backed-up/influxdb   # in its backup-exclude.j2
-            - name: The coverage check must have failed
-              ansible.builtin.fail:
-                msg: check_coverage.yml accepted a stack folder outside restic_local_rules
-          rescue:
-            - name: Only the coverage check may fail here, naming the settings folder but not the excluded one
-              ansible.builtin.assert:
                 that:
-                  - "'/not-backed-up/scrutiny' in ansible_failed_result.msg"
-                  - "'/not-backed-up/influxdb' not in ansible_failed_result.msg"
+                  - "'/not-backed-up/photos' in ansible_failed_result.msg"
+                  - "'/not-backed-up/postgres' not in ansible_failed_result.msg"
+
+        # include_tasks, not import_tasks: the vars must override the host's values at run time, which a static import does not do.
+        - name: A "- <directory>" rule for a directory left out on purpose makes the check accept it
+          ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
+          vars:
+            restic_local_rules: ["/mnt/primary", "/mnt/fast", "- /not-backed-up/photos"]
+          when: inventory_hostname == 'three-drives'
 
         - name: An encrypted folder outside every backed-up path is refused
           when: backup_local_enabled | bool
@@ -222,20 +208,6 @@
             - name: Only the coverage check may fail here
               ansible.builtin.assert:
                 that: "'/not-backed-up/vault' in ansible_failed_result.msg"
-
-        - name: Add a "- <directory>" rule for a directory left out on purpose
-          ansible.builtin.set_fact:
-            rules_with_opt_out: "{{ restic_local_rules + ['- /not-backed-up/photos'] }}"
-          when: backup_local_enabled | bool
-
-        # include_tasks for the same reason as above.
-        - name: That rule makes the coverage check accept the directory
-          ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
-          vars:
-            stacks: [immich]
-            immich_photos_dir: /not-backed-up/photos
-            restic_local_rules: "{{ rules_with_opt_out }}"
-          when: backup_local_enabled | bool
 
         - name: The local exclude list skips the restic password and the rclone token
           ansible.builtin.assert:

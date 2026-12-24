@@ -39,21 +39,9 @@ copyparty_drives_access: {}
 #       rclone: {type: webdav, vendor: owncloud, url: "http://pinas:3923", headers: "Cookie,cppwd={{ vault_users.otherhost.password }}"}
 copyparty_remotes: {}
 
-# Where the remotes are mounted (mounts/<name>), and where a file waits on its way to one (cache). The backup leaves it out.
-copyparty_remotes_dir: "{{ fast_appdata_dir }}/copyparty/remotes"
-
-# Copyparty's configuration.
-copyparty_config_dir: "{{ fast_appdata_dir }}/copyparty/config"
-
-# Copyparty's thumbnails, databases and transcode cache; left out of the backup because they are made again.
-copyparty_hist_dir: "{{ fast_appdata_dir }}/copyparty/hist"
-
 # Copyparty's web address behind the Tinyauth login; apps and the published port keep their own passwords
 # (ansible/stacks/copyparty/README.md#sign-in-with-tinyauth).
 copyparty_sso_enabled: false
-
-# The port Copyparty answers on directly, with its own passwords.
-copyparty_port: 3923
 
 # Extra copyparty.conf text, for what the settings here do not cover (an SFTP or FTP listener, say). Copyparty merges
 # its [global], [accounts] and volume sections with the generated file's. Keep passwords in the vault.

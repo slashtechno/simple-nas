@@ -1,0 +1,27 @@
+# ntfy's users and what they may do (https://docs.ntfy.sh/config/#access-control), written by the deploy from ntfy_access and
+# vault_users. The other settings are in compose.yml. Any other ntfy setting works in either.
+
+# True behind Caddy: the visitor is the rightmost X-Forwarded-For address, which Caddy sets, so rate limits are per client.
+# Otherwise false: without a proxy in front, a client could write that header itself.
+behind-proxy: {{ 'true' if has_private_names else 'false' }}
+
+# name:bcrypt-hash:role. The fixed salt keeps this file the same at every deploy; ntfy would otherwise restart each time.
+auth-users:
+{% for login in ntfy_logins %}
+{%   set password = login.password if 'password' in login else login.token %}
+  - {{ (login.user ~ ':' ~ password | password_hash('bcrypt', 'ntfyntfyntfyntfyntfynt', ident='2b') ~ ':user') | to_json }}
+{% endfor %}
+
+# name:topic:permission, * for every topic.
+auth-access:
+{% for login in ntfy_logins %}
+{%   for topic, permission in login.access.items() %}
+  - {{ (login.user ~ ':' ~ topic ~ ':' ~ permission) | to_json }}
+{%   endfor %}
+{% endfor %}
+
+# name:token, for the logins that have one.
+auth-tokens:
+{% for login in ntfy_logins if login.token is defined %}
+  - {{ (login.user ~ ':' ~ login.token) | to_json }}
+{% endfor %}

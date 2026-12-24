@@ -1,8 +1,0 @@
----
-# Settings of the crafty stack (ansible/stacks/crafty). `just settings crafty` prints them with their values.
-
-# Crafty's servers, worlds and configuration.
-crafty_data_dir: "{{ primary_appdata_dir }}/crafty"
-
-# The memory cap for all of Crafty's servers together, in Compose's syntax.
-crafty_memory_limit: 3g

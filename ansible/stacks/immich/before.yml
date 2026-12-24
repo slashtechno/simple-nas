@@ -4,28 +4,11 @@
   ansible.builtin.assert:
     that: vault_immich_api_key is defined
     fail_msg: >-
-      The Immich API settings (immich_sso_enabled, immich_job_concurrency, immich_transcode_policy,
-      immich_accepted_video_codecs) need vault_immich_api_key (an admin's API key with the permissions
+      immich_sso_enabled and immich_settings need vault_immich_api_key (an admin's API key with the permissions
       systemConfig.read and systemConfig.update), because the deploy sets them through Immich's API
       (docs/login.md#let-an-app-sign-in-through-tinyauth, ansible/stacks/immich/README.md#settings-worth-knowing).
     quiet: true
   when: immich_api_settings_set
-
-- name: Create Immich's photos folder
-  ansible.builtin.file:
-    path: "{{ immich_photos_dir }}"
-    state: directory
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0755"
-
-- name: Create Postgres data directory (container runs as UID 999)
-  ansible.builtin.file:
-    path: "{{ immich_postgres_dir }}"
-    state: directory
-    owner: "999"
-    group: "999"
-    mode: "0700"
 
 # Signing in through Tinyauth needs Tinyauth on this host, deployed before Immich (earlier in `stacks`): Immich checks
 # the issuer when the settings are written (setup.yml).

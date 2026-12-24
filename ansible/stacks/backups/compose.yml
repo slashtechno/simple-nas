@@ -1,0 +1,40 @@
+# Backrest (https://garethgeorge.github.io/backrest/): a web page to browse, search, download and restore the snapshots
+# that resticprofile makes. It runs no backups of its own: its config (config.json, rendered by before.yml) names the
+# repositories and no plans. It has no login of its own: Caddy serves it only behind Tinyauth. The repository, its password and
+# the drives it restores to follow the backup settings, so a deploy writes their mounts in compose.lists.yml beside this file.
+services:
+  backups:
+    image: ghcr.io/garethgeorge/backrest:v1.15.1
+    container_name: backups
+    restart: unless-stopped
+    volumes:
+      - ./config.json:/config/external.json:ro
+      - data:/data
+      - cache:/cache
+    x-not-backed-up:
+      - /data    # Backrest's record of what it ran, rebuilt from the repositories
+      - /cache   # restic's index cache, so a page does not re-read the whole index
+    environment:
+      TZ: ${TZ}
+      BACKREST_EXTERNAL_CONFIG: /config/external.json
+      BACKREST_DATA: /data
+      BACKREST_CONFIG: /data/config.json
+      XDG_CACHE_HOME: /cache
+      RCLONE_CONFIG: /rclone/rclone.conf
+    labels:
+      caddy: backups.${DOMAIN}
+      caddy.import: tinyauth_forwarder
+      caddy.reverse_proxy: backups:9898
+      homepage.name: Backups
+      homepage.icon: backrest
+      homepage.href: https://backups.${DOMAIN}
+      homepage.description: Browse and restore backups
+
+volumes:
+  data:
+  cache:
+
+networks:
+  default:
+    name: login-backups
+    external: true

@@ -8,8 +8,13 @@
   vars:
     repo: "{{ playbook_dir }}/.."
     ansible_user: pi
-    # garage and dozzle are behind the login; immich keeps its own accounts.
-    test_stacks: [caddy, tinyauth, garage, dozzle, immich, backups]
+    # What the deploy reads from the compose files: garage and dozzle are behind the login; immich keeps its own accounts.
+    login_label: auth.pinas.example.com
+    stack_compose:
+      tinyauth: {services: {tinyauth: {labels: {caddy: "{{ login_label }}"}}}}
+      garage: {services: {garage-webui: {labels: {caddy: garage.pinas.example.com, caddy.import: tinyauth_forwarder}}}}
+      dozzle: {services: {dozzle: {labels: {caddy: logs.pinas.example.com, caddy.import: tinyauth_forwarder}}}}
+      immich: {services: {immich_server: {labels: {caddy: immich.pinas.example.com, caddy.import: strip_login_cookie}}}}
     people:
       alice: {password: a, tinyauth_login: true}
       bob: {password: b, tinyauth_login: true}
@@ -30,12 +35,15 @@
           - "{{ repo }}/roles/base/defaults/main.yml"
           - "{{ repo }}/roles/base/vars/main.yml"
 
+    # After include_vars, which would reset them.
+    - name: Give the host its stacks and domain
+      ansible.builtin.set_fact:
+        private_domain: pinas.example.com
+        stacks: [tinyauth, garage, dozzle, immich]
+
     - name: Good lists pass
       ansible.builtin.include_tasks: ../stacks/tinyauth/check.yml
       vars:
-        stacks_shipped_dir: "{{ repo }}/stacks"   # its default is relative to the playbook, which is in tests/
-        stacks: "{{ test_stacks }}"
-        caddy_private_domains: [pinas.example.com]
         vault_users: "{{ people }}"
         app_users: "{{ case }}"
       loop:
@@ -44,29 +52,27 @@
         - {"*": [alice, bob], garage: [bob]}
       loop_control: {loop_var: case}
 
-    # Closed by default: a new person signs in but opens only what names them, Dockge and the backups page included.
+    # Closed by default: a new person signs in but opens only what names them. A rule is for the name the compose file writes.
     - name: A person opens only the apps that name them, and the "*" people every app
       ansible.builtin.assert:
         that:
-          - access.dozzle == ['alice', 'bob']
-          - access.dockge == ['alice']
-          - access.backups == ['alice']
-          - access['http://myapp.example.com'] == ['alice']
+          - access['logs.pinas.example.com'] == ['alice', 'bob']
+          - access['garage.pinas.example.com'] == ['alice']
+          - access['myapp.example.com'] == ['alice']
+          - access['by-hand.pinas.example.com'] == ['alice', 'bob']
+          - "'immich.pinas.example.com' not in access"
       vars:
-        access: >-
-          {{ people | login_list | app_access({'*': ['alice'], 'dozzle': ['bob']}, test_stacks + ['dockge'],
-             {'http://myapp.example.com': {'import': 'tinyauth_forwarder'}}, ['pinas.example.com'], {}) }}
+        rules: >-
+          {{ people | login_list | access_rules({'*': ['alice'], 'dozzle': ['bob'], 'by-hand': ['bob']}, stack_compose,
+             {'http://myapp.example.com': {'import': 'tinyauth_forwarder'}}, private_domain, {}) }}
+        access: "{{ rules | items2dict(key_name='domain', value_name='users') }}"
 
     # The login page one level under the zone: its cookie covers the private names and a public one-level name alike.
     - name: Private and public names behind one login pass
       ansible.builtin.include_tasks: ../stacks/tinyauth/check.yml
       vars:
-        stacks_shipped_dir: "{{ repo }}/stacks"
-        stacks: "{{ test_stacks + ['cloudflared'] }}"
-        caddy_private_domains: [pinas.example.com]
         vault_users: "{{ strong }}"
-        tinyauth_url: https://auth-pinas.example.com
-        cloudflared_ingress: [{hostname: auth-pinas.example.com, service: "http://caddy:80"}]
+        login_label: http://auth-pinas.example.com
         caddy_sites: {"http://myapp.example.com": {import: tinyauth_forwarder, reverse_proxy: "myapp:8080"}}
         app_users: {"*": [alice, bob]}
 
@@ -74,13 +80,9 @@
       ansible.builtin.include_tasks: expect_failure.yml
       vars:
         check: ../stacks/tinyauth/check.yml
-        stacks_shipped_dir: "{{ repo }}/stacks"
-        stacks: "{{ test_stacks }}"
-        caddy_private_domains: [pinas.example.com]
         vault_users: "{{ strong }}"
         app_users: {"*": [alice, bob]}
         # The default login page: its cookie covers pinas.example.com only, not a public name one level up.
-        tinyauth_url: https://auth.pinas.example.com
         caddy_sites: {"http://myapp.example.com": {import: tinyauth_forwarder, reverse_proxy: "myapp:8080"}}
         expect: "['myapp.example.com']"
 
@@ -88,9 +90,6 @@
       ansible.builtin.include_tasks: expect_failure.yml
       vars:
         check: ../stacks/tinyauth/check.yml
-        stacks_shipped_dir: "{{ repo }}/stacks"   # its default is relative to the playbook, which is in tests/
-        stacks: "{{ test_stacks }}"
-        caddy_private_domains: [pinas.example.com]
         vault_users: "{{ people }}"
         app_users: "{{ case.app_users }}"
         expect: "{{ case.expect }}"

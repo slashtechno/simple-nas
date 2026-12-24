@@ -1,6 +1,7 @@
 ---
 # A stack whose data directory is outside every path the local backup copies would be missing from it, silently.
-# To leave a directory out on purpose, add "- <that directory>" to restic_local_extra_rules: it then counts as decided.
+# To leave a directory out on purpose, add "- <that directory>" to restic_local_extra_rules, or name it in the container under
+# x-not-backed-up in the compose file: it then counts as decided.
 - name: Check every enabled stack's data is inside a locally backed-up path
   vars:
     copied: "{{ restic_local_rules | reject('match', '^- ') | list }}"
@@ -12,5 +13,6 @@
     fail_msg: >-
       These data directories are outside every path in restic_local_rules, so the local backup would skip them:
       {{ uncovered }}. Add each one (or its drive) to restic_local_extra_rules (docs/backups.md), or move the data.
-      To leave one out on purpose, add "- <the directory>" to restic_local_extra_rules.
+      To leave one out on purpose, add "- <the directory>" to restic_local_extra_rules, or name its path in the container under
+      x-not-backed-up in the app's compose file (docs/backups.md#choose-what-is-backed-up).
     quiet: true

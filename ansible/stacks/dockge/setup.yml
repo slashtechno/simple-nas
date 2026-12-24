@@ -3,7 +3,7 @@
 # Reading is safe while Dockge runs; writing is not, because the running process checkpoints its WAL over it.
 - name: Read Dockge's disableAuth setting
   ansible.builtin.script:
-    cmd: "{{ stack_src }}/disable-auth.py {{ (dockge_data_dir ~ '/dockge.db') | quote }} get"
+    cmd: "{{ stack_src }}/disable-auth.py {{ dockge_db | quote }} get"
   register: dockge_disable_auth
   changed_when: false
   check_mode: false
@@ -25,7 +25,7 @@
 
     - name: Write Dockge's disableAuth setting
       ansible.builtin.script:
-        cmd: "{{ stack_src }}/disable-auth.py {{ (dockge_data_dir ~ '/dockge.db') | quote }} set true"
+        cmd: "{{ stack_src }}/disable-auth.py {{ dockge_db | quote }} set true"
       changed_when: true
 
     - name: Start Dockge with the setting in place

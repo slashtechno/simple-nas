@@ -4,32 +4,6 @@
 # and `apply` tags the stack's tasks: --tags ntfy deploys one stack, --tags stacks all of them.
 # A folder in stacks_dir holding stack_marker is a stack a deploy put there. One whose name is not in `stacks` is removed,
 # before the others deploy so a replacement can take its names and ports. Any other folder there is left alone.
-# Before the removal below: with a misspelt name (`imich`), the real stack would be removed before its deploy failed.
-# A name written twice in vault_users stops the deploy as YAML (duplicate_dict_key in ansible.cfg).
-- name: Check vault_users is a mapping of names to their secrets
-  ansible.builtin.assert:
-    that:
-      - vault_users is mapping
-      - not_mappings | length == 0
-    fail_msg: >-
-      vault_users is {name: {password: ...}} (docs/login.md#add-a-user-or-change-a-password){{
-      ('; not a mapping: ' ~ not_mappings) if not_mappings else '' }}.
-    quiet: true
-  vars:
-    not_mappings: "{{ vault_users | dict2items | rejectattr('value', 'mapping') | map(attribute='key') | list
-      if vault_users is mapping else [] }}"
-  when: vault_users is defined
-  tags: [always]
-
-- name: Check each stack in `stacks` exists
-  ansible.builtin.assert:
-    that: (stack_dirs[item] ~ '/compose.yml') is file or (stack_dirs[item] ~ '/compose.yml.j2') is file
-    fail_msg: >-
-      `stacks` names {{ item }}, but neither ansible/stacks/{{ item }}/compose.yml nor {{ stack_dirs[item] }}/compose.yml exists.
-    quiet: true
-  loop: "{{ stacks }}"
-  tags: [always]
-
 - name: Find the stacks on the host
   ansible.builtin.find:
     paths: "{{ stacks_dir }}"

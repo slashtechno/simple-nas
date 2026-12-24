@@ -19,13 +19,15 @@ docker_pull_policy: missing
 # the compose file, such as the memory cgroup (docs/host.md#cap-an-apps-memory).
 docker_recreate: auto
 
-# This host's private domains; each must contain a domain from cloudflare_zones. Every stack's Caddy name is under the
-# first. What the deploy creates for them (DNS-only records, certificates): docs/web-access.md#give-the-host-a-private-domain.
-caddy_private_domains: []
+# This host's private domain, such as pi.example.com: every app with a web name gets <name>.<this>, which opens only on your
+# tailnet. It is, or is under, a domain in cloudflare_zones. What a deploy creates for it (DNS-only records, certificates):
+# docs/web-access.md#give-the-host-a-private-domain. Compose files read it as ${DOMAIN}.
+private_domain: ""
 
-# Who may open each app behind the login: {app: [people]}, an app being a stack's name or a caddy_sites address, and the
-# people vault_users entries with `tinyauth_login: true`. "*" is every app, including ones added later; anyone else opens only the
-# apps that name them, so a new person opens nothing (Dockge is root on the host, the backups page downloads and
-# restores any backed-up file). Copyparty takes the people its folders name (copyparty_folders). A host with tinyauth needs a "*"
-# entry (docs/login.md#decide-who-may-open-an-app). Example: {"*": [you], dozzle: [friend]}
+# Who may open each app behind the login: {app: [people]}. An app is a stack's name, a caddy_sites address, or the first label of
+# a name you gave an app yourself (blog for blog.pi.example.com, made in Dockge). The people are vault_users entries with
+# `tinyauth_login: true`. "*" is every app, including ones added later; anyone else opens only the apps that name them, so a new
+# person opens nothing (Dockge is root on the host, the backups page downloads and restores any backed-up file). Copyparty takes
+# the people its folders name (copyparty_folders). A host with tinyauth needs a "*" entry
+# (docs/login.md#decide-who-may-open-an-app). Example: {"*": [you], dozzle: [friend]}
 app_users: {}
