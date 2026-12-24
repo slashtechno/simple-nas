@@ -17,7 +17,8 @@
     # Ansible runs nothing for a tag it does not know and reports success.
     - name: Check every tag names a role or a stack
       vars:
-        role_tags: [storage, base, pi, zram, tailscale, encryption, connectivity_watchdog, backup, stacks]
+        this_play: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/site.yml') | from_yaml | first }}"
+        role_tags: "{{ this_play.tasks | map(attribute='tags', default=[]) | flatten }}"
         stack_tags: "{{ groups.servers | map('extract', hostvars) | map(attribute='stacks', default=[]) | flatten | unique }}"
       ansible.builtin.assert:
         that: ansible_run_tags | difference(['all'] + role_tags + stack_tags) | length == 0
