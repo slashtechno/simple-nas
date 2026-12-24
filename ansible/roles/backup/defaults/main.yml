@@ -62,11 +62,6 @@ backup_work_dir: "{{ drive_mounts.backup if backup_local_enabled | bool else '/v
 # Where the backup logs are written.
 backup_logs_dir: "{{ backup_work_dir }}/logs"
 
-# true: the backup runs its own copy of restic that can read any file (the Linux capability cap_dac_read_search), so root-only files
-# such as a container's secrets are backed up. Anyone who can run the backup as the ansible user can then read any file on the host
-# without sudo. false: the packaged restic runs, root-only files make a run exit 3, and each one needs an exclude (docs/backups.md#root-only-files).
-backup_read_all_files_enabled: true
-
 # Which snapshots the local repository keeps after each successful backup: the newest of each of the last 7 days, the
 # newest of each of the last 4 weeks and the newest of each of the last 6 months. A period with no snapshot (the host was
 # off) is not counted. All of a host's snapshots are counted together, so after a path is added, moved or removed its old

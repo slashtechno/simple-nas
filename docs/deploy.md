@@ -93,7 +93,7 @@ just os-upgrade         # apt's safe upgrade on every host
 just os-upgrade pinas   # on one host; add -K if it asks for the sudo password
 ```
 
-Only this command upgrades OS packages (Docker Engine, Tailscale, restic, rclone, gocryptfs, the kernel, Pi firmware); a deploy never does, and never moves a pinned image. A Docker Engine upgrade restarts the containers, so pick a quiet time. After a kernel or firmware upgrade, reboot, unlock, and [recreate the containers](#recreate-containers). After a restic upgrade, deploy `backup`: with `backup_read_all_files_enabled` the backup runs its own copy of restic, which that deploy replaces.
+Only this command upgrades OS packages (Docker Engine, Tailscale, restic, rclone, gocryptfs, the kernel, Pi firmware); a deploy never does, and never moves a pinned image. A Docker Engine upgrade restarts the containers, so pick a quiet time. After a kernel or firmware upgrade, reboot, unlock, and [recreate the containers](#recreate-containers).
 
 Two tools are pinned in role defaults instead: `zellij_version` (deploy `base`) and `resticprofile_version` (deploy `backup`). On the laptop, `just deps` updates the Ansible collections.
 

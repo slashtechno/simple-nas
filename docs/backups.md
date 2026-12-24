@@ -105,7 +105,7 @@ A stack leaves out what a restore rebuilds with its `backup-exclude.j2`, one pat
 
 ### Root-only files
 
-The backup runs as the Ansible user, which cannot read root-only files such as a container's secrets. With `backup_read_all_files_enabled: true` it runs its own copy of restic, `/usr/local/bin/restic-backup`, with the Linux capability `cap_dac_read_search` ("read any file"). The cost: whoever runs commands as the Ansible user can read any file on the host through that copy, without sudo. With `false`, each root-only file makes a run [exit 3](#a-job-ends-with-exit-3); every drive's `lost+found` is one.
+The backup jobs run as the Ansible user, which cannot read root-only files such as a container's secrets. systemd gives each job the Linux capability `CAP_DAC_READ_SEARCH` ("read any file") for as long as it runs. A backup you run by hand with `resticprofile` does not have it, so it ends with [exit 3](#a-job-ends-with-exit-3): start the job instead (`sudo systemctl start backup-local`).
 
 ## Set up the cloud repository
 
@@ -179,7 +179,7 @@ The local backup stops at 95%, because a prune needs room to work. Free space, o
 
 ### A job ends with exit 3
 
-restic could not read some files. The snapshot is saved, nothing is pruned, and the job alerts. An `input/output error` on a file means the drive damaged it: delete it, then [restore it](./recover.md#1-restore-files-or-a-folder) from the newest snapshot that has it, before that snapshot expires. Delete it first because restic reads a file it restores over, to keep its unchanged parts, and the damaged one fails or hangs. For any other error, leave the file out with `restic_extra_excludes`, fix its permissions, or let the backup read [root-only files](#root-only-files).
+restic could not read some files. The snapshot is saved, nothing is pruned, and the job alerts. An `input/output error` on a file means the drive damaged it: delete it, then [restore it](./recover.md#1-restore-files-or-a-folder) from the newest snapshot that has it, before that snapshot expires. Delete it first because restic reads a file it restores over, to keep its unchanged parts, and the damaged one fails or hangs. For any other error, leave the file out with `restic_extra_excludes`, or fix its permissions. `permission denied` on many files means the backup did not run as its job ([root-only files](#root-only-files)).
 
 ### `backup-check failed`
 

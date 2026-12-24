@@ -53,7 +53,10 @@ A forced backup reads every backed-up file again, and restic marks each one whos
 
 ```bash
 rp local.snapshots --latest 1                 # note the newest snapshot's ID
-rp local.backup --force                       # --force: read every file, not only the changed ones
+# As the backup job runs it: --uid: your user, the Ansible one; -p: with the capability to read root-only files; --wait: until it ends
+# --force: read every file, not only the changed ones
+sudo systemd-run --unit=backup-forced --collect --wait --uid=$USER -p AmbientCapabilities=CAP_DAC_READ_SEARCH \
+  resticprofile -c /opt/stacks/scripts/profiles.yaml local.backup --force
 rp local.diff <that-id> latest | grep '^M?'   # M?: the content changed and nothing else did
 ```
 

@@ -7,12 +7,12 @@
     state: absent
   notify: Reload systemd
 
-- name: Remove the backup scripts, profiles and the copy of restic
+- name: Remove the backup scripts, resticprofile and its profiles
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
   loop: >-
-    {{ [restic_copy_path, '/usr/local/bin/resticprofile']
+    {{ ['/usr/local/bin/resticprofile']
        + ['backup-stacks.sh', 'restore-stacks.sh', 'backup-before.sh', 'backup-after.sh', 'backup-stale.py', 'profiles.yaml',
           'restic-excludes.txt'] | prefix_each(scripts_dir ~ '/')
        + [encryption_hooks_dir ~ '/50-backups.sh'] }}

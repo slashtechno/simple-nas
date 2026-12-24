@@ -1,10 +1,7 @@
 # Ansible-managed: edit the restic_* settings and re-deploy. resticprofile's reference: https://creativeprojects.github.io/resticprofile/
-# Run a job by hand as {{ ansible_user }}:  resticprofile -c {{ scripts_dir }}/profiles.yaml local.backup   (or local.snapshots, cloud.backup ...)
+# By hand, as {{ ansible_user }}:  resticprofile -c {{ scripts_dir }}/profiles.yaml local.snapshots   (or cloud.snapshots, local.ls latest ...)
+# A backup: sudo systemctl start backup-local, which can also read root-only files (docs/backups.md#root-only-files).
 version: "1"
-
-global:
-  # With backup_read_all_files_enabled, a copy of restic that can read root-only files (roles/backup/tasks/install.yml).
-  restic-binary: {{ restic_binary }}
 
 # Settings every profile below inherits.
 base:

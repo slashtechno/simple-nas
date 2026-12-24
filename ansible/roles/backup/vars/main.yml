@@ -51,11 +51,6 @@ backup_stack_dirs: "{{ backup_stack_env_lines | default('', true) | dir_settings
 backup_required_dirs: >-
   {{ backup_stack_dirs + encrypted_pairs | map(attribute='mount') | list + encrypted_pairs | map(attribute='cipher') | list }}
 
-# The copy of restic that may read any file (install.yml, with backup_read_all_files_enabled); remove.yml removes it.
-restic_copy_path: /usr/local/bin/restic-backup
-# The restic the backup scripts run.
-restic_binary: "{{ restic_copy_path if backup_read_all_files_enabled | bool else '/usr/bin/restic' }}"
-
 # The cloud repository is reached through rclone (rclone:<remote>:<path>), which needs the rclone package and its login.
 backup_uses_rclone: "{{ backup_cloud_enabled | bool and restic_cloud_repository.startswith('rclone:') }}"
 # The folders a restic job writes to. A command run by hand with sudo can leave root-owned files in them, which the job,
