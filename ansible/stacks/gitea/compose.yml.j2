@@ -23,10 +23,8 @@ services:
       GITEA__service__DISABLE_REGISTRATION: "true"
       # Hides "Sign in with OpenID": Gitea's own OpenID 2.0 login, a different protocol from Tinyauth's.
       GITEA__openid__ENABLE_OPENID_SIGNIN: "false"
-      # For the Tinyauth login source (setup.yml): with auto-registration off, a first login goes to Gitea's link page,
-      # where the user attaches it to their existing account. The scopes are needed for the email claim.
+      # A first Tinyauth login links to an existing account; it never creates one.
       GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION: "false"
-      GITEA__oauth2_client__OPENID_CONNECT_SCOPES: openid email profile
       GITEA_RUNNER_REGISTRATION_TOKEN: ${RUNNER_TOKEN:-}
     ports:
       - "${GITEA_SSH_PORT:?}:22"
