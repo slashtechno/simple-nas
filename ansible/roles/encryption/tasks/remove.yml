@@ -11,7 +11,8 @@
     - "{{ scripts_dir }}/setup-encrypted-folder.sh"
     - "{{ scripts_dir }}/remove-encrypted-folder.sh"
     - "{{ encryption_hooks_dir }}/00-containers.sh"
-    - "{{ encryption_stopped_file }}"
+    - "{{ scripts_dir }}/encrypted-folders"
+    - "{{ scripts_dir }}/.stopped-for-lock"   # the containers the last lock stopped
 
 # rmdir only succeeds when the directory is empty.
 - name: Remove the after-unlock scripts directory (only if empty)

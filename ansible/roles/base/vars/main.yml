@@ -14,10 +14,6 @@ cloud_init_network_dropin: /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg
 
 wifi_powersave_dropin: /etc/NetworkManager/conf.d/wifi-powersave-off.conf
 
-# The alert senders that alert.sh sends for: backup jobs, the daily disk check and the connectivity watchdog (system) and unlock.sh (unlock). The
-# stacks with a <name>_alert_to setting send themselves, from their own containers.
-script_alert_senders: [system, unlock]
-
 # The address and login of each alert sender (every setting named <sender>_alert_to), from that name and ntfy_destinations
 # ("" gives url "" and token ""). A name that is not in ntfy_destinations, or a destination with no url, stops the deploy.
 # The roles read alert_targets.<sender>.url and .token. Never print it: it holds tokens.

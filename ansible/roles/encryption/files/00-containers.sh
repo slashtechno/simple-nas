@@ -6,7 +6,7 @@
 #   - one of the folders, or a folder inside one, or
 #   - a folder above one, unless that bind follows the host's mounts (rslave or rshared),
 # and starts the ones that failed to start. Other containers are not touched, and one you stopped stays stopped. With -n it only lists them (unlock.sh --status). With --stop (unlock.sh --lock) it stops the same containers and
-# writes their names to {{ encryption_stopped_file }}; the next unlock starts those, which it would otherwise leave stopped.
+# writes their names to ../.stopped-for-lock; the next unlock starts those, which it would otherwise leave stopped.
 # Your own start commands go in a script beside this one.
 set -uo pipefail
 
@@ -15,10 +15,10 @@ STOP=0
 FAILED=0
 if [ "${1:-}" = "-n" ]; then DRY=1; shift; fi
 if [ "${1:-}" = "--stop" ]; then STOP=1; shift; fi
-STOPPED_FILE={{ encryption_stopped_file | quote }}
+scripts_dir=$(dirname "$(dirname "$(readlink -f "$0")")")   # this script is in after-unlock.d
+STOPPED_FILE="$scripts_dir/.stopped-for-lock"
 command -v docker >/dev/null || exit 0   # encryption does not need Docker
 
-{% raw %}
 # Names on standard input, one per line, come out in the order to start them. A container that joins another's network
 # (network_mode: container:<name>) cannot start before that one runs, so it goes last.
 start_order() {
@@ -73,5 +73,4 @@ if [ -s "$STOPPED_FILE" ]; then
     rm -f "$STOPPED_FILE"
   fi
 fi
-{% endraw %}
 exit "$FAILED"

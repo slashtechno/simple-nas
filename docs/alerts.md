@@ -14,7 +14,7 @@ flowchart LR
   dest --> phone[ntfy app on the phone]
 ```
 
-Each sender's `<sender>_alert_to` names one topic in `ntfy_destinations`. The host's scripts send through `alert.sh`, which writes the message to the system log first, so a `system` alert with no destination still leaves a record, and puts the host's name before each title. A stack with its own `_alert_to` sends from its container.
+Each sender's `<sender>_alert_to` names one topic in `ntfy_destinations`. The host's scripts send through `/opt/stacks/scripts/alert.sh`, which reads the addresses and tokens from `alert.conf` beside it. It writes the message to the system log first, so a `system` alert with no destination still leaves a record, and puts the host's name before each title. A stack with its own `_alert_to` sends from its container.
 
 | Setting | Alerts when | Title | Without an alert |
 |---|---|---|---|
@@ -42,7 +42,7 @@ scrutiny_alert_to: home
 Each url is a full topic address, so each sender can use its own topic. Deploy the roles that send, then run the same deploy after changing a destination or a sender's setting:
 
 ```bash
-just deploy base,encryption   # base writes alert.sh, encryption the after-boot job; add scrutiny and ntfy if the host runs those stacks
+just deploy base,encryption   # base writes alert.conf, encryption the after-boot job; add scrutiny and ntfy if the host runs those stacks
 ```
 
 - A host's own `ntfy_destinations` replaces the shared one whole: list every name that host uses.

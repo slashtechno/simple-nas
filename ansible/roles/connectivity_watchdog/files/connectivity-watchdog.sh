@@ -1,10 +1,22 @@
 #!/bin/bash
 # Run every 2 minutes as root by connectivity-watchdog.timer (roles/connectivity_watchdog). A connected network port can have a valid
 # address and answer ping while TCP stops working. Nothing reports that, so this checks it: connect to port 443 on
-# a few IP addresses. After {{ connectivity_watchdog_failures_before_action }} failures in a row it reconnects the connection that carries the default
-# route, at most once per {{ connectivity_watchdog_cooldown_minutes }} minutes and {{ connectivity_watchdog_max_reconnects }} times per outage. It never reboots. When the check works again
+# a few IP addresses. After several failures in a row it reconnects the connection that carries the default
+# route, a bounded number of times per outage. It never reboots. When the check works again
 # after an outage it sends one alert. Every step is in the system log: journalctl -t connectivity
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
+here=$(dirname "$(readlink -f "$0")")
+
+# Tried on TCP port 443; the host counts as online when any one connects. Raw IPs, so a DNS fault cannot make a working
+# connection look dead.
+probe_addresses=(1.1.1.1 8.8.8.8)
+# Failed checks in a row (one every 2 minutes) before the connection is reconnected.
+failures_before_action=3
+# Minutes to wait after a reconnect before trying another.
+cooldown_minutes=30
+# Reconnects to try in one outage before giving up until a check succeeds again. A real internet outage looks the same as the
+# fault on the host, so the watchdog bounds what it does instead of telling them apart.
+max_reconnects=6
 
 # Counters live in /run, which is empty after a reboot.
 state=/run/connectivity-watchdog
@@ -14,7 +26,7 @@ reconnects=$(cat "$state/reconnects" 2>/dev/null || echo 0)
 last_reconnect=$(cat "$state/last_reconnect" 2>/dev/null || echo 0)
 
 online=false
-for address in {{ connectivity_watchdog_probe_addresses | map('quote') | join(' ') }}; do
+for address in "${probe_addresses[@]}"; do
   if timeout 5 bash -c 'exec 3<>/dev/tcp/$0/443' "$address" 2>/dev/null; then
     online=true
     break
@@ -22,8 +34,8 @@ for address in {{ connectivity_watchdog_probe_addresses | map('quote') | join(' 
 done
 
 if $online; then
-  if [ "$fails" -ge {{ connectivity_watchdog_failures_before_action }} ]; then
-    {{ (scripts_dir ~ '/alert.sh') | quote }} system connectivity "connectivity restored" "Back online after $fails failed checks and $reconnects reconnects."
+  if [ "$fails" -ge "$failures_before_action" ]; then
+    "$here/alert.sh" system connectivity "connectivity restored" "Back online after $fails failed checks and $reconnects reconnects."
   fi
   rm -rf "$state"
   exit 0
@@ -32,10 +44,10 @@ fi
 fails=$((fails + 1))
 echo "$fails" > "$state/fails"
 logger -t connectivity "No TCP connection to any probe address (check $fails in a row)"
-[ "$fails" -ge {{ connectivity_watchdog_failures_before_action }} ] || exit 0
+[ "$fails" -ge "$failures_before_action" ] || exit 0
 
 now=$(date +%s)
-if [ "$reconnects" -ge {{ connectivity_watchdog_max_reconnects }} ] || [ $((now - last_reconnect)) -lt $(({{ connectivity_watchdog_cooldown_minutes }} * 60)) ]; then
+if [ "$reconnects" -ge "$max_reconnects" ] || [ $((now - last_reconnect)) -lt $((cooldown_minutes * 60)) ]; then
   exit 0
 fi
 

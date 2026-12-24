@@ -250,22 +250,16 @@
     - name: The worked-out values and the guards reached the rendered files
       vars:
         tinyauth_env: "{{ lookup('ansible.builtin.file', out_dir ~ '/tinyauth.env') }}"
-        setup_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/setup-encrypted-folder.sh') }}"
-        unlock_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock.sh') }}"
       ansible.builtin.assert:
         that:
-          # Encryption: the encrypted copy's folder is worked out from the path; the backups skip its encrypted copy
-          # (tests/test_backup_before.py runs their refusal of a locked folder).
-          - "'.immich.gocryptfs' in setup_sh"
-          - "'unlock_folder /mnt/primary/immich /mnt/primary/.immich.gocryptfs' in unlock_sh"
-          - "'/mnt/primary/..gocryptfs' not in unlock_sh"
           # A lock must not unmount folders under a backup: every backup job takes the lock on the scripts folder that unlock.sh --lock holds.
           - "('ExecStart=/usr/bin/flock ' ~ scripts_dir ~ ' ') in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-job.service')"
+          # The backups skip a folder's encrypted copy (tests/test_backup_before.py runs their refusal of a locked folder).
           - >-
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
             in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')
           - "cloudflared_token_file in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')"
-          - "(scripts_dir ~ '/alert.sh') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')"
+          - "(scripts_dir ~ '/alert.conf') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')"
           - >-
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
             in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')
@@ -351,7 +345,7 @@
         stack: scrutiny
       loop:
         - {src: stacks/scrutiny/.env.j2, dest: scrutiny.env}
-        - {src: roles/base/templates/alert.sh.j2, dest: alert.sh}
+        - {src: roles/base/templates/alert.conf.j2, dest: alert.conf}
 
     - name: Each sender uses its own URL and token
       ansible.builtin.assert:
@@ -360,24 +354,19 @@
             "SCRUTINY_NOTIFY_URLS='ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https&"
             in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-scrutiny.env')
           - "alert_targets.fixture.url == 'https://ntfy.sh/fixture-topic'"
-          # alert.sh has one branch per sender, with its own address and token (only the unlock destination has a token).
-          - "'https://ntfy.sh/host-topic' in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
-          - "'https://ntfy.sh/unlock-topic' in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
-          - "\"unlock) url=https://ntfy.sh/unlock-topic; token=tk_unlock ;;\" in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
-          - "\"system) url=https://ntfy.sh/host-topic; token='' ;;\" in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
         quiet: true
 
-    # With no destination named, alert.sh only writes to the system log (tests/test_alert_sh.py runs it).
+    # tests/test_alert_sh.py runs alert.sh with the alert.conf rendered above, and with this one, which names no destination.
     # set_fact, not task vars: the set_fact above outranks them. The next task puts the shared values back.
     - name: Turn the script senders off
       ansible.builtin.set_fact:
         system_alert_to: ""
         unlock_alert_to: ""
 
-    - name: Render alert.sh with no destinations
+    - name: Render alert.conf with no destinations
       ansible.builtin.template:
-        src: "{{ repo }}/roles/base/templates/alert.sh.j2"
-        dest: "{{ out_dir }}/sso-off/own-alert-off.sh"
+        src: "{{ repo }}/roles/base/templates/alert.conf.j2"
+        dest: "{{ out_dir }}/sso-off/own-alert-off.conf"
         mode: "0644"
 
     - name: Put the senders back on the shared ntfy

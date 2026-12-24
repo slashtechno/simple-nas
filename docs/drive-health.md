@@ -119,7 +119,7 @@ The alert "`<host>`: drive problems" repeats every morning until its cause is go
 
 ### `<mount> is <N>% full`
 
-The drive is at least `drive_full_percent` full. Find what fills it with `sdu <mount>` ([terminal tools](./host.md#use-the-terminal-tools)). On the backup drive, the backup's pruning frees space only as old snapshots expire ([backups.md](./backups.md)); on the root drive, look at `/var/lib/docker` (`docker system df`). On a btrfs drive, the weekly [defragment](#defragment-a-btrfs-drive) frees what rewritten files hold; run it now if the drive filled within the week.
+The drive is at least 90% full (`full_percent` at the top of `ansible/roles/base/files/disk-check.sh`). Find what fills it with `sdu <mount>` ([terminal tools](./host.md#use-the-terminal-tools)). On the backup drive, the backup's pruning frees space only as old snapshots expire ([backups.md](./backups.md)); on the root drive, look at `/var/lib/docker` (`docker system df`). On a btrfs drive, the weekly [defragment](#defragment-a-btrfs-drive) frees what rewritten files hold; run it now if the drive filled within the week.
 
 ### `A USB device disconnected since the last check`
 

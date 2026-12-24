@@ -15,8 +15,8 @@
 {{ rclone_config_dir }}
 # The Cloudflare tunnel token: a deploy writes it again from Cloudflare. A line for it stays when cloudflared is not in `stacks`.
 {{ cloudflared_token_file }}
-# The alert script holds the destinations and their tokens; a deploy writes it again from the vault.
-{{ scripts_dir }}/alert.sh
+# The alert destinations and their tokens; a deploy writes them again from the vault.
+{{ scripts_dir }}/alert.conf
 {% if 'data-root' in docker_options %}
 # Docker's images and layers: root-owned and rebuilt by pulling.
 {{ docker_options['data-root'] }}

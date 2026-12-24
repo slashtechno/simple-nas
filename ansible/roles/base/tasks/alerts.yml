@@ -1,23 +1,32 @@
 ---
 # alert.sh is run by the host's scripts (the backup jobs, the disk check, the connectivity watchdog, and unlock.sh as root),
-# so it lives here: they work with the other parts off. Root owns it because root runs it, though scripts_dir belongs to
-# the Ansible user (docs/encryption.md#what-it-protects); its group is the Ansible user, who runs the backup alerts, and
-# no one else may read the tokens in it.
-- name: Render the alert script
+# so it lives here: they work with the other parts off. It reads alert.conf, which holds the tokens: root owns both, because
+# root runs the script though scripts_dir belongs to the Ansible user (docs/encryption.md#what-it-protects), and the conf's group
+# is the Ansible user, who sends the backup alerts. No one else may read it.
+- name: Write where the alerts go
   ansible.builtin.template:
-    src: alert.sh.j2
-    dest: "{{ scripts_dir }}/alert.sh"
+    src: alert.conf.j2
+    dest: "{{ scripts_dir }}/alert.conf"
     owner: root
     group: "{{ ansible_user }}"
-    mode: "0750"
+    mode: "0640"
   diff: false   # it holds the tokens
+
+- name: Install the alert script
+  ansible.builtin.copy:
+    src: alert.sh
+    dest: "{{ scripts_dir }}/alert.sh"
+    owner: root
+    group: root
+    mode: "0755"
+  diff: false   # on a host where alert.sh held the tokens itself, the diff would print them
 
 # The daily disk check (docs/drive-health.md#if-it-breaks): full drives, filesystem and disk errors, and damaged files on btrfs drives, which it
 # restores from the local backup when the backup role wrote its profiles.yaml. Root, to read the kernel log and write
 # files of every owner. It alerts through system_alert_to.
 - name: Install the disk check
-  ansible.builtin.template:
-    src: disk-check.sh.j2
+  ansible.builtin.copy:
+    src: disk-check.sh
     dest: "{{ scripts_dir }}/disk-check.sh"
     owner: root
     group: root

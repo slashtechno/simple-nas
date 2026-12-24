@@ -222,6 +222,7 @@ With no folder listed, the deploy removes what the role wrote; gocryptfs stays i
 
 - Writes are several times slower than plain on a Raspberry Pi 4, and databases write often. Try your real workload first.
 - The setup and remove scripts need free space for the folder's size plus 2%. After a lost connection, run the same command again.
+- The scripts take the folders from `/opt/stacks/scripts/encrypted-folders`, which the deploy writes from `encrypted_folders`: a folder you add there is known to them only after a deploy of `encryption`.
 - The deploy refuses a folder inside another, and one that is or holds what logging in and unlocking need: `/opt/stacks/scripts`, the Ansible user's home, `/root`, `/etc`, `/usr`, `/boot`, `/var/lib` or Docker's storage ([why](./drives.md#limits)).
 - Root runs scripts from `/opt/stacks/scripts`, which the Ansible user can write. Where that user has passwordless sudo, the two are one boundary.
 - Change a folder's owner while it is unlocked; a change while locked is lost.

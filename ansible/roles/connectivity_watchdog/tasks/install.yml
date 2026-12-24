@@ -1,7 +1,7 @@
 ---
 - name: Install the connectivity watchdog script
-  ansible.builtin.template:
-    src: connectivity-watchdog.sh.j2
+  ansible.builtin.copy:
+    src: connectivity-watchdog.sh
     dest: "{{ scripts_dir }}/connectivity-watchdog.sh"
     owner: root
     group: root

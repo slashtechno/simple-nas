@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """alert.sh logs every alert and sends it only to the destination its sender names.
 
-Runs the rendered scripts (the argument is the folder tests/render.yml rendered into: one with destinations, one with none) with a fake curl and a fake logger.
-Standard library only.
+Runs the shipped script beside the alert.conf tests/render.yml rendered (into the folder in the argument): one with destinations,
+one with none. curl and logger are fakes. Standard library only.
 """
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,11 +23,10 @@ logger_log = work / "logger"
 (bin_dir / "logger").chmod(0o755)
 
 
-def script(path, name):
-    text = Path(path).read_text()
-    out = work / name
-    out.write_text(text)
-    return out
+def script(conf, folder):
+    (work / folder).mkdir()
+    shutil.copy(conf, work / folder / "alert.conf")
+    return Path(shutil.copy(Path(__file__).resolve().parent.parent / "roles/base/files/alert.sh", work / folder))
 
 
 def run(path, *args, fail=False):
@@ -40,15 +40,15 @@ def run(path, *args, fail=False):
 
 
 rendered = Path(sys.argv[1]) / "sso-off"
-on = script(rendered / "own-alert.sh", "on.sh")
-off = script(rendered / "own-alert-off.sh", "off.sh")
+on = script(rendered / "own-alert.conf", "on")
+off = script(rendered / "own-alert-off.conf", "off")
 
 # A sender with a destination and no token: logged, then sent with the timeout, --fail, the host's title and no login.
 done, curl, logged = run(on, "system", "backup", "backup failed", "disk full")
 assert done.returncode == 0, done
 assert logged == "backup|disk full\n", logged
 assert "https://ntfy.sh/host-topic" in curl and "--max-time 15" in curl and "--fail" in curl, curl
-assert "Title: " in curl and ": backup failed" in curl and "Priority: high" in curl and "--data-raw disk full" in curl, curl
+assert "Title: render-full: backup failed" in curl and "Priority: high" in curl and "--data-raw disk full" in curl, curl
 assert "Authorization" not in curl, curl
 
 # A sender with a token sends it as a Bearer login.
