@@ -2,6 +2,14 @@
 # Asks Compose, on your computer, what each stack's files say on this host and keeps the answer in stack_compose. site.yml runs
 # it before any role, on every deploy and preview: the backup reads the folders the apps write to, Caddy and Tinyauth the web
 # names and login networks. So those are written once, in the compose files.
+- name: Check a deploy would read every compose file
+  ansible.builtin.assert:
+    that: misplaced | length == 0
+    fail_msg: "A deploy would ignore these files (docs/extending.md#change-a-shipped-stack). {{ misplaced | join('. ') }}."
+    quiet: true
+  vars:
+    misplaced: "{{ stacks_shipped_dir | misplaced_compose_files(stacks_owner_dir, groups['all']) }}"
+
 - name: Start with no stacks read
   ansible.builtin.set_fact:
     stack_compose: {}
@@ -24,4 +32,4 @@
     fail_msg: "{{ problems | join('. ') }}."
     quiet: true
   vars:
-    problems: "{{ stack_compose | compose_problems(stacks_dir, private_domain, docker_storage_dir) }}"
+    problems: "{{ stack_compose | compose_problems(stacks_dir, has_private_names | bool, docker_storage_dir) }}"

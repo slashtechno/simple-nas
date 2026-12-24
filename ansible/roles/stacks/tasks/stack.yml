@@ -19,8 +19,7 @@
   when: (stack_src ~ '/before.yml') is file
 
 # Every file except the ones this role reads itself, compose files (the next step), the task files in tasks/, templates (*.j2)
-# and Python's cache; folders come along (a Dockerfile's context, an app's config folder). setup.yml can read the result,
-# stack_copied, to restart an app for a changed file (stacks/garage).
+# and Python's cache; folders come along (a Dockerfile's context, an app's config folder).
 - name: Create the folders inside {{ stack }}'s folder
   ansible.builtin.file:
     path: "{{ stack_dest }}/{{ item }}"
@@ -41,7 +40,6 @@
   loop_control:
     loop_var: file
     label: "{{ file.path }}"
-  register: stack_copied
 
 # As they are written: ${...} is for Compose, which reads .env.
 - name: Copy {{ stack }}'s compose files
@@ -71,6 +69,16 @@
     path: "{{ stack_dest }}/{{ item }}"
     state: absent
   loop: "{{ ['compose.lists.yml', 'compose.override.yml', 'compose.' ~ inventory_hostname ~ '.yml'] | difference(stack_files | map(attribute='name')) }}"
+
+# Compose does not look inside a file it mounts. With a checksum of them in a label, any deploy recreates a container that runs
+# with an older file, also after a deploy that stopped halfway. A file in a folder is not counted.
+- name: Read the checksums of the files beside {{ stack }}'s compose files
+  ansible.builtin.find:
+    paths: "{{ stack_dest }}"
+    excludes: ["compose*.yml"]
+    get_checksum: true
+  register: stack_mounted_files
+  when: "'FILES_CHECKSUM' in stack_names_used"
 
 - name: Write the {{ stack }} .env
   ansible.builtin.template:

@@ -1,0 +1,4 @@
+# For tests/stacks.yml: named after no host of the inventory.
+services:
+  ntfy:
+    volumes: ["/mnt/fast/plain/ntfy:/var/lib/ntfy"]

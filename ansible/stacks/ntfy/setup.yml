@@ -1,6 +1,0 @@
----
-- name: Restart ntfy for its new users
-  community.docker.docker_compose_v2:
-    project_src: "{{ stack_dest }}"
-    state: restarted
-  when: ntfy_config is changed

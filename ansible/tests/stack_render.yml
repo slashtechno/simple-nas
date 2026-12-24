@@ -26,6 +26,8 @@
     src: "{{ repo }}/roles/stacks/templates/env.j2"
     dest: "{{ stack_out }}/.env"
     mode: "0600"
+  vars:
+    stack_mounted_files: {files: []}   # a deploy finds them on the host
 
 # The compose files are readable and show in a preview's diff; secrets belong in .env. User names are not secrets.
 - name: "{{ stack }}'s compose files hold no vault value"

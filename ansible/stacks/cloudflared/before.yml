@@ -43,4 +43,3 @@
     mode: "0400"
   no_log: true
   when: cloudflared_tunnel_id | length > 0
-  register: cloudflared_token_written   # setup.yml restarts the container when it changed

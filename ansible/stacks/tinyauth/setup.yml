@@ -1,7 +1,0 @@
----
-- name: Restart Tinyauth for its new settings
-  community.docker.docker_compose_v2:
-    project_src: "{{ stack_dest }}"
-    services: [tinyauth]
-    state: restarted
-  when: tinyauth_config_file is changed

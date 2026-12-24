@@ -59,7 +59,7 @@ oidc:
       clientSecret: {{ vault_gitea_oidc_secret | to_json }}
       name: Gitea
       trustedRedirectUris:
-        - {{ stack_compose.gitea.services.gitea.environment.GITEA__server__ROOT_URL }}user/oauth2/tinyauth/callback
+        - {{ stack_compose.gitea.services.gitea.environment.GITEA__server__ROOT_URL.rstrip('/') }}/user/oauth2/tinyauth/callback
 {% endif %}
 {% if immich_signs_in %}
     immich:
@@ -69,7 +69,8 @@ oidc:
       # Its web login and its "link OAuth" page at each address (the browser sends the one it was opened on), and the phone apps.
       trustedRedirectUris:
         - "app.immich:///oauth-callback"
-{%   for address in ['https://' ~ stack_compose.immich.services.immich_server.labels.caddy] + immich_extra_origins %}
+{%   set immich_names = stack_compose.immich.services.immich_server.labels.caddy | replace(',', ' ') | split %}
+{%   for address in immich_names | prefix_each('https://') + immich_extra_origins %}
         - {{ address }}/auth/login
         - {{ address }}/user-settings
 {%   endfor %}

@@ -18,4 +18,3 @@
     group: "{{ ansible_user }}"
     mode: "0600"
   diff: false   # it holds password hashes and tokens
-  register: ntfy_config

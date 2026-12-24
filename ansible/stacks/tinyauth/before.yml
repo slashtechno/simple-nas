@@ -39,4 +39,3 @@
   vars:
     settings: "{{ lookup('ansible.builtin.template', stack_src ~ '/config.yaml.j2') | from_yaml }}"
   diff: false   # it holds password hashes and client secrets
-  register: tinyauth_config_file

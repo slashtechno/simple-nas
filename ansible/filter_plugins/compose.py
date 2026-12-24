@@ -6,6 +6,7 @@ functions below take one stack's configuration, or all of them, and pick somethi
 its login networks. Each function is one filter, as in worked_out.py.
 """
 
+import glob
 import os
 import re
 import subprocess
@@ -15,7 +16,8 @@ from ansible.errors import AnsibleFilterError
 
 LOGIN_SNIPPET = "tinyauth_forwarder"
 # Mounting one of these is access to the system, not a place an app keeps data.
-SYSTEM_FOLDERS = ("/dev", "/run", "/var/run", "/sys", "/proc", "/etc")
+# The two files in /etc are the clock's, which an app's own example often mounts without :ro.
+SYSTEM_FOLDERS = ("/dev", "/run", "/var/run", "/sys", "/proc", "/etc/localtime", "/etc/timezone")
 
 
 def compose_files(stack_dir, owner_dir, host):
@@ -31,6 +33,33 @@ def compose_files(stack_dir, owner_dir, host):
         (f"compose.{host}.yml", f"{owner_dir}/compose.{host}.yml"),
     ]
     return [{"name": name, "src": src} for name, src in wanted if name == "compose.yml" or os.path.isfile(src)]
+
+
+def misplaced_compose_files(shipped_dir, owner_dir, hosts):
+    """The compose*.yml files a deploy would ignore without a word, one sentence each; [] when there are none.
+
+    In a shipped stack's folder and in one of yours, compose.yml is read. Your compose.override.yml and compose.<host>.yml
+    are read from owner_dir, for a shipped stack and for one of yours.
+    """
+    problems = []
+    for path in sorted(glob.glob(f"{shipped_dir}/*/compose*.y*ml") + glob.glob(f"{owner_dir}/*/compose*.y*ml")):
+        folder, name = os.path.split(path)
+        stack = os.path.basename(folder)
+        shipped = os.path.isdir(f"{shipped_dir}/{stack}")
+        yours = os.path.normpath(os.path.dirname(folder)) == os.path.normpath(owner_dir)
+        path = os.path.normpath(path)
+        if name == "compose.yml":
+            if yours and shipped:
+                problems.append(f"{path}: {stack} is a shipped stack, whose compose.yml is {os.path.normpath(shipped_dir)}/{stack}/compose.yml. "
+                                "Change that one, or keep only your changes, in a compose.override.yml")
+        elif not yours:
+            problems.append(f"{path}: beside a shipped stack only compose.yml is read. Put this file in config/stacks/{stack}/")
+        elif name not in ["compose.override.yml", *(f"compose.{host}.yml" for host in hosts)]:
+            problems.append(f"{path}: the name must be compose.yml, compose.override.yml or compose.<host>.yml, with a host of the "
+                            f"inventory ({', '.join(hosts)}). Give a file your compose.yml extends or includes another name")
+        elif not shipped and not os.path.isfile(f"{folder}/compose.yml"):
+            problems.append(f"{path}: there is no stack named {stack}, shipped or with a compose.yml of its own")
+    return problems
 
 
 def folders_in(parents):
@@ -56,6 +85,17 @@ def stack_secrets(vault, stack, stack_names):
             raise AnsibleFilterError(f"{name} goes to the {stack} stack as one .env line, so it must be a text, not a list or mapping.")
         secrets[name[len("vault_"):].upper()] = str(value)
     return secrets
+
+
+def names_used(files, stack_dir):
+    """The names of the ${...} in a stack's compose files (compose_files) and in any other .yml in its folder, which they may
+    extend or include. Only the secrets named there go to the host: a token only a deploy needs stays on your computer."""
+    others = glob.glob(f"{stack_dir}/**/*.yml", recursive=True) + glob.glob(f"{stack_dir}/**/*.yaml", recursive=True)
+    names = set()
+    for path in {file["src"] for file in files if os.path.isfile(file["src"])} | set(others):
+        with open(path, encoding="utf-8", errors="replace") as file:
+            names |= set(re.findall(r"\$\{?([A-Z][A-Z0-9_]*)", file.read()))
+    return sorted(names)
 
 
 def alert_env(target, stack):
@@ -91,7 +131,7 @@ def compose_config(files, stack, folder, shared, secrets, lists=""):
     Compose gets the word "secret" for each secret, so none is in the result. `lists` is the text of compose.lists.yml.
     A variable nothing sets, or a file Compose does not accept, stops the deploy with the reason.
     """
-    where = os.path.dirname(files[0]["src"])
+    where = os.path.abspath(os.path.dirname(files[0]["src"]))
     if not os.path.isfile(files[0]["src"]):
         raise AnsibleFilterError(f"`stacks` names {stack}, but there is no {os.path.normpath(files[0]['src'])} "
                                  "(a file named docker-compose.yml or compose.yaml must be renamed to compose.yml).")
@@ -103,8 +143,9 @@ def compose_config(files, stack, folder, shared, secrets, lists=""):
     env = {name: os.environ[name] for name in ("PATH", "HOME", "DOCKER_CONFIG") if name in os.environ}
     env.update({name: str(value) for name, value in shared.items()})
     env.update({name: "secret" for name in secrets})
+    env["FILES_CHECKSUM"] = "checksum"   # known once the files are on the host (roles/stacks/tasks/stack.yml)
 
-    command = ["docker", "compose", "--project-directory", folder, "--env-file", os.devnull, "--profile", "*"]
+    command = ["docker", "compose", "--project-directory", where, "--env-file", os.devnull, "--profile", "*"]
     for file in files:
         command += ["-f", "-" if file["name"] == "compose.lists.yml" else file["src"]]
     command += ["config", "--no-env-resolution"]   # do not look for the files `env_file:` names: they are on the host
@@ -120,7 +161,14 @@ def compose_config(files, stack, folder, shared, secrets, lists=""):
                                  + f" The files: {', '.join(os.path.normpath(file['src']) for file in files)}.")
     if done.returncode != 0:
         raise AnsibleFilterError(f"Compose does not accept the {stack} stack ({os.path.normpath(where)}): {done.stderr.strip()}")
-    return _single_dollars(yaml.safe_load(done.stdout))
+    config = _single_dollars(yaml.safe_load(done.stdout))
+    # Compose read ./data, and any file it extends or includes, in the folder here. On the host ./data is in `folder`.
+    here, there = os.path.dirname(where) + "/", os.path.dirname(folder) + "/"
+    for service in config["services"].values():
+        for volume in service.get("volumes", []):
+            if volume["type"] == "bind" and volume["source"].startswith(here):
+                volume["source"] = there + volume["source"][len(here):]
+    return config
 
 
 def _why_unset(name, stack):
@@ -260,10 +308,10 @@ def access_rules(users, app_users, stack_compose, caddy_sites, private_domain, n
     return rules
 
 
-def compose_problems(stack_compose, stacks_dir, private_domain, docker_root="/var/lib/docker"):
+def compose_problems(stack_compose, stacks_dir, has_private_names, docker_root="/var/lib/docker"):
     """What would go wrong with this host's stacks without an error from Docker, one sentence each; [] when nothing."""
     problems = []
-    has_login = "caddy" in stack_compose and "tinyauth" in stack_compose and private_domain
+    has_login = "caddy" in stack_compose and "tinyauth" in stack_compose and has_private_names
     for stack, config in stack_compose.items():
         folder = f"{stacks_dir}/{stack}"
         for directory in data_dirs(config, docker_root):
@@ -273,6 +321,10 @@ def compose_problems(stack_compose, stacks_dir, private_domain, docker_root="/va
                                 "container under x-not-backed-up if it can be made again")
         if login_sites(config) and not has_login:
             problems.append(f"{stack} is behind the login, which needs caddy and tinyauth in `stacks` and a private_domain")
+        for name, settings in config["services"].items():
+            if any(os.path.basename(file["path"] if isinstance(file, dict) else file) == ".env" for file in settings.get("env_file") or []):
+                problems.append(f"{stack}: {name} reads .env with `env_file:`, which holds only the names its compose files use as "
+                                "${...}. Take that line out and write each variable under environment")
         for site in _sites(config) if "caddy" in stack_compose else []:
             service = config["services"][site["service"]]
             names = [config["networks"][network].get("name", "") for network in service.get("networks") or {}]
@@ -280,11 +332,11 @@ def compose_problems(stack_compose, stacks_dir, private_domain, docker_root="/va
             if not reached and "network_mode" not in service:
                 problems.append(f"{stack} asks for the web name {site['names'][0]}, but {site['service']} is on no network Caddy joins: "
                                 f"put it on login-{stack} (behind the login) or stacks (its own login)")
-        if not private_domain:
+        if not has_private_names:
             for name, settings in config["services"].items():
                 for setting, value in (settings.get("environment") or {}).items():
                     if ".localhost" in str(value):
-                        problems.append(f"{stack} gets {setting}={value}, because this host has no private_domain: give {name} the "
+                        problems.append(f"{stack} gets {setting}={value}, because this host has no private names (they need caddy in `stacks` and a private_domain): give {name} the "
                                         f"address people use in config/stacks/{stack}/compose.<host>.yml")
     return problems
 
@@ -295,8 +347,10 @@ class FilterModule:
     def filters(self):
         return {
             "compose_files": compose_files,
+            "misplaced_compose_files": misplaced_compose_files,
             "folders_in": folders_in,
             "stack_secrets": stack_secrets,
+            "names_used": names_used,
             "alert_env": alert_env,
             "env_value": env_value,
             "compose_config": compose_config,

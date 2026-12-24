@@ -57,6 +57,14 @@
   loop_control:
     loop_var: stack
 
+# Compose would never read it: an app whose data it moves would start empty in the default folder.
+- name: A compose file for a host the inventory does not have is refused
+  ansible.builtin.include_tasks: expect_failure.yml
+  vars:
+    check: ../roles/stacks/tasks/read_compose.yml
+    stacks_owner_dir: "{{ repo }}/tests/owner_stacks_misnamed"
+    expect: ntfy/compose.mistyped.yml
+
 - name: Data in a stack's own folder, which goes with the stack, is refused
   ansible.builtin.include_tasks: expect_failure.yml
   vars:

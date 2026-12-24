@@ -117,6 +117,17 @@ services:
 
 Mount one folder, never a whole drive: a drive root can hold `appdata` (passwords, tokens) and the backup repository.
 
+### Fix the tile without Caddy
+
+On a host without Caddy, a Homepage tile links to a name that does not open. Give it the host port in `config/stacks/copyparty/compose.<host>.yml`:
+
+```yaml
+services:
+  copyparty:
+    labels:
+      homepage.href: http://pinas:3923
+```
+
 ## If it breaks
 
 ### Copyparty keeps restarting after a deploy

@@ -33,6 +33,7 @@ services:
       homepage.icon: mdi-shield-account
       homepage.href: https://auth.${DOMAIN}
       homepage.description: Login
+      files-checksum: ${FILES_CHECKSUM}   # a deploy recreates the container when config.yaml changes
 
   # Read-only access to the containers part of the Docker API, for the labels of apps no deploy knows: no writes, but every
   # read under /containers, which includes each container's environment (its secrets), logs and files. So only Tinyauth is on

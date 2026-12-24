@@ -30,6 +30,7 @@ services:
       homepage.icon: ntfy
       homepage.href: https://ntfy.${DOMAIN}
       homepage.description: Alerts
+      files-checksum: ${FILES_CHECKSUM}   # a deploy recreates the container when server.yml changes
 
 networks:
   default:

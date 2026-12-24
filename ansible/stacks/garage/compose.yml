@@ -20,6 +20,8 @@ services:
       # Read by the server and by the `garage` CLI run with docker exec.
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
       GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+    labels:
+      files-checksum: ${FILES_CHECKSUM}   # a deploy recreates the container when garage.toml changes
 
   garage-cors-proxy:
     image: caddy:2.11.7-alpine
@@ -54,6 +56,7 @@ services:
       homepage.icon: garage
       homepage.href: https://garage.${DOMAIN}
       homepage.description: S3 storage
+      files-checksum: ${FILES_CHECKSUM}   # a deploy recreates the container when garage.toml changes
 
 networks:
   shared:

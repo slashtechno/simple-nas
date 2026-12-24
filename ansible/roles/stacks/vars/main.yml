@@ -1,22 +1,24 @@
 ---
 # --- What every stack's .env holds (docs/extending.md#what-a-compose-file-can-use) ---
 
-# The values shared by all stacks, under the same names in each. A drive role this host does not have gives no line. Without a
-# private domain, names end in .localhost, which nobody can open.
+# The values shared by all stacks, under the same names in each. A drive role this host does not have gives no line. On a
+# host without private names (has_private_names), they end in .localhost, which nobody can open.
 stack_shared_env: "{{ stack_shared_values | dict2items | selectattr('value') | items2dict }}"
 stack_shared_values:
   TZ: "{{ timezone }}"
   HOST: "{{ inventory_hostname }}"
   ADDRESS: "{{ host_address }}"
-  DOMAIN: "{{ private_domain or 'localhost' }}"
+  DOMAIN: "{{ private_domain if has_private_names else 'localhost' }}"
   FAST: "{{ drive_mounts.fast | default('') }}"
   PRIMARY: "{{ drive_mounts.primary | default('') }}"
 
 # The lines of one stack, `stack`: each vault entry vault_<stack>_<what> as <STACK>_<WHAT>, and with a <stack>_alert_to
-# setting where its alerts go.
+# setting where its alerts go. Only the ones its compose files name.
 stack_secret_env: >-
   {{ dict(stack_vault_names | zip(query('ansible.builtin.vars', *stack_vault_names))) | stack_secrets(stack, stack_names)
-     | combine(alert_targets[stack | replace('-', '_')] | default({}) | alert_env(stack)) }}
+     | combine(alert_targets[stack | replace('-', '_')] | default({}) | alert_env(stack))
+     | dict2items | selectattr('key', 'in', stack_names_used) | items2dict }}
+stack_names_used: "{{ stack_files | names_used(stack_dirs[stack]) }}"
 stack_vault_names: "{{ query('ansible.builtin.varnames', '^vault_' ~ stack | replace('-', '_') ~ '_') }}"
 # Every stack there is a folder for, on this host or not: vault_gitea_runner_token is gitea-runner's, also where only gitea runs.
 stack_names: "{{ [stacks_shipped_dir, stacks_owner_dir] | folders_in }}"

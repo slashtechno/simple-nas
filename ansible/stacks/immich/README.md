@@ -41,6 +41,15 @@ immich_settings:
 - Transcoding runs `ffmpeg` on the CPU, so `all` keeps a small host busy for hours. Under `required`, accepting `hevc` and `av1` stops copies of most phone video; HDR video still gets one.
 - A memory limit for machine learning is `mem_limit` in the Compose file; on a Raspberry Pi it needs the memory cgroup ([host.md](../../../docs/host.md)).
 
+On a host without Caddy, a Homepage tile links to a name that does not open. Give it the host port in `config/stacks/immich/compose.<host>.yml`:
+
+```yaml
+services:
+  immich_server:
+    labels:
+      homepage.href: http://pinas:2283
+```
+
 Before raising the version in `compose.yml`, read the [release notes](https://github.com/immich-app/immich/releases). The server and machine-learning images take the same version; change the Postgres and Valkey images only when the notes say so.
 
 ## If it breaks

@@ -1,7 +1,0 @@
----
-# Backrest reads its config at start (or on SIGHUP); a restart is the plain way.
-- name: Restart Backrest for its new config
-  community.docker.docker_compose_v2:
-    project_src: "{{ stack_dest }}"
-    state: restarted
-  when: backups_config is changed

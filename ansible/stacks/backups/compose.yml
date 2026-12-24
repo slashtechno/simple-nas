@@ -29,6 +29,7 @@ services:
       homepage.icon: backrest
       homepage.href: https://backups.${DOMAIN}
       homepage.description: Browse and restore backups
+      files-checksum: ${FILES_CHECKSUM}   # a deploy recreates the container when config.json changes
 
 volumes:
   data:
