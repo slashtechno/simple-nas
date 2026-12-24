@@ -292,6 +292,18 @@ def _open_ports(service):
     return sorted(_port_numbers(published) - _port_numbers(service.get("x-open-ports", [])))
 
 
+def _bad_open_ports(service):
+    """Whether a service's x-open-ports is not a list of ports and ranges, such as [2222, "25565-25567"]."""
+    ports = service.get("x-open-ports", [])
+    return not isinstance(ports, list) or not all(re.fullmatch(r"\d+(-\d+)?", str(port)) for port in ports)
+
+
+def _same_address(one, other):
+    """Whether two published ports with these host_ip values meet: a port with none is on every address of the host."""
+    every = (None, "0.0.0.0")
+    return one == other or one in every or other in every
+
+
 def web_name(address):
     """The bare name in an address: https://git.example.com:8443/x is git.example.com."""
     return re.sub(r"[:/].*$", "", re.sub(r"^https?://", "", address))
@@ -332,7 +344,7 @@ def compose_problems(stack_compose, stacks_dir, has_private_names, docker_root="
     """What would go wrong with this host's stacks without an error from Docker, one sentence each; [] when nothing."""
     problems = []
     has_login = "caddy" in stack_compose and "tinyauth" in stack_compose and has_private_names
-    port_holders = {}   # {(address, port, protocol): the first stack that publishes it}
+    published = []   # (stack, address, port, protocol) of each port read so far
     for stack, config in stack_compose.items():
         folder = f"{stacks_dir}/{stack}"
         for directory in data_dirs(config, docker_root):
@@ -343,13 +355,19 @@ def compose_problems(stack_compose, stacks_dir, has_private_names, docker_root="
         if login_sites(config) and not has_login:
             problems.append(f"{stack} is behind the login, which needs caddy and tinyauth in `stacks` and a private_domain")
         for name, settings in config["services"].items():
-            if login_sites(config) and _open_ports(settings):
+            if _bad_open_ports(settings):
+                problems.append(f"{stack}: x-open-ports of {name} must be a list of port numbers, such as [2222] or [\"25565-25575\"], "
+                                f"without /tcp or /udp: {settings['x-open-ports']}")
+            elif login_sites(config) and _open_ports(settings):
                 problems.append(f"{stack} is behind the login, but {name} publishes a port that skips it: {_open_ports(settings)}. Take it out "
                                 "of ports, or allow one that is meant to be open with x-open-ports (docs/extending.md#choose-how-people-sign-in)")
             for port in settings.get("ports", []):
-                holder = port_holders.setdefault((port.get("host_ip"), port.get("published"), port["protocol"]), stack)
-                if holder != stack and port.get("published"):
-                    problems.append(f"{holder} and {stack} both publish port {port['published']} on the host: change the left number in one")
+                number, address, protocol = port.get("published"), port.get("host_ip"), port["protocol"]
+                holders = [other for other, its_address, *its_port in published
+                           if other != stack and its_port == [number, protocol] and _same_address(address, its_address)]
+                if number and holders:
+                    problems.append(f"{holders[0]} and {stack} both publish port {number} on the host: change the left number in one")
+                published.append((stack, address, number, protocol))
             if any(os.path.basename(file["path"] if isinstance(file, dict) else file) == ".env" for file in settings.get("env_file") or []):
                 problems.append(f"{stack}: {name} reads .env with `env_file:`, which holds only the names its compose files use as "
                                 "${...}. Take that line out and write each variable under environment")

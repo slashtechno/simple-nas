@@ -238,7 +238,7 @@ All features stay: single sign-on, encryption, backups with database dumps, bit 
 - **The error text of a failed deploy** is Ansible's, with the check's own sentence at the top.
 - **An app that needs a step Compose cannot do** (an API call after the start, a folder with a given owner): `before.yml` and `setup.yml`, Ansible tasks. Eleven shipped stacks have one. A `check.yml` holds the asserts on a stack's settings; nine have one.
 - **How the lists become files:** eleven templates in `ansible/stacks/` (Caddy 2, Copyparty 3, Homepage 2, the backups page 2, Tinyauth 1, ntfy 1). You open them only to change how the repo itself works. `compose.lists.yml` on the host is the readable result for caddy, copyparty and backups.
-- **New Python to maintain:** `ansible/filter_plugins/compose.py`, 395 lines, which runs `docker compose config` and reads the result.
+- **New Python to maintain:** `ansible/filter_plugins/compose.py`, 413 lines, which runs `docker compose config` and reads the result.
 - **The host roles** (drives, backups, encryption, Tailscale) are unchanged Ansible, switched in `vars.yml`.
 
 ## Moving the two running hosts
