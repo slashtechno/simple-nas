@@ -44,7 +44,7 @@ _syntax:
     {{ no_vault }} ansible-playbook --syntax-check site.yml
 
 # Render every template and stack with the example vars and check the output, run every tests/test_*.py (the scripts'
-# behaviour tests; each gets the rendered folder), the drive layouts, the settings checks' good and bad cases and the
+# behaviour tests; each gets the rendered folder), the settings checks' good and bad cases and the
 # example config, then shellcheck and ruff the rendered scripts
 _test:
     #!/usr/bin/env bash
@@ -53,7 +53,7 @@ _test:
     out="$(mktemp -d)"
     ansible-playbook -i tests/inventory.yml tests/render.yml -e "out_dir=$out"
     for t in tests/test_*.py; do python3 -I "$t" "$out"; done
-    ansible-playbook -i tests/inventory.yml tests/layouts.yml -e "out_dir=$out"
+    ansible-playbook -i tests/inventory.yml tests/backup_coverage.yml -e "out_dir=$out"
     ansible-playbook -i tests/inventory.yml tests/copyparty.yml
     ansible-playbook -i tests/inventory.yml tests/encryption.yml
     ansible-playbook -i tests/inventory.yml tests/access.yml

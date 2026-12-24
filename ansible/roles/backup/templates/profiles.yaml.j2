@@ -33,7 +33,7 @@ local:
 {% for path in backup_local_paths %}
       - {{ path | to_json }}
 {% endfor %}
-    exclude-file: {{ scripts_dir }}/restic-excludes-local.txt
+    exclude-file: {{ scripts_dir }}/restic-excludes.txt
     extended-status: true
   # Runs only after a backup that read every file: a run that exits 3 (some files unreadable) alerts and keeps every snapshot.
   retention:
@@ -69,7 +69,7 @@ cloud:
 {% for path in backup_cloud_paths %}
       - {{ path | to_json }}
 {% endfor %}
-    exclude-file: {{ scripts_dir }}/restic-excludes-cloud.txt
+    exclude-file: {{ scripts_dir }}/restic-excludes.txt
     extended-status: true
   retention:
     after-backup: true

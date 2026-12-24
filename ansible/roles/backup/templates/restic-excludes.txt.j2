@@ -1,4 +1,11 @@
-# Patterns shared by the local and cloud exclude lists (included by both).
+# Ansible-managed (roles/backup): what both backups leave out, one pattern per line. Yours come from restic_extra_excludes, at the end.
+# restic's syntax, not gitignore's: https://restic.readthedocs.io/en/stable/040_backup.html#excluding-files
+# Caches that can be rebuilt.
+**/.cache
+{% if backup_local_enabled | bool %}
+# The repository itself, for a drive that holds both the data and the backup.
+{{ restic_repo_path }}
+{% endif %}
 # restic's own cache: it changes while the backup reads it, and restic rebuilds it.
 {{ restic_cache_dir }}
 {% for folder in encrypted_pairs %}
@@ -25,6 +32,10 @@
 {% for stack in stacks %}
 {% set file = stack_dirs[stack] ~ '/backup-exclude.j2' %}
 {% if file is file %}
-{{ lookup('ansible.builtin.template', file) | trim }}
+{{ lookup('ansible.builtin.template', file, template_vars={'stack': stack}) | trim }}
 {% endif %}
+{% endfor %}
+# Yours (restic_extra_excludes).
+{% for pattern in restic_extra_excludes %}
+{{ pattern }}
 {% endfor %}

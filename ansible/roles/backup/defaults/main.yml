@@ -1,25 +1,24 @@
 ---
-# What the local (daily) backup copies and skips, one rule per line: "/path" backs a path up, "- pattern" leaves
-# something out, "- !pattern" puts it back. The stack dumps dir is always added and caches and live database
-# directories are always skipped (roles/backup/templates/restic-excludes-*.txt.j2).
-# Default: the primary and fast drives; a host with neither role backs up the user's home. The backup runs as
-# the ansible user, with a restic copy that can read files only root can read (backup_read_all_files_enabled, docs/backups.md#root-only-files).
-# To add to the default instead of replacing it, set restic_local_extra_rules.
+# What the local (daily) backup copies: absolute paths. The database dumps are always added. Default: the primary and fast drives; a
+# host with neither role backs up the user's home. To add to the default instead of replacing it, set restic_local_extra_paths.
 # Example: primary on /mnt/big and fast on /mnt/fast give [/mnt/big, /mnt/fast]; a host with neither gives [/home/<user>].
-restic_local_rules: >-
+restic_local_paths: >-
   {{ ([drive_mounts.primary | default(''), drive_mounts.fast | default('')] | select | unique | list
       or ['/home/' ~ ansible_user])
-     + restic_local_extra_rules }}
-# Rules added after the default local rules. Same line format; most hosts only need this.
-restic_local_extra_rules: []
-# The same rules for the weekly offsite backup. Default: this host's base directory (compose files, credentials) and
-# Copyparty's config. Add more paths to upload more, e.g. a drive's data on a host with no local backup; Immich's photos
-# are not included (they are large): add "{{ immich_photos_dir }}" to restic_cloud_extra_rules.
-restic_cloud_rules: >-
+     + restic_local_extra_paths }}
+# Paths added after the default local ones; most hosts only need this.
+restic_local_extra_paths: []
+# What the weekly offsite backup copies. Default: this host's base directory (compose files, credentials) and
+# Copyparty's config; the dumps are always added. Immich's photos are not included (they are large): add
+# "{{ immich_photos_dir }}" to restic_cloud_extra_paths.
+restic_cloud_paths: >-
   {{ ([copyparty_config_dir] if 'copyparty' in stacks else [])
-     + [stacks_dir] + restic_cloud_extra_rules }}
-# Rules added after the default cloud rules. Same line format.
-restic_cloud_extra_rules: []
+     + [stacks_dir] + restic_cloud_extra_paths }}
+# Paths added after the default cloud ones, e.g. a drive's data on a host with no local backup.
+restic_cloud_extra_paths: []
+# What both backups leave out, in restic's own syntax: "/path", "**/*.iso", or "!/path" to put back what an earlier
+# line left out. Added after the built-in list (caches, live databases: roles/backup/templates/restic-excludes.txt.j2).
+restic_extra_excludes: []
 # The longest a backup job may run (TimeoutStartSec of its systemd unit), so a stalled
 # rclone or network pipe cannot hold the repo lock past the next daily run. It is long on purpose: the first backup
 # into an empty repository, or one after a big change, can run for many hours on a slow USB drive.

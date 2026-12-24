@@ -260,7 +260,7 @@ Steps 7 to 9 change nothing on the stick. **Step 10 is the point of no return**:
 What the backup does not hold, so a reformat loses it:
 
 - Files changed after the last backup (step 9 takes one with the writers stopped).
-- What the exclude list names (`grep -v '^#' /opt/stacks/scripts/restic-excludes-local.txt`): by default caches, which rebuild.
+- What the exclude list names (`grep -v '^#' /opt/stacks/scripts/restic-excludes.txt`): by default caches, which rebuild.
 - The encrypted files themselves. The backup holds the decrypted files and each `gocryptfs.conf`; the restore encrypts them again under the same keys (step 11).
 - Any file the backup could not read (an "exit 3" run names them).
 - The extra gocryptfs folder, if step 2 found it outside the snapshot.

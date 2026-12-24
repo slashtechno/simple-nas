@@ -83,20 +83,23 @@ rp local.diff <old-id> <new-id>           # what changed between two snapshots
 
 A host with no `fast` or `primary` drive backs up the Ansible user's home in place of the drives.
 
-Two lists decide it, one rule per line: `restic_local_rules` and `restic_cloud_rules`. Add to the defaults with `restic_local_extra_rules` and `restic_cloud_extra_rules`. The deploy fails on a line that is none of these three forms.
+Each backup has its list of paths, `restic_local_paths` and `restic_cloud_paths`, and both share one list of what to leave out. Add to the defaults:
 
 ```yaml
-restic_local_extra_rules:
-  - /home/pi/notes                          # a path: back it up
-  - "- **/*.iso"                            # "- " and a pattern: leave it out (quote these lines)
-  - "- !/mnt/primary/downloads/keep.iso"    # "- !": put back what an earlier line left out
-restic_cloud_extra_rules:
-  - "{{ immich_photos_dir }}"               # upload Immich's photos too
+restic_local_extra_paths:
+  - /home/pi/notes
+restic_cloud_extra_paths:
+  - "{{ immich_photos_dir }}"              # upload Immich's photos too
+restic_extra_excludes:                     # left out of both backups, in restic's own syntax; quote each line
+  - "**/*.iso"
+  - "!/mnt/primary/downloads/keep.iso"     # "!": put back what an earlier line left out
 ```
+
+The finished lists on the host are `profiles.yaml` (`source`) and `restic-excludes.txt`, both in `/opt/stacks/scripts`.
 
 After the path list changes, the next run reads every file again: slower, but unchanged content is stored only once. A removed path stays restorable until its last snapshot ages out.
 
-The local backup must cover every stack's data folders, the lines of its `.env.j2` whose name ends in `_DIR`. The deploy fails when one of them, or an encrypted folder, lies outside every local path, so data moved to a drive without a role cannot drop out unnoticed. To leave a folder out on purpose, add `"- /that/folder"` to `restic_local_extra_rules`.
+The local backup must cover every stack's data folders, the lines of its `.env.j2` whose name ends in `_DIR`. The deploy fails when one of them, or an encrypted folder, lies outside every local path, so data moved to a drive without a role cannot drop out unnoticed. To leave a folder out on purpose, add that folder itself, not one above it, to `restic_extra_excludes`.
 
 A stack leaves out what a restore rebuilds with its `backup-exclude.j2`, one path per line, and dumps a live database with its `dump.sh` ([extending.md](./extending.md)). Each shipped stack's README lists what it leaves out; Caddy's certificates and Tinyauth's OIDC keys are left out too, and both are made again.
 
@@ -176,7 +179,7 @@ The local backup stops at 95%, because a prune needs room to work. Free space, o
 
 ### A job ends with exit 3
 
-restic could not read some files. The snapshot is saved, nothing is pruned, and the job alerts. An `input/output error` on a file means the drive damaged it: delete it, then [restore it](./recover.md#1-restore-files-or-a-folder) from the newest snapshot that has it, before that snapshot expires. Delete it first because restic reads a file it restores over, to keep its unchanged parts, and the damaged one fails or hangs. For any other error, leave the file out with a `"- "` rule, fix its permissions, or let the backup read [root-only files](#root-only-files).
+restic could not read some files. The snapshot is saved, nothing is pruned, and the job alerts. An `input/output error` on a file means the drive damaged it: delete it, then [restore it](./recover.md#1-restore-files-or-a-folder) from the newest snapshot that has it, before that snapshot expires. Delete it first because restic reads a file it restores over, to keep its unchanged parts, and the damaged one fails or hangs. For any other error, leave the file out with `restic_extra_excludes`, fix its permissions, or let the backup read [root-only files](#root-only-files).
 
 ### `backup-check failed`
 
@@ -216,7 +219,7 @@ just deploy backups --limit pinas                                               
 ```
 
 <details>
-<summary>Rule order</summary>
+<summary>Exclude order</summary>
 
-- Your `- ` lines come after the built-in excludes (`ansible/roles/backup/templates/restic-excludes-*.txt.j2`), so `- !` can undo a default. The syntax is [restic's](https://restic.readthedocs.io/en/stable/040_backup.html), not gitignore's: `- !` cannot bring back a file inside a folder left out whole.
+- Your lines come after the built-in ones (`ansible/roles/backup/templates/restic-excludes.txt.j2`), so a `!` line can undo a default. The syntax is [restic's](https://restic.readthedocs.io/en/stable/040_backup.html#excluding-files), not gitignore's: `!` cannot bring back a file inside a folder left out whole.
 </details>

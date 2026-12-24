@@ -1,6 +1,6 @@
 ---
 # Runs the checks in `check` (a tasks file) and passes only if they stop the play with `expect` in the message. The case's
-# settings reach the checks as the vars of the include that runs this file. Used by tests/access.yml, tests/copyparty.yml
+# settings reach the checks as the vars of the include that runs this file. Used by tests/access.yml, tests/backup_coverage.yml, tests/copyparty.yml
 # and tests/encryption.yml.
 - name: Run the checks
   block:

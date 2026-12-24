@@ -44,7 +44,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `copyparty_folders needs a "*" entry ...` or `app_users names copyparty ...` | [Copyparty README](../ansible/stacks/copyparty/README.md#folders-and-logins) |
 | `The drive at ... has no fstype` | [drives.md](drives.md#write-the-drives-list) |
 | `required variable ... is missing a value` | [extending.md](extending.md#required-variable-myapp_-is-missing-a-value) |
-| `These data directories are outside every path in restic_local_rules` | [backups.md](backups.md#choose-what-is-backed-up) |
+| `These data directories are outside every path in restic_local_paths` | [backups.md](backups.md#choose-what-is-backed-up) |
 | SSH: the host's key changed | [network.md](network.md#ssh-says-the-hosts-key-changed) |
 | The encryption scripts: `is not empty`, `A backup is running`, a checksum mismatch | [encryption.md](encryption.md#if-it-breaks) |
 | `No zone found with name ...` | [web-access.md](web-access.md#no-zone-found-with-name-examplecom) |

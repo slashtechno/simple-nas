@@ -48,7 +48,7 @@ Done: pinas's `backup` drive is the IronWolf at `/mnt/backup`, and the daily bac
 
 Do this only once the new repository has verified snapshots, and one folder at a time ([encryption.md](../docs/encryption.md#set-up-a-folder)). Doing it during step 2 would move the data twice.
 
-- [ ] Pick the folders ([encryption.md](../docs/encryption.md#which-folders-to-list)); they must sit under `/mnt/primary` or `/mnt/fast`, which the default backup rules cover. To encrypt `stack_dumps_dir` as well, add it to `restic_local_extra_rules`.
+- [ ] Pick the folders ([encryption.md](../docs/encryption.md#which-folders-to-list)); they must sit under `/mnt/primary` or `/mnt/fast`, which the default backup paths cover. To encrypt `stack_dumps_dir` as well, add it to `restic_local_extra_paths`.
 - [ ] Decide on `/mnt/fast/appdata`: it holds Immich's Postgres, which would then run on the encrypted view. Docker's `data-root` must stay outside every listed folder.
 - [ ] After each reboot of pinas, nothing is backed up and the encrypted apps stay down until someone runs `sudo /opt/stacks/scripts/unlock.sh`. Point `unlock_alert_to` at a destination on a host that stays up so a locked pinas raises an alert.
 - [ ] After the first backup of each encrypted folder, check that the snapshot holds its `gocryptfs.conf`.

@@ -116,7 +116,7 @@
         copyparty_extra_conf: "[global]\n  sftp: 3922"
         # storage elsewhere: its volume, its rclone service and its config section
         copyparty_remotes: {other: {writable: true, rclone: {type: webdav, url: "http://other:3923"}}}
-        stacks: [caddy, tinyauth, gitea, immich, copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude lists; the page needs its socket
+        stacks: [caddy, tinyauth, gitea, immich, copyparty, garage, unlock-page]   # their backup-exclude.j2 reach the exclude list; the page needs its socket
         usb_automount_enabled: true
 
     - name: Turn on the optional settings that change a template
@@ -257,12 +257,13 @@
           # The backups skip a folder's encrypted copy (tests/test_backup_before.py runs their refusal of a locked folder).
           - >-
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
-            in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')
-          - "cloudflared_token_file in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')"
-          - "(scripts_dir ~ '/alert.conf') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')"
-          - >-
-            '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
-            in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')
+            in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')
+          - "cloudflared_token_file in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
+          - "(scripts_dir ~ '/alert.conf') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
+          # The keys to the backups are never in one, and neither is the local repository.
+          - "(restic_password_file ~ '*') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
+          - "'/.config/rclone' in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
+          - "('\n' ~ restic_repo_path ~ '\n') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
           # Caddy: a caddy_sites entry is served, and a name no site has gets a 404.
           - >-
             '\nhomepage.pi.example.com {\n\timport strip_login_cookie\n\treverse_proxy homepage:3000\n}\n'

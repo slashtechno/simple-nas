@@ -1,16 +1,16 @@
 ---
 # A stack whose data directory is outside every path the local backup copies would be missing from it, silently.
-# To leave a directory out on purpose, add "- <that directory>" to restic_local_extra_rules: it then counts as decided.
+# One left out on purpose is listed, exactly, in the exclude list: by the stack's backup-exclude.j2, or in restic_extra_excludes.
 - name: Check every enabled stack's data is inside a locally backed-up path
   vars:
-    copied: "{{ restic_local_rules | reject('match', '^- ') | list }}"
-    left_out_on_purpose: "{{ restic_local_rules | select('match', '^- /') | map('regex_replace', '^- ', '') | list }}"
-    decided: "{{ (copied + left_out_on_purpose) | map('regex_replace', '/$', '') | list }}"
-    uncovered: "{{ backup_required_dirs | paths_outside(decided) }}"
+    excludes: "{{ lookup('ansible.builtin.template', '../templates/restic-excludes.txt.j2').splitlines() }}"
+    copied: "{{ restic_local_paths | map('regex_replace', '/$', '') | list }}"
+    left_out: "{{ excludes | map('regex_replace', '/$', '') | list }}"
+    missing: "{{ backup_required_dirs | paths_outside(copied) | reject('in', left_out) | list }}"
   ansible.builtin.assert:
-    that: uncovered | length == 0
+    that: missing | length == 0
     fail_msg: >-
-      These data directories are outside every path in restic_local_rules, so the local backup would skip them:
-      {{ uncovered }}. Add each one (or its drive) to restic_local_extra_rules (docs/backups.md), or move the data.
-      To leave one out on purpose, add "- <the directory>" to restic_local_extra_rules.
+      These data directories are outside every path in restic_local_paths, so the local backup would skip them:
+      {{ missing }}. Add each one (or its drive) to restic_local_extra_paths (docs/backups.md), or move the data.
+      To leave one out on purpose, add it to restic_extra_excludes.
     quiet: true

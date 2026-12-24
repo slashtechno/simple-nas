@@ -14,7 +14,7 @@ Bedrock servers use UDP: publish `"19132:19132/udp"` in `config/stacks/crafty/co
 
 ## Data
 
-`crafty_data_dir` (primary drive) holds the servers, worlds and configuration. The backup covers it, except `backups/`: Crafty's own backup archives would grow the repository. To keep them, add `- !<crafty_data_dir>/backups` to `restic_local_extra_rules` ([backups.md](../../../docs/backups.md)). A world is copied while its server runs.
+`crafty_data_dir` (primary drive) holds the servers, worlds and configuration. The backup covers it, except `backups/`: Crafty's own backup archives would grow the repository. To keep them, add `"!<crafty_data_dir>/backups"` to `restic_extra_excludes` ([backups.md](../../../docs/backups.md)). A world is copied while its server runs.
 
 ## If it breaks
 
