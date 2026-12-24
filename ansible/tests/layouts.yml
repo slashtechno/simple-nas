@@ -183,14 +183,14 @@
             - name: Only the coverage check may fail here
               ansible.builtin.assert:
                 that:
-                  - "'/not-backed-up/photos' in ansible_failed_result.msg"
+                  - "'/mnt/media' in ansible_failed_result.msg"
                   - "'/not-backed-up/postgres' not in ansible_failed_result.msg"
 
         # include_tasks, not import_tasks: the vars must override the host's values at run time, which a static import does not do.
         - name: A "- <directory>" rule for a directory left out on purpose makes the check accept it
           ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
           vars:
-            restic_local_rules: ["/mnt/primary", "/mnt/fast", "- /not-backed-up/photos"]
+            restic_local_rules: ["/mnt/primary", "/mnt/fast", "- /mnt/media"]
           when: inventory_hostname == 'three-drives'
 
         - name: An encrypted folder outside every backed-up path is refused

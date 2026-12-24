@@ -1,8 +1,8 @@
-# For tests/layouts.yml: Immich's photos moved, on this host alone, to a drive no backup reads, and its database with them.
+# For tests/layouts.yml: Immich's photos moved, on this host alone, to a whole drive no backup reads, and its database to another.
 services:
   immich_server:
     volumes:
-      - /not-backed-up/photos:/data
+      - /mnt/media:/data
   immich_postgres:
     volumes:
       - /not-backed-up/postgres:/var/lib/postgresql/data
