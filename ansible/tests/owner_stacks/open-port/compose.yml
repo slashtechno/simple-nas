@@ -1,0 +1,9 @@
+# For tests/stacks.yml: an app behind the login whose web port was left open, and whose other port is meant to be.
+services:
+  app:
+    image: traefik/whoami:v1.11.0
+    ports: ["8080:80", "2222:22", "127.0.0.1:9000:9000"]
+    x-open-ports: [2222]
+    labels:
+      caddy: app.${DOMAIN}
+      caddy.import: tinyauth_forwarder

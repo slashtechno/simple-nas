@@ -3,7 +3,8 @@
 # <the data folder>/config/default-creds.txt (change it in the panel, then delete the file). The panel is reached only
 # through Caddy, behind Tinyauth, so it is the second login; it has no host port. Players join over the LAN, Tailscale or a
 # router port-forward of a game port.
-# Each server needs a port in the range under `ports`. For Bedrock servers, publish "19132:19132/udp" in a compose.override.yml.
+# Each server needs a port in the range under `ports`. For Bedrock servers, publish
+# "19132:19132/udp" and add 19132 to x-open-ports, in a compose.override.yml.
 services:
   crafty:
     image: registry.gitlab.com/crafty-controller/crafty-4:4.11.0
@@ -16,6 +17,7 @@ services:
     ports:
       # A range is one docker-proxy process per port, so keep it small.
       - "25565-25575:25565-25575"
+    x-open-ports: ["25565-25575"]   # players join here, past the login
     volumes:
       - ${PRIMARY}/appdata/crafty/servers:/crafty/servers
       - ${PRIMARY}/appdata/crafty/backups:/crafty/backups

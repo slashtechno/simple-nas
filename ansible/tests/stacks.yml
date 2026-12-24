@@ -73,6 +73,13 @@
     stacks: [data-in-folder]
     expect: "data-in-folder keeps data in /opt/stacks/data-in-folder/data"
 
+- name: An open port beside the login is refused, and the one its x-open-ports allows is not
+  ansible.builtin.include_tasks: expect_failure.yml
+  vars:
+    check: ../roles/stacks/tasks/read_compose.yml
+    stacks: [open-port]
+    expect: "skips it: [8080]"
+
 - name: A name behind the login with no login on the host is refused
   ansible.builtin.include_tasks: expect_failure.yml
   vars:

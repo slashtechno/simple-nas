@@ -53,7 +53,7 @@ Your own stacks live in `config/stacks/<name>/`; the shipped ones in `ansible/st
 |---|---|
 | `image: app:latest` | a pinned version, `app:1.2.3`; services that must match (a hub and its agent) share one |
 | `./data:/data`, or a named volume for data | `${FAST}/appdata/myapp:/data`, or `${PRIMARY}/appdata/myapp` for bulk data ([data](#keep-its-data-backed-up)) |
-| `ports: - 8080:8080` | keep it for an app with a login of its own, or one you mean to leave open; remove it behind the login. No two apps on a host may share the left number: `grep -rn -A3 "ports:" ansible/stacks/*/compose.yml` lists the shipped ones |
+| `ports: - 8080:8080` | keep it for an app with a login of its own, or one you mean to leave open; remove it behind the login. The deploy stops when two stacks on a host share the left number |
 | a plain setting in `environment:` | keep it |
 | a password or token | `${MYAPP_PASSWORD}`, with `vault_myapp_password` in the vault ([names](#what-a-compose-file-can-use)) |
 | `network_mode: host` (it reads the host's own network) | keep it, with no `networks:` block (`ansible/stacks/homebridge/compose.yml`) |
@@ -108,7 +108,14 @@ networks:
 ```
 
 - Tinyauth decides who may open it, from `app_users` ([login.md](./login.md#decide-who-may-open-an-app)): deploy `tinyauth` too.
-- Never publish a port. A port skips the login, and an app that trusts a header would believe anyone who sends one.
+- Never publish the web page's port. A port skips the login, and an app that trusts a header would believe anyone who sends one. The deploy stops for any port of the stack that the network can reach.
+- A port that is meant to be open, such as a game's or ssh, which the login cannot cover, is allowed by its left number, under the same service:
+
+  ```yaml
+      ports:
+        - "2222:22"
+      x-open-ports: [2222]   # ssh, which has keys of its own
+  ```
 - Tinyauth sends four headers: `Remote-User`, `Remote-Name`, `Remote-Email` (the user's `email`, or `<user>@<the parent of the login page's name>`) and `Remote-Groups` (a provider login's groups; empty for a password login).
 
 **Its own login:** the same block with `caddy.import: strip_login_cookie`, so the app never gets the Tinyauth session your browser sends to every name ([login.md](./login.md#how-it-works)), and `name: stacks`, the network every such app shares.
@@ -291,6 +298,10 @@ Often a variable from the app's own `.env` example. Write a plain value in its p
 ### `<stack> is behind the login, which needs caddy and tinyauth in stacks and a private_domain`
 
 A `caddy.import: tinyauth_forwarder` label on a host without them. Add them, or give the app [its own login](#choose-how-people-sign-in).
+
+### `<stack> is behind the login, but <service> publishes a port that skips it`
+
+Take the line out of `ports:`, or allow the port with `x-open-ports` ([behind the login](#choose-how-people-sign-in)). `just tunnel` opens the page without a port.
 
 ### `<stack> keeps data in /opt/stacks/...`
 

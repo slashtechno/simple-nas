@@ -34,6 +34,7 @@ services:
       - ./cors:/etc/caddy:ro
     ports:
       - "3900:3900"
+    x-open-ports: [3900]   # the S3 API, which has keys of its own
     networks: [default, shared]
 
   garage-webui:

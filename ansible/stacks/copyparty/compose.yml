@@ -18,7 +18,8 @@ services:
     environment:
       TZ: ${TZ}
     ports:
-      - "3923:3923"   # with Copyparty's own passwords
+      - "3923:3923"
+    x-open-ports: [3923]   # past the login page, with Copyparty's own passwords
     labels:
       caddy: copyparty.${DOMAIN}
       caddy.reverse_proxy: copyparty:3923

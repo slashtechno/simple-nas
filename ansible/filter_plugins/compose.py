@@ -272,6 +272,19 @@ def login_networks(stack_compose):
     return sorted({name for name in names if name.startswith("login-")})
 
 
+def _port_numbers(ports):
+    """The numbers in a list of ports and ranges: [2222, "25565-25567"] is {2222, 25565, 25566, 25567}."""
+    ranges = [str(port).split("-") for port in ports]
+    return {number for ends in ranges for number in range(int(ends[0]), int(ends[-1]) + 1)}
+
+
+def _open_ports(service):
+    """The ports a service opens to the network, less those its x-open-ports allows. One on 127.0.0.1 is open to the host alone."""
+    published = [port.get("published") or port["target"] for port in service.get("ports", [])
+                 if not port.get("host_ip", "").startswith(("127.", "::1"))]
+    return sorted(_port_numbers(published) - _port_numbers(service.get("x-open-ports", [])))
+
+
 def web_name(address):
     """The bare name in an address: https://git.example.com:8443/x is git.example.com."""
     return re.sub(r"[:/].*$", "", re.sub(r"^https?://", "", address))
@@ -312,6 +325,7 @@ def compose_problems(stack_compose, stacks_dir, has_private_names, docker_root="
     """What would go wrong with this host's stacks without an error from Docker, one sentence each; [] when nothing."""
     problems = []
     has_login = "caddy" in stack_compose and "tinyauth" in stack_compose and has_private_names
+    port_holders = {}   # {(address, port, protocol): the first stack that publishes it}
     for stack, config in stack_compose.items():
         folder = f"{stacks_dir}/{stack}"
         for directory in data_dirs(config, docker_root):
@@ -322,6 +336,13 @@ def compose_problems(stack_compose, stacks_dir, has_private_names, docker_root="
         if login_sites(config) and not has_login:
             problems.append(f"{stack} is behind the login, which needs caddy and tinyauth in `stacks` and a private_domain")
         for name, settings in config["services"].items():
+            if login_sites(config) and _open_ports(settings):
+                problems.append(f"{stack} is behind the login, but {name} publishes a port that skips it: {_open_ports(settings)}. Take it out "
+                                "of ports, or allow one that is meant to be open with x-open-ports (docs/extending.md#choose-how-people-sign-in)")
+            for port in settings.get("ports", []):
+                holder = port_holders.setdefault((port.get("host_ip"), port.get("published"), port["protocol"]), stack)
+                if holder != stack and port.get("published"):
+                    problems.append(f"{holder} and {stack} both publish port {port['published']} on the host: change the left number in one")
             if any(os.path.basename(file["path"] if isinstance(file, dict) else file) == ".env" for file in settings.get("env_file") or []):
                 problems.append(f"{stack}: {name} reads .env with `env_file:`, which holds only the names its compose files use as "
                                 "${...}. Take that line out and write each variable under environment")

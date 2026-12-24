@@ -10,7 +10,7 @@ Minecraft servers in one container, managed from a web panel ([Crafty Controller
 
 Players join at `<host>:<port>` over the LAN, Tailscale or a router port-forward of the game port. The panel has no host port: it opens only at its name, behind the login.
 
-Bedrock servers use UDP: publish `"19132:19132/udp"` under `ports:` in `compose.yml` ([extending.md](../../../docs/extending.md#change-a-shipped-stack)).
+Bedrock servers use UDP: publish `"19132:19132/udp"` under `ports:` in `compose.yml` and add `19132` to `x-open-ports` ([extending.md](../../../docs/extending.md#change-a-shipped-stack)).
 
 ## Data
 
