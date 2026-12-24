@@ -24,6 +24,15 @@
 # The daily disk check (docs/drive-health.md#if-it-breaks): full drives, filesystem and disk errors, and damaged files on btrfs drives, which it
 # restores from the local backup when the backup role wrote its profiles.yaml. Root, to read the kernel log and write
 # files of every owner. It alerts through system_alert_to.
+# The root drive and every drive in `drives`, whether or not the storage role mounts them.
+- name: Write the list of drives to check
+  ansible.builtin.copy:
+    content: "/\n{% for drive in drives if drive.uuid is defined %}{{ drive.mount }}\n{% endfor %}"
+    dest: "{{ scripts_dir }}/drive-mounts"
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Install the disk check
   ansible.builtin.copy:
     src: disk-check.sh

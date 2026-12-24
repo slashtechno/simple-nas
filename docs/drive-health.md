@@ -1,6 +1,6 @@
 # Drive health
 
-What notices a failing drive or a damaged file, and what to do about each report. Switch: none; the daily check runs on every host, and the scrub and the weekly defragment on every btrfs drive in `drives`. Settings: `just settings drive_full`, and `system_alert_to` ([alerts.md](./alerts.md)); unset, a finding reaches only the system log. SMART history is the [Scrutiny](../ansible/stacks/scrutiny/README.md) stack.
+What notices a failing drive or a damaged file, and what to do about each report. Switch: none; the daily check runs on every host, and the scrub and the weekly defragment on every btrfs drive in `drives`. Setting: `system_alert_to` ([alerts.md](./alerts.md)); unset, a finding reaches only the system log. SMART history is the [Scrutiny](../ansible/stacks/scrutiny/README.md) stack.
 
 ## How it works
 

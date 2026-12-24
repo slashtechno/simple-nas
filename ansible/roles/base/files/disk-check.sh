@@ -10,7 +10,6 @@
 # Usage: disk-check.sh [--status]
 #   --status: print each drive's state and the damaged files; alert and repair nothing (`just disks <host>`).
 # For tests (tests/test_disk_check.py):
-#   DISK_CHECK_FSTAB         replaces /etc/fstab
 #   DISK_CHECK_SOCKETS       replaces /run/gocryptfs
 #   DISK_CHECK_SYS           replaces /sys/fs/ext4
 #   DISK_CHECK_LOG           a command that prints the kernel log
@@ -25,12 +24,11 @@ alert="$here/alert.sh"
 profiles="$here/profiles.yaml"   # the backup's, to restore damaged files from
 full_percent=90   # a drive at least this full, in percent, is reported
 ctlsock_dir="${DISK_CHECK_SOCKETS:-/run/gocryptfs}"   # the encrypted folders' control sockets (unlock.sh)
-# Checked for space: the root drive, and each drive a deploy mounts, whose line in /etc/fstab has x-systemd.automount
-# (roles/storage). \040 is how fstab writes a space.
-mounts=(/)
+# Checked for space, one mount point per line: / and each drive in `drives` (roles/base/tasks/alerts.yml).
+mounts=()
 while IFS= read -r mount; do
   mounts+=("$mount")
-done < <(awk '!/^#/ && $4 ~ /x-systemd.automount/ { gsub(/\\040/, " ", $2); print $2 }' "${DISK_CHECK_FSTAB:-/etc/fstab}")
+done < "$here/drive-mounts"
 sys="${DISK_CHECK_SYS:-/sys/fs/ext4}"
 # What the next run needs to know: last-run, when the last check started; damaged, the damaged files not yet repaired
 # (the kernel log names each only once); scrub_<mount>, the scrub this check started or found clean for a drive.

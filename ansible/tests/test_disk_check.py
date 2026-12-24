@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """disk-check.sh: alerts on filesystem and disk errors, repairs damaged btrfs files from the backup, and is quiet otherwise.
 
-Runs the shipped script beside a fake alert.sh, with a fake /sys/fs/ext4, kernel log, fstab, findmnt, btrfs (error counters
+Runs the shipped script beside a fake alert.sh, with a fake /sys/fs/ext4, kernel log, findmnt, btrfs (error counters
 in a file, the scrub's status in another), systemd-run (runs the command), resticprofile (restores from a folder) and
 gocryptfs-xray (answers per socket and encrypted name). A damaged file is one that cannot be read. Standard library only.
 """
@@ -19,18 +19,12 @@ state.mkdir()
 bin_dir.mkdir()
 sockets = work / "s"   # short: macOS allows 104 bytes in a socket path
 log = work / "kernel.log"
-fstab = work / "fstab"
 scripts = work / "scripts"   # the host's scripts folder
 scripts.mkdir()
 profiles = scripts / "profiles.yaml"
 script = Path(shutil.copy(Path(__file__).resolve().parent.parent / "roles/base/files/disk-check.sh", scripts))
-# Only a line with x-systemd.automount is one of the deploy's drives. A space is written as \040.
 full_mount = work / "my drive"
-fstab.write_text(f"""# comment x-systemd.automount
-UUID=1 /boot/firmware vfat defaults 0 2
-UUID=2 {mnt} btrfs defaults,x-systemd.automount,x-systemd.device-timeout=30s 0 0
-UUID=3 {str(full_mount).replace(' ', chr(92) + '040')} ext4 defaults,x-systemd.automount 0 0
-""")
+(scripts / "drive-mounts").write_text(f"/\n{mnt}\n{full_mount}\n")   # as the deploy writes it
 
 
 def tool(name, body):
@@ -91,7 +85,7 @@ def run(kernel_log, ext4=None, btrfs_errors=0, has_backup=True, status=False, us
     profiles.write_text("") if has_backup else profiles.unlink(missing_ok=True)
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "DISK_CHECK_SYS": str(work / "sys"), "DISK_CHECK_LOG": f"cat {log}",
            "DISK_CHECK_BTRFS_MOUNTS": str(mnt), "DISK_CHECK_STATE": str(state),
-           "DISK_CHECK_FSTAB": str(fstab), "DISK_CHECK_SOCKETS": str(sockets)}
+           "DISK_CHECK_SOCKETS": str(sockets)}
     args = ["bash", str(script)] + (["--status"] if status else [])
     result = subprocess.run(args, env=env, capture_output=True, text=True)
     alerts = sent.read_text().splitlines() if sent.exists() else []
