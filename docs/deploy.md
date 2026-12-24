@@ -52,6 +52,8 @@ nano compose.yml          # change what you like
 docker compose up -d      # apply it; docker compose logs -f shows how it goes
 ```
 
+After a change to another file in the folder, such as a config file the app reads at its start, run `docker compose restart` instead.
+
 To keep it, copy the file back over the repo's (`config/stacks/<app>/` for a stack of your own), from the repo root on the laptop:
 
 ```bash
@@ -161,7 +163,9 @@ Then take `gitea` out of the host's `stacks` and run `just deploy '' --limit pin
 - **Its web name** stays for an app with its own login. One behind the login loses the network it shared with Caddy, so in its `compose.yml` change `name: login-<app>` to `name: tinyauth-apps`, and add a label that says who may open it, `tinyauth.apps.<app>.users.allow: you`. Do that and run `docker compose up -d` before the deploy.
 - **Its secrets** are no longer updated from the vault: they are the lines in its `.env`.
 
-To hand it back, copy the folder to `config/stacks/<app>/` without its `.env`, and add it to `stacks`; the next deploy writes over the folder on the host.
+- **Its sign-in through Tinyauth** (`gitea_sso_enabled`, `immich_sso_enabled`) ends: Tinyauth drops the app as a client. The app's own passwords work. To keep it, add the client to `tinyauth_config` yourself, with the app's id, secret and return addresses ([the form](./extending.md#choose-how-people-sign-in)).
+
+To hand it back, first copy your changes to where the repo reads them, since the next deploy writes over the folder on the host. A shipped app's `compose.yml` goes to `ansible/stacks/<app>/`, as in [Try a change on the server](#try-a-change-on-the-server); a stack of your own goes to `config/stacks/<app>/`, without its `.env`. If you changed a data folder, check that the copied file names it: the app starts empty on any other. Then add the app to `stacks` and deploy it.
 
 ## Retire a host
 

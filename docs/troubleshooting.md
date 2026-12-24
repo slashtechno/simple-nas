@@ -44,9 +44,11 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `The drive at ... has no fstype` | [drives.md](drives.md#write-the-drives-list) |
 | `${...} is a secret: add vault_... to the vault` | [extending.md](extending.md#myapp_-is-a-secret-add-vault_myapp_-to-the-vault) |
 | `${...} is not one of the names a compose file can use` | [extending.md](extending.md#-is-not-one-of-the-names-a-compose-file-can-use) |
+| `A deploy would ignore these files` | [extending.md](extending.md#change-a-shipped-stack) |
+| `<stack>: <service> reads .env with env_file` | [extending.md](extending.md#change-the-apps-own-compose-file) |
 | `<stack> keeps data in /opt/stacks/...` | [extending.md](extending.md#stack-keeps-data-in-optstacks) |
 | `The deploy reads the stacks with docker compose ...` | [deploy.md](deploy.md#the-deploy-reads-the-stacks-with-docker-compose-which-is-not-installed-on-this-computer) |
-| `<stack> gets ...localhost, because this host has no private_domain` | [extending.md](extending.md#change-a-shipped-stack), or [alerts.md](alerts.md#run-your-own-ntfy-server) for ntfy |
+| `<stack> gets ...localhost, because this host has no private names` | [extending.md](extending.md#change-a-shipped-stack), or [alerts.md](alerts.md#run-your-own-ntfy-server) for ntfy |
 | `These data directories are outside every path in restic_local_rules` | [backups.md](backups.md#choose-what-is-backed-up) |
 | SSH: the host's key changed | [network.md](network.md#ssh-says-the-hosts-key-changed) |
 | The encryption scripts: `is not empty`, `A backup is running`, a checksum mismatch | [encryption.md](encryption.md#if-it-breaks) |

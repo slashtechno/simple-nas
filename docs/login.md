@@ -75,7 +75,7 @@ Only Tinyauth ever checks a `tinyauth_login` password, so its code always applie
 
 A setting reads a secret from the entry by name: `"{{ vault_users.hosts.token }}"`. For a stack of your own, a vault entry can do the same: `vault_myapp_dav_password: "{{ vault_users.myapp.password }}"` is `${MYAPP_DAV_PASSWORD}` in its Compose file.
 
-An entry with an `email` needs a name of lower-case letters, digits and `-` only; the deploy stops otherwise. A name written twice stops every command that reads the vault. Other [Tinyauth settings](https://tinyauth.app/docs/reference/configuration/) go in `tinyauth_config`, in the shape of Tinyauth's config file; a secret among them goes in the vault and is written as `"{{ vault_tinyauth_my_secret }}"`. Tinyauth reads one file, `config.yaml`, which the deploy writes; a `TINYAUTH_*` variable in its Compose file does nothing.
+A name written twice stops every command that reads the vault. Other [Tinyauth settings](https://tinyauth.app/docs/reference/configuration/) go in `tinyauth_config`, in the shape of Tinyauth's config file; a secret among them goes in the vault and is written as `"{{ vault_tinyauth_my_secret }}"`. Tinyauth reads one file, `config.yaml`, which the deploy writes; a `TINYAUTH_*` variable in its Compose file does nothing.
 
 ## Add two-factor codes
 

@@ -57,7 +57,8 @@ Your own stacks live in `config/stacks/<name>/`; the shipped ones in `ansible/st
 | a password or token | `${MYAPP_PASSWORD}`, with `vault_myapp_password` in the vault ([names](#what-a-compose-file-can-use)) |
 | `network_mode: host` (it reads the host's own network) | keep it, with no `networks:` block (`ansible/stacks/homebridge/compose.yml`) |
 | no web page (an agent, a worker) | no `caddy` or `homepage` labels |
-| an `.env` file beside it | write its plain values in `compose.yml` and put its secrets in the vault |
+| an `.env` file beside it | write its plain values in `compose.yml` and put its secrets in the vault; an `env_file: .env` line goes, and each variable the app needs is written under `environment:` |
+| a second Compose file it names in `extends:` or `include:` | keep it beside `compose.yml`, under any name that does not start with `compose.` |
 | a value you copy from the app after its first start (a key, a token) | the app's own way to set it before the start, when it has one: an environment variable (`ansible/stacks/garage/compose.yml`). Otherwise the vault, after a first deploy. |
 
 ## What a Compose file can use
@@ -66,7 +67,7 @@ These names, and no others, are filled in:
 
 | Name | Is | From |
 |---|---|---|
-| `${DOMAIN}` | the host's private domain, `pinas.example.com` | `private_domain` |
+| `${DOMAIN}` | the host's private domain, `pinas.example.com` | `private_domain`, on a host with `caddy` in `stacks` (`localhost` on any other) |
 | `${FAST}` | the mount of the drive for small, busy data | the `drives` entry with the role `fast` |
 | `${PRIMARY}` | the mount of the drive for bulk data | the `drives` entry with the role `primary` |
 | `${HOST}` | the host's nickname | `config/inventory.yml` |
@@ -74,8 +75,9 @@ These names, and no others, are filled in:
 | `${TZ}` | the time zone | `timezone` |
 | `${MYAPP_PASSWORD}` | a secret of the stack `myapp` | `vault_myapp_password` in the vault |
 | `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_TOKEN}`, `${MYAPP_ALERT_SHOUTRRR}` | where its alerts go ([alerts](#send-alerts-from-it)) | the setting `myapp_alert_to` |
+| `${FILES_CHECKSUM}` | a value that changes with the files beside `compose.yml` ([a config file](#give-it-a-config-file)) | the deploy |
 
-- **A secret:** every vault entry `vault_<stack>_<what>` reaches that stack, and no other, as `<STACK>_<WHAT>`, with `_` for a `-` in the stack's name. Any character works in it. A user name and its password go in together (`vault_myapp_user`, `vault_myapp_password`). Never write a secret in `compose.yml`: it is in git and a preview prints it. A shipped stack's secret is also listed in `config.example`'s vault, with a value such as `change-me-generate-with-openssl-rand-base64-24`, which `just setup` replaces with a random one.
+- **A secret:** the vault entry `vault_<stack>_<what>` is `${<STACK>_<WHAT>}` in that stack, and in no other, with `_` for a `-` in the stack's name. Only an entry its Compose files name reaches the host. Any character works in it. A user name and its password go in together (`vault_myapp_user`, `vault_myapp_password`). Never write a secret in `compose.yml`: it is in git and a preview prints it. A shipped stack's secret is also listed in `config.example`'s vault, with a value such as `change-me-generate-with-openssl-rand-base64-24`, which `just setup` replaces with a random one.
 - **A real dollar sign** in a Compose file is `$$`.
 - The deploy stops, and names the variable, for one that nothing sets.
 
@@ -143,6 +145,19 @@ Tinyauth signs in every user to such an app; whom it lets in is the app's own se
 - Docker creates a missing folder owned by root. For an app that runs as another user, create it in `before.yml` with its owner, or on the host (`sudo install -d -o 1000 -g 1000 /mnt/fast/appdata/myapp`).
 - A database is backed up by a dump, not its files: a `dump.sh` writes one kind of file, `<stack>-<date>...`, into the folder it gets as `$1` (`ansible/stacks/gitea/dump.sh`); the newest 3 files whose names start with `<stack>-` are kept, so no other stack with a dump may be named `<stack>-<word>`. List the live files under `x-not-backed-up`.
 
+## Give it a config file
+
+Put the file in the stack's folder and mount it. Compose does not see that a mounted file changed, so give the service a label that does; the next deploy then recreates its container:
+
+```yaml
+    volumes:
+      - ./app.toml:/etc/app.toml:ro
+    labels:
+      files-checksum: ${FILES_CHECKSUM}   # changes when any file directly in the folder does, Compose files aside
+```
+
+The file is readable on the host and its changes show in a preview, so it holds no secret. For a secret in a config file, see `server.yml.j2` and `before.yml` in `ansible/stacks/ntfy/`.
+
 ## Give it a Homepage tile
 
 A tile comes from the container's `homepage.*` labels and shows after the next deploy of `homepage` ([Homepage](../ansible/stacks/homepage/README.md)).
@@ -191,12 +206,14 @@ services:
 
 A data folder moves the same way: `volumes: ["/mnt/data/plain/ntfy:/var/lib/ntfy"]`.
 
+A deploy stops for a Compose file it would not read: a name that is no host of the inventory, `.yaml` for `.yml`, a folder that is no stack, or a whole `compose.yml` in `config/stacks/` for a shipped stack.
+
 Deploy the stack to apply it, on every host that runs it. A port, a name or a folder the deploy itself uses (the login page's name, Immich's API port) is read from the merged files, so it is written once. To undo a change, take the lines out and deploy. An app that saves its variables keeps the old value: [Gitea](../ansible/stacks/gitea/README.md#change-any-gitea-option) does.
 
 ## Keep stacks elsewhere
 
 - **Code in a git repository:** `build: https://github.com/you/app.git#<commit>` in `compose.yml`, so a deploy changes nothing until you change the commit. A branch name in place of the commit (`#main`) builds the branch's latest commit at every deploy: no edit to update, but no pin to go back to, and a deploy needs the repository reachable.
-- **Code in a private repository:** Compose cannot pass a token, so the stack's `before.yml` clones it with the token from the vault, and `compose.yml` builds `./src`. The token goes in git's environment as a header, so it is written to no file and no command line:
+- **Code in a private repository:** Compose cannot pass a token, so the stack's `before.yml` clones it with the token from the vault, and `compose.yml` builds `./src`. The token goes in git's environment as a header, so it is written to no file and no command line (never write `${MYAPP_REPO_TOKEN}` in a Compose file, which would put it in the stack's `.env`):
 
   ```yaml
   - name: Fetch myapp's code
@@ -233,10 +250,10 @@ Only `compose.yml` is required, and most stacks need nothing else. The files tha
 | `compose.yml` | Copied as it is. |
 | `compose.lists.yml.j2` | Renders it to `compose.lists.yml`, merged over `compose.yml`, for mounts or services that follow a list in `vars.yml`. Only `caddy`, `copyparty` and `backups` have one. |
 | `compose.override.yml`, `compose.<host>.yml` | From `config/stacks/<name>/`, copied and merged last. |
-| (`.env`) | Written, mode 0600; a preview says only that it changed. A `.env` of your own in the folder stops the deploy. |
+| (`.env`) | Written, mode 0600: the shared values and the secrets the Compose files name. A preview says only that it changed. A `.env` of your own in the folder stops the deploy. |
 | `dump.sh` | Installed as the dump run before every backup. |
 | (start) | `docker compose up -d`, building when the file has `build:`. |
-| `setup.yml` | Runs its tasks after the start, for an app configured through its API, or restarted for a changed file (`ansible/stacks/garage/setup.yml`). |
+| `setup.yml` | Runs its tasks after the start, for an app configured through its API (`ansible/stacks/immich/setup.yml`). |
 | `remove.yml` | Runs when the stack leaves `stacks`, before it stops, to clean up what it keeps outside its folder. Keep the stack's folder until that deploy. |
 
 A deploy copies and never prunes: a file you delete or rename in the stack's folder, Compose files aside, stays in `/opt/stacks/<name>`. Delete it there, or take the stack out of `stacks` and put it back.

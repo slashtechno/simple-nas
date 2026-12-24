@@ -72,7 +72,7 @@ A stack of your own gets a sender the same way: [extending.md](./extending.md#se
    just deploy ntfy --limit pinas
    ```
 
-Phones subscribe at one address, `NTFY_BASE_URL` in ntfy's `compose.yml` (iPhone push is keyed by it): `https://ntfy.<private domain>`. On a host with no `private_domain` the deploy stops until you give one, the host port, which is unencrypted, so use it over the tailnet or your own network only:
+Phones subscribe at one address, `NTFY_BASE_URL` in ntfy's `compose.yml` (iPhone push is keyed by it): `https://ntfy.<private domain>`. On a host without `caddy` or a `private_domain` the deploy stops until you give one, the host port, which is unencrypted, so use it over the tailnet or your own network only:
 
 ```yaml
 # config/stacks/ntfy/compose.pinas.yml
