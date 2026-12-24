@@ -93,27 +93,6 @@
   notify: Reload systemd
   register: backup_units
 
-# Stopped and disabled first: a deleted unit file leaves a loaded timer firing until reboot, and its enable link behind.
-- name: Stop the timers of a backup that is switched off
-  ansible.builtin.systemd_service:
-    name: "{{ item }}.timer"
-    state: stopped
-    enabled: false
-  loop: "{{ backup_all_job_names | difference(backup_jobs | map(attribute='name')) }}"
-  register: backup_timer_stop
-  # A timer that was never installed is fine; any other failure stops here, before its unit file is deleted.
-  failed_when: backup_timer_stop is failed and 'Could not find the requested service' not in backup_timer_stop.msg | default('')
-
-- name: Remove the jobs of a backup that is switched off
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  vars:
-    jobs_off: "{{ backup_all_job_names | difference(backup_jobs | map(attribute='name')) }}"
-    unit_files_off: "{{ jobs_off | product(['.service', '.timer']) | map('join') | prefix_each('/etc/systemd/system/') }}"
-  loop: "{{ unit_files_off }}"
-  notify: Reload systemd
-
 - name: Apply the new jobs before starting their timers
   ansible.builtin.meta: flush_handlers
 
