@@ -16,8 +16,7 @@ A `drives` entry is a mount point, the drive's UUID and the roles the drive fill
 └─ shared/                 copyparty_shared_dir: your files in Copyparty
 /mnt/backup/               role backup
 ├─ restic-repo/            the local backup
-├─ stack-dumps/            database dumps
-└─ logs/
+└─ stack-dumps/            database dumps
 /opt/stacks/<stack>/       root drive: the compose.yml and .env each deploy writes
 /var/lib/docker/           root drive: Docker's images and layers
 ```

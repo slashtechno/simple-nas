@@ -106,7 +106,7 @@ just deploy '' --limit pinas -e docker_recreate=always     # only on a Pi
 3. List the backup jobs, run the first backup and practise a restore ([backups.md](./backups.md), [recover.md](./recover.md)).
 
    ```bash
-   just backups pinas   # each job's last run and result, and the next runs
+   just backups pinas   # each job's last good run, and the next runs
    ```
 
 4. If you set up alerts, send a test alert ([alerts.md](./alerts.md#send-a-test-alert)).

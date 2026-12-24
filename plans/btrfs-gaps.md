@@ -132,7 +132,7 @@ On pi4 as the ansible user unless a line says laptop. `rp` is the alias from [re
 findmnt -R /mnt/apps -o TARGET,SOURCE,FSTYPE          # -R: everything mounted on or under the stick, hand-made mounts included
 findmnt -no SOURCE,UUID,LABEL /mnt/apps               # expected: /dev/sda (whole disk); note the UUID and label
 sudo /opt/stacks/scripts/unlock.sh --status           # the three folders
-/opt/stacks/scripts/backup-stale.py --status          # last night's backup ended well
+/opt/stacks/scripts/backup-stale.sh --status          # last night's backup ended well
 journalctl -u backup-local -n 30 --no-pager           # no "exit 3": every file was read
 sudo btrfs filesystem usage -b /mnt/apps | grep -E 'Device unallocated|Used:|Free \(estimated\)'   # -b: bytes
 sudo btrfs device stats /mnt/apps                     # all 0

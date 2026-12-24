@@ -18,8 +18,16 @@
     mode: "{{ '0700' if item == stack_dumps_dir else '0755' }}"   # the dumps hold databases and keys: only the backup user reads them
   loop: >-
     {{ ([] if backup_local_enabled | bool else [backup_work_dir])
-       + [restic_cache_dir, backup_logs_dir, stack_dumps_dir]
+       + [restic_cache_dir, stack_dumps_dir]
        + ([restic_repo_path] if backup_local_enabled | bool else []) }}
+
+- name: Install the script that alerts when a job failed
+  ansible.builtin.copy:
+    src: backup-alert.sh
+    dest: "{{ scripts_dir }}/backup-alert.sh"
+    owner: root
+    group: root
+    mode: "0755"
 
 - name: Install the restore script
   ansible.builtin.copy:

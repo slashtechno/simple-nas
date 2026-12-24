@@ -1,9 +1,0 @@
-# Ansible-managed (roles/backup). A backup unit's OnFailure= starts this with the failed unit's name.
-[Unit]
-Description=Alert that %i failed
-
-[Service]
-Type=oneshot
-User={{ ansible_user }}
-# The alert names the unit and the first error of each job whose last run failed, so it says why without a login.
-ExecStart={{ (scripts_dir ~ '/backup-stale.py') | quote }} --failed %i

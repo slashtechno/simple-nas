@@ -110,9 +110,9 @@ unlock host:
 lock host:
     target="$(just _ssh_target {{ host }})" && ssh -t "$target" sudo {{ scripts_dir }}/unlock.sh --lock
 
-# Each backup job's last run and result, then when the backups run next: `just backups pinas` (docs/backups.md)
+# Each backup job's last good run, this week's backup alerts, then when the backups run next: `just backups pinas` (docs/backups.md)
 backups host:
-    target="$(just _ssh_target {{ host }})" && ssh "$target" 'sudo {{ scripts_dir }}/backup-stale.py --status; systemctl list-timers "backup-*" --no-pager'
+    target="$(just _ssh_target {{ host }})" && ssh "$target" 'sudo {{ scripts_dir }}/backup-stale.sh --status; echo; journalctl -t backup --since -7d --no-pager -q -o short; systemctl list-timers "backup-*" --no-pager'
 
 # Each drive's errors, the damaged files the daily check could not repair, what the check reported and repaired this week,
 # and the last and next run of that check, the btrfs scrub and the defragment; repairs nothing

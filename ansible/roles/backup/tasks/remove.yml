@@ -1,5 +1,6 @@
 ---
-# Removes what the backup role installs, when both backups are off. The repositories, the dumps, the logs, the password file and the rclone login stay.
+# Removes what the backup role installs, when both backups are off. The repositories, the dumps, the times of the last good runs
+# (/var/lib/backup), the password file and the rclone login stay.
 # The dump scripts in dump.d belong to the stacks: the stacks role removes each with its stack.
 - name: Remove the alert a failed job sends
   ansible.builtin.file:
@@ -13,6 +14,6 @@
     state: absent
   loop: >-
     {{ ['/usr/local/bin/resticprofile']
-       + ['restore-stacks.sh', 'backup-before.sh', 'backup-stale.py', 'profiles.yaml',
+       + ['restore-stacks.sh', 'backup-before.sh', 'backup-stale.sh', 'backup-alert.sh', 'profiles.yaml',
           'restic-excludes.txt'] | prefix_each(scripts_dir ~ '/')
        + [encryption_hooks_dir ~ '/50-backups.sh'] }}

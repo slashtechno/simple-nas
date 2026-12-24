@@ -34,7 +34,7 @@
   loop: >-
     {{ [{'src': 'profiles.yaml.j2', 'dest': 'profiles.yaml', 'mode': '0644'},
         {'src': 'backup-before.sh.j2', 'dest': 'backup-before.sh', 'mode': '0755'},
-        {'src': 'backup-stale.py.j2', 'dest': 'backup-stale.py', 'mode': '0755'},
+        {'src': 'backup-stale.sh.j2', 'dest': 'backup-stale.sh', 'mode': '0755'},
         {'src': 'restic-excludes.txt.j2', 'dest': 'restic-excludes.txt', 'mode': '0644'}] }}
   loop_control:
     label: "{{ item.dest }}"
@@ -69,8 +69,8 @@
   when: item.rc != 0 and 'already exists' not in item.stderr ~ item.stdout
 
 - name: Install the alert a failed job sends
-  ansible.builtin.template:
-    src: backup-alert@.service.j2
+  ansible.builtin.copy:
+    src: backup-alert@.service
     dest: /etc/systemd/system/backup-alert@.service
     owner: root
     group: root

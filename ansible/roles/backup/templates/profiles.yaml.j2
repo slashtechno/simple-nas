@@ -7,8 +7,6 @@ version: "1"
 base:
   password-file: {{ restic_password_file }}
   cache-dir: {{ restic_cache_dir }}
-  # Each job's last result: what `just backups` and the stale-backup check read.
-  status-file: {{ backup_status_file }}
   # A restic killed mid-run (reboot, power loss) leaves its lock behind; resticprofile removes one that is stale.
   force-inactive-lock: true
   env:
@@ -32,7 +30,6 @@ local:
       - {{ path | to_json }}
 {% endfor %}
     exclude-file: {{ scripts_dir }}/restic-excludes.txt
-    extended-status: true
   # Runs only after a backup that read every file: a run that exits 3 (some files unreadable) alerts and keeps every snapshot.
   retention:
     after-backup: true
@@ -63,7 +60,6 @@ cloud:
       - {{ path | to_json }}
 {% endfor %}
     exclude-file: {{ scripts_dir }}/restic-excludes.txt
-    extended-status: true
   retention:
     after-backup: true
     # As the local profile's.

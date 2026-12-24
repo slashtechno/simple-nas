@@ -1,0 +1,33 @@
+#!/bin/bash
+# Ansible-managed (roles/backup). A backup job that succeeds touches its file in /var/lib/backup (backup-job.service.j2).
+# Run daily by backup-stale.timer, this alerts when a file is missing or older than the job's limit, which a failed job's own
+# alert cannot catch: a stopped timer, a host that was off, a job that hangs.
+# --status: only print each job's last good run (`just backups <host>`).
+# For tests (tests/test_backup_stale.py): BACKUP_STAMPS replaces /var/lib/backup.
+here=$(dirname "$(readlink -f "$0")")
+stamps="${BACKUP_STAMPS:-/var/lib/backup}"
+late=""
+
+check() {   # check <job> <the hours it may go without a good run>
+  local last=never state=ok
+  [ ! -e "$stamps/$1" ] || last=$(date -r "$stamps/$1" '+%F %H:%M')
+  if systemctl is-failed --quiet "$1.service"; then
+    state="FAILED (journalctl -u $1)"
+  # A unit never started since the boot also reads ConditionResult=no, with a timestamp of 0.
+  elif [ "$(systemctl show -P ConditionResult "$1.service")" = no ] \
+       && [ "$(systemctl show -P ConditionTimestampMonotonic "$1.service")" != 0 ]; then
+    state="SKIPPED (an encrypted folder is locked or its drive is missing; unlocking runs it)"
+  fi
+  if [ -z "$(find "$stamps/$1" -mmin "-$(($2 * 60))" 2>/dev/null)" ]; then
+    late+="$1: last good run $last, $state. "
+    state+=", LATE (docs/backups.md#no-run-within-its-limit)"
+  fi
+  printf '%-13s last good run %-17s %s\n' "$1" "$last" "$state"
+}
+{% for job in backup_jobs if job.max_hours is defined %}
+check {{ job.name }} {{ job.max_hours }}
+{% endfor %}
+
+if [ "${1:-}" != --status ] && [ -n "$late" ]; then
+  "$here/alert.sh" system backup "backup stale" "No run within its limit: $late(docs/backups.md#no-run-within-its-limit)"
+fi

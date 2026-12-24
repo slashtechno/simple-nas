@@ -5,27 +5,26 @@
 # scripts hold, and first gives backup_owned_dirs back to the backup user (backup-job.service.j2).
 # unlocked: the job reads the encrypted folders, so while one is locked it is skipped, not failed (backup-job.service.j2),
 # and unlocking runs it (backup-after-unlock.sh.j2).
+# max_hours: how long the job may go without a good run before backup-stale alerts: a day and a few hours for the daily backup, five
+# weeks for the monthly check (a host off on the 15th skips it), a week and a day for the weekly cloud backup.
 backup_all_jobs:
   - {name: backup-local, description: Daily backup to the backup drive, when: "{{ backup_local_when }}", lock: true, unlocked: true,
-     enabled: "{{ backup_local_enabled | bool }}", command: "{{ resticprofile_command }} local.backup"}
+     enabled: "{{ backup_local_enabled | bool }}", max_hours: 30,
+     command: "{{ resticprofile_command }} local.backup"}
   - {name: backup-check, description: Monthly full read of the local backup, when: "{{ backup_check_when }}", lock: true, unlocked: false,
-     enabled: "{{ backup_local_enabled | bool }}", command: "{{ resticprofile_command }} local.check"}
+     enabled: "{{ backup_local_enabled | bool }}", max_hours: 840,
+     command: "{{ resticprofile_command }} local.check"}
   - {name: backup-cloud, description: Weekly offsite backup, when: "{{ backup_cloud_when }}", lock: true, unlocked: true,
-     enabled: "{{ backup_cloud_enabled | bool }}", command: "{{ resticprofile_command }} cloud.backup"}
+     enabled: "{{ backup_cloud_enabled | bool }}", max_hours: 192,
+     command: "{{ resticprofile_command }} cloud.backup"}
   - {name: backup-stale, description: Alert when a backup has not run, when: "*-*-* 09:00", lock: false, unlocked: false,
-     enabled: "{{ backup_local_enabled | bool or backup_cloud_enabled | bool }}", command: "{{ scripts_dir }}/backup-stale.py"}
+     enabled: "{{ backup_local_enabled | bool or backup_cloud_enabled | bool }}", command: "{{ scripts_dir }}/backup-stale.sh"}
 # The jobs this host runs, and the names of the ones it does not (remove_jobs.yml).
 backup_jobs: "{{ backup_all_jobs | selectattr('enabled') | list }}"
 backup_jobs_off: "{{ backup_all_jobs | rejectattr('enabled') | map(attribute='name') | list }}"
 # The jobs a locked encrypted folder skips, which unlocking runs; none on a host without encrypted folders.
 backup_unlocked_jobs: "{{ backup_jobs | selectattr('unlocked') | map(attribute='name') | list if encrypted_pairs | length > 0 else [] }}"
 resticprofile_command: "/usr/local/bin/resticprofile --no-ansi -c {{ (scripts_dir ~ '/profiles.yaml') | quote }}"
-# The hours each profile's jobs may go without a run before backup-stale alerts, {profile: {job: hours}}: a day and a few
-# hours for the daily backup, five weeks for the monthly check (a host off on the 15th skips it), a week and a day for
-# the weekly cloud backup.
-backup_stale_limits: >-
-  {{ ({'local': {'backup': 30, 'check': 840}} if backup_local_enabled | bool else {})
-     | combine({'cloud': {'backup': 192}} if backup_cloud_enabled | bool else {}) }}
 # What the local profile copies (profiles.yaml.j2): each path of restic_local_paths, then the dumps.
 backup_local_paths: "{{ (restic_local_paths + [stack_dumps_dir]) | unique }}"
 # What the cloud profile copies (profiles.yaml.j2): the dumps, then each path of restic_cloud_paths.

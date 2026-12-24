@@ -56,11 +56,8 @@ restic_cloud_repository: ""
 # File holding the restic repository password, written from vault_restic_password.
 restic_password_file: "/home/{{ ansible_user }}/.restic-password"
 
-# Where backup logs and stack dumps live: on the backup drive with a local backup, else on the root drive.
+# The folder stack_dumps_dir is in: on the backup drive with a local backup, else on the root drive.
 backup_work_dir: "{{ drive_mounts.backup if backup_local_enabled | bool else '/var/lib/backup-work' }}"
-
-# Where the backup logs are written.
-backup_logs_dir: "{{ backup_work_dir }}/logs"
 
 # Which snapshots the local repository keeps after each successful backup: the newest of each of the last 7 days, the
 # newest of each of the last 4 weeks and the newest of each of the last 6 months. A period with no snapshot (the host was
@@ -72,6 +69,3 @@ restic_local_keep: {daily: 7, weekly: 4, monthly: 6}
 # The same for the offsite repository: the newest of each of the last 12 weeks and of each of the last 6 months.
 # When it runs is backup_cloud_when.
 restic_cloud_keep: {weekly: 12, monthly: 6}
-
-# resticprofile's record of each backup job's last run: `just backups` and the stale-backup check read it.
-backup_status_file: "{{ backup_logs_dir }}/status.json"

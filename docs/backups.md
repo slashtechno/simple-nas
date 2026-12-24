@@ -16,7 +16,7 @@ flowchart LR
 
 The two backups are not nested. The local one holds the data drives, so it restores a file or a drive. It sits in the same box as the data: theft, fire, a power fault or a bad batch of drives takes both, and only the cloud or an [offline copy](#keep-an-offline-copy) survives that. The cloud one is small by default: the dumps and the rendered files, enough to rebuild the apps but not your photos, until you add paths to it. A live database server is never copied as files; its stack's `dump.sh` writes a dump first and the backup takes that.
 
-Each run makes one snapshot of every path in its list, and only when each data drive is mounted and each [encrypted folder](./encryption.md) unlocked: a snapshot of an empty folder would push good ones out. After a run that succeeded, restic forgets the old snapshots that `restic_local_keep` or `restic_cloud_keep` does not keep, counting all of a host's snapshots together, so a changed path list needs nothing. `backup-stale` (daily 09:00) alerts when the local backup has not run for 30 hours, its check for 5 weeks, or a cloud backup for 8 days. With `system_alert_to` unset nothing is pushed: `just backups <host>` shows each failed and late job.
+Each run makes one snapshot of every path in its list, and only when each data drive is mounted and each [encrypted folder](./encryption.md) unlocked: a snapshot of an empty folder would push good ones out. After a run that succeeded, restic forgets the old snapshots that `restic_local_keep` or `restic_cloud_keep` does not keep, counting all of a host's snapshots together, so a changed path list needs nothing. Each job that succeeds touches its file in `/var/lib/backup`, and `backup-stale` (daily 09:00) alerts when the local backup has had no good run for 30 hours, its check for 5 weeks, or a cloud backup for 8 days. With `system_alert_to` unset nothing is pushed: `just backups <host>` shows each failed and late job.
 
 ## Switch backups on
 
@@ -49,7 +49,7 @@ To get a phone alert when a job fails, set `system_alert_to` ([alerts.md](./aler
 ## Check backup status
 
 ```bash
-just backups pinas   # each job's last run and result, then when each runs next
+just backups pinas   # each job's last good run, this week's alerts, then when each runs next
 ```
 
 On the host (`rp` is the alias from [recover.md](./recover.md#before-you-start)):
@@ -162,12 +162,13 @@ restic -r /mnt/offline/restic-repo copy \
 - Lose `vault_restic_password` and no repository opens: keep a copy in your password manager, since no backup holds it.
 - A job missed while the host was off runs at the next boot. A backup that finds an [encrypted folder](./encryption.md) locked is skipped, not failed, and sends no alert of its own (the [unlock alert](./encryption.md#unlock-after-a-boot) and `backup-stale` do); `just backups` shows it as `SKIPPED`, and unlocking runs it once. A backup that ran or failed is not run again by an unlock.
 - The local repository is one copy on one drive. A damaged piece is found by the monthly check, up to a month later, and is rebuilt only from files still on the data drive. Times are in the host's `timezone`.
-- A cloud-only host keeps its dumps and logs in `/var/lib/backup-work` on the root drive, and nothing checks its repository.
+- A cloud-only host keeps its dumps in `/var/lib/backup-work` on the root drive, and nothing checks its repository.
+- Only a job counts as a good run: a backup run by hand with `resticprofile` does not touch its file in `/var/lib/backup`.
 - A job is stopped after 23 hours, so a stalled drive or network cannot hold the repository lock past the next run.
 
 ## If it breaks
 
-A failed job alerts "backup failed" and names its log: `journalctl -u <job>`. `just backups pinas` shows restic's first error. `is not a mounted filesystem` is a missing drive ([drives.md](./drives.md#if-it-breaks)); with `it is locked` added (resticprofile run by hand), run `just unlock pinas`. A job started with `systemctl start` while a folder is locked is skipped without a message: `just backups pinas` shows it as `SKIPPED`.
+A failed job alerts "backup failed" with the first errors of that run; its whole log is `journalctl -u <job>`. `just backups pinas` shows it as `FAILED` until its next run or a reboot, and lists the week's alerts. `is not a mounted filesystem` is a missing drive ([drives.md](./drives.md#if-it-breaks)); with `it is locked` added (resticprofile run by hand), run `just unlock pinas`. A job started with `systemctl start` while a folder is locked is skipped without a message: `just backups pinas` shows it as `SKIPPED`.
 
 ### `ERROR: dump script <name> failed`
 
@@ -195,7 +196,7 @@ If that check fails too, only old snapshots held the file: step 5 of restic's [t
 
 ### `No run within its limit`
 
-The "backup stale" alert: a job (a backup, or the local check) did not run, so it sent no failure of its own. The host was off, the timers are stopped (a restore stops them; a deploy that includes the `backup` role starts them), or the first run was never started. [Start the job now](#check-backup-status) (the check is `backup-check`); the alert repeats each morning until it has run.
+The "backup stale" alert: a job (a backup, or the local check) has had no good run for longer than its limit. When it failed, a "backup failed" alert came before this one. Otherwise the host was off, the timers are stopped (a restore stops them; a deploy that includes the `backup` role starts them), or the first run was never started. [Start the job now](#check-backup-status) (the check is `backup-check`); the alert repeats each morning until it has run well once.
 
 ### `403 RATE_LIMIT_EXCEEDED` from Google Drive
 
