@@ -23,7 +23,7 @@
       ansible.builtin.set_fact:
         gitea_sso_source_id: "{{ tinyauth_rows | map('first') | first | default('') }}"
 
-    # Gitea fetches Tinyauth's discovery document as it registers the source; Tinyauth is deployed before it (before.yml
+    # Gitea fetches Tinyauth's discovery document as it registers the source; Tinyauth is deployed before it (check.yml
     # checks the order), so the retries only cover the seconds its container needs to start.
     # Only a new source counts as a change: update-oauth writes the same settings again on every deploy.
     # The client secret is an argument of docker exec, so on every deploy it is visible in the host's process list for the seconds

@@ -96,7 +96,7 @@ def login_list(users):
     """vault_users, {name: {password, ...}}, as a list with each name in it: [{'user': name, 'password': ...}].
 
     {'you': {'password': 'x', 'tinyauth_login': True}} gives [{'user': 'you', 'password': 'x', 'tinyauth_login': True}].
-    An entry that is not a mapping keeps only its name; roles/stacks/tasks/main.yml reports it.
+    An entry that is not a mapping keeps only its name; check_settings.yml reports it.
     """
     if not isinstance(users, dict):
         return []
@@ -197,7 +197,7 @@ def ntfy_logins(users, access):
 
     users [{'user': 'me', 'password': 'x'}] and access {'me': {'*': 'rw'}} give [{'user': 'me', 'password': 'x',
     'access': {'*': 'rw'}}]. A name with no entry in users, or no secret for apps (app_secret), is left out; the ntfy
-    stack's before.yml reports it.
+    stack's check.yml reports it.
     """
     logins = []
     for user in users:
