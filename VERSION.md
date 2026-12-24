@@ -4,7 +4,7 @@ A smaller host half: the host roles, the tools, the `just` recipes, the tests an
 
 **Nothing here has run on a host.** `just check` passes; the items marked "try first" below change something only a host can show.
 
-One commit per item, labelled with its number (B4 and T3 share one). `git revert <commit>` drops an item. The last column says what git does then, tried on a copy of this branch: "clean" means it reverts alone; for the others it names the files where git stops and you choose between the two texts, because a later item changed the same lines. The easiest way to drop several backup items is newest first: B1, B2, B5, B6, B7, B4.
+One commit per item, labelled with its number (B4 and T3 share one). `git revert <commit>` drops an item. The last column says what git does then, tried on a copy of this branch: "clean" means it reverts alone; for the others it names the files where git stops and you choose between the two texts, because a later item changed the same lines. The easiest way to drop several backup items is newest first: B1, B2, B5, B6, B7, B4. An item may have a later commit with its label and "fix" (`git log --oneline --grep "^H1"` lists both): revert that one first, then the item.
 
 ## What each item changes for you
 
@@ -23,7 +23,7 @@ One commit per item, labelled with its number (B4 and T3 share one). `git revert
 
 | Item | For you | Risk | Reverting it |
 |---|---|---|---|
-| H1 | `unlock.sh`, `alert.sh`, `disk-check.sh` and five more are ordinary bash files you can read, run and edit in `ansible/roles/*/files/`. The folders to unlock are in `/opt/stacks/scripts/encrypted-folders`, the alert addresses in `alert.conf`. How full a drive may get, and the watchdog's numbers, are at the top of their script | **Medium, try first.** Unlocking is what every encrypted app waits for | Clean after `alert.sh's test` and the backup items; without those, stops in `ansible/tests/render.yml` |
+| H1 | `unlock.sh`, `alert.sh`, `disk-check.sh` and five more are ordinary bash files you can read, run and edit in `ansible/roles/*/files/`. The folders to unlock are in `/opt/stacks/scripts/encrypted-folders`, the drives checked for space in `drive-mounts`, the alert addresses in `alert.conf`. How full a drive may get, and the watchdog's numbers, are at the top of their script | **Medium, try first.** Unlocking is what every encrypted app waits for | Clean after `alert.sh's test` and the backup items; without those, stops in `ansible/tests/render.yml` |
 | H4 | `docker_options` is `/etc/docker/daemon.json`, word for word. Any Docker option works without a new setting | Low. Moving Docker's storage takes one more line by hand, for containerd | Stops in four files |
 | H5 | Tailscale is installed by Tailscale's own command. One third-party collection fewer | None on a host that has Tailscale (skipped). **Not tried on a new host** | Stops in `AGENTS.md` only |
 | H7 | `pi_enabled` is `true` or `false`, and the role is one file | Low: it edits the boot line. The preview must show no change | Clean |
@@ -44,7 +44,7 @@ One commit per item, labelled with its number (B4 and T3 share one). `git revert
 
 ## Settings to change in `config/`
 
-`just preview` warns about most of these. It says nothing about `reserved_percent` (a key inside `drives`), `stacks_dir`, `scripts_dir`, `stack_dump_scripts_dir` or `encryption_hooks_dir`, which a value in `config/` does not change; `pi_enabled: auto` stops the run. So search `config/` for each.
+`just preview` names each of these in a warning, except two: `reserved_percent`, a key inside `drives`, which you search for, and `pi_enabled: auto`, which stops the run.
 
 | Remove | Instead |
 |---|---|
@@ -91,7 +91,10 @@ One host at a time, the one without encrypted folders first. Do it when no backu
    just deploy '' --limit pinas
    ```
 
-6. Compare the exclude lists. The new one holds both old ones plus `**/.cache`; nothing else may differ.
+6. Compare the exclude lists. `<` is a line only the old lists had, `>` one only the new list has. Expect these and nothing else; stop at any other line.
+   - `<` a `/.cache` line for each data drive (`/mnt/data/**/.cache`); `**/.cache` covers them all, and shows as `>` if this host had no cloud list
+   - `<` `/opt/stacks/scripts/alert.sh` and `>` `/opt/stacks/scripts/alert.conf`: the tokens moved
+   - `<` an empty line, and any line of your own you changed or dropped in step 3
 
    ```bash
    diff <(grep -hv '^#' ~/old/*.txt | sort -u) <(grep -v '^#' /opt/stacks/scripts/restic-excludes.txt | sort -u)
