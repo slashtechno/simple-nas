@@ -1,6 +1,6 @@
 # Host
 
-What every host gets before any app runs, and how it handles memory. Switch: the `base` role always runs; `pi_enabled`, `zram_enabled`, `terminal_tools_enabled`. Settings: `just settings ssh`, `just settings journal`, `just settings docker`, `just settings pi_`, `just settings zram`. Needs: a Debian-family OS with SSH, Python and no Docker snap (the deploy checks).
+What every host gets before any app runs, and how it handles memory. Switch: the `base` role always runs; `pi_enabled`, `zram_enabled`, `terminal_tools_enabled`. Settings: `just settings ssh`, `just settings docker`, `just settings pi_`, `just settings zram`. Needs: a Debian-family OS with SSH, Python and no Docker snap (the deploy checks).
 
 ## How it works
 
@@ -24,15 +24,13 @@ Memory is handled in four steps, in the order they act:
 
 Keys are added, never removed. To take one away, delete it from the setting and from `~/.ssh/authorized_keys` on each host.
 
-## Choose where the system log is kept
+## Read the log of the previous boot
 
-`journal_storage: persistent` keeps the log on the root drive, so a host that froze or reset leaves a record:
+The deploy keeps the system log on the root drive, so a host that froze or reset leaves a record:
 
 ```bash
 journalctl -b -1   # on the host: the log of the previous boot
 ```
-
-`volatile` keeps it in RAM and spares the root drive the writes. Deploy `base` to apply either.
 
 ## Use the terminal tools
 
@@ -77,7 +75,7 @@ Size a limit to the app's peak, not its average: below the peak the kernel kills
 
 ## Add compressed swap
 
-zram costs some RAM. It writes nothing to a drive, except on Raspberry Pi OS, where `zram_writeback_enabled` moves idle pages to the root drive a few times a day. Use it when `free -m` shows swap in use under normal load. It delays kills but does not help when the apps need more than the RAM.
+zram costs some RAM. It writes nothing to a drive, except on Raspberry Pi OS, where the kernel moves idle pages to the root drive a few times a day. Use it when `free -m` shows swap in use under normal load. It delays kills but does not help when the apps need more than the RAM.
 
 1. Set `zram_enabled: true` in the host's `vars.yml`. `zram_ram_fraction` sizes it.
 2. Deploy, then reboot:

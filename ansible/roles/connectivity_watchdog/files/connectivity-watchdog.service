@@ -4,4 +4,4 @@ Description=Connectivity check
 
 [Service]
 Type=oneshot
-ExecStart=/bin/bash {{ (scripts_dir ~ '/connectivity-watchdog.sh') | quote }}
+ExecStart=/bin/bash /opt/stacks/scripts/connectivity-watchdog.sh

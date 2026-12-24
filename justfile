@@ -9,7 +9,7 @@ ansible_lint := "ansible-lint==26.10.1"
 shellcheck := "shellcheck-py==0.11.0.1"
 ruff := "ruff==0.17.3"
 
-# Where the hosts keep their scripts: the default of scripts_dir. Change it here too if you set scripts_dir or stacks_dir.
+# Where the hosts keep their scripts (roles/base/vars/main.yml).
 scripts_dir := "/opt/stacks/scripts"
 
 # ansible.cfg names config/.vault-pass as the vault password, and Ansible stops when that file is missing. The checks open no

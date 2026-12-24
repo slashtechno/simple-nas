@@ -60,7 +60,7 @@ for mount in "${mounts[@]}"; do
 done
 
 # Since the last check started, so a check that runs late (the host was off) still reads what was logged before the
-# shutdown (journal_storage keeps it); 25 hours before the first one.
+# shutdown (the base role keeps the log on disk); 25 hours before the first one.
 since=-25h
 [ -s "$state/last-run" ] && since="@$(cat "$state/last-run")"
 started=$(date +%s)

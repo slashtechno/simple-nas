@@ -19,6 +19,7 @@
         stack_defaults: "{{ query('ansible.builtin.fileglob', repo ~ '/roles/stacks/defaults/main/*.yml') }}"
         files:
           - "{{ repo }}/roles/base/defaults/main.yml"
+          - "{{ repo }}/roles/base/vars/main.yml"
           - "{{ repo }}/roles/encryption/defaults/main.yml"
           - "{{ repo }}/roles/encryption/vars/main.yml"
 

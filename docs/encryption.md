@@ -86,7 +86,7 @@ just encryption-status pinas   # each folder: unlocked, LOCKED or "no files"; an
 just lock pinas                # stops the containers that use the folders, then unmounts them
 ```
 
-On the host, the same three are `sudo /opt/stacks/scripts/unlock.sh`, with `--status` or `--lock`. The `just` commands assume the default `scripts_dir`.
+On the host, the same three are `sudo /opt/stacks/scripts/unlock.sh`, with `--status` or `--lock`.
 
 A folder that cannot be unlocked is reported and the others are unlocked. What each container does:
 
@@ -101,7 +101,7 @@ A folder that cannot be unlocked is reported and the others are unlocked. What e
 
 A lock does not stop an `rslave` container either: the unmount takes the folder out of it. If the container holds a file open there, the lock fails and lists what holds it.
 
-To start other software after an unlock, put a `<name>.sh` in `encryption_hooks_dir`: the unlock runs each as root, in name order, with the mounted folders as arguments. A script that fails does not stop the others; the unlock then ends with an error.
+To start other software after an unlock, put a `<name>.sh` in `/opt/stacks/scripts/after-unlock.d`: the unlock runs each as root, in name order, with the mounted folders as arguments. A script that fails does not stop the others; the unlock then ends with an error.
 
 Set `unlock_alert_to` to an `ntfy_destinations` name ([alerts.md](./alerts.md)) to get one alert two minutes after each boot while a folder is locked or has no encrypted files. A lock you made on purpose is not reported.
 
@@ -222,8 +222,8 @@ With no folder listed, the deploy removes what the role wrote; gocryptfs stays i
 
 - Writes are several times slower than plain on a Raspberry Pi 4, and databases write often. Try your real workload first.
 - The setup and remove scripts need free space for the folder's size plus 2%. After a lost connection, run the same command again.
-- The deploy refuses a folder inside another, and one that is or holds what logging in and unlocking need: `scripts_dir`, `encryption_hooks_dir`, the Ansible user's home, `/root`, `/etc`, `/usr`, `/boot`, `/var/lib` or Docker's storage ([why](./drives.md#limits)).
-- Root runs scripts from `scripts_dir`, which the Ansible user can write. Where that user has passwordless sudo, the two are one boundary.
+- The deploy refuses a folder inside another, and one that is or holds what logging in and unlocking need: `/opt/stacks/scripts`, the Ansible user's home, `/root`, `/etc`, `/usr`, `/boot`, `/var/lib` or Docker's storage ([why](./drives.md#limits)).
+- Root runs scripts from `/opt/stacks/scripts`, which the Ansible user can write. Where that user has passwordless sudo, the two are one boundary.
 - Change a folder's owner while it is unlocked; a change while locked is lost.
 - The immutable flag on a locked folder is a safety net, not a security boundary: root can remove it. It needs ext4, xfs or btrfs; elsewhere the unlock warns and nothing stops writes into a locked folder.
 - `gocryptfs.conf` records the cipher, so the encrypted folder opens on any machine with gocryptfs (2.2 or later for XChaCha20).

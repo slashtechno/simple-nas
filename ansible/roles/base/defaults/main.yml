@@ -17,16 +17,6 @@ zellij_sha256:
 # Timezone for the host and the containers whose image reads TZ. List names with `timedatectl list-timezones`.
 timezone: UTC
 
-# Where the stacks are deployed on the host, one folder each. (The stacks you make in Dockge are in dockge_stacks_dir.)
-stacks_dir: /opt/stacks
-
-# Where the helper and backup scripts are deployed. The recovery commands in the docs and the justfile's own scripts_dir
-# (`just unlock`, `lock`, `backups`, `disks` ...) assume the default: change both together.
-scripts_dir: "{{ stacks_dir }}/scripts"
-
-# Where the dump scripts live, one per stack with a live database. (The dumps they write go to stack_dumps_dir.)
-stack_dump_scripts_dir: "{{ scripts_dir }}/dump.d"
-
 # Name of the shared Docker network the apps with their own login join, with Caddy, Tinyauth and the tunnel. An app
 # behind the login gets a network of its own instead (login_networks in roles/stacks/vars/main.yml).
 docker_network: stacks
@@ -43,11 +33,6 @@ docker_options:
   log-opts: {max-size: "10m", max-file: "3"}
   default-address-pools:
     - {base: 172.16.0.0/12, size: 24}
-
-# Where journald keeps the system log: persistent (on disk, kept across reboots, so a host that froze or reset leaves a
-# record) or volatile (in memory only, which spares the root drive the writes). Raspberry Pi OS defaults to
-# volatile. Other values are in `man journald.conf`.
-journal_storage: persistent
 
 # The ntfy topics alerts can go to, by name: {name: {url, token}}. Put it in config/group_vars/all/vars.yml (a host's own value replaces it
 # whole, so list every name that host needs). The url is the full address of a topic, such as

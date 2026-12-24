@@ -1,4 +1,12 @@
 ---
+# Where a deploy puts things on the host. Fixed, not settings: the docs, the justfile and the systemd units name these paths too.
+# The stacks, one folder each. (The stacks you make in Dockge are in dockge_stacks_dir.)
+stacks_dir: /opt/stacks
+# The helper and backup scripts.
+scripts_dir: /opt/stacks/scripts
+# The dump scripts, one per stack with a live database. (The dumps they write go to stack_dumps_dir.)
+stack_dump_scripts_dir: /opt/stacks/scripts/dump.d
+
 # Files this role writes outside our directories.
 journald_dropin: /etc/systemd/journald.conf.d/50-journal-storage.conf
 
