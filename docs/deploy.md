@@ -65,12 +65,11 @@ A deploy never moves a version by itself, and nothing announces a new one: watch
 3. Change the version, then:
 
    ```bash
-   just platforms                      # the new image has a build for each kind of host; needs Docker
    just preview immich --limit pinas
    just deploy immich --limit pinas
    ```
 
-To go back, put the old version back and deploy. If the app converted its data, also [restore its database](./recover.md#2-restore-an-apps-database) from before the update.
+An image with no build for the host's processor stops the deploy at the pull, with the old containers still running. To go back, put the old version back and deploy. If the app converted its data, also [restore its database](./recover.md#2-restore-an-apps-database) from before the update.
 
 A floating tag such as `latest` moves only when asked:
 

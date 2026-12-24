@@ -38,7 +38,7 @@ The template `config.example/stacks/example` is a working stack: a small web app
 
    Every deploy also updates what the backup copies and leaves out.
 
-A shipped stack also runs `just check` ([Check a change](#check-a-change)) and `just platforms` (every pinned image has arm64 and x64 builds; needs Docker).
+A shipped stack also runs `just check` ([Check a change](#check-a-change)).
 
 ## Start from the app's own Compose file
 

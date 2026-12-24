@@ -19,7 +19,7 @@ On Linux, install just, uv and rclone from your package manager, then Ansible:
 uv tool install ansible --with-executables-from ansible-core --with passlib --with bcrypt
 ```
 
-Python 3 is needed too. `rclone` is only for a Google Drive backup, and the Docker CLI only for `just check` and `just platforms`.
+Python 3 is needed too. `rclone` is only for a Google Drive backup, and the Docker CLI only for `just check`.
 
 You also need a password manager; a Tailscale account, unless the host sets `tailscale_enabled: false` ([network.md](./network.md)); and for `https://` names a domain on Cloudflare, plus Tailscale for private names ([web-access.md](./web-access.md)).
 
