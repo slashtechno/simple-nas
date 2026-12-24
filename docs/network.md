@@ -48,7 +48,7 @@ The host picks its network through NetworkManager:
 
 3. Approve an exit node or routes in the Tailscale admin console (Machines, the host, Edit route settings).
 
-Taking a flag out of the list leaves it as it is: deploy its off form once (`--advertise-exit-node=false`, `--advertise-routes=`). The host keeps forwarding packets, as it does for Docker anyway, until you delete `/etc/sysctl.d/99-tailscale-forwarding.conf`. A host that has not run `tailscale up` is skipped: deploy `tailscale` again after it joins.
+Taking a flag out of the list leaves it as it is: deploy its off form once (`--advertise-exit-node=false`, `--advertise-routes=`), then take that out too. The host keeps forwarding packets, as it does for Docker anyway; to stop it, delete `/etc/sysctl.d/99-tailscale-forwarding.conf` after that, because a deploy with either form in the list writes the file. A host that has not run `tailscale up` is skipped: deploy `tailscale` again after it joins.
 
 ## Set up a direct Ethernet link
 
