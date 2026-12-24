@@ -28,20 +28,19 @@
       tags: [always]
 
     # The example vaults are public, as this repo is, so a secret still set to one of their change-me values is no secret.
+    # (?i) and -?: the example ntfy token is written changeMe, because a token holds only letters and digits.
     - name: Check no secret is still an example value
-      ansible.builtin.assert:
-        that: (examples_left + example_logins) | length == 0
-        fail_msg: >-
-          These secrets are still a change-me example, which anyone can read in this repo: the vault names
-          {{ examples_left }} and the secrets of the vault_users entries {{ example_logins }}. Set each one (just edit
-          vault --all, or --host {{ inventory_hostname }}), or delete it if this host does not use it.
-        quiet: true
       vars:
-        secret_names: "{{ query('ansible.builtin.varnames', '^vault_') }}"
-        secret_values: "{{ dict(secret_names | zip(query('ansible.builtin.vars', *secret_names))) }}"
-        text_secrets: "{{ secret_values | dict2items | selectattr('value', 'string') }}"
-        examples_left: "{{ text_secrets | selectattr('value', 'search', '(?i)change-?me') | map(attribute='key') | list }}"
-        example_logins: "{{ vault_users | default({}) | login_list | logins_matching('(?i)change-?me') }}"
+        examples_left: >-
+          {% for name in query('ansible.builtin.varnames', '^vault_') %}
+          {% if lookup('ansible.builtin.vars', name) | string is search('(?i)change-?me') %} {{ name }} {% endif %}
+          {% endfor %}
+      ansible.builtin.assert:
+        that: "'vault_' not in examples_left | string"
+        fail_msg: >-
+          These secrets still hold a change-me example, which anyone can read in this repo. Set each one (just edit vault --all,
+          or --host {{ inventory_hostname }}), or delete it if this host does not use it: {{ examples_left }}
+        quiet: true
       tags: [always]
 
     # Every host, storage on or off, before any role: the drive roles decide where every *_drive path and the backup

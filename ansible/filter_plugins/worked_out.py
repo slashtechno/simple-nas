@@ -158,16 +158,6 @@ def login_list(users):
     return [{**(entry if isinstance(entry, dict) else {}), "user": name} for name, entry in users.items()]
 
 
-def logins_matching(users, pattern):
-    """The names of the `users` (login_list) whose password or token matches `pattern`."""
-    names = []
-    for user in users:
-        secrets = [user.get("password"), user.get("token")]
-        if any(isinstance(secret, str) and re.search(pattern, secret) for secret in secrets):
-            names.append(user["user"])
-    return names
-
-
 def is_filled_list(value):
     """True for a list with something in it: ['bob'] is one; [], 'bob' and None are not."""
     return isinstance(value, list) and len(value) > 0
@@ -380,7 +370,6 @@ class FilterModule:
             "dir_settings": dir_settings,
             "app_access": app_access,
             "access_not_lists": access_not_lists,
-            "logins_matching": logins_matching,
             "stacks_behind_login": stacks_behind_login,
             "stacks_without_login": stacks_without_login,
             "sorted_by_key": sorted_by_key,

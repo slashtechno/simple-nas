@@ -38,7 +38,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 | A task fails on `password_hash` | [deploy.md](deploy.md#a-task-fails-on-password_hash) |
 | An assert names a setting | [deploy.md](deploy.md#if-it-breaks) |
 | `Who may open what ...` | [login.md](login.md#decide-who-may-open-an-app) |
-| `These secrets are still a change-me example ...` | [config.md](config.md#edit-a-secret) |
+| `These secrets still hold a change-me example ...` | [config.md](config.md#edit-a-secret) |
 | `vault_users is {name: {password: ...}}` or `Found duplicate mapping key ...` | [login.md](login.md#add-a-user-or-change-a-password) |
 | `ntfy_access is {user: {topic: ...}}` | [alerts.md](alerts.md#run-your-own-ntfy-server) |
 | `copyparty_folders needs a "*" entry ...` or `app_users names copyparty ...` | [Copyparty README](../ansible/stacks/copyparty/README.md#folders-and-logins) |
