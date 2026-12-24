@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Names each setting in config/ that does nothing: a misspelt one, which no role or stack reads, and one a role works out
-itself (its vars/main.yml), which the deploy ignores.
+"""Names each setting in config/ that does nothing: a misspelt one, which no role or stack reads, and one that a role
+fixes or works out itself (its vars/main.yml), which the deploy ignores.
 
   python3 tools/check_config.py                     checks ../config
   python3 tools/check_config.py ../config.example   checks another folder of the same shape
@@ -32,7 +32,7 @@ for path in [*CONFIG.glob("group_vars/*/vars.yml"), *CONFIG.glob("host_vars/*/va
     shown = path.relative_to(CONFIG.parent)
     for name in top_level_keys(path):
         if name in worked_out:
-            problems.append(f"{name} in {shown} is ignored: a role works it out from other settings (just settings {name.split('_')[0]})")
+            problems.append(f"{name} in {shown} is ignored: a role's vars/main.yml fixes it or works it out")
         elif name not in words_used and not name.startswith("ansible_"):   # ansible_*: Ansible's own, such as ansible_port
             problems.append(f"{name} in {shown} is read by no role or stack: misspelt, or a setting that is gone (just settings {name.split('_')[0]})")
 
