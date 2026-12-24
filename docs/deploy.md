@@ -53,12 +53,24 @@ Use it once, following the reboot and the [unlock](./encryption.md) where they a
 
 ## Update an image
 
-Each image version is pinned in its stack's `compose.yml` or `compose.yml.j2`. Read the app's release notes and its [stack notes](../ansible/stacks/README.md), change the tag, then:
+A deploy never moves a version by itself, and nothing announces a new one: watch the app's releases. Each version is pinned in its stack's `compose.yml` or `compose.yml.j2`, as an `image:` tag or, for an image built on the host, a build argument.
 
-```bash
-just preview immich --limit pinas
-just deploy immich --limit pinas
-```
+1. Read the release notes of every version you skip, and the app's [stack notes](../ansible/stacks/README.md).
+2. Before a major version, back up on the host. An app may convert its data on the first start, and the old version then cannot read it.
+
+   ```bash
+   sudo systemctl start backup-local   # dumps each app's database, then backs up; returns when done
+   ```
+
+3. Change the version, then:
+
+   ```bash
+   just platforms                      # the new image has a build for each kind of host; needs Docker
+   just preview immich --limit pinas
+   just deploy immich --limit pinas
+   ```
+
+To go back, put the old version back and deploy. If the app converted its data, also [restore its database](./recover.md#2-restore-an-apps-database) from before the update.
 
 A floating tag such as `latest` moves only when asked:
 
