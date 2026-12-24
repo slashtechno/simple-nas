@@ -4,43 +4,43 @@ A smaller host half: the host roles, the tools, the `just` recipes, the tests an
 
 **Nothing here has run on a host.** `just check` passes; the items marked "try first" below change something only a host can show.
 
-One commit per item, labelled with its number. To drop one: `git revert <commit>`. The last column says which others then need care.
+One commit per item, labelled with its number (B4 and T3 share one). `git revert <commit>` drops an item. The last column says what git does then, tried on a copy of this branch: "clean" means it reverts alone; for the others it names the files where git stops and you choose between the two texts, because a later item changed the same lines. The easiest way to drop several backup items is newest first: B1, B2, B5, B6, B7, B4.
 
 ## What each item changes for you
 
 ### Tools and checks
 
-| Item | For you | Risk | Drop it alone? |
+| Item | For you | Risk | Reverting it |
 |---|---|---|---|
-| T2 | `ansible-playbook site.yml --tags immich --limit pinas` works as typed in `ansible/`: the vault password file is in `ansible.cfg`. A tag that names nothing stops the play with the valid ones explained. `just` stays the short form | None on hosts | Yes |
-| T5 | A misspelt setting in `config/` is named before each `just deploy` and `just preview` (a warning, it does not stop), and fails `just check` | None on hosts | Yes |
-| T9 | The image platform checker is gone. An image with no build for your Pi stops the deploy at the pull instead | An update may fail later than before, still before the old container is replaced | Yes |
-| T10 | `just settings <word>` prints plain text and needs only Python | None | Yes |
+| T2 | `ansible-playbook site.yml --tags immich --limit pinas` works as typed in `ansible/`: the vault password file is in `ansible.cfg`. A tag that names nothing stops the play with the valid ones explained. `just` stays the short form | None on hosts | Stops in `justfile` |
+| T5 | A misspelt setting in `config/` is named before each `just deploy` and `just preview` (a warning, it does not stop), and fails `just check` | None on hosts | Clean |
+| T9 | The image platform checker is gone. An image with no build for your Pi stops the deploy at the pull instead | An update may fail later than before, still before the old container is replaced | Clean |
+| T10 | `just settings <word>` prints plain text and needs only Python | None | Clean |
 | T3 (in B4's commit) | One coverage test of 100 lines instead of 245 lines of drive layouts | Fewer layouts rendered in tests | With B4 |
-| H9 | The "still an example value" error lists the secrets by name | None | Yes |
+| H9 | The "still an example value" error lists the secrets by name | None | Clean |
 
 ### The host
 
-| Item | For you | Risk | Drop it alone? |
+| Item | For you | Risk | Reverting it |
 |---|---|---|---|
-| H1 | `unlock.sh`, `alert.sh`, `disk-check.sh` and five more are ordinary bash files you can read, run and edit in `ansible/roles/*/files/`. The folders to unlock are in `/opt/stacks/scripts/encrypted-folders`, the alert addresses in `alert.conf`. How full a drive may get, and the watchdog's numbers, are at the top of their script | **Medium, try first.** Unlocking is what every encrypted app waits for | Before H10 and B1, B2 |
-| H4 | `docker_options` is `/etc/docker/daemon.json`, word for word. Any Docker option works without a new setting | Low. Moving Docker's storage takes one more line by hand, for containerd | Yes |
-| H5 | Tailscale is installed by Tailscale's own command. One third-party collection fewer | None on a host that has Tailscale (skipped). **Not tried on a new host** | Yes |
-| H7 | `pi_enabled` is `true` or `false`, and the role is one file | Low: it edits the boot line. The preview must show no change | Yes |
-| H8 | `reserved_percent` is gone; one `tune2fs` command in [drives.md](docs/drives.md) sets it once per drive | None: the drives keep what they have | Yes |
-| H10 | Paths such as `/opt/stacks/scripts` are fixed, as the docs already assumed; seven systemd units are plain files | None: the files come out the same | After H1 |
-| H11 | Ghostty installs its own terminal entry when you `ssh`, with one line in its config | None | Yes |
+| H1 | `unlock.sh`, `alert.sh`, `disk-check.sh` and five more are ordinary bash files you can read, run and edit in `ansible/roles/*/files/`. The folders to unlock are in `/opt/stacks/scripts/encrypted-folders`, the alert addresses in `alert.conf`. How full a drive may get, and the watchdog's numbers, are at the top of their script | **Medium, try first.** Unlocking is what every encrypted app waits for | Clean after `alert.sh's test` and the backup items; without those, stops in `ansible/tests/render.yml` |
+| H4 | `docker_options` is `/etc/docker/daemon.json`, word for word. Any Docker option works without a new setting | Low. Moving Docker's storage takes one more line by hand, for containerd | Stops in four files |
+| H5 | Tailscale is installed by Tailscale's own command. One third-party collection fewer | None on a host that has Tailscale (skipped). **Not tried on a new host** | Stops in `AGENTS.md` only |
+| H7 | `pi_enabled` is `true` or `false`, and the role is one file | Low: it edits the boot line. The preview must show no change | Clean |
+| H8 | `reserved_percent` is gone; one `tune2fs` command in [drives.md](docs/drives.md) sets it once per drive | None: the drives keep what they have | Clean |
+| H10 | Paths such as `/opt/stacks/scripts` are fixed, as the docs already assumed; seven systemd units are plain files | None: the files come out the same | Revert H1 first |
+| H11 | Ghostty installs its own terminal entry when you `ssh`, with one line in its config | None | Clean |
 
 ### Backups
 
-| Item | For you | Risk | Drop it alone? |
+| Item | For you | Risk | Reverting it |
 |---|---|---|---|
-| B4 | What is backed up is a plain list of paths. What is left out is one list, `restic_extra_excludes`, in restic's own syntax. The `"- "` and `"- !"` lines are gone | Low. Compare the exclude lists once (below) | Before B7 |
-| B7 | One file removes the jobs that are off | Low | Yes |
-| B6 | Google Drive's request limit is one environment line | Low: check one cloud run | Yes |
-| B5 | systemd lets the backup job read root-only files, so there is no second restic binary on the host. A backup run by hand with `resticprofile` cannot read them: start the job instead | **Medium, try first.** If the permission does not arrive, every run ends with exit 3. The snapshot is still saved and old ones are kept | Yes |
-| B2 | One script does the checks and the dumps. A failed dump alerts at once, and the backup counts as good | Low | With B1 |
-| B1 | A job that succeeds touches a file in `/var/lib/backup`; `ls -l` there answers "when did it last work". `just backups` also lists this week's alerts. A failure alert quotes the log | **Medium, try first.** A broken check is silent | With B2 |
+| B4 | What is backed up is a plain list of paths. What is left out is one list, `restic_extra_excludes`, in restic's own syntax. The `"- "` and `"- !"` lines are gone | Low. Compare the exclude lists once (below) | Newest first, down to B4 |
+| B7 | One file removes the jobs that are off | Low | Newest first, down to B7 |
+| B6 | Google Drive's request limit is one environment line | Low: check one cloud run | Newest first, down to B6 |
+| B5 | systemd lets the backup job read root-only files, so there is no second restic binary on the host. A backup run by hand with `resticprofile` cannot read them: start the job instead | **Medium, try first.** If the permission does not arrive, every run ends with exit 3. The snapshot is still saved and old ones are kept | Newest first: B1, B2, B5. Quicker way back below |
+| B2 | One script does the checks and the dumps. A failed dump alerts at once, and the backup counts as good | Low | Revert B1 first |
+| B1 | A job that succeeds touches a file in `/var/lib/backup`; `ls -l` there answers "when did it last work". `just backups` also lists this week's alerts. A failure alert quotes the log | **Medium, try first.** A broken check is silent | Clean |
 
 ## Settings to change in `config/`
 
@@ -126,7 +126,7 @@ One host at a time, the one without encrypted folders first. Do it when no backu
    sudo gocryptfs -allow_other /mnt/data/.photos.gocryptfs /mnt/data/photos   # -allow_other: containers may read it
    ```
 
-10. After one good `backup-cloud` too (start it by hand, or wait for Sunday), delete what nothing uses. Until then `/usr/local/bin/restic-backup` is the way back if B5 fails.
+10. After one good `backup-cloud` too (start it by hand, or wait for Sunday), delete what nothing uses. Until then `/usr/local/bin/restic-backup` is the way back for B5 (below).
 
     ```bash
     cd /opt/stacks/scripts && rm -f backup-stacks.sh backup-after.sh backup-stale.py restic-excludes-local.txt restic-excludes-cloud.txt
@@ -136,7 +136,12 @@ One host at a time, the one without encrypted folders first. Do it when no backu
 
     Then delete `diff: false` and its comment from "Install the alert script" in `ansible/roles/base/tasks/alerts.yml`: it only keeps the tokens in the old `alert.sh` out of the first preview.
 
-If backups fail with exit 3 after step 7, revert B5 and deploy `backup`: `git revert` that one commit brings the old binary back.
+If the backup in step 7 ends with exit 3 and `permission denied`, the permission did not reach restic. The old binary still has it: add these lines above `base:` in `ansible/roles/backup/templates/profiles.yaml.j2` and run `just deploy backup --limit pinas`. Then keep `/usr/local/bin/restic-backup`.
+
+```yaml
+global:
+  restic-binary: /usr/local/bin/restic-backup
+```
 
 ## Left out on purpose
 
