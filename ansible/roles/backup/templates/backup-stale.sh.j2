@@ -9,7 +9,7 @@ stamps="${BACKUP_STAMPS:-/var/lib/backup}"
 late=""
 
 check() {   # check <job> <the hours it may go without a good run>
-  local last=never state=ok
+  local last=never state=
   [ ! -e "$stamps/$1" ] || last=$(date -r "$stamps/$1" '+%F %H:%M')
   if systemctl is-failed --quiet "$1.service"; then
     state="FAILED (journalctl -u $1)"
@@ -19,10 +19,10 @@ check() {   # check <job> <the hours it may go without a good run>
     state="SKIPPED (an encrypted folder is locked or its drive is missing; unlocking runs it)"
   fi
   if [ -z "$(find "$stamps/$1" -mmin "-$(($2 * 60))" 2>/dev/null)" ]; then
-    late+="$1: last good run $last, $state. "
-    state+=", LATE (docs/backups.md#no-run-within-its-limit)"
+    late+="$1: last good run $last${state:+, $state}. "
+    state="${state:+$state, }LATE (docs/backups.md#no-run-within-its-limit)"
   fi
-  printf '%-13s last good run %-17s %s\n' "$1" "$last" "$state"
+  printf '%-13s last good run %-17s %s\n' "$1" "$last" "${state:-ok}"
 }
 {% for job in backup_jobs if job.max_hours is defined %}
 check {{ job.name }} {{ job.max_hours }}
