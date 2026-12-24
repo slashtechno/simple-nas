@@ -5,6 +5,11 @@
     stack_src: "{{ stack_dirs[stack] }}"
     stack_dest: "{{ stacks_dir }}/{{ stack }}"
 
+# Only asserts on the settings, so `just check-config` runs them too.
+- name: Check {{ stack }}'s settings
+  ansible.builtin.include_tasks: "{{ stack_src }}/check.yml"
+  when: (stack_src ~ '/check.yml') is file
+
 - name: Create the {{ stack }} folder
   ansible.builtin.file:
     path: "{{ stack_dest }}"

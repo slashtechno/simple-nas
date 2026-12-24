@@ -86,6 +86,7 @@ Then set up each folder as [Set up a folder](./encryption.md#set-up-a-folder) de
 ## 7. Preview, then deploy
 
 ```bash
+just check-config               # check config/ on the laptop alone
 just preview '' --limit pinas   # '': every role and stack; shows what would change, changes nothing
 just deploy '' --limit pinas
 ```

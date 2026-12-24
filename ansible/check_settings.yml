@@ -1,0 +1,56 @@
+---
+# What site.yml checks before it changes anything, and check-config.yml checks on this computer alone.
+
+# The example vaults are public, as this repo is, so a secret still set to one of their change-me values is no secret.
+- name: Check no secret is still an example value
+  ansible.builtin.assert:
+    that: (examples_left + example_logins) | length == 0
+    fail_msg: >-
+      These secrets are still a change-me example, which anyone can read in this repo: the vault names
+      {{ examples_left }} and the secrets of the vault_users entries {{ example_logins }}. Set each one (just edit
+      vault --all, or --host {{ inventory_hostname }}), or delete it if this host does not use it.
+    quiet: true
+  vars:
+    secret_names: "{{ query('ansible.builtin.varnames', '^vault_') }}"
+    secret_values: "{{ dict(secret_names | zip(query('ansible.builtin.vars', *secret_names))) }}"
+    text_secrets: "{{ secret_values | dict2items | selectattr('value', 'string') }}"
+    examples_left: "{{ text_secrets | selectattr('value', 'search', '(?i)change-?me') | map(attribute='key') | list }}"
+    example_logins: "{{ vault_users | default({}) | login_list | logins_matching('(?i)change-?me') }}"
+  tags: [example_secrets]   # `just _test` skips it for config.example, whose secrets are the examples
+
+# Every host, storage on or off, before any role: the drive roles decide where every *_drive path and the backup
+# point. A role is claimed at most once and only known roles are used.
+- name: Validate the drive roles
+  vars:
+    claimed_roles: "{{ drives | map(attribute='roles', default=[]) | flatten }}"
+  ansible.builtin.assert:
+    that:
+      - claimed_roles | length == claimed_roles | unique | length
+      - claimed_roles | difference(['fast', 'primary', 'backup']) | length == 0
+    fail_msg: >-
+      Invalid drive roles in `drives`: a role (fast, primary, backup) can be claimed by only one drive,
+      and no other role names exist. Any one drive may hold several roles.
+      Current `drives`: {{ drives }}
+    quiet: true
+
+# A name written twice in vault_users stops the deploy as YAML (duplicate_dict_key in ansible.cfg).
+- name: Check vault_users is a mapping of names to their secrets
+  ansible.builtin.assert:
+    that:
+      - vault_users is mapping
+      - not_mappings | length == 0
+    fail_msg: >-
+      vault_users is {name: {password: ...}} (docs/login.md#add-a-user-or-change-a-password){{
+      ('; not a mapping: ' ~ not_mappings) if not_mappings else '' }}.
+    quiet: true
+  vars:
+    not_mappings: "{{ vault_users | dict2items | rejectattr('value', 'mapping') | map(attribute='key') | list
+      if vault_users is mapping else [] }}"
+  when: vault_users is defined
+
+# A misspelt name in `stacks` (`imich`) stops here too, before the real stack would be removed.
+- name: Read what each stack's compose files say
+  ansible.builtin.import_role:
+    name: stacks
+    tasks_from: read_compose.yml
+  become: false

@@ -1,26 +1,6 @@
 ---
-# fstab must name the filesystem that is on the drive, and no one choice suits every drive (docs/drive-health.md#choose-btrfs-or-ext4).
-- name: Check every drive names its filesystem
-  ansible.builtin.assert:
-    that: item.fstype is defined
-    fail_msg: >-
-      The drive at {{ item.mount }} has no fstype. Set the filesystem it was formatted with, fstype: btrfs or fstype: ext4
-      (`sudo blkid` shows it as TYPE; docs/drives.md#write-the-drives-list).
-    quiet: true
-  loop: "{{ mounted_drives }}"
-  loop_control:
-    label: "{{ item.mount }}"
-
-# A `drives` entry without `uuid` is a folder on the root drive: created, never put in fstab.
-# A backup there would die with the root drive, so the backup role needs an entry with a `uuid`.
-- name: Validate that the backup role is on a mounted drive
-  ansible.builtin.assert:
-    that: mounted_drives | selectattr('mount', 'equalto', drive_mounts.backup) | list | length == 1
-    fail_msg: >-
-      The `backup` role is on {{ drive_mounts.backup }}, which has no `uuid`, so it is a folder on the root
-      drive. A backup on the same drive as the system is not a backup. Give the backup role to an entry that has a `uuid`.
-    quiet: true
-  when: "'backup' in drive_mounts"
+- name: Check the drives
+  ansible.builtin.import_tasks: check.yml
 
 # Each drive is mounted lazily by systemd (x-systemd.automount): a tripwire filesystem sits on the mount point
 # from boot and mounts the drive on first access. With the drive missing, an access fails with "No such device"

@@ -163,7 +163,7 @@
     - name: Claim every drive role on its own drive, and run every shipped stack
       ansible.builtin.set_fact:
         stacks_shipped_dir: "{{ repo }}/stacks"
-        stacks: "{{ [repo ~ '/stacks'] | folders_in }}"
+        stacks: "{{ (['tinyauth'] + [repo ~ '/stacks'] | folders_in) | unique }}"   # tinyauth before the apps that sign in through it
         drives:
           - {uuid: "4444-DDDD", mount: /mnt/fast, fstype: ext4, roles: [fast]}
           - {uuid: "5555-EEEE", mount: /mnt/primary, fstype: ext4, roles: [primary]}

@@ -1,17 +1,4 @@
 ---
-# Tinyauth signs a user in on a Caddy name only; the host port keeps Copyparty's own passwords.
-- name: Check Copyparty's single sign-on has Caddy and Tinyauth
-  ansible.builtin.assert:
-    that: has_private_names | bool and 'tinyauth' in stacks
-    fail_msg: >-
-      copyparty_sso_enabled needs the caddy and tinyauth stacks in `stacks` and private_domain on
-      {{ inventory_hostname }} (ansible/stacks/copyparty/README.md#sign-in-with-tinyauth).
-    quiet: true
-  when: copyparty_sso_enabled | bool
-
-- name: Check the Copyparty settings
-  ansible.builtin.import_tasks: check.yml
-
 # Docker would make a missing folder owned by root. No mode: an existing folder keeps its own (an encrypted folder's
 # mountpoint belongs to the encryption role, and is immutable while locked).
 - name: Create Copyparty's folders

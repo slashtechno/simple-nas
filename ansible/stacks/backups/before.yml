@@ -1,12 +1,4 @@
 ---
-# The page mounts the local repository and its password file (compose.lists.yml.j2). With the local backup off neither
-# exists, and Docker would create each as an empty root-owned folder.
-- name: Check the local backup is on
-  ansible.builtin.assert:
-    that: backup_local_enabled | bool
-    fail_msg: The backups page reads the local backup; set backup_local_enabled on this host (docs/backups.md#add-the-backups-page).
-    quiet: true
-
 - name: Render Backrest's config
   ansible.builtin.template:
     src: "{{ stack_src }}/config.json.j2"

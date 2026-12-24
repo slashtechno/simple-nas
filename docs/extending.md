@@ -35,9 +35,10 @@ Your own stacks live in `config/stacks/<name>/`; the shipped ones in `ansible/st
          - ${FAST}/appdata/myapp:/data    # in place of ./data:/data, so the backup covers it
    ```
 
-3. Add `myapp` to the host's `stacks` in `config/host_vars/pinas/vars.yml` (anywhere before `homepage`, which stays last), then preview and deploy:
+3. Add `myapp` to the host's `stacks` in `config/host_vars/pinas/vars.yml` (anywhere before `homepage`, which stays last), then check, preview and deploy:
 
    ```bash
+   just check-config                       # on the laptop alone: the deploy's own checks of config/ (below, Check a change)
    just preview myapp --limit pinas        # the files that would change; a preview starts no new container
    just deploy myapp,homepage --limit pinas   # homepage: reads the new tile, if the app has homepage labels
    ```
@@ -243,8 +244,8 @@ Only `compose.yml` is required, and most stacks need nothing else. The files tha
 
 | File | What the deploy does with it |
 |---|---|
-| `before.yml` | Runs its tasks first: checks, data folders with an owner, a file the app reads at its start. `stack_dest` is the folder on the host, `stack_src` the one on the laptop. |
-| `check.yml` | Not run by itself: `before.yml` imports it, so the tests can run the checks alone. |
+| `check.yml` | Runs first: asserts on the settings and nothing else, since `just check-config` runs it on the laptop. |
+| `before.yml` | Runs its tasks next: data folders with an owner, a file the app reads at its start. `stack_dest` is the folder on the host, `stack_src` the one on the laptop. |
 | `tasks/` | Not run by itself and not copied: more task files, which `before.yml`, `setup.yml` or `remove.yml` import (`ansible/stacks/cloudflared/`). |
 | other files and folders | Copied as they are (a `Dockerfile`, a config file). A `*.j2` is not copied: `before.yml` renders it. |
 | `compose.yml` | Copied as it is. |
@@ -262,7 +263,16 @@ A deploy copies and never prunes: a file you delete or rename in the stack's fol
 
 `just check` runs `_lint`, `_syntax`, `_vars`, `_links` and `_test`; the `justfile` comment above each says what it checks, and `just _lint` runs one alone. `_test` renders every shipped stack and the template, and has Compose read each from the folder a deploy would write.
 
-A deploy and a preview check your own stacks too, before they change anything. To see what Compose makes of a stack, on the host:
+`just check` tests the repo. To check your own `config/`, stacks and `compose.override.yml` files included:
+
+```bash
+just check-config                 # every host; it reaches none of them and writes nothing
+just check-config --limit pinas   # one host
+```
+
+It runs the checks a deploy makes on the laptop, with the same messages, and has Compose read each stack. It opens the vault as a deploy does, and prints no secret. Only a preview sees the host itself. A misspelt name in `vars.yml` is found by `just check`.
+
+To see what Compose makes of a stack, on the host:
 
 ```bash
 cd /opt/stacks/myapp && docker compose config   # the merged result, with the secrets filled in

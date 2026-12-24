@@ -10,9 +10,6 @@
 #
 # API calls run on your computer, so cloudflared on the server needs only the tunnel token.
 # Tasks with `check_mode: false` only read, so --check can show the plan.
-- name: Check the settings
-  ansible.builtin.import_tasks: check.yml
-
 - name: Make Cloudflare match cloudflared_ingress
   ansible.builtin.import_tasks: tasks/cloudflare.yml
   vars:

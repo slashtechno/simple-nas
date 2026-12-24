@@ -1,5 +1,5 @@
 ---
-# Run by before.yml, and by tests/copyparty.yml with good and bad input. Only what Copyparty would not report itself:
+# tests/copyparty.yml runs these with good and bad input. Only what Copyparty would not report itself:
 # it refuses a bad config at its start and says why in `docker logs copyparty`.
 # Without a "*" login nobody has the access the folders and remotes are set up around; a * or @acct there would open every
 # file to strangers or to every login; and a misspelt name would leave someone out with no error.
@@ -36,3 +36,13 @@
     quiet: true
   loop: "{{ copyparty_accounts }}"
   loop_control: {label: "{{ item.user }}"}
+
+# Tinyauth signs a user in on a Caddy name only; the host port keeps Copyparty's own passwords.
+- name: Check Copyparty's single sign-on has Caddy and Tinyauth
+  ansible.builtin.assert:
+    that: has_private_names | bool and 'tinyauth' in stacks
+    fail_msg: >-
+      copyparty_sso_enabled needs the caddy and tinyauth stacks in `stacks` and private_domain on
+      {{ inventory_hostname }} (ansible/stacks/copyparty/README.md#sign-in-with-tinyauth).
+    quiet: true
+  when: copyparty_sso_enabled | bool

@@ -2,14 +2,6 @@
 # DNS-only A records <private_domain> and *.<private_domain> pointing at this host's Tailscale address,
 # written by community.general.cloudflare_dns. It runs on your computer (delegate_to: localhost), so the token never
 # reaches a server. The records of a private_domain you change stay in Cloudflare (docs/web-access.md#limits).
-- name: Check that the private domain matches exactly one domain in cloudflare_zones
-  ansible.builtin.assert:
-    that: cloudflare_zones_of_name | length == 1
-    fail_msg: "private_domain ({{ private_domain }}) must equal, or be a subdomain of, exactly one domain in cloudflare_zones (config/group_vars/all/vars.yml)."
-    quiet: true
-  vars:
-    zone_name: "{{ private_domain }}"
-
 - name: Read this host's Tailscale address
   ansible.builtin.command: tailscale ip -4
   register: caddy_tailscale_ip

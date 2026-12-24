@@ -1,0 +1,47 @@
+---
+# `just check-config`: every check a deploy makes on this computer, for each host, with no host reached and nothing written.
+# The tasks are the deploy's own. The ones that need the host (a free interface, Tailscale's address) stay in the roles.
+- name: Check config/
+  hosts: servers
+  become: false
+  gather_facts: false
+  vars:
+    ansible_connection: local
+  tasks:
+    # Loads its defaults and worked-out values, as site.yml does; when: false runs no task. The roles below load theirs.
+    - name: Load the base settings
+      ansible.builtin.import_role:
+        name: base
+      when: false
+
+    - name: Check the settings and read the stacks' compose files
+      ansible.builtin.import_tasks: check_settings.yml
+
+    - name: Check the drives
+      ansible.builtin.import_role:
+        name: storage
+        tasks_from: check.yml
+      when: storage_enabled | bool
+
+    - name: Check the Raspberry Pi setting
+      ansible.builtin.import_role:
+        name: pi
+        tasks_from: check.yml
+
+    - name: Check the encrypted folders
+      ansible.builtin.import_role:
+        name: encryption
+        tasks_from: check.yml
+
+    - name: Check the backups
+      ansible.builtin.import_role:
+        name: backup
+        tasks_from: check.yml
+      when: backup_local_enabled | bool or backup_cloud_enabled | bool
+
+    - name: Check each stack's settings
+      ansible.builtin.include_tasks: "{{ stack_dirs[stack] }}/check.yml"
+      when: (stack_dirs[stack] ~ '/check.yml') is file
+      loop: "{{ stacks }}"
+      loop_control:
+        loop_var: stack

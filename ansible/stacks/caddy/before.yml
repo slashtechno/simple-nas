@@ -1,7 +1,4 @@
 ---
-- name: Check the sites that import Tinyauth's snippet
-  ansible.builtin.import_tasks: check.yml
-
 # The base config that the labels of the apps are added to; compose.yml mounts its folder.
 - name: Create the folder of Caddy's base Caddyfile
   ansible.builtin.file:

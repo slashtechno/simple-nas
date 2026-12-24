@@ -1,11 +1,8 @@
 ---
 # Raspberry Pi tweaks (pi_enabled). auto, the default, applies them on a Pi (install.yml); false takes them out again (remove.yml). A host that
 # is not a Pi is left alone either way.
-- name: Check pi_enabled is auto or false
-  ansible.builtin.assert:
-    that: pi_enabled | string | lower in ['auto', 'false']
-    fail_msg: "pi_enabled is {{ pi_enabled }}; use auto, or false to skip the Pi tweaks (docs/host.md#cap-an-apps-memory)."
-    quiet: true
+- name: Check the setting
+  ansible.builtin.import_tasks: check.yml
 
 # No file means no board model: not a Pi, and that is fine. A file that cannot be read stops the deploy instead of being taken for
 # "not a Pi", which would leave the memory cgroup off without a word.

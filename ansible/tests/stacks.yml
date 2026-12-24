@@ -25,6 +25,7 @@
     stacks: [immich, ntfy, copyparty]
     private_domain: ""
     copyparty_sso_enabled: false
+    immich_sso_enabled: false
     copyparty_folders: "{{ copyparty_folders | combine({'*': {'access': {'you-dav': 'A'}}}) }}"
 
 # compose.render-full.yml in tests/owner_stacks is this host's own, for ntfy.

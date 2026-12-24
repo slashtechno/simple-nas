@@ -37,11 +37,11 @@ _lint:
 
 # The playbooks parse
 _syntax:
-    ansible-playbook --syntax-check site.yml
+    ansible-playbook --syntax-check site.yml check-config.yml
 
 # Render every template and stack with the example vars and check the output, run every tests/test_*.py (the scripts'
 # behaviour tests; each gets the rendered folder), the drive layouts, the settings checks' good and bad cases and the
-# example config, then shellcheck and ruff the rendered scripts
+# example config with its example stack, then shellcheck and ruff the rendered scripts
 _test:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -52,7 +52,8 @@ _test:
     ansible-playbook -i tests/inventory.yml tests/copyparty.yml
     ansible-playbook -i tests/inventory.yml tests/encryption.yml
     ansible-playbook -i tests/inventory.yml tests/access.yml
-    ansible-playbook -i ../config.example/inventory.yml tests/example.yml -e "out_dir=$out"
+    ansible-playbook -i ../config.example/inventory.yml check-config.yml --skip-tags example_secrets \
+      -e '{"stacks": [caddy, tinyauth, ntfy, dozzle, example, homepage], "stacks_owner_dir": "'"$PWD"'/../config.example/stacks"}'
     find "$out" -name '*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
     uvx {{ ruff }} check --isolated --select F,B "$out"
     echo "Rendered templates are in $out"
@@ -96,6 +97,12 @@ _tags tags:
 [positional-arguments]
 os-upgrade limit='servers' *flags:
     ansible {{ limit }} --vault-password-file ../config/.vault-pass --become -m ansible.builtin.apt -a "update_cache=yes upgrade=safe" "${@:2}"
+
+# Check config/ without reaching a host: the checks a deploy starts with, and Compose reads every stack. One host: `just check-config --limit pinas`
+[positional-arguments]
+check-config *flags:
+    @ANSIBLE_DISPLAY_OK_HOSTS=false ANSIBLE_DISPLAY_SKIPPED_HOSTS=false \
+      ansible-playbook check-config.yml --vault-password-file ../config/.vault-pass "$@" && echo "No problem found."
 
 # First-run setup for a host: config/.vault-pass, config/host_vars/<host>/vars.yml, random vault secrets. Safe to rerun.
 setup host:

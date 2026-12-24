@@ -1,15 +1,4 @@
 ---
-# ntfy refuses to start on a bad token, and a name with no vault_users entry or no secret would quietly get no login.
-- name: Check ntfy_access and its users
-  ansible.builtin.assert:
-    that: problems | length == 0
-    fail_msg: >-
-      ntfy_access is {user: {topic: rw | ro | wo | deny}}, each user a vault_users entry with a password or a token and
-      no tinyauth_login (docs/alerts.md#run-your-own-ntfy-server): {{ problems | join('; ') }}.
-    quiet: true
-  vars:
-    problems: "{{ ntfy_access | ntfy_access_problems(logins) }}"
-
 - name: Write ntfy's users
   ansible.builtin.template:
     src: "{{ stack_src }}/server.yml.j2"
