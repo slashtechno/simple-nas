@@ -1,0 +1,3 @@
+# The runner's options; those not here keep their default (all of them: `docker exec gitea-runner gitea-runner generate-config`).
+container:
+  network: stacks   # a job's own network, the default, has no gitea to check the code out from

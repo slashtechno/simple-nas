@@ -10,7 +10,7 @@ A workflow can control every container on the server, because the runner has acc
 2. Put it in the server's vault as `vault_gitea_runner_token`, with `just edit vault --host pinas`.
 3. [Turn the stack on](../README.md#turn-a-stack-on), with `gitea-runner` after `gitea` in `stacks`.
 
-The runner reaches Gitea inside Docker, at `http://gitea:3000`, so it works without a web name.
+The runner reaches Gitea inside Docker, at `http://gitea:3000`, so it works without a web name. Its jobs run on the same Docker network, `stacks`, to check out code from that address. They can also reach the other apps there.
 
 ## Data
 

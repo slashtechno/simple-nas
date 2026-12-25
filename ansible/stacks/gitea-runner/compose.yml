@@ -10,9 +10,13 @@ services:
       GITEA_RUNNER_REGISTRATION_TOKEN: ${GITEA_RUNNER_TOKEN}
       GITEA_RUNNER_NAME: ${HOST}-runner
       GITEA_RUNNER_EPHEMERAL: "1"
+      CONFIG_FILE: /config.yaml
     volumes:
+      - ./config.yaml:/config.yaml:ro
       - /var/run/docker.sock:/var/run/docker.sock
       - ${FAST}/appdata/gitea-runner:/data   # its registration
+    labels:
+      files-checksum: ${FILES_CHECKSUM}   # a deploy recreates the container when config.yaml changes
 
 networks:
   default:
