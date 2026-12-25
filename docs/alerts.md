@@ -37,14 +37,14 @@ unlock_alert_to: home
 scrutiny_alert_to: home
 ```
 
-- **A free topic on ntfy.sh** has no password: anyone who knows its name can read it. Choose a name nobody can guess, and keep the address in the vault.
-- **Your own server** is the `ntfy` stack, [described below](#run-your-own-ntfy-server). `just setup` made the token.
+- **A free topic on ntfy.sh** has no password: anyone who knows its name can read it. Choose a name nobody can guess. Keep the address in the shared vault (`just edit vault --all`), for example as `vault_ntfy_public_url: "https://ntfy.sh/<topic>"`.
+- **Your own server** is the `ntfy` stack, [described below](#run-your-own-ntfy-server). One of your servers runs it for all of them. The address above is a private name, so a server must be on the tailnet to send to it. `just setup` made the token.
 - **Any other ntfy server,** or a paid ntfy.sh account, works the same way: give its address and an access token. The token is sent with every message, so use `https://` or a tailnet address such as `http://pinas:8090/alerts`.
 
 Deploy after every change here:
 
 ```bash
-just deploy base,encryption   # add scrutiny if a server runs it
+just deploy base,encryption   # add scrutiny if a server runs it, and any app of your own that sends alerts
 ```
 
 A server that sets its own `ntfy_destinations` doesn't use the shared list, so it must list every topic it needs. Your own apps can [send alerts](./extending.md#send-alerts-from-it) too.
@@ -119,7 +119,7 @@ journalctl -t test -n 5
 
 ### ntfy restarts with `failed to provision tokens: UNIQUE constraint failed`
 
-You moved a token to another user in `vault_users`, but ntfy's database still has it under the old one. The deploy's settings contain every user, so you can let ntfy make a new database. On the server:
+You moved a token to another user in `vault_users`, but ntfy's database still has it under the old one. The deploy's settings contain every user, so you can let ntfy make a new database. The messages are in another file and stay. On the server, where `/mnt/fast` stands for the drive with the role `fast`:
 
 ```bash
 docker stop ntfy
@@ -127,3 +127,5 @@ sudo mv /mnt/fast/appdata/ntfy/user.db /mnt/fast/appdata/ntfy/user.db.old   # ke
 sudo rm -f /mnt/fast/appdata/ntfy/user.db-wal /mnt/fast/appdata/ntfy/user.db-shm
 docker start ntfy
 ```
+
+Then [send a test alert](#send-a-test-alert). If it arrives, delete `user.db.old`.

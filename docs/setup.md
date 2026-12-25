@@ -1,8 +1,8 @@
 # Set up
 
-These steps take you from a fresh clone to a server that runs your apps. For a second server, start at `just setup` in step 3. [overview.md](./overview.md) explains the words used here.
+These steps take you from a fresh clone to a server that runs your apps. For a second server, start at `just setup` in step 3. If a word is new to you, look in [the words used here](./guide.md#the-words-used-here).
 
-See also [a second laptop](./config.md#set-up-a-second-laptop) and [moving a server](./recover.md#4-rebuild-or-move-a-host).
+For [a second laptop](./config.md#set-up-a-second-laptop), or to [rebuild or move a server](./recover.md#4-rebuild-or-move-a-host) that you already have, follow those steps instead.
 
 ## 1. Install the tools on the laptop
 
@@ -51,15 +51,16 @@ just setup pinas     # pinas is a nickname for the server; choose your own
 ## 4. Fill in your values
 
 1. In `config/group_vars/all/vars.yml`, set `timezone` and `ssh_authorized_keys`. If you use a domain, set `cloudflare_zones` too.
-2. In `config/host_vars/pinas/vars.yml`, set your `drives` ([drives.md](./drives.md#write-the-drives-list)) and choose the apps:
+2. If the server has new drives for data, [prepare them](./drives.md#prepare-a-drive), which gives you the UUID of each.
+3. In `config/host_vars/pinas/vars.yml`, set your `drives` ([drives.md](./drives.md#write-the-drives-list)) and choose the apps:
 
    ```yaml
    stacks: [caddy, tinyauth, ntfy, dozzle, homepage]   # caddy and tinyauth first, homepage last
    private_domain: pinas.example.com
    ```
 
-   [The apps that come with the repo](../ansible/stacks/README.md) are listed with what each needs. Backups and encryption are off until you [switch them on](./overview.md#the-parts).
-3. Add the secrets that only you can supply, such as the Cloudflare tokens. `just setup` listed them at its end, and the comments in `config.example/`'s vault files explain each one.
+   [The apps that come with the repo](../ansible/stacks/README.md) are listed with what each needs. Backups and encryption are off until you [switch them on](./config.md#the-parts).
+4. Add the secrets that only you can supply, such as the Cloudflare tokens. `just setup` listed them at its end, and the comments in `config.example/`'s vault files explain each one.
 
    ```bash
    just edit vault --all          # secrets for every server
@@ -77,7 +78,7 @@ ssh <user>@<LAN address> sudo tailscale up            # open the link it prints,
 
 Then set `ansible_host` in `config/inventory.yml` to the server's tailnet name, such as `pinas.<tailnet>.ts.net`. In the Tailscale admin console, turn off key expiry for the server, or it [drops off the tailnet](./network.md#join-the-tailnet) after some months.
 
-If you don't use Tailscale, leave `tailscale` out of the first command and skip the rest.
+If you don't use Tailscale, set `tailscale_enabled: false` in the server's `vars.yml`, leave `tailscale` out of the first command and skip the rest.
 
 ## 6. Create the encrypted folders
 
@@ -99,6 +100,8 @@ just deploy '' --limit pinas
 
 On a new server, [a preview can't show everything](./deploy.md#preview-a-deploy). If the deploy stops at Caddy because of the Tailscale address, the server hasn't joined the tailnet yet (step 5).
 
+When it has worked, commit and push `config/`.
+
 ## 8. Reboot once
 
 The drive mounts and a Raspberry Pi's memory limits are only complete after a reboot.
@@ -113,7 +116,10 @@ just deploy '' --limit pinas -e docker_recreate=always     # only on a Raspberry
 
 1. On a device in your tailnet, open `https://dozzle.pinas.example.com`. You should see the Tinyauth login page first.
 2. If you installed Dockge, [finish its setup](../ansible/stacks/dockge/README.md).
-3. If you switched backups on, run the first one ([backups.md](./backups.md#switch-backups-on)) and practise [restoring a file](./recover.md#1-restore-files-or-a-folder). `just backups pinas` shows when each backup last worked.
-4. If you set up alerts, [send a test alert](./alerts.md#send-a-test-alert).
+3. Copy `vault_restic_password` from the shared vault (`just edit vault --all`) into your password manager. No backup can be opened without it.
+4. If you switched backups on, run the first one ([backups.md](./backups.md#switch-backups-on)) and practise [restoring a file](./recover.md#1-restore-files-or-a-folder). `just backups pinas` shows when each backup last worked.
+5. If you set up alerts, [send a test alert](./alerts.md#send-a-test-alert).
+
+The server is ready. Next, read [the guide](./guide.md), which explains how to use and change it.
 
 If a step fails, look in [deploy.md](./deploy.md#if-it-breaks), then in [troubleshooting.md](./troubleshooting.md).

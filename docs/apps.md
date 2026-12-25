@@ -4,7 +4,7 @@ How to add an app of your own, or change one that comes with this repo. An app r
 
 ## How it works
 
-An app is a folder with an ordinary `compose.yml` in it. Your own go in `config/stacks/<name>/`; the ones that come with the repo are in `ansible/stacks/<name>/` ([list](../ansible/stacks/README.md)). The docs and settings call such a folder a stack.
+An app is a folder with an ordinary `compose.yml` in it. Your own go in `config/stacks/<name>/`. The ones that come with the repo are in `ansible/stacks/<name>/` ([list](../ansible/stacks/README.md)). The docs and settings call such a folder a stack.
 
 The folder's name is the app's name everywhere: in the `stacks` list, in `just deploy <name>`, and on the server, where the folder is copied to `/opt/stacks/<name>`.
 
@@ -13,7 +13,7 @@ Two things in these Compose files may be new to you:
 - **`${DOMAIN}`, `${FAST}` and similar** are filled in on the server, from a `.env` file that the deploy writes. That lets the same Compose file work on every server.
 - **Labels** set up the rest. The `caddy` labels give the app its web address, and the `homepage` labels give it a tile on Homepage.
 
-You don't need Ansible for anything on this page. If you're curious what the deploy does with the folder, see [how-it-works.md](./how-it-works.md).
+You don't need to know Ansible for anything on this page. The [guide](./guide.md#add-an-app-of-your-own) has a complete example of an app behind the login, with a secret and a tile.
 
 ## Add a stack
 
@@ -70,7 +70,7 @@ You can use these names as `${NAME}`. If a file uses any other, the deploy stops
 
 | Name | What it is | Where it comes from |
 |---|---|---|
-| `${DOMAIN}` | The server's private domain, such as `pinas.example.com` | `private_domain` (`localhost` on a server without `caddy`) |
+| `${DOMAIN}` | The server's private domain, such as `pinas.example.com` | `private_domain` (`localhost` if the server has none, or doesn't run `caddy`) |
 | `${FAST}` | Where the drive for small, busy data is mounted | The entry in `drives` with the role `fast` |
 | `${PRIMARY}` | Where the drive for large files is mounted | The entry in `drives` with the role `primary` |
 | `${HOST}` | The server's short name, such as `pinas` | `config/inventory.yml` |
@@ -79,13 +79,15 @@ You can use these names as `${NAME}`. If a file uses any other, the deploy stops
 | `${COMPOSE_PROJECT_NAME}` | The app's name, which is its folder's name | Compose itself |
 | `${MYAPP_PASSWORD}` | A secret for the app `myapp` | `vault_myapp_password` in the vault |
 | `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_TOKEN}`, `${MYAPP_ALERT_SHOUTRRR}` | Where the app sends its [alerts](./extending.md#send-alerts-from-it) | `myapp_alert_to` |
-| `${FILES_CHECKSUM}` | A value that changes when a file beside `compose.yml` changes, used to restart the app | Calculated by the deploy ([example](./extending.md#give-it-a-config-file)) |
+| `${FILES_CHECKSUM}` | A value that changes when a file beside `compose.yml` changes, used to recreate the container | Calculated by the deploy ([example](./extending.md#give-it-a-config-file)) |
 
 Secrets work for any name you like: `vault_myapp_api_key` in the vault becomes `${MYAPP_API_KEY}`. Only `myapp` can use it. If the app's name has a `-`, write `_` in its place, so `my-app` uses `vault_my_app_api_key`.
 
 Don't write a secret in `compose.yml` itself. That file is in git, and `just preview` prints its changes.
 
-If a value contains a real dollar sign, write `$$`.
+If a value in a Compose file contains a real dollar sign, write `$$`. In the vault, write it as it is.
+
+To see which names an app gets, without the values, run `just facts myapp` and look at `env_names`.
 
 ## Choose how people sign in
 
@@ -118,11 +120,11 @@ networks:
     external: true                           # the deploy creates it
 ```
 
-The app gets a network that only Caddy shares, so other apps can't go around the login ([why](./how-it-works.md#how-the-apps-are-networked)).
+The app gets a network that it shares only with Caddy. Such an app believes the user name that Caddy sends, so another container that could reach it directly could go around the login ([more about the networks](./guide.md#choose-ports-names-and-networks)).
 
 People listed under `"*"` in the server's `app_users` setting can open every app. To let someone open only this one, add `myapp: [friend]` there ([login.md](./login.md#decide-who-may-open-an-app)).
 
-The deploy stops if an app behind the login publishes a port, because the port would skip the login page. Some ports are meant to be open, such as SSH or a game server. List those under `x-open-ports`:
+The deploy stops if an app behind the login publishes a port, because the port would skip the login page. Some ports are meant to be open, such as SSH or a game server. List those under `x-open-ports`, in the same service:
 
 ```yaml
     ports:
@@ -170,6 +172,8 @@ networks:
 
 You can keep `ports:` as well. The app then also opens at `http://pinas:<port>`.
 
+Put the app's name in the name of every service, such as `myapp_db` and not `db`. The apps on `stacks` find each other by these names, and two services with the same name get mixed up.
+
 ## Keep its data backed up
 
 Keep the app's data in `${FAST}/appdata/<app>` or `${PRIMARY}/appdata/<app>` ([which drive?](./drives.md)). Once [backups are on](./backups.md#switch-backups-on), they include it automatically.
@@ -187,10 +191,17 @@ Some data isn't worth backing up, because the app can make or download it again.
       - /cache             # downloads
 ```
 
-If a data folder doesn't exist yet, Docker creates it and makes root the owner. An app that runs as another user then can't write to it, so create the folder on the server first:
+If a data folder doesn't exist yet, Docker creates it and makes root the owner. An app that runs as another user then can't write to it, and its log says `permission denied`. The app's documentation says which user it runs as, often 1000. Create the folder for that user on the server before the first deploy:
 
 ```bash
 sudo install -d -o 1000 -g 1000 /mnt/fast/appdata/myapp   # -d: a folder; -o, -g: its owner and group
+```
+
+If the folder is already there, change its owner and start the app again:
+
+```bash
+sudo chown -R 1000:1000 /mnt/fast/appdata/myapp   # -R: also everything inside
+docker restart myapp
 ```
 
 ## Give it a Homepage tile
@@ -198,6 +209,7 @@ sudo install -d -o 1000 -g 1000 /mnt/fast/appdata/myapp   # -d: a folder; -o, -g
 Add these labels to the app, then deploy the app and `homepage` ([more about Homepage](../ansible/stacks/homepage/README.md)):
 
 ```yaml
+    labels:
       homepage.name: My App
       homepage.icon: myapp                # a name from github.com/homarr-labs/dashboard-icons, or mdi-<icon>, si-<icon>
       homepage.href: https://myapp.${DOMAIN}
@@ -227,6 +239,8 @@ services:
 
 Compose [merges](https://docs.docker.com/reference/compose-file/merge/) most things the way you'd expect: a variable or label replaces the one with the same name, and a volume replaces the one with the same path inside the container. Ports are different. Compose keeps the old ones and adds yours, so write `!override` to replace the list.
 
+To see the result of the merge, run `docker compose config` in the app's folder on the server. It prints the secrets too.
+
 To undo a change, delete the lines and deploy again. Some apps save the value and keep using it; [Gitea](../ansible/stacks/gitea/README.md#change-any-gitea-option) is one.
 
 A few options are not in the Compose file because the deploy has to do something with them, such as call the app's API. Those are settings, and `just settings <name>` lists them.
@@ -251,4 +265,22 @@ Anyone could use that port to open the app without signing in. Remove it from `p
 
 ### `<stack> keeps data in /opt/stacks/...`
 
-The app has a volume such as `./data:/data`. Move it to a data drive: [Keep its data backed up](#keep-its-data-backed-up).
+The app has a volume such as `./data:/data`. That folder is deleted when you remove the app, so write `${FAST}/appdata/<app>` in its place ([Keep its data backed up](#keep-its-data-backed-up)). If the app already has data in the old place, stop it and [copy the data](./drives.md#copy-a-folder-between-drives) to the new folder on the server before you deploy.
+
+### `<stack>: <service> reads .env with env_file`
+
+The `.env` on the server has only the names that the Compose files use as `${...}`, so the app would miss the rest. Remove the `env_file:` line, and write each variable under `environment:` ([how](#change-the-apps-own-compose-file)). The message `.../.env would do nothing` has the same cause: the deploy writes that file itself, so delete yours after you moved its values.
+
+### `A deploy would ignore these files`
+
+A Compose file has a name or place that the deploy doesn't read. Check for one of these:
+
+- The server's name in `compose.<host>.yml` is misspelled. It must be the name in `config/inventory.yml`.
+- `config/stacks/<name>/compose.yml` has the same name as an app that comes with the repo. Rename the file to `compose.override.yml` if it holds your changes to that app, or rename the folder if it is an app of your own.
+- There is a `compose.override.yml` or `compose.<host>.yml` in `ansible/stacks/`. Move it to `config/stacks/<name>/`.
+- The file is named `compose.yaml`. It must be `compose.yml`.
+- The folder in `config/stacks/` has no `compose.yml`, and no app that comes with the repo has that name. Check the spelling.
+
+### `<stack> gets ...localhost, because this host has no private names`
+
+The app has to know its own address, but the server has no private domain, so `${DOMAIN}` is only `localhost`. Either [give the server a private domain](./web-access.md#give-the-host-a-private-domain), or write the address that people use in `config/stacks/<stack>/compose.<host>.yml`. The message names the variable to set there. [alerts.md](./alerts.md#run-your-own-ntfy-server) shows such a file for ntfy, and [Gitea's notes](../ansible/stacks/gitea/README.md#settings-worth-knowing) say what Gitea needs.

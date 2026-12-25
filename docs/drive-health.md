@@ -61,15 +61,15 @@ To change an ext4 drive, see [Move an ext4 drive to btrfs](./drives.md#move-an-e
 On an ext4 data drive, you can use the backup to look for damage. The backup normally skips a file whose size and dates have not changed. Make it read every file, and then list the files whose content is different although nothing wrote to them. This takes as long as a first backup. It uses the short name [`rp`](./recover.md#before-you-start).
 
 ```bash
-rp local.snapshots --latest 1                 # note the ID of the newest snapshot
 # --uid and -p: run as you, with permission to read every file, as the backup job does; --wait: until it ends
 # --force: read every file
 sudo systemd-run --unit=backup-forced --collect --wait --uid=$USER -p AmbientCapabilities=CAP_DAC_READ_SEARCH \
   resticprofile -c /opt/stacks/scripts/profiles.yaml local.backup --force
-rp local.diff <that-id> latest | grep '^M?'   # M?: the content changed, and nothing else did
+rp local.snapshots --latest 2                 # the IDs of the two newest snapshots: the one before, and this one
+rp local.diff <older-id> <newer-id> | grep '^M?'   # M?: the content changed, and nothing else did
 ```
 
-[Restore](./recover.md#1-restore-files-or-a-folder) each listed file from the snapshot you noted, before that snapshot is deleted. In an [encrypted folder](./encryption.md), a damaged file can't be read at all, so the backup [ends with exit 3](./backups.md#a-job-ends-with-exit-3) and names it.
+[Restore](./recover.md#1-restore-files-or-a-folder) each listed file from the older snapshot, before that one is deleted. In an [encrypted folder](./encryption.md), a damaged file can't be read at all, so the backup [ends with exit 3](./backups.md#a-job-ends-with-exit-3) and names it.
 
 ## Run a scrub now
 
@@ -93,6 +93,7 @@ journalctl -fu btrfs-defrag                            # -f: follow its log
 Hard drives and SSDs count their own errors, which is called SMART. USB sticks and SD cards don't have it, and some USB enclosures don't pass it on. Find the drive's name with `ls -l /dev/disk/by-id/`, and use the one without `-part1`.
 
 ```bash
+sudo apt install smartmontools                    # needed once
 sudo smartctl -A -d sat /dev/disk/by-id/<drive>   # -A: the counters; -d sat: through a USB adapter
 ```
 
@@ -184,7 +185,7 @@ The filesystem itself is damaged. Copy anything newer than the last backup to an
 An ext4 filesystem is damaged. Linux makes it read-only to prevent more damage, so apps can't write to it.
 
 1. Read the drive's [SMART counters](#read-a-drives-smart-counters) to see if the drive itself is failing. `sudo dmesg | grep -iE "I/O error|EXT4-fs"` shows which drive it is.
-2. Unmount it ([detach it](./drives.md#detach-a-drive), steps 1 to 3), then repair it as in [A drive will not mount](#a-drive-will-not-mount), from step 2.
+2. Unmount it ([detach it](./drives.md#detach-a-drive), steps 1 to 3), then follow steps 2 to 4 for an ext4 drive in [A drive will not mount](#a-drive-will-not-mount).
 3. Run a backup and [compare it with the one before](./backups.md#inspect-a-snapshot). Restore the files that the repair removed or emptied from the older snapshot.
 
 If it is the root drive, reboot instead, and Linux repairs it as it starts. Look at two things first: the last number in the drive's `/etc/fstab` line must be 1, and the kernel command line should have `fsck.repair=yes`, as it does on Raspberry Pi OS. Without that option, the server may stop and wait for an answer on its screen.
@@ -216,6 +217,7 @@ On an **ext4** drive, `systemctl status mnt-<name>.mount` says `probably corrupt
 4. Start the apps.
 
    ```bash
+   just unlock pinas              # only if the drive has encrypted folders
    just deploy '' --limit pinas
    ```
 
@@ -232,10 +234,12 @@ On a **btrfs** drive, the log may show `parent transid verify failed`, usually a
    sudo umount /mnt/rescue                                            # when you have your copies
    ```
 
-3. Format it again with the same UUID, so that its entry in `drives` stays correct. **This erases the drive.**
+3. Do steps 1 and 2 of [Replace a lost drive](./recover.md#3-replace-a-lost-drive), which stop the backups and unmount the drive. If it is the backup drive, only [detach it](./drives.md#detach-a-drive) (steps 1 to 3).
+4. Format it again with the same UUID, so that its entry in `drives` stays correct. **This erases the drive.**
 
    ```bash
-   sudo mkfs.btrfs -f -L <label> -U <uuid> /dev/sdX1   # -f: overwrite the old filesystem; -U: the UUID to use
+   sudo wipefs -a /dev/sdX1                         # remove the old filesystem, or mkfs may refuse its UUID
+   sudo mkfs.btrfs -L <label> -U <uuid> /dev/sdX1   # -U: the UUID the drive has in `drives`
    ```
 
-4. Restore its files as if it were a new drive ([replace a lost drive](./recover.md#3-replace-a-lost-drive)).
+5. For a data drive, go on with `just deploy storage --limit pinas` in step 3 of [Replace a lost drive](./recover.md#3-replace-a-lost-drive). There is nothing to prepare or to change in `drives`. Then do the steps after it, which restore the files. For the backup drive, deploy everything and [run the first backup](./backups.md#switch-backups-on).

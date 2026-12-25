@@ -2,6 +2,8 @@
 
 How to open your apps at `https://` addresses: private ones that only your own devices can reach, and public ones on the internet. Private names need the `caddy` stack, a domain on Cloudflare and the server [on your tailnet](./network.md#join-the-tailnet). Public names need the `cloudflared` stack and a domain on Cloudflare. `just settings caddy` and `just settings cloudflare` list the settings.
 
+The guide helps you [choose between a port, a private name and a public name](./guide.md#choose-ports-names-and-networks).
+
 ## How it works
 
 ```mermaid
@@ -38,13 +40,15 @@ Every app with a `caddy` label then gets an address such as `https://dozzle.pina
    | `vault_cloudflare_api_token` | `Zone` `DNS` `Edit` on every domain in `cloudflare_zones`, and `Account` `Cloudflare Tunnel` `Edit` for public names | On the laptop, to write DNS records |
    | `vault_caddy_dns_api_token` | `Zone` `DNS` `Edit` on the private domain's zone only | On the server, to get certificates |
 
-4. Deploy. The first time, the server builds Caddy, which takes 20 minutes or more on a small one:
+4. Deploy all the server's apps, because each of them has to learn its new address. The first time, the server builds Caddy, which takes 20 minutes or more on a small one:
 
    ```bash
-   just deploy caddy --limit pinas
+   just deploy stacks --limit pinas
    ```
 
-The deploy writes two DNS records at Cloudflare, `pinas.example.com` and `*.pinas.example.com`, which point at the server. **It deletes any other A record of these two names.** Most apps are named after their stack. Two are not: Gitea is at `git`, and the login page is at `auth`.
+Do the same if you change `private_domain` later.
+
+The deploy writes two DNS records at Cloudflare, `pinas.example.com` and `*.pinas.example.com`, which point at the server's Tailscale address. **It deletes any other A record of these two names.** Most apps are named after their stack. Two are not: Gitea is at `git`, and the login page is at `auth`. The bare domain, `https://pinas.example.com`, shows nothing until you [give it an app](#add-a-name-of-your-own). The short name `http://pinas` leads there too.
 
 ## Add a name of your own
 
@@ -79,8 +83,8 @@ Only do this for an app with its own login, because anyone on the internet can o
    ```
 
    The README of each [shipped app](../ansible/stacks/README.md) gives its `service`, and ntfy's is `http://ntfy:80`. An app of your own must be on the `stacks` network.
-2. Check that `cloudflare_zones` has the domain, and that the shared vault has `vault_cloudflare_account_id` and the first token from [the table above](#give-the-host-a-private-domain).
-3. Deploy. This creates the tunnel and the DNS records:
+2. Check that `cloudflare_zones` has the domain, and that the shared vault (`just edit vault --all`) has `vault_cloudflare_account_id` and the first token from [the table above](#give-the-host-a-private-domain). Cloudflare's dashboard shows the account ID on the domain's Overview page.
+3. Deploy. This creates the tunnel, its rules and the DNS records:
 
    ```bash
    just deploy cloudflared --limit pinas
@@ -100,7 +104,7 @@ To take a name down, delete its entry and deploy again. The name then answers 40
 | Garage's S3 API | Yes | No | Yes |
 | Every other app with a web page | No | Behind the login | Only [through Caddy and the login](./login.md#put-the-login-in-front-of-a-public-name) |
 
-Ports are set under `ports:` in the app's [Compose file](./apps.md#change-a-shipped-stack). A port has no encryption of its own. Tailscale encrypts it on the tailnet, but on your home network passwords and files travel as plain text. To keep an app off the home network, remove its port and use its private name.
+Ports are set under `ports:` in the app's [Compose file](./apps.md#change-a-shipped-stack). A port has no encryption of its own. Tailscale encrypts it on the tailnet, but on your home network passwords and files travel as plain text. To keep an app off the home network, remove its port and use its private name. Keep Immich's port if you use [its settings in `vars.yml`](../ansible/stacks/immich/README.md#keep-immichs-settings-in-varsyml) or the "Sign in with Tinyauth" button, because the deploy sets those through that port.
 
 ## Reach an app without Caddy or the login
 
@@ -124,6 +128,8 @@ Private names don't open on such a device. You have three options, the safest fi
 
 The deploy finds the server's tunnel by its name, `cloudflared_tunnel_name`. If you change that name or rename the server, the deploy creates a new tunnel and moves the public names to it. Delete the old one in Cloudflare's dashboard, under Zero Trust → Networks → Tunnels.
 
+Change the tunnel's public hostnames only in `cloudflared_ingress`. When the list changes, the deploy replaces all the rules at Cloudflare, including any option you set on them in the dashboard.
+
 ## Limits
 
 - **Old DNS records stay.** When you change `private_domain` or remove a name from `cloudflared_ingress`, delete its records in Cloudflare's dashboard, under the domain → DNS → Records. The deploy removes them only when you [take the whole stack out](./deploy.md#switch-a-part-off).
@@ -143,6 +149,10 @@ docker exec caddy cat /config/caddy/Caddyfile.autosave
 ```
 
 If the name is not in it, check that the app is running and has a `caddy` label. For a new app behind the login, deploy `caddy` too, so that Caddy joins its network.
+
+### `tailscale ip -4` did not print one address
+
+The private domain has to point at the server's Tailscale address, and the server has none yet. [Join it to the tailnet](./network.md#join-the-tailnet) and deploy again. Without Tailscale, private names don't work: leave `private_domain` empty and open the apps at their ports.
 
 ### No zone found with name example.com
 

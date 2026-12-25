@@ -1,11 +1,11 @@
 # Garage
 
-S3-compatible object storage ([Garage](https://garagehq.deuxfleurs.fr)) with a web page for buckets and keys at `https://garage.<private domain>`, behind the Tinyauth login, and the S3 API on a host port.
+[Garage](https://garagehq.deuxfleurs.fr) stores files for apps that use the S3 protocol, as a replacement for Amazon S3. Apps connect to it on port 3900. You make the buckets and keys on a web page at `https://garage.<private domain>`, behind the Tinyauth login.
 
 ## Turn it on
 
-1. Check the vault has `vault_garage_rpc_secret` and `vault_garage_admin_token` (`just setup pinas` fills both), then [turn the stack on](../README.md#turn-a-stack-on).
-2. Give the new node its storage, once, on the host ([Garage's quick start](https://garagehq.deuxfleurs.fr/documentation/quick-start/)):
+1. Check that the server's vault has `vault_garage_rpc_secret` and `vault_garage_admin_token`. `just setup pinas` adds them if they are missing. Then [turn the stack on](../README.md#turn-a-stack-on).
+2. Tell Garage how much space it may use. You do this once, on the server ([Garage's quick start](https://garagehq.deuxfleurs.fr/documentation/quick-start/) explains more):
 
    ```bash
    docker exec garage /garage status                                 # shows the node ID
@@ -13,21 +13,27 @@ S3-compatible object storage ([Garage](https://garagehq.deuxfleurs.fr)) with a w
    docker exec garage /garage layout apply --version 1               # make that layout live
    ```
 
-3. Create buckets and access keys in the web page. Apps connect with a key pair and the region `garage`, at `http://<host>:3900`. Tunnel service: `http://garage-cors-proxy:3900`.
+3. Create buckets and access keys on the web page.
 
-The web page holds the admin token and has no login of its own: never give it a tunnel hostname or a host port. It opens to the people `app_users` names for `garage` or under `"*"` ([login.md](../../../docs/login.md#decide-who-may-open-an-app)).
+In an app, use the address `http://<server's address>:3900`, the region `garage`, and an access key with its secret. An app on the network `stacks` can also use `http://garage-cors-proxy:3900`. That is the address for a [public name](../../../docs/web-access.md#publish-a-public-hostname) too.
 
-The proxy in front of the S3 API allows every origin (`cors/Caddyfile`).
+Never give the web page (`garage-webui`) a public name or a port. It has no login of its own, and whoever opens it can manage every bucket. Those are the people whom `app_users` names for `garage` or under `"*"` ([login.md](../../../docs/login.md#decide-who-may-open-an-app)).
+
+Web pages on any site may send requests to the S3 port from a visitor's browser, but they still need a key. To limit which sites, change `cors/Caddyfile`.
 
 ## Data
 
-- `<primary drive>/appdata/garage/data`: the objects' blocks, plain files. The backup covers it.
-- `<fast drive>/appdata/garage/meta`: which blocks make which object. It is a live database that only root can read, so the backup leaves the folder out and `dump.sh` saves a Garage snapshot of it (`garage-meta-*.tar.gz`) before each backup.
+- **`<primary drive>/appdata/garage/data`** has the contents of the files, cut into blocks. The backup copies it.
+- **`<fast drive>/appdata/garage/meta`** has the metadata, which says which blocks make up which file. It is a running database, so the backup doesn't copy the folder. Garage exports it before each backup instead, to `garage-meta-*.tar.gz`.
 
-The two belong together: move or restore them as a pair ([recover.md](../../../docs/recover.md#garage)).
+One is useless without the other, so always move or restore them together. [recover.md](../../../docs/recover.md#garage) has the steps.
 
 ## If it breaks
 
+### `<folder> has files but <folder> is empty`
+
+The deploy found Garage's data but not its metadata, for example after you replaced the `fast` drive. It stops here because Garage would otherwise start as a new, empty store. If you still have the old `meta` folder, [copy it](../../../docs/drives.md#copy-a-folder-between-drives) to its new place. If not, [restore the metadata](../../../docs/recover.md#garage) from the backup. Then deploy again.
+
 ### rclone through a Cloudflare tunnel gets "Invalid signature"
 
-Cloudflare rewrites the `Accept-Encoding` header, which rclone signs. Set `sign_accept_encoding = false` in the rclone remote.
+Cloudflare changes a header that rclone has signed, `Accept-Encoding`. Set `sign_accept_encoding = false` for this remote in rclone's config.

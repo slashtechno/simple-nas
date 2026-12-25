@@ -1,6 +1,6 @@
 # Deploy
 
-How to apply your changes to the servers, update apps, and switch things off. Settings: `just settings docker_`. Needs: a filled-in [`config/`](./config.md) and SSH to the servers.
+How to apply your changes to the servers, update apps, and switch things off. The usual steps for a change, and how to undo one, are in [the guide](./guide.md#make-a-change). Settings: `just settings docker_`. Needs: a filled-in [`config/`](./config.md) and SSH to the servers.
 
 ## How it works
 
@@ -25,7 +25,7 @@ just deploy immich,dozzle --limit pinas   # two apps, on one server
 just deploy '' --limit pinas              # everything, on one server
 ```
 
-The first argument says what to deploy, separated by commas. It can be an app's folder name, `stacks` for all the apps, or a [part of the server](./how-it-works.md#what-a-deploy-does) such as `backup`. If you want everything but also need a flag, write `''` first, as in the last line.
+The first argument says what to deploy, separated by commas. It can be an app's folder name, `stacks` for all the apps, or a part of the server: `storage`, `base`, `pi`, `zram`, `tailscale`, `encryption`, `connectivity_watchdog` or `backup`. If you want everything but also need a flag, write `''` first, as in the last line.
 
 Everything after that goes to Ansible as it is:
 
@@ -68,7 +68,7 @@ After a change to a config file in the folder, run `docker compose restart` inst
 To keep the change, copy the file back to the repo on your laptop. For an app of your own, copy it to `config/stacks/<app>/` instead.
 
 ```bash
-scp pi@pinas:/opt/stacks/dozzle/compose.yml ansible/stacks/dozzle/compose.yml
+scp <user>@<server's address>:/opt/stacks/dozzle/compose.yml ansible/stacks/dozzle/compose.yml
 git diff                              # should show your change and nothing else
 just preview dozzle --limit pinas     # should show no change to compose.yml
 git commit -am "Dozzle: ..."
@@ -97,7 +97,7 @@ If the server has encrypted folders, [unlock](./encryption.md#unlock-after-a-boo
 
 An app stays at the version in its `compose.yml` until you change it. Nothing tells you about new versions, so follow the app's releases.
 
-1. Read the release notes of every version you skip, and the app's [notes](../ansible/stacks/README.md).
+1. Read the release notes of the new version and of every version you skip, and the app's [notes](../ansible/stacks/README.md).
 2. Before a major version, run a backup on the server. The new version may convert its data so that the old one can't read it.
 
    ```bash
@@ -113,7 +113,7 @@ An app stays at the version in its `compose.yml` until you change it. Nothing te
 
 If the new image doesn't exist for your server's processor, the deploy stops and the old containers keep running.
 
-To go back, write the old version again and deploy. If the app converted its data, also [restore its database](./recover.md#2-restore-an-apps-database) from before the update.
+To go back, write the old version again and deploy. This doesn't bring back the data. If the app converted its data, also [restore its database](./recover.md#2-restore-an-apps-database) from before the update.
 
 A tag such as `latest` isn't updated by a normal deploy. To get its newest image, add `-e docker_pull_policy=always`.
 
@@ -130,11 +130,11 @@ After a kernel or firmware upgrade, reboot the server and unlock its encrypted f
 
 ## Switch a part off
 
-**A part of the server**, such as Tailscale or the backups: set its [switch](./overview.md#the-parts) to `false` and deploy. The deploy removes the files it wrote. It never removes data, drives or installed packages. These parts need more than that:
+**A part of the server**, such as Tailscale or the backups: set its [switch](./config.md#the-parts) to `false` and deploy. The deploy removes the files it wrote. It never removes data, drives or installed packages. These parts need more than that:
 
 | Setting | What stays | What you need to do |
 |---|---|---|
-| `backup_local_enabled` and `backup_cloud_enabled`, both off | The backups themselves, the dumps, and the logins | |
+| `backup_local_enabled` and `backup_cloud_enabled`, both off | The backups themselves, the dumps, and the logins | Restore what you need first, because this removes the commands in [recover.md](./recover.md). Switching one on again brings them back |
 | `encrypted_folders` emptied | The encrypted files | Decrypt each folder first, because this removes the unlock script ([encryption.md](./encryption.md#turn-it-off)) |
 | `tailscale_enabled` | Tailscale and its connection. It gets no more updates | |
 | `pi_enabled`, `zram_enabled` | | Reboot |
@@ -191,7 +191,16 @@ The folder, its `.env`, the containers and the web name stay. The deploy no long
 - **Secrets.** A change in the vault doesn't reach it. Edit its `.env` instead.
 - **"Sign in with Tinyauth"**, for Gitea and Immich. Their own passwords still work. To keep the button, add the app to `tinyauth_config` yourself ([the form](./apps.md#choose-how-people-sign-in)).
 
-To hand the app back, first [copy its `compose.yml` to the laptop](#try-a-change-on-the-server), because the deploy overwrites the one on the server. Check that it still names the right data folder: with a different one, the app starts empty. Then add the app to `stacks` and deploy it.
+To hand the app back:
+
+1. [Copy its `compose.yml` to the laptop](#try-a-change-on-the-server), because the deploy overwrites the one on the server. It overwrites `.env` too, so if you changed a secret there, put the new value in the vault.
+2. If you changed the two lines for the login when you took the app out, change them back in the copy. The network has to be `login-${COMPOSE_PROJECT_NAME}` again. Apps on `tinyauth-apps` can reach each other without the login.
+3. Check that the file still names the right data folder. With a different one, the app starts empty.
+4. Add the app to `stacks`, check that `app_users` names who may open it, and deploy it. For an app behind the login, include `caddy` and `tinyauth`:
+
+   ```bash
+   just deploy caddy,tinyauth,dozzle --limit pinas
+   ```
 
 ## Retire a host
 
@@ -201,13 +210,36 @@ To hand the app back, first [copy its `compose.yml` to the laptop](#try-a-change
    just deploy '' --limit pinas
    ```
 
-2. Take the server out of `config/inventory.yml`, delete `config/host_vars/pinas/`, and remove the machine in the Tailscale admin console.
+   If a new server uses the same `private_domain`, its DNS records are deleted too, because they have the same names. Deploy `caddy` on the new server right after this to create them again.
+
+2. If it ran `cloudflared`, delete the empty tunnel in the Cloudflare dashboard, under Zero Trust, Networks, Tunnels.
+3. Take the server out of `config/inventory.yml` and delete `config/host_vars/pinas/`. Delete every `config/stacks/<app>/compose.pinas.yml` too, or the next deploy stops with `A deploy would ignore these files`.
+4. Remove the machine in the Tailscale admin console.
 
 The data on its drives is untouched. To move it to a new server first, see [recover.md](./recover.md#4-rebuild-or-move-a-host).
 
+## Deploy from CI
+
+You can let a CI service, such as GitHub Actions, run the deploy instead of your laptop. The repo has no ready-made workflow for this. The job has to put the same things in place that your laptop has:
+
+- **The tools** for Linux from [setup.md](./setup.md#1-install-the-tools-on-the-laptop), Docker's command line with Compose included.
+- **`config/`**, cloned from [its git repository](./config.md#keep-config-in-git) into this repo's folder.
+- **The vault password**, written to `config/.vault-pass` from a secret of the CI service.
+- **An SSH key** that the servers accept, also from a secret, at the path that `ansible_ssh_private_key_file` in `config/inventory.yml` names.
+- **A way to reach the servers.** If they are on your tailnet, the job has to join it first. Tailscale has a GitHub Action for that, which signs in with an OAuth client.
+
+Then it runs the same commands as you do:
+
+```bash
+just deps     # install the Ansible collections and roles
+just deploy
+```
+
+Whoever controls the CI job controls your servers and can read your vault. Use an SSH key and a Tailscale client that are only for this job, so that you can revoke them on their own.
+
 ## If it breaks
 
-Read the last red message first. When a check stopped the deploy, the message names the setting or file to fix.
+Find the first line that starts with `[ERROR]:`. [The guide](./guide.md#a-deploy-failed) shows how to read one. When a check stopped the deploy, the message names the setting or file to fix. Fix it and run the same deploy again.
 
 ### `The deploy reads the stacks with docker compose, which is not installed on this computer`
 

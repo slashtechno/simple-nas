@@ -1,32 +1,38 @@
 # Immich
 
-A photo and video library with smart search and face recognition ([Immich](https://immich.app)), at `https://immich.<private domain>` and on a host port, with its own accounts.
+[Immich](https://immich.app) is a library for your photos and videos, with search and face recognition, and an app for your phone. It is at `https://immich.<private domain>` and at `http://<server's address>:2283`, and it has accounts of its own.
 
 ## Turn it on
 
-Check the vault has `vault_immich_db_password` (`just setup pinas` fills it), [turn the stack on](../README.md#turn-a-stack-on), open Immich and create the admin account. The phone app connects to `http://<host>:2283` or to the Caddy name.
+1. Check that the server's vault has `vault_immich_db_password`. `just setup pinas` adds it if it is missing.
+2. [Turn the stack on](../README.md#turn-a-stack-on), open Immich and create the admin account.
+3. In the phone app, enter one of the two addresses above.
 
-Optional:
+You can then add:
 
-- **Sign in with Tinyauth:** `immich_sso_enabled: true`, with `immich` after `tinyauth` in `stacks` ([login.md](../../../docs/login.md#let-an-app-sign-in-through-tinyauth)). The sign-in button works on the private name and each `immich_extra_origins` entry. Switching the setting off leaves the sign-in block in Immich: clear it under Administration, Settings, Authentication.
-- **A public name:** tunnel service `http://immich_server:2283`. Add the name to `immich_extra_origins`, or Tinyauth refuses sign-ins from it.
+- **A "Sign in with Tinyauth" button.** Set `immich_sso_enabled: true` ([steps](../../../docs/login.md#let-an-app-sign-in-through-tinyauth)). `immich` must come after `tinyauth` in `stacks`. The button works at the private name and at each address in `immich_extra_origins`. If you switch it off later, also turn OAuth off in Immich, under **Administration → Settings → Authentication**, because the deploy leaves it there.
+- **[A public name](../../../docs/web-access.md#publish-a-public-hostname).** The `service` is `http://immich_server:2283`. If you use the button, add the address to `immich_extra_origins`, such as `["https://photos.example.com"]`, or Tinyauth refuses sign-ins from it.
 
 ## Data
 
-- `<primary drive>/appdata/immich/photos`: the photos and videos. The backup covers it.
-- `<fast drive>/appdata/immich/postgres`: the live database. The backup leaves it out, and `dump.sh` dumps it (`immich-db-*.sql.gz`) before each backup. The dump carries the albums, faces and every setting made in Immich.
-- The machine-learning models are in a Docker volume and download again when missing.
+- **`<primary drive>/appdata/immich/photos`** has the photos and videos. The backup on the backup drive covers them. The cloud backup does so only if you [add the folder](../../../docs/backups.md#choose-what-is-backed-up).
+- **`<fast drive>/appdata/immich/postgres`** has the database, with the albums, the recognized faces and Immich's settings. The backup doesn't copy the folder, because it changes all the time. It has an export of the database instead (`immich-db-*.sql.gz`), made before each backup. [recover.md](../../../docs/recover.md#immich) shows how to restore it.
+- The models for search and face recognition are in a Docker volume. They are not backed up, because Immich downloads them again.
 
-To move the photos ([drives.md](../../../docs/drives.md)), copy the whole folder with the hidden `.immich` file in each subfolder: Immich refuses to start without them.
+To move the photos to another drive, follow [drives.md](../../../docs/drives.md#move-an-apps-data) and copy the whole folder. Immich won't start if the hidden file `.immich` is missing from one of its subfolders.
 
 ## Settings worth knowing
 
-Every option on Immich's Administration, Settings page can be set there, or kept in `vars.yml`: `immich_settings` takes the same options in the shape Immich exports them, and a deploy writes the ones you name through Immich's API, over a change made in Immich. It and `immich_sso_enabled` need `vault_immich_api_key`, an admin's API key with only the permissions `systemConfig.read` and `systemConfig.update`, made in Immich after its first start.
+### Keep Immich's settings in `vars.yml`
 
-On a small host, run fewer jobs at once and make fewer video copies:
+You can change Immich's options on its page **Administration → Settings**. You can also write some of them in `vars.yml`, as `immich_settings`, to have them in git. Each deploy of Immich then sets those options again, also when you changed them in Immich. It leaves the others alone.
+
+This needs an API key, and so does `immich_sso_enabled`. As an admin in Immich, create a key that has only the permissions `systemConfig.read` and `systemConfig.update`. Put it in the server's vault as `vault_immich_api_key`. The deploy uses Immich's port 2283 for this, so keep it under `ports:`.
+
+The names are the same as in the file you get from **Export as JSON** on Immich's settings page. This example is for a small server. It runs fewer jobs at once and makes fewer copies of videos:
 
 ```yaml
-# the host's vars.yml
+# config/host_vars/pinas/vars.yml
 immich_settings:
   job:
     thumbnailGeneration: {concurrency: 1}
@@ -34,30 +40,42 @@ immich_settings:
     faceDetection: {concurrency: 1}
     videoConversion: {concurrency: 1}
   ffmpeg:
-    transcode: required                      # copy only videos a browser cannot play; `disabled` copies none, `all` every one
-    acceptedVideoCodecs: [h264, hevc, av1]   # the codecs that count as playable
+    transcode: required                      # copy only videos that a browser can't play; `disabled` copies none, `all` every one
+    acceptedVideoCodecs: [h264, hevc, av1]   # the formats that count as playable
 ```
 
-- Transcoding runs `ffmpeg` on the CPU, so `all` keeps a small host busy for hours. Under `required`, accepting `hevc` and `av1` stops copies of most phone video; HDR video still gets one.
-- A memory limit for machine learning is `mem_limit` in the Compose file; on a Raspberry Pi it needs the memory cgroup ([host.md](../../../docs/host.md)).
+Immich makes these copies (transcoding) on the processor, and `all` can keep a small server busy for hours. With `required` and the three formats above, most videos from phones need no copy. HDR videos still get one.
 
-On a host without Caddy, a Homepage tile links to a name that does not open. Give it the host port in `config/stacks/immich/compose.<host>.yml`:
+### Limit the memory of machine learning
+
+Search and face recognition use the most memory. To limit them, set [`mem_limit`](../../../docs/host.md#cap-an-apps-memory) for `immich_machine_learning` in the Compose file.
+
+### Fix the Homepage tile on a server without a private domain
+
+The tile then links to a name that doesn't open. Make it link to the port:
 
 ```yaml
+# config/stacks/immich/compose.pinas.yml
 services:
   immich_server:
     labels:
       homepage.href: http://pinas:2283
 ```
 
-Before raising the version in `compose.yml`, read the [release notes](https://github.com/immich-app/immich/releases). The server and machine-learning images take the same version; change the Postgres and Valkey images only when the notes say so.
+### Update Immich
+
+Read the [release notes](https://github.com/immich-app/immich/releases) and follow [Update an image](../../../docs/deploy.md#update-an-image). `immich_server` and `immich_machine_learning` must have the same version. Change the images of Postgres and Valkey only when the release notes say so.
 
 ## If it breaks
 
+### `.../system-config answered 401, not 200`
+
+The deploy could not read or write Immich's settings. If the number is 401 or 403, check `vault_immich_api_key`: it must be the key of an admin, with [both permissions](#keep-immichs-settings-in-varsyml). If the message begins with `PUT`, the key can read, so it lacks `systemConfig.update`, or Immich doesn't accept a value in `immich_settings`.
+
 ### A policy change freed no space
 
-Run Transcode Videos on All (Administration → Jobs) once. Immich then deletes the copies the policy does not need.
+After you change `transcode` or `acceptedVideoCodecs`, the old copies are still there. Open **Administration → Jobs** and run **Transcode Videos** on **All** once. Immich then deletes the copies it no longer needs.
 
 ### The host slows down or runs out of memory during an import
 
-Pause smart search and face detection on Administration → Jobs. Immich resumes every paused job at once when the import ends, so expect a burst of load; a lower job concurrency limits it.
+Open **Administration → Jobs** and pause smart search and face detection until the import is done. When they start again they have a lot to catch up on, so also lower how many run at once, as in [the example above](#keep-immichs-settings-in-varsyml).

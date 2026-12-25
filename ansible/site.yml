@@ -2,7 +2,7 @@
 # Full deployment playbook.
 # Run with: just deploy, or in ansible/: ansible-playbook site.yml   (--check --diff: a preview).
 #
-# One play over every server. Each host role except `base` has a switch (docs/overview.md lists them): on installs its
+# One play over every server. Each host role except `base` has a switch (docs/config.md lists them): on installs its
 # part, off removes the files it wrote (never data, drives or packages); `storage` off is skipped and keeps its mounts.
 # Set the switches per host in config/host_vars/<host>/vars.yml. Last, each stack in the host's `stacks`.
 # To deploy one host only:     --limit pinas

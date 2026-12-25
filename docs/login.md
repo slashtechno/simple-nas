@@ -23,7 +23,7 @@ sequenceDiagram
 
 Caddy asks Tinyauth about every request to an app behind the login. Tinyauth checks that you are signed in, and that you [may open that app](#decide-who-may-open-an-app). An app with no rule is closed to everyone.
 
-The app believes the user name that Caddy sends. To keep other containers from sending a false one, each of these apps has a [network that only Caddy shares](./how-it-works.md#how-the-apps-are-networked). Caddy also removes Tinyauth's cookie before it passes a request on, so an app can't use your session to open the others.
+The app believes the user name that Caddy sends. To keep other containers from sending a false one, each of these apps has a [network that only Caddy shares](./guide.md#choose-ports-names-and-networks). Caddy also removes Tinyauth's cookie before it passes a request on, so an app can't use your session to open the others.
 
 Gitea and Immich have user accounts of their own. They can show a [button that signs you in through Tinyauth](#let-an-app-sign-in-through-tinyauth) instead.
 
@@ -67,6 +67,10 @@ One person may need several entries, because a WebDAV client and the ntfy app ca
    ```
 
 If you write a name twice, commands that read the vault stop with `Found duplicate mapping key`. Merge the two entries.
+
+A new password doesn't sign anyone out of the login page. If somebody else may know the old one, [log everyone out](#log-everyone-out) as well.
+
+To remove a person, take their name out of the settings in the table and delete their entries from `vault_users`. Then deploy as in step 4, which also ends their session on the login page. If a setting still has a name that is not in the vault, the deploy stops and tells you which. An account in Gitea or Immich is separate: delete it in the app.
 
 An app of your own can use an entry too. For example, `vault_myapp_dav_password: "{{ vault_users.myapp.password }}"` in the vault gives `myapp` the password of the entry `myapp` as `${MYAPP_DAV_PASSWORD}`.
 
@@ -183,7 +187,7 @@ This is because a browser sends Tinyauth's cookie only to names that share the l
      http://myapp.example.com: [alice]
    ```
 
-3. Deploy. Add Gitea and Immich to the list if they sign in through Tinyauth:
+3. Deploy. Add `gitea` and `immich` to the list if they sign in through Tinyauth, and `homepage` if you run it, so that its tile has the new address:
 
    ```bash
    just deploy caddy,tinyauth,cloudflared --limit pinas
@@ -194,9 +198,24 @@ This is because a browser sends Tinyauth's cookie only to names that share the l
 Before you do this, know that:
 
 - **Anyone on the internet can now try passwords.** Tinyauth locks a name for 5 minutes after 3 wrong ones. Give every user a long random password or a [two-factor code](#add-two-factor-codes).
-- **Every public name under the domain must go through Caddy**, as `myapp` does above. If the tunnel leads straight to an app, that app receives your Tinyauth session. The same goes for any other web server under the domain, so use a domain that is only yours.
+- **Every public name under the domain must go through Caddy**, as `myapp` does above. If the tunnel leads straight to an app, that app receives your Tinyauth session. An app with its own login that is already public needs the same change, but without the login. For Immich, set its `service` to `http://caddy:80` and add this to `caddy_sites`, where Caddy removes the session:
+
+  ```yaml
+  http://photos.example.com: {reverse_proxy: "immich_server:2283"}
+  ```
+
+  The same goes for any other web server under the domain, so use a domain that is only yours.
 - **Cloudflare can see the passwords and codes typed on the page.** New sign-ins also need Cloudflare to be up, even for private names. Devices that are signed in already are not affected, and neither is `just unlock`.
 - **Users without an `email` get a new made-up one**, such as `alice@example.com`. Immich finds people by email, so set `email` in `vault_users` to the address Immich has.
+
+To go back to a private login page:
+
+1. Delete the file from step 1, or only those lines if you keep other changes in it.
+2. From the lines in step 2, delete the ones for `auth-pinas.example.com` and `myapp.example.com`. Keep `"*"` in `app_users`, because the deploy stops without it.
+3. Deploy the same apps as in step 3. The deploy also stops if a public name is still behind the login.
+4. If you changed the callback URL of a provider, change it back.
+
+The two public names then answer 404. [Delete their DNS records](./web-access.md#limits) in Cloudflare's dashboard.
 
 ## Change how long a session lasts
 
@@ -213,7 +232,7 @@ tinyauth_config:
 
 ## Log everyone out
 
-Delete Tinyauth's session database on the server:
+Do this when somebody else may have a signed-in device, such as a lost laptop. If they may know the password too, [change it](#add-a-user-or-change-a-password) first. Then delete Tinyauth's session database on the server. `/mnt/fast` stands for the drive with the role `fast`:
 
 ```bash
 docker stop tinyauth
@@ -221,9 +240,11 @@ sudo rm /mnt/fast/appdata/tinyauth/tinyauth.db   # leave the oidc folder beside 
 docker start tinyauth
 ```
 
+Everyone has to sign in again. Users, passwords and two-factor codes stay, because they come from the vault.
+
 ## Limits
 
-- **Phone apps, git, WebDAV and webhooks can't use the login page.** They get error 401 from an app behind the login. Give such an app [its own login](./apps.md#3-the-apps-own-login) instead.
+- **Phone apps, git, WebDAV and webhooks can't use the login page.** They get error 401 from an app behind the login. Give such an app [its own login](./apps.md#3-the-apps-own-login) instead. The exception is a program that sends a name and password with every request (basic authentication): it gets in as a user of the login page who has no two-factor code.
 - **Only run Compose files you trust.** One that joins a network Caddy is on can claim any name there, even Tinyauth's.
 
 ## If it breaks

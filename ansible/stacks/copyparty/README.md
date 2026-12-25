@@ -43,7 +43,7 @@ The letters are `r` read, `w` write, `m` move, `d` delete and `A` everything. Th
 - **The `"*"` entry is required** and must name at least one login. These logins also get the [plugged-in drives](../../../docs/drives.md#mount-plugged-in-usb-drives) at `/drives` and [other servers' folders](#show-another-servers-folders).
 - **A login** is an entry in `vault_users`. Only the ones you name here can sign in.
 - **`"*"` inside a folder's `access` means everyone,** including strangers if Copyparty has a public name. Never give it `w`, `m`, `d` or `A`, or they can add, change or delete files. `"@acct"` means everyone who is signed in.
-- **`dir`** shares a folder from anywhere on the server. A symbolic link to a place outside the shared folder does not work.
+- **`dir`** shares a folder from anywhere on the server. A symbolic link to a place outside the shared folder does not work, but you can [show another folder there for a while](#show-another-folder-without-a-deploy).
 - **A name can have several levels,** such as `apps/myapp/photos`. Copyparty then also shows read-only pages for `/apps` and `/apps/myapp`, so you can click your way down.
 - **To let an app use a folder,** add an entry for it to `vault_users`, name it in the folder's `access` and give the app the address `/<name>`. Its Compose file can [read the password from the entry](../../../docs/login.md#add-a-user-or-change-a-password). Without `d`, the app can't overwrite files either.
 - **A folder inside a locked [encrypted folder](../../../docs/encryption.md)** looks empty until you unlock it.
@@ -131,6 +131,26 @@ services:
 
 Mount only the folder you need. A whole drive can include `appdata`, with your apps' passwords, and the backups.
 
+### Show another folder without a deploy
+
+To share one more folder for a short time, make it appear inside a folder that Copyparty already shows. Linux calls this a bind mount. On the server:
+
+```bash
+sudo mkdir /mnt/primary/shared/files/trip                                  # an empty folder inside a shared one
+sudo mount --bind -o ro /mnt/primary/trip /mnt/primary/shared/files/trip   # the folder to show, then where; ro: read-only
+docker restart copyparty                                                   # it sees the new mount only after a restart
+```
+
+This lasts until the server restarts. If the shared folder is in an [encrypted folder](../../../docs/encryption.md), undo it before you lock that one, or the lock fails. To undo it:
+
+```bash
+sudo umount /mnt/primary/shared/files/trip
+sudo rmdir /mnt/primary/shared/files/trip   # rmdir deletes only an empty folder
+docker restart copyparty                     # until then, Copyparty still has the folder
+```
+
+Never use `rm -r` on such a folder. If you left out `ro`, that deletes the real files. For a folder that you always want to share, use `dir` above.
+
 ### Fix the tile without Caddy
 
 Without Caddy, the Homepage tile links to an address that does not open. Point it at the port, in `config/stacks/copyparty/compose.<host>.yml`:
@@ -160,4 +180,15 @@ Each remote has a container of its own. Its log says whether it can't reach the 
 docker logs --tail 30 copyparty-remote-<name>
 ```
 
-If the log says the folder is not empty, files were written there while the other server was not connected. Move them out of `<fast drive>/appdata/copyparty/remotes/mounts/<name>`.
+If the log says the folder is not empty, files were written on this server while the other one was not connected. rclone won't cover them up, so move them away. Stop the container first, or you may move the other server's files instead. With `/mnt/fast` and `/mnt/primary` as the drives with the roles `fast` and `primary`:
+
+```bash
+docker stop copyparty-remote-<name>
+sudo findmnt /mnt/fast/appdata/copyparty/remotes/mounts/<name>   # must print nothing before you go on
+sudo mv /mnt/fast/appdata/copyparty/remotes/mounts/<name> /mnt/primary/<name>-leftover
+docker start copyparty-remote-<name>   # makes the folder again and connects
+```
+
+If `findmnt` prints a line, the other server's files are still connected. Disconnect them with `sudo umount` and the same path, then check again.
+
+Then look in `/mnt/primary/<name>-leftover` for uploads that the other server doesn't have, and upload those again.

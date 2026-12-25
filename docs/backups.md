@@ -59,7 +59,7 @@ just backups pinas   # when each job last worked, this week's alerts, and when e
 |---|---|
 | `ok` | The last run worked. |
 | `FAILED` | The last run failed. See [If it breaks](#if-it-breaks). |
-| `SKIPPED` | An [encrypted folder](./encryption.md) was locked, so the backup did not run. It runs when you unlock the folder. |
+| `SKIPPED` | An [encrypted folder](./encryption.md) was locked or its drive was missing, so the backup did not run. It runs when you unlock the folder. |
 | `LATE` | It has not worked for [too long](#no-run-within-its-limit). |
 
 On the server, you can read a job's log or run it now:
@@ -147,9 +147,17 @@ Backrest restores only into a new folder. Choose one beside the original, such a
 
 ## Keep an offline copy
 
-You can copy the snapshots to a drive that you unplug and keep somewhere else. Create a repository on that drive once, on the server:
+You can copy the snapshots to a drive that you unplug and keep somewhere else. [Prepare the drive](./drives.md#prepare-a-drive), but don't add it to `drives`. Do the rest on the server. Each time you plug it in, mount it:
 
 ```bash
+sudo mkdir -p /mnt/offline
+sudo mount /dev/disk/by-uuid/<uuid> /mnt/offline   # sudo blkid shows the UUID
+```
+
+The first time, create a repository on it. It uses the same password as the local backup:
+
+```bash
+sudo chown "$USER:" /mnt/offline   # so that you can write to the drive
 # -r: the new repository; --from-repo: the one to copy from
 # --copy-chunker-params: split files the same way, so identical data is stored once
 restic -r /mnt/offline/restic-repo init \
@@ -158,13 +166,16 @@ restic -r /mnt/offline/restic-repo init \
   --copy-chunker-params
 ```
 
-Then copy the new snapshots each time you plug the drive in:
+Then copy the new snapshots, this time and each time you plug the drive in:
 
 ```bash
 restic -r /mnt/offline/restic-repo copy \
   --password-file ~/.restic-password \
   --from-repo /mnt/backup/restic-repo --from-password-file ~/.restic-password
+sudo umount /mnt/offline   # before you unplug the drive
 ```
+
+To get data back from it, see [recover.md](./recover.md#5-restore-from-the-cloud-or-an-offline-copy).
 
 ## Limits
 
@@ -196,15 +207,22 @@ restic could not read some files. It saved everything else, and did not delete a
 
 ### `backup-check failed`
 
-Part of the local repository is damaged. Remove the damaged part, and the next backup saves those files again if they are still on the data drive. That backup ends once with exit 3. Older versions and deleted files that were only in the damaged part are lost.
+If the log says `The repository contains damaged pack files`, part of the local repository is damaged. A pack is one of the files that restic stores your data in. The backup drive may be failing, so first [check it](./drive-health.md#read-a-drives-smart-counters), and replace it if it is.
+
+Otherwise remove the damaged part. The next backup saves those files again if they are still on the data drive. That backup ends once with exit 3. Older versions and deleted files that were only in the damaged part are lost. On the server, with the short name [`rp`](./recover.md#before-you-start):
 
 ```bash
 journalctl -u backup-check                     # shows the ID of the damaged pack
-rp local.repair packs <pack-id>                # remove it
-sudo systemctl start --no-block backup-check   # after the next backup: check everything again
+rp local.repair packs <pack-id>                # remove it, and keep what can still be read; leaves a copy of the pack in the current folder
+sudo systemctl start backup-local              # save the files again; it returns when it is done
+sudo systemctl start --no-block backup-check   # check everything again, which can take hours
 ```
 
-If the second check fails too, only old snapshots are affected. Step 5 of restic's [troubleshooting page](https://restic.readthedocs.io/en/stable/077_troubleshooting.html) removes the damaged files from them.
+If the second check fails too, only old snapshots are affected. This removes the damaged files from them, and keeps the rest of each snapshot ([restic's own explanation](https://restic.readthedocs.io/en/stable/077_troubleshooting.html)):
+
+```bash
+rp local.repair snapshots --forget   # --forget: delete the damaged originals of the snapshots it repaired
+```
 
 ### `No run within its limit`
 
@@ -222,7 +240,13 @@ The Google token has expired. This happens after 6 months without use, or after 
 
 ### Every backup fails after `vault_restic_password` changed
 
-A repository opens only with the password it was created with. The deploy kept the old password on the server, in a file named `~/.restic-password.<number>.<date>~`. Copy that file over `~/.restic-password`, and put the old password back in the vault.
+A repository opens only with the password it was created with. The deploy kept the old password on the server, in a file named `~/.restic-password.<number>.<date>~`. Put it back on the server, and then put the same password back in the vault, or the next deploy replaces it again:
+
+```bash
+ls -la ~/.restic-password*                                 # the kept copy is the one with a date in its name
+cp ~/.restic-password.<number>.<date>~ ~/.restic-password
+cat ~/.restic-password                                     # the password to put in the vault, as vault_restic_password
+```
 
 ### The backups page logs `URI changed while external config omits guid`
 

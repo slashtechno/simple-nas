@@ -14,7 +14,7 @@ private_domain: pi.example.com
 # direct_link_enabled: true
 
 # Host parts, off by default: zram_enabled, connectivity_watchdog_enabled, backup_local_enabled, backup_cloud_enabled.
-# Turn one on for this host with `true`; every switch: docs/overview.md#the-parts.
+# Turn one on for this host with `true`; every switch: docs/config.md#the-parts.
 
 # --- Memory (docs/host.md#cap-an-apps-memory) ---
 # A Raspberry Pi gets its memory cgroup by default (pi_enabled: auto); false skips it. For a host short of RAM:

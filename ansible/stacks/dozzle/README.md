@@ -1,15 +1,19 @@
 # Dozzle
 
-A read-only log viewer for every container on the host ([Dozzle](https://dozzle.dev)), at `https://dozzle.<private domain>` behind the Tinyauth login.
+[Dozzle](https://dozzle.dev) shows the logs of every container on the server in a browser. It is at `https://dozzle.<private domain>`, behind the Tinyauth login.
 
 ## Turn it on
 
 [Turn the stack on](../README.md#turn-a-stack-on).
 
-Dozzle has no login of its own, so it is on a network only Caddy shares and publishes no port. When Caddy or Tinyauth is down, `just tunnel <host> dozzle 8080` opens it over SSH ([web-access.md](../../../docs/web-access.md#reach-an-app-without-caddy-or-the-login)).
+Everyone who can open Dozzle can read the logs of every app. Those are the people whom `app_users` names for `dozzle` or under `"*"` ([login.md](../../../docs/login.md#decide-who-may-open-an-app)). Dozzle has no login of its own, so don't publish a port for it.
 
-Dozzle reads the Docker socket. The mount is read-only, but that does not limit the Docker API: everyone who may open Dozzle can read every container's logs. That is the people `app_users` names for `dozzle` or under `"*"` ([login.md](../../../docs/login.md#decide-who-may-open-an-app)).
+If Caddy or Tinyauth is down, you can still open Dozzle [through SSH](../../../docs/web-access.md#reach-an-app-without-caddy-or-the-login), and read there what is wrong with them:
+
+```bash
+just tunnel pinas dozzle 8080   # then open http://localhost:8080
+```
 
 ## Data
 
-`dozzle` in the fast drive's app data folder holds Dozzle's settings. The backup covers it, and little is lost without it. The logs themselves stay with Docker, which rotates them.
+`<fast drive>/appdata/dozzle` has Dozzle's settings, and the backup covers it. The logs are not in it. Docker keeps those, and deletes the oldest lines when they grow too large.

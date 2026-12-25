@@ -20,7 +20,7 @@ Two more roles deal with memory, because a small server can run out of it:
    just deploy base
    ```
 
-A deploy only adds keys. To remove one, delete it from the setting and from `~/.ssh/authorized_keys` on each server.
+A deploy only adds keys. To remove one, for example of a laptop you lost, delete it from the setting and from `~/.ssh/authorized_keys` on each server. Before you log out, check in a second terminal that you can still log in.
 
 ## Read the log of the previous boot
 
@@ -115,4 +115,8 @@ Then take an app out of `stacks`, [limit one](#cap-an-apps-memory), [make limits
 
 ### A Pi does not boot after a deploy changed its command line
 
-The deploy keeps the original file as `cmdline.txt.bak`. Put the root drive in another computer, open its boot partition, and copy `cmdline.txt.bak` over `cmdline.txt`.
+The deploy changes one file that the Pi needs to start, and keeps the original beside it as `cmdline.txt.bak`.
+
+1. Put the Pi's root drive in another computer and open its boot partition, the small one that has `cmdline.txt` in it.
+2. Copy `cmdline.txt.bak` over `cmdline.txt`, put the drive back and start the Pi.
+3. If it starts, set `pi_enabled: false` in the server's `vars.yml` before you deploy again. Otherwise the deploy makes the same change again.

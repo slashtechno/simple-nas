@@ -25,9 +25,28 @@ docker exec "$CONTAINER" pg_dump --clean --if-exists --username="$DB_USER" "$DB_
 mv "$DUMP.tmp" "$DUMP"   # only a finished dump gets the name that is kept
 ```
 
-For another database, replace the `pg_dump` line with that database's own dump command. For SQLite, use the app's own backup command if it has one, as `ansible/stacks/gitea/dump.sh` does.
+For another database, replace the `pg_dump` line with that database's own dump command. Many small apps keep their data in SQLite, which is a file in the app's data folder. The deploy can't see that, so it doesn't ask for a `dump.sh`. Use the app's own backup command if it has one, as `ansible/stacks/gitea/dump.sh` does. If it has none, stop the app for the moment it takes to copy its folder:
 
-Then tell the backup to skip the database's own files, in `compose.yml`:
+```bash
+#!/bin/bash
+# config/stacks/myapp/dump.sh
+set -euo pipefail
+STACK=myapp       # the app's folder name
+CONTAINER=myapp   # its container_name
+DATA=/data        # its data folder, inside the container
+DUMP="$1/$STACK-data-$(date +%Y%m%dT%H%M%S).tar.gz"
+
+if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER")" = true ]; then
+  trap 'docker start "$CONTAINER" >/dev/null' EXIT   # start it again, also when the copy fails
+  docker stop "$CONTAINER" >/dev/null
+fi
+docker cp "$CONTAINER:$DATA" - | gzip > "$DUMP.tmp"
+mv "$DUMP.tmp" "$DUMP"
+```
+
+This copies the whole folder and keeps three copies, so it suits an app with little data.
+
+For a database that runs in a container of its own, such as Postgres, tell the backup to skip the database's own files, in `compose.yml`:
 
 ```yaml
   myapp_db:
@@ -39,7 +58,16 @@ Then tell the backup to skip the database's own files, in `compose.yml`:
       - /var/lib/postgresql/data   # the path inside the container, as in the volume above
 ```
 
-Deploy the app, run a backup, and check that the dump is there ([backups.md](./backups.md)). To get the data back, see [recover.md](./recover.md#an-app-of-your-own).
+Deploy the app and run a backup on the server. Then check that the dump is there and is not almost empty:
+
+```bash
+sudo systemctl start backup-local               # dumps the databases, then backs up; returns when it is done
+ls -lh /mnt/backup/stack-dumps/myapp-db-*       # with only the cloud backup: /var/lib/backup-work/stack-dumps
+```
+
+To get the data back, see [recover.md](./recover.md#an-app-of-your-own).
+
+If you don't mind losing the database, a `dump.sh` with only the line `exit 0` lets the deploy continue. Leave the database's files out as above.
 
 The newest 3 dumps of each app are kept. They are found by the start of the file name, `myapp-`, so don't give another app with a dump a name such as `myapp-two`.
 
@@ -64,6 +92,12 @@ If the app can send alerts to ntfy, set `myapp_alert_to` in a `vars.yml` to the 
 
 - `${MYAPP_ALERT_URL}` and `${MYAPP_ALERT_TOKEN}`: the address and the token.
 - `${MYAPP_ALERT_SHOUTRRR}`: both in one `ntfy://` address, which many apps ask for. `ansible/stacks/scrutiny/compose.yml` uses it.
+
+## Run it on several servers
+
+Add the app's name to `stacks` in the `vars.yml` of each server. They all use the same `compose.yml`, and each server has its own copy of the app with its own data. If something must be different on one of them, write that in [`compose.<host>.yml`](./apps.md#change-a-shipped-stack).
+
+Some apps, such as monitoring tools, have a main part on one server and a small agent on each of the others. Make those two apps, such as `myapp` and `myapp-agent`, and put each in the `stacks` of the servers that need it.
 
 ## Build it from source
 
@@ -103,15 +137,15 @@ A role sets up something on the server itself, such as a package or a timer. Cop
 - `defaults/main.yml` has the switch, `<name>_enabled: false`, with a comment that says what it does.
 - `tasks/install.yml` sets the part up.
 - `tasks/remove.yml` removes the files that `install.yml` wrote.
-- `tasks/main.yml` runs the first when the switch is on, and the second when it is off.
+- `tasks/main.yml` runs the first when the switch is on, and the second when it is off. The second also runs on servers that never had the part, and must change nothing there.
 
-Then add the role to `ansible/site.yml`, with its name as the tag.
+Then add the role to `ansible/site.yml`, with its name as the tag, and its switch to the table in [config.md](./config.md#the-parts).
 
 If the role needs a value calculated from settings, put it in `vars/main.yml` as one `{{ }}` expression. If that takes a loop, write a Python function in `ansible/filter_plugins/derived.py` instead, and use it as a [filter](./how-it-works.md#ansibles-vocabulary).
 
 ## The files a stack can hold
 
-Only `compose.yml` is required. For steps that Compose can't do, a folder can also have files with Ansible tasks. `ansible/roles/stacks/tasks/stack.yml` handles them in this order:
+Only `compose.yml` is required. For steps that Compose can't do, a folder can also have files with [Ansible tasks](./how-it-works.md#ansibles-vocabulary), such as `before.yml`. `ansible/roles/stacks/tasks/stack.yml` handles them in this order:
 
 | File | What the deploy does with it |
 |---|---|

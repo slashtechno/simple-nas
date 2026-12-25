@@ -1,19 +1,21 @@
 # Homebridge
 
-HomeKit for devices Apple does not support ([Homebridge](https://homebridge.io)), at `http://<host>:8581`. It uses the host's network, which HomeKit discovery needs, so Caddy and a Cloudflare tunnel cannot reach it.
+[Homebridge](https://homebridge.io) adds devices to Apple Home that don't support it themselves. Its web page is at `http://<server's address>:8581`.
+
+It uses the server's network directly, because Apple Home couldn't find it otherwise. Caddy and the Cloudflare tunnel therefore can't reach it, and it has no `https://` address.
 
 ## Turn it on
 
 1. [Turn the stack on](../README.md#turn-a-stack-on).
-2. Open `http://<host>:8581` (plain HTTP), sign in with `admin`/`admin` and change the password at once.
-3. Set the HomeKit PIN and add plugins in the web page.
+2. Open `http://<server's address>:8581` and sign in as `admin` with the password `admin`. Change the password at once, because everyone on your home network can open this page.
+3. Set the HomeKit PIN and add plugins on the web page.
 
 ## Data
 
-`homebridge` in the fast drive's app data folder holds the configuration, plugins and HomeKit pairings. The backup covers it.
+`<fast drive>/appdata/homebridge` has the settings, the plugins and the pairing with Apple Home. The backup covers it.
 
 ## If it breaks
 
 ### Accessories show "No Response" away from home
 
-Apple Home reaches them from outside only through a HomeKit hub (an Apple TV or HomePod) on your LAN. Tailscale does not replace it.
+Away from home, Apple Home reaches your devices only through an Apple TV or HomePod in your house. Tailscale can't replace that.

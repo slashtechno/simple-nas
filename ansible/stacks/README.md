@@ -1,40 +1,51 @@
-# Shipped stacks
+# The apps that come with the repo
 
-A host runs the stacks named in its `stacks` setting, in that order ([deploy.md](../../docs/deploy.md)). Apps have a README in their folder; the infrastructure stacks are explained on the page of the part they belong to.
+A server runs the apps named in its `stacks` setting. This list says what each one is, which others it needs, and where its notes are. Apps such as Caddy, which the rest of the system builds on, are explained on a page in `docs/`.
 
-| Stack | What it is | Needs | Notes |
+| App | What it is | Needs | Notes |
 |---|---|---|---|
 | `backups` | Browse, download and restore the backups in a browser (Backrest) | the local backup, `caddy`, `tinyauth` | [backups.md](../../docs/backups.md#add-the-backups-page) |
-| `caddy` | Reverse proxy: HTTPS names for apps, from container labels | | [web-access.md](../../docs/web-access.md#give-the-host-a-private-domain) |
-| `cloudflared` | Cloudflare Tunnel: public hostnames without port forwarding | | [web-access.md](../../docs/web-access.md#publish-a-public-hostname) |
-| `copyparty` | File sharing in the browser, over WebDAV and in apps | | [README](copyparty/README.md) |
-| `crafty` | Crafty Controller: Minecraft servers | `caddy`, `tinyauth` | [README](crafty/README.md) |
-| `dockge` | Web UI for your own Compose stacks | `caddy`, `tinyauth` | [README](dockge/README.md) |
+| `caddy` | Web server that gives the apps their `https://` addresses | | [web-access.md](../../docs/web-access.md#give-the-host-a-private-domain) |
+| `cloudflared` | Addresses on the internet, through a Cloudflare Tunnel. No open port on your router | | [web-access.md](../../docs/web-access.md#publish-a-public-hostname) |
+| `copyparty` | Your files in a browser, over WebDAV and in apps | | [README](copyparty/README.md) |
+| `crafty` | Minecraft servers | `caddy`, `tinyauth` | [README](crafty/README.md) |
+| `dockge` | Make and run your own Compose stacks in a browser | `caddy`, `tinyauth` | [README](dockge/README.md) |
 | `dozzle` | Every container's logs in a browser, read-only | `caddy`, `tinyauth` | [README](dozzle/README.md) |
-| `garage` | S3-compatible object storage | `caddy`, `tinyauth` | [README](garage/README.md) |
+| `garage` | File storage for apps that use the S3 protocol | `caddy`, `tinyauth` | [README](garage/README.md) |
 | `gitea` | Git hosting | | [README](gitea/README.md) |
 | `gitea-runner` | Runs Gitea's Actions workflows | `gitea` | [README](gitea-runner/README.md) |
-| `glances` | Live host view: CPU, memory, temperatures, processes, containers, how full each drive is | `caddy`, `tinyauth` | [README](glances/README.md) |
-| `homebridge` | HomeKit bridge | | [README](homebridge/README.md) |
-| `homepage` | Start page with a tile per web app on every host | `caddy`, `tinyauth` | [README](homepage/README.md) |
+| `glances` | What the server is doing now: processor, memory, temperatures, processes, containers, drive space | `caddy`, `tinyauth` | [README](glances/README.md) |
+| `homebridge` | Adds devices to Apple Home that don't support it | | [README](homebridge/README.md) |
+| `homepage` | Start page with a tile for each web app on all your servers | `caddy`, `tinyauth` | [README](homepage/README.md) |
 | `immich` | Photo and video library | | [README](immich/README.md) |
-| `ntfy` | Push alerts to your phone | | [alerts.md](../../docs/alerts.md#run-your-own-ntfy-server) |
-| `scrutiny` | Drive health (SMART) dashboard and alerts | `caddy`, `tinyauth` | [README](scrutiny/README.md) |
-| `tinyauth` | Login page in front of the apps without one | `caddy` | [login.md](../../docs/login.md) |
-| `unlock-page` | Unlock and lock the encrypted folders from a browser | `caddy`, `tinyauth` | [encryption.md](../../docs/encryption.md#add-the-unlock-page) |
+| `ntfy` | Sends alerts to your phone | | [alerts.md](../../docs/alerts.md#run-your-own-ntfy-server) |
+| `scrutiny` | The health counters (SMART) of each drive, with alerts | `caddy`, `tinyauth` | [README](scrutiny/README.md) |
+| `tinyauth` | Login page for the apps that have none of their own | `caddy` | [login.md](../../docs/login.md) |
+| `unlock-page` | Unlock and lock the encrypted folders from a browser | an entry in `encrypted_folders`, `caddy`, `tinyauth` | [encryption.md](../../docs/encryption.md#add-the-unlock-page) |
 
 ## Turn a stack on
 
-Add its name to the host's `stacks`, after the stacks in its Needs column. A stack that needs `caddy` also needs `private_domain` on the host. Add the vault names its README or page lists (`just setup pinas` fills the random ones), then deploy:
+1. Add its name to `stacks` in the server's `config/host_vars/pinas/vars.yml`, after the apps it needs. Keep `homepage` last. If it needs `caddy`, the server must also have a [private domain](../../docs/web-access.md#give-the-host-a-private-domain).
+2. If its notes name a secret, check that the vault has it. `just setup pinas` adds the missing ones that are random, and lists the ones you have to supply yourself.
+3. Deploy it:
 
-```bash
-just deploy immich --limit pinas            # this one stack, on the host pinas
-just deploy caddy,tinyauth,dozzle --limit pinas   # behind the login: Caddy joins its network, Tinyauth opens its name
-```
+   ```bash
+   just deploy immich --limit pinas
+   ```
 
-- Its port, version, limits, data folders, name and the app's own options: `compose.yml` in its folder here ([apps.md](../../docs/apps.md#change-a-shipped-stack)).
-- The settings a few stacks have besides (people, folders, single sign-on): `just settings <name>`.
-- A public name: a `cloudflared_ingress` entry pointed at the tunnel service its README names ([web-access.md](../../docs/web-access.md#publish-a-public-hostname)).
-- Restore its data: [recover.md](../../docs/recover.md).
-- Who may open it: [login.md](../../docs/login.md#decide-who-may-open-an-app).
-- Turn it off: [deploy.md](../../docs/deploy.md#switch-a-part-off).
+   If it needs `tinyauth`, it is behind the login. Deploy Caddy and Tinyauth with it, so that they learn about its address:
+
+   ```bash
+   just deploy caddy,tinyauth,dozzle --limit pinas
+   ```
+
+   Add `homepage` if you use it, so that the app gets its tile.
+
+## Change, share or remove one
+
+- **Its version, port, address, memory limit and data folders** are in the `compose.yml` in its folder here. [apps.md](../../docs/apps.md#change-a-shipped-stack) shows how to change them.
+- **A few apps also have settings in `vars.yml`**, for example for people or shared folders. `just settings <name>` shows them.
+- **Who may open it:** see [login.md](../../docs/login.md#decide-who-may-open-an-app).
+- **A public address:** see [web-access.md](../../docs/web-access.md#publish-a-public-hostname). Not every app is safe to publish.
+- **Get its data back:** see [recover.md](../../docs/recover.md).
+- **Remove it:** take it out of `stacks` and run `just deploy stacks --limit pinas`. Its data stays. [Some apps need care](../../docs/deploy.md#switch-a-part-off).

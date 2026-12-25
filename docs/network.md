@@ -32,6 +32,10 @@ A new server starts with its LAN address there. Once it has joined your Tailscal
 3. In `config/inventory.yml`, set `ansible_host` to the tailnet name, `pinas.<tailnet>.ts.net`.
 4. In the Tailscale admin console, turn off key expiry for the server. Otherwise it drops off the tailnet after 180 days, until you log it in again.
 
+`<user>` on this page is the server's `ansible_user` from `config/inventory.yml`.
+
+If you don't want Tailscale, set `tailscale_enabled: false` and keep the LAN address in `ansible_host`. Deploys then work only from your home network, and the apps open only at their ports, because [private names](./web-access.md#give-the-host-a-private-domain) need the tailnet.
+
 ## Set Tailscale's options
 
 `tailscale_set_args` holds options for the command `tailscale set`. For example, this makes the server an exit node, which your other devices can send all their traffic through, and gives them access to the rest of your home network:
@@ -98,20 +102,22 @@ A deploy can break the connection it runs over, and then only a monitor and keyb
 Try these in order:
 
 1. **The tailnet name:** `ssh <user>@pinas.<tailnet>.ts.net`. This works from anywhere, as long as the server is online.
-2. **The LAN address,** from your home network. If this works and the tailnet name doesn't, the server's Tailscale key may have expired. Run `sudo tailscale up` on it.
+2. **The LAN address,** from your home network: `ssh <user>@<LAN address>`. Your router's list of devices shows it. If this works and the tailnet name doesn't, the server's Tailscale key may have expired. Run `sudo tailscale up` on it, and open the link if it prints one. Then turn off key expiry ([step 4](#join-the-tailnet)).
 3. **The direct link,** if you set it up: plug in the cable and run `ssh <user>@pinas.local`.
-4. **A monitor and keyboard.**
+4. **A monitor and keyboard,** plugged into the server.
 
-Once you are in:
+Once you are in, look at the network. `nmcli` is there only if the server uses NetworkManager, as Raspberry Pi OS does:
 
 ```bash
-nmcli con show                  # the saved networks, and which are active
-nmcli device wifi list          # the Wi-Fi networks the server can see
-nmcli con up "<home network>"   # switch to that one
-journalctl -t connectivity      # what the watchdog saw, if it is on
+nmcli con show                       # the saved networks, and which are active
+nmcli device wifi list               # the Wi-Fi networks the server can see
+sudo nmcli con up "<home network>"   # switch to that one; an SSH session over the old network ends here
+journalctl -t connectivity           # what the watchdog saw, if it is on
 ```
 
 A server that moved to another saved network, such as your phone's hotspot, stays there when the home network returns. The third command switches it back.
+
+If you need `just deploy` or `just unlock` before the tailnet name works again, set `ansible_host` in `config/inventory.yml` to the address that does work. Put the tailnet name back afterwards.
 
 ### The `.local` name does not answer on the direct link
 

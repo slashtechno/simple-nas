@@ -58,7 +58,7 @@ Immich, Garage, Crafty and Copyparty need a drive with the role `primary`.
 
 ## Prepare a drive
 
-Do this on the server for a new drive. **Formatting erases it.** `sdX` stands for the drive's name.
+Do this on the server for a new drive. **Formatting erases it.** `sdX` stands for the drive's name, and `sdX1` for the first partition on it. On an NVMe drive these are `nvme0n1` and `nvme0n1p1`.
 
 1. Find the drive. Names such as `sdc` can change when you plug drives in again, so compare the model and serial number with the drive's label.
 
@@ -70,6 +70,7 @@ Do this on the server for a new drive. **Formatting erases it.** `sdX` stands fo
 3. Create one partition and format it, as btrfs or as ext4.
 
    ```bash
+   sudo apt install parted                                     # needed once
    sudo wipefs -a /dev/sdX1                                    # remove the old filesystem; skip this if there is no partition
    sudo parted -s /dev/sdX mklabel gpt mkpart data 1MiB 100%   # one partition over the whole drive
    ```
@@ -102,7 +103,9 @@ These steps move data to the new drive. If the old drive no longer works, follow
    just deploy storage --limit pinas
    ```
 
-3. Stop the apps that use the data, with `docker compose down` in their folders under `/opt/stacks`. A database that is copied while it runs is damaged.
+3. Stop the apps that use the data, with `docker compose down` in their folders under `/opt/stacks`, and stop your Dockge stacks on Dockge's page. A database that is copied while it runs is damaged.
+
+   If you move the local backup, also run `sudo systemctl stop backup-local.timer backup-check.timer`. The deploy in step 5 starts them again.
 4. [Copy the data](#copy-a-folder-between-drives). If it is in an encrypted folder, first [set up an encrypted folder](./encryption.md#set-up-a-folder) on the new drive, or the copy is not encrypted.
 5. Move the role to the new drive in `drives`, and change any other path in `config/` that names the old mount point. Then deploy. This recreates every container, so that it uses the new place.
 
@@ -110,24 +113,33 @@ These steps move data to the new drive. If the old drive no longer works, follow
    just deploy '' --limit pinas -e docker_recreate=always
    ```
 
-6. Check that the apps work and that a backup has run, then delete the old copy.
+6. Start your Dockge stacks again. If their Compose files name the old mount point, change that first.
+7. Check that the apps work and that a backup has run, then delete the old copy.
 
 ## Retire a drive
 
-Move its data and roles away first. Then remove its entry from `drives` and deploy. A deploy never removes a mount, so delete the drive's line from `/etc/fstab` on the server yourself, and [detach the drive](#detach-a-drive).
+Move its data and roles away first. Then remove its entry from `drives` and deploy. A deploy never removes a mount, so [detach the drive](#detach-a-drive) and delete its line from `/etc/fstab` on the server yourself. Then run `sudo systemctl daemon-reload`.
 
 If it was the server's last btrfs drive, also set `BTRFS_SCRUB_MOUNTPOINTS=""` and `BTRFS_DEFRAG_PERIOD="none"` in `/etc/default/btrfsmaintenance`, then run `sudo systemctl restart btrfsmaintenance-refresh`.
 
 ## Detach a drive
 
-Do this before you unplug or format a drive. The example is `/mnt/backup`. In the names of its systemd units, each `/` becomes a `-`, which gives `mnt-backup`.
+Do this before you unplug or format a drive. The example is `/mnt/backup`. In the names of its systemd units, each `/` becomes a `-`, which gives `mnt-backup`. If the mount point has a `-` or another special character in it, `systemd-escape -p <mount>` prints the name to use.
 
-1. Stop everything that uses the drive. For each app with a folder on it, run `docker compose down` in the app's folder under `/opt/stacks`. For the backup drive, that is the `backups` page, and no backup may be running (`pgrep -a restic` prints nothing).
+1. Stop everything that uses the drive. For each app with a folder on it, run `docker compose down` in the app's folder under `/opt/stacks`. If you run the `backups` page, stop it for any drive, because it uses all of them. If the folder of a Dockge stack is gone, stop its containers with `docker stop <name>`. If [Docker's storage](#move-dockers-storage) is on the drive, stop Docker itself after that, with `sudo systemctl stop docker.service docker.socket containerd.service`. No backup may be running (`pgrep -a restic` prints nothing).
+
+   If the drive has an [encrypted folder](./encryption.md), unmount that too, once its apps are stopped:
+
+   ```bash
+   sudo umount /mnt/primary/appdata   # the unlocked folder
+   ```
 2. Unmount it. `umount` alone is not enough, because the drive would be mounted again as soon as something opens it.
 
    ```bash
    sudo systemctl stop mnt-backup.automount mnt-backup.mount
    ```
+
+   If the drive has failed or is already unplugged and this gives an error, also run `sudo umount -l /mnt/backup`, which removes the mount even though it can't be reached.
 
 3. Check that nothing still uses it. Both commands print nothing when it is free.
 
@@ -136,6 +148,8 @@ Do this before you unplug or format a drive. The example is `/mnt/backup`. In th
    sudo grep -l sdX1 /proc/*/mountinfo   # processes that still see the drive
    ```
 
+   If the second prints a line such as `/proc/1234/mountinfo`, `ps -fp 1234` shows which program that is. It is usually an app that you haven't stopped yet.
+
 4. To unplug the drive, switch it off first.
 
    ```bash
@@ -143,7 +157,7 @@ Do this before you unplug or format a drive. The example is `/mnt/backup`. In th
    sudo udisksctl power-off -b /dev/sdX   # -b: the whole drive, not a partition
    ```
 
-To use the drive again, plug it in, run `sudo systemctl start mnt-backup.automount`, and start the apps with `docker compose up -d`.
+To use the drive again, plug it in, run `sudo systemctl start mnt-backup.automount`, unlock its encrypted folders with `just unlock pinas`, and start the apps with `docker compose up -d`.
 
 ## Copy a folder between drives
 
@@ -155,6 +169,13 @@ sudo rsync -aHAX --progress /mnt/old/photos/ /mnt/new/photos/
 ```
 
 If it stops, run it again. It copies only what is missing or changed.
+
+Before you delete the original, check the copy. This reads every file on both sides and changes nothing. It prints the files that differ, so no output means that the copy is complete:
+
+```bash
+sudo rsync -aHAXc --dry-run --itemize-changes /mnt/old/photos/ /mnt/new/photos/
+# -c: compare the contents; --dry-run: copy nothing; --itemize-changes: print each difference
+```
 
 ## Move an app's data
 
@@ -176,12 +197,25 @@ services:
 
 If you have a second drive, format that one as btrfs and [move the data to it](#add-or-replace-a-drive). To keep using the same drive:
 
-1. Stop the apps that use it, then [copy everything](#copy-a-folder-between-drives) to a drive with enough space. For an [encrypted folder](./encryption.md), lock it and copy its hidden `.gocryptfs` folder.
-2. Unmount the drive ([detach it](#detach-a-drive), steps 1 to 3).
-3. Format it with its old UUID, using the `mkfs.btrfs -U` line in [A drive will not mount](./drive-health.md#a-drive-will-not-mount). **This erases the drive.**
+1. Stop the backup timers on the server, so that no backup saves the drive while it is empty or half filled. The deploy in step 6 puts back everything you stop here.
 
-4. Set `fstype: btrfs` in its `drives` entry and mount it with `just deploy storage --limit pinas`.
-5. Copy everything back, then start the apps with `just deploy '' --limit pinas -e docker_recreate=always`.
+   ```bash
+   sudo systemctl stop backup-local.timer backup-cloud.timer backup-check.timer   # leave out the ones you don't have
+   sudo rm -f /opt/stacks/scripts/after-unlock.d/50-backups.sh                    # with encrypted folders: starts a skipped backup after an unlock
+   ```
+
+2. Stop the apps that use it, then [copy everything](#copy-a-folder-between-drives) to a drive with enough space, hidden folders included. If the drive has an [encrypted folder](./encryption.md), lock it with `just lock pinas` before you copy. The copy of its hidden `.gocryptfs` folder then has the files.
+3. Unmount the drive ([detach it](#detach-a-drive), steps 1 to 3).
+4. Format the drive with its old UUID. **This erases the drive,** so first [check the copy](#copy-a-folder-between-drives).
+
+   ```bash
+   sudo apt install btrfs-progs                        # needed once
+   sudo wipefs -a /dev/sdX1                            # remove the old filesystem, or mkfs may refuse its UUID
+   sudo mkfs.btrfs -L <label> -U <uuid> /dev/sdX1      # -U: the UUID the drive has in `drives`
+   ```
+
+5. Set `fstype: btrfs` in its `drives` entry and mount it with `just deploy storage --limit pinas`.
+6. Copy everything back. Unlock the encrypted folders, if you have any, with `just unlock pinas`. Then start the apps with `just deploy '' --limit pinas -e docker_recreate=always`.
 
 If you have no other drive with enough space, use the local backup as the copy, and follow [Replace a lost drive](./recover.md#3-replace-a-lost-drive).
 
@@ -202,7 +236,9 @@ sudo tune2fs -m 1 /dev/disk/by-uuid/<uuid>   # -m 1: keep 1% for root
 
 ## Move Docker's storage
 
-Docker keeps its images on the root drive. If they take too much space, you can move them to another drive. Nothing has to be copied, because a deploy downloads them again. Docker then won't start while that drive is missing.
+Docker keeps its images on the root drive. If they take too much space, you can move them to another drive. Images don't have to be copied, because a deploy downloads them again. Docker then won't start while that drive is missing.
+
+**Named volumes stay behind.** Docker keeps them in the same place. The apps that come with this repo have only caches in them, but one of your own apps or Dockge stacks may keep data there. `docker volume ls` lists them. Copy that data into a folder on a data drive before you start.
 
 1. Add the drive to `drives` and run `just deploy storage --limit pinas`.
 2. Set `docker_options` in the server's `vars.yml`. Your value replaces the default as a whole, so keep the other lines (`just settings docker_options` shows them):
@@ -231,7 +267,7 @@ Docker keeps its images on the root drive. If they take too much space, you can 
    just deploy '' --limit pinas                             # on your laptop
    ```
 
-5. When all apps work, delete what is inside `/var/lib/docker` and `/var/lib/containerd`.
+5. Start your Dockge stacks and the projects you run by hand again, because the deploy doesn't. When everything works, delete what is inside `/var/lib/docker` and `/var/lib/containerd`.
 
 To go back, remove `docker_options` from `vars.yml` and the `root =` line from `config.toml`, and repeat steps 3 and 4 without the `sed` line. When all apps work, delete `/mnt/data/docker-root`, or the backup will include it. Don't delete anything in `/var/lib/docker` or `/var/lib/containerd`, because Docker is using them again.
 
@@ -241,6 +277,7 @@ A server can mount any USB drive or memory card that you plug in, and show it in
 
 - The drives are read-only unless you also set `usb_automount_writable_enabled: true`.
 - Save files inside a drive's folder. `/drives` itself is in memory, and a file saved there is lost at the next reboot.
+- A drive that is listed in `drives` is left out. If one of those appears under `/drives`, its `uuid` in `drives` is wrong.
 - Leave this off on a server with a desktop, which already mounts USB drives by itself.
 
 Before you unplug a writable drive, stop its mount, or files on it can be damaged. Then switch it off as in step 4 of [Detach a drive](#detach-a-drive).
@@ -260,15 +297,20 @@ sudo systemctl stop 'run-media-system-<label>.mount'
 
 ### Paths on a drive hang for 30 seconds, then fail with `No such device`
 
-The drive is missing. Plug it in, then run `just deploy '' --limit pinas` to start the apps that stopped.
+The drive is missing. Plug it in, unlock its encrypted folders with `just unlock pinas` if it has any, then run `just deploy '' --limit pinas` to start the apps that stopped. If the drive is dead, [replace it](./recover.md#3-replace-a-lost-drive).
 
 ### Every access to a drive returns an I/O error
 
-The drive was unplugged while something was using it. Reboot, or remove the old mount and deploy:
+The drive was unplugged while something was using it. The apps that were running still hold the old, dead mount. Plug the drive in and reboot, which is the simplest way to clear it. Then run `just unlock pinas` if you use encrypted folders.
+
+If the drive has no encrypted folder, you can do it without a reboot. Remove the old mount, and recreate the apps so that they open the drive again:
 
 ```bash
-sudo umount -l <mount>   # -l: remove it now, even though it is in use
+sudo umount -l <mount>                                   # on the server; -l: remove it now, even though it is in use
+just deploy '' --limit pinas -e docker_recreate=always   # on the laptop
 ```
+
+If the error comes back, the drive may be failing. See [drive-health.md](./drive-health.md#check-a-hosts-drives).
 
 ### A backup job's log says the backup drive `is not a mounted filesystem`
 
