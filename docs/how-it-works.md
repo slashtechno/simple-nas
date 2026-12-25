@@ -45,7 +45,7 @@ The Python runs on your laptop. On the server, each app is an ordinary Compose p
 - A **template** is a text file with gaps that Ansible fills in. Its name ends in `.j2`, and `{{ timezone }}` in it is replaced by the value of `timezone`.
 - A **filter** is a Python function, written with the value first. `{{ drives | mounts_by_role }}` calls `mounts_by_role(drives)` and is replaced by the result. Extra arguments go in brackets: `{{ x | f(y) }}` is `f(x, y)`.
 
-A filter's name is never imported where it is used. Ours are ordinary functions in `ansible/filter_plugins/`: `mounts_by_role` is a `def` in `worked_out.py`. Ansible loads that folder when it starts, because `ansible.cfg` names it, and the `FilterModule` class at the end of each file lists the functions that templates may use. A name you can't find there, such as `default` or `join`, is built into Jinja or Ansible.
+Our filters are functions in `ansible/filter_plugins/`. Ansible loads that folder when it starts, and the `FilterModule` class at the end of each file lists the functions to offer. A filter you can't find there, such as `default`, is built into Jinja or Ansible.
 
 ## What a deploy does
 
@@ -106,9 +106,7 @@ flowchart LR
 - **An app that relies on Tinyauth alone has a network to itself,** called `login-<app>`, and Caddy is the only other container on it. Such an app believes whatever user name Caddy sends. If another container could reach it, that container could claim to be you.
 - **Apps that check their own logins share one network,** called `stacks`, with Tinyauth and the Cloudflare tunnel. They can reach each other: the Gitea runner finds Gitea this way.
 
-Caddy joins all of these networks. A deploy creates them and gives Caddy the list. There are a few special cases: Garage and Tinyauth also have a private network for their own containers, Homebridge uses the server's network directly, and `tinyauth-apps` is there for apps you start by hand or in Dockge.
-
-More on [how the login works](./login.md#how-it-works) and [how a browser reaches an app](./web-access.md#how-it-works).
+Caddy joins all of these networks, and a deploy creates them. The details are in [login.md](./login.md#how-it-works) and [web-access.md](./web-access.md#how-it-works).
 
 ## See what a deploy would do
 
