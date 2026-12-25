@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """A web page that shows, unlocks and locks the encrypted folders of this host (docs/encryption.md#add-the-unlock-page).
 
-The Ansible role puts Tinyauth in front of it, so whoever reaches the page is logged in. A button sends one word, unlock, lock or
-status, to a socket that only root on the host can use. A script there compares the word with those three and runs unlock.sh. For
-unlock the owner types the passphrase on the page and the page passes it on the socket. Nothing stores it: not this page, not the
-host, and it is in no log, URL or reply.
+A button sends one word to a socket on the host (roles/encryption/tasks/unlock_page.yml explains it), and for unlock also the
+passphrase the owner typed. Nothing stores the passphrase, and it is in no log, URL or reply.
 
   python3 app.py           serve the page
   python3 app.py check     print the host's status; exit 1 if the socket cannot be reached

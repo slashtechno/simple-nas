@@ -1,21 +1,21 @@
-# The unlock page: shows, unlocks and locks this host's encrypted folders (docs/encryption.md#add-the-unlock-page). It has no SSH
-# key and stores no passphrase: it talks to a socket only root can use, which the encryption role installs, and a script on
-# the host runs the fixed unlock.sh command. It has no login of its own: Caddy serves it only behind Tinyauth, since
-# anyone who reaches the page can unlock and lock the folders.
+# The unlock page: shows, unlocks and locks this host's encrypted folders (docs/encryption.md#add-the-unlock-page). How it
+# reaches the host is explained in roles/encryption/tasks/unlock_page.yml. It has no login of its own: Caddy serves it only
+# behind Tinyauth, since anyone who reaches the page can unlock and lock the folders.
 services:
   unlock-page:
-    build:
-      context: .
-      args:
-        PYTHON_IMAGE: python:3.14.9-slim
+    image: python:3.14.9-slim
     container_name: unlock-page
     restart: unless-stopped
+    working_dir: /app
+    command: python3 app.py   # as root: only root on the host can use the socket
     environment:
       TZ: ${TZ}
     volumes:
-      # The folder of the socket (roles/encryption), read-only: the page can ask the host for three things and nothing else.
+      - ./app.py:/app/app.py:ro
+      - ./simple.min.css:/app/simple.min.css:ro
       - /run/unlock-page:/run/unlock:ro
     labels:
+      files-checksum: ${FILES_CHECKSUM}   # a deploy recreates the container when app.py changes
       caddy: unlock-page.${DOMAIN}
       caddy.import: tinyauth_forwarder
       caddy.reverse_proxy: unlock-page:8080

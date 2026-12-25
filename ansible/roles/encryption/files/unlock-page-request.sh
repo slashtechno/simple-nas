@@ -1,10 +1,9 @@
 #!/bin/bash
 # Ansible-managed (roles/encryption): systemd runs one copy of this, as root, for each connection to the unlock page's socket
 # (unlock-page.socket). The connection is both its input and its output.
-# The page sends one word. Nothing from the connection is run, expanded or put in a command line: the word is only compared with three
-# fixed strings, and each match runs a fixed command. Anything else is refused. For unlock, the line after the word is the
-# passphrase the owner typed. It goes to unlock.sh on standard input (a pipe, so it is in no file, argument or environment
-# variable) and is not kept: no passphrase is stored on this host. The last line sent back is "exit N", the exit code of the command.
+# Nothing from the connection is run, expanded or put in a command line. The passphrase, on the line after the word, goes to
+# unlock.sh through a pipe, so it is in no file, argument or environment variable. The last line sent back is "exit N", the
+# exit code of the command.
 set -uo pipefail
 here=$(dirname "$(readlink -f "$0")")
 
