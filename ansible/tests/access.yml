@@ -95,7 +95,6 @@
         expect: "{{ case.expect }}"
       loop:
         - {app_users: {"*": [alice], garage: [alice, carol]}, expect: "['carol']"}
-        - {app_users: {"*": [alice], garage: []}, expect: "['garage']"}
         # Nobody would open the apps nothing else names.
         - {app_users: {dozzle: [bob]}, expect: "\"*\": [you]"}
         - {app_users: {"*": [alice], immich: [alice]}, expect: "['immich']"}

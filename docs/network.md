@@ -54,7 +54,7 @@ Taking a flag out of the list leaves it as it is: deploy its off form once (`--a
 
 A cable from the host's idle Ethernet port to a laptop, to another host, or to a switch that joins several: fast copies, and a way in when Wi-Fi is down. The host hands a laptop an address, on that port only.
 
-1. Set `direct_link_enabled: true` in the host's `vars.yml`. On a host that is not a Pi, also set `direct_link_iface` to the port (`ip link` on the host lists them). The deploy refuses the port that carries the default route, a host with neither NetworkManager nor netplan, and an address another host in the same deploy has.
+1. Set `direct_link_enabled: true` in the host's `vars.yml`. On a host that is not a Pi, also set `direct_link_iface` to the port (`ip link` on the host lists them). The deploy refuses the port that carries the default route.
 2. Deploy:
 
    ```bash

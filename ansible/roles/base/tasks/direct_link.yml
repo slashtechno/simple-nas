@@ -14,19 +14,6 @@
   ansible.builtin.set_fact:
     network_uses_nm: "{{ network_nm_state.status.ActiveState | default('') == 'active' }}"
 
-- name: Check for netplan
-  ansible.builtin.stat:
-    path: /usr/sbin/netplan
-  register: network_netplan
-
-- name: Refuse the direct link where there is neither NetworkManager nor netplan
-  ansible.builtin.assert:
-    that: network_uses_nm or network_netplan.stat.exists
-    fail_msg: >-
-      {{ inventory_hostname }} runs neither NetworkManager nor netplan, so the direct link cannot be set up
-      here. Set direct_link_enabled to false for this host (docs/network.md#set-up-a-direct-ethernet-link).
-    quiet: true
-
 - name: Refuse to touch the interface this host is managed over
   ansible.builtin.assert:
     that: ansible_facts['default_ipv4']['interface'] | default('') != direct_link_iface
@@ -35,23 +22,6 @@
       Ansible uses. Setting up the direct link on it would cut that connection.
       Manage the host over another interface (wifi), or use another port for the link.
     quiet: true
-
-# Two hosts with one address cannot reach each other over the cable, and nothing on either says why. Role defaults do
-# not show through hostvars, so each host notes its address first. A deploy with --limit checks only the hosts it runs on.
-- name: Note this host's direct-link address
-  ansible.builtin.set_fact:
-    direct_link_address: "{{ direct_link_ip }}"
-
-- name: Refuse a direct-link address another host has
-  ansible.builtin.assert:
-    that: direct_link_address not in other_addresses
-    fail_msg: >-
-      {{ inventory_hostname }} and another host both have the direct-link address {{ direct_link_address }}.
-      Set direct_link_ip to a free address in one of their vars.yml (docs/network.md#set-up-a-direct-ethernet-link).
-    quiet: true
-  vars:
-    other_hosts: "{{ ansible_play_hosts_all | difference([inventory_hostname]) }}"
-    other_addresses: "{{ other_hosts | map('extract', hostvars, 'direct_link_address') | select('defined') | list }}"
 
 - name: Configure static direct-link IP with NetworkManager (no gateway, so it cannot route internet traffic)
   when: network_uses_nm

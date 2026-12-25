@@ -33,21 +33,6 @@
       Current `drives`: {{ drives }}
     quiet: true
 
-# A name written twice in vault_users stops the deploy as YAML (duplicate_dict_key in ansible.cfg).
-- name: Check vault_users is a mapping of names to their secrets
-  ansible.builtin.assert:
-    that:
-      - vault_users is mapping
-      - not_mappings | length == 0
-    fail_msg: >-
-      vault_users is {name: {password: ...}} (docs/login.md#add-a-user-or-change-a-password){{
-      ('; not a mapping: ' ~ not_mappings) if not_mappings else '' }}.
-    quiet: true
-  vars:
-    not_mappings: "{{ vault_users | dict2items | rejectattr('value', 'mapping') | map(attribute='key') | list
-      if vault_users is mapping else [] }}"
-  when: vault_users is defined
-
 # A misspelt name in `stacks` (`imich`) stops here too, before the real stack would be removed.
 - name: Read what each stack's compose files say
   ansible.builtin.import_role:

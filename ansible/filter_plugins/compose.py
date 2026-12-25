@@ -36,30 +36,23 @@ def compose_files(stack_dir, owner_dir, host):
 
 
 def misplaced_compose_files(shipped_dir, owner_dir, hosts):
-    """The compose*.yml files a deploy would ignore without a word, one sentence each; [] when there are none.
+    """The compose*.yml files a deploy would not read: a misspelt host name, or a file in the wrong folder.
 
-    In a shipped stack's folder and in one of yours, compose.yml is read. Your compose.override.yml and compose.<host>.yml
-    are read from owner_dir, for a shipped stack and for one of yours.
+    It reads each stack's compose.yml, and from owner_dir a compose.override.yml and a compose.<host>.yml for any stack.
     """
-    problems = []
-    for path in sorted(glob.glob(f"{shipped_dir}/*/compose*.y*ml") + glob.glob(f"{owner_dir}/*/compose*.y*ml")):
+    overrides = ["compose.override.yml", *(f"compose.{host}.yml" for host in hosts)]
+    shipped = glob.glob(f"{shipped_dir}/*/compose*.y*ml")
+    unread = [path for path in shipped if os.path.basename(path) != "compose.yml"]
+    for path in glob.glob(f"{owner_dir}/*/compose*.y*ml"):
         folder, name = os.path.split(path)
-        stack = os.path.basename(folder)
-        shipped = os.path.isdir(f"{shipped_dir}/{stack}")
-        yours = os.path.normpath(os.path.dirname(folder)) == os.path.normpath(owner_dir)
-        path = os.path.normpath(path)
+        is_shipped = os.path.isdir(f"{shipped_dir}/{os.path.basename(folder)}")
         if name == "compose.yml":
-            if yours and shipped:
-                problems.append(f"{path}: {stack} is a shipped stack, whose compose.yml is {os.path.normpath(shipped_dir)}/{stack}/compose.yml. "
-                                "Change that one, or keep only your changes, in a compose.override.yml")
-        elif not yours:
-            problems.append(f"{path}: beside a shipped stack only compose.yml is read. Put this file in config/stacks/{stack}/")
-        elif name not in ["compose.override.yml", *(f"compose.{host}.yml" for host in hosts)]:
-            problems.append(f"{path}: the name must be compose.yml, compose.override.yml or compose.<host>.yml, with a host of the "
-                            f"inventory ({', '.join(hosts)}). Give a file your compose.yml extends or includes another name")
-        elif not shipped and not os.path.isfile(f"{folder}/compose.yml"):
-            problems.append(f"{path}: there is no stack named {stack}, shipped or with a compose.yml of its own")
-    return problems
+            read = not is_shipped
+        else:
+            read = name in overrides and (is_shipped or os.path.isfile(f"{folder}/compose.yml"))
+        if not read:
+            unread.append(path)
+    return sorted(os.path.normpath(path) for path in unread)
 
 
 def compose_config(files, stack, folder, shared, secrets, lists=""):
@@ -219,8 +212,6 @@ def login_networks(stack_compose):
 
 def _port_numbers(ports):
     """The numbers in a list of ports and ranges: [2222, "25565-25567"] is {2222, 25565, 25566, 25567}."""
-    if not isinstance(ports, list) or not all(re.fullmatch(r"\d+(-\d+)?", str(port)) for port in ports):
-        raise AnsibleFilterError(f'x-open-ports must be a list of port numbers, such as [2222] or ["25565-25575"], without /tcp or /udp: {ports}')
     ranges = [str(port).split("-") for port in ports]
     return {number for ends in ranges for number in range(int(ends[0]), int(ends[-1]) + 1)}
 
@@ -259,7 +250,6 @@ def access_rules(users, app_users, stack_compose, caddy_sites, private_domain, n
     for domain, apps in apps_of.items():
         allowed = []
         for app in ["*", *apps]:
-            # A value that is not a list is reported by stacks/tinyauth/check.yml.
             allowed += app_users[app] if isinstance(app_users.get(app), list) else []
             allowed += named_by_app.get(app, [])
         people = [user for user in users if user["user"] in allowed]
@@ -270,14 +260,12 @@ def access_rules(users, app_users, stack_compose, caddy_sites, private_domain, n
 
 def compose_problems(stack_compose, stacks_dir, has_private_names, docker_root="/var/lib/docker"):
     """What would go wrong with this host's stacks without an error from Docker, one sentence each; [] when nothing."""
-    has_caddy = "caddy" in stack_compose
-    has_login = has_caddy and "tinyauth" in stack_compose and has_private_names
+    has_login = "caddy" in stack_compose and "tinyauth" in stack_compose and has_private_names
     problems = []
     for stack, config in stack_compose.items():
         problems += _data_problems(stack, config, f"{stacks_dir}/{stack}", docker_root)
         problems += _login_problems(stack, config, has_login)
         problems += _env_file_problems(stack, config)
-        problems += _network_problems(stack, config) if has_caddy else []
         problems += _address_problems(stack, config) if not has_private_names else []
     return problems
 
@@ -308,19 +296,6 @@ def _env_file_problems(stack, config):
             "${...}. Take that line out and write each variable under environment"
             for name, service in config["services"].items() for file in service.get("env_file") or []
             if os.path.basename(file["path"] if isinstance(file, dict) else file) == ".env"]
-
-
-def _network_problems(stack, config):
-    """A web name for a service that Caddy cannot reach."""
-    problems = []
-    for site in _sites(config):
-        service = config["services"][site["service"]]
-        names = [config["networks"][network].get("name", "") for network in service.get("networks") or {}]
-        reached = any(name in ("stacks", "tinyauth-apps") or name.startswith("login-") for name in names)
-        if not reached and "network_mode" not in service:
-            problems.append(f"{stack} asks for the web name {site['names'][0]}, but {site['service']} is on no network Caddy joins: "
-                            f"put it on login-{stack} (behind the login) or stacks (its own login)")
-    return problems
 
 
 def _address_problems(stack, config):

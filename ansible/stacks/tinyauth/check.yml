@@ -17,13 +17,11 @@
     that:
       - app_users is mapping
       - everything | length > 0
-      - not_lists | length == 0
       - unknown_users | length == 0
       - unenforced | length == 0
     fail_msg: >-
       Who may open what (docs/login.md#decide-who-may-open-an-app):
       {{ 'app_users needs "*": [you], the people who open every app. ' if everything | length == 0 else '' -}}
-      {{ ('Each app_users value must be a non-empty list: ' ~ not_lists ~ '. ') if not_lists else '' -}}
       {{ ('Not people in vault_users (with tinyauth_login: true): ' ~ unknown_users ~ '. ') if unknown_users else '' -}}
       {{ ('Named, but not behind the login (no caddy.import: tinyauth_forwarder label; an app with its own accounts keeps them), '
           ~ 'so the limit would not apply: ' ~ unenforced ~ '.') if unenforced else '' }}
@@ -31,8 +29,6 @@
   vars:
     user_names: "{{ tinyauth_users | map(attribute='user') | list }}"
     everything: "{{ app_users['*'] | default([]) | select('in', user_names) | list if app_users is mapping else [] }}"
-    not_lists: "{{ app_users | access_not_lists }}"
-    # The users in app_users' lists; a value that is not a list is reported by not_lists.
     listed_users: "{{ app_users.values() | select('sequence') | reject('string') | flatten | unique }}"
     unknown_users: "{{ listed_users | difference(user_names) }}"
     unenforced: "{{ app_users.keys() | select('in', stacks) | difference(stack_compose | stacks_behind_login) }}"

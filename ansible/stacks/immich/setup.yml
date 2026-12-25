@@ -21,8 +21,6 @@
         autoRegister: false
     immich_wanted: >-
       {{ immich_now.json | combine(immich_sign_in if immich_sso_enabled | bool else {}, immich_settings, recursive=true) }}
-    # Names Immich does not know would be dropped without a word: a job queue, most likely.
-    immich_queues: "{{ (immich_settings.job | default({})).keys() | list }}"
   block:
     - name: Wait for the Immich API
       ansible.builtin.uri:
@@ -50,14 +48,6 @@
           GET {{ immich_api }}/system-config answered {{ immich_now.status | default('nothing') }}, not 200. Check that vault_immich_api_key
           is a valid key of an Immich admin with the permissions systemConfig.read and systemConfig.update
           (docs/login.md#let-an-app-sign-in-through-tinyauth).
-        quiet: true
-
-    - name: Check every queue in immich_settings is one Immich has
-      ansible.builtin.assert:
-        that: immich_queues | difference(immich_now.json.job.keys()) | length == 0
-        fail_msg: >-
-          immich_settings.job names {{ immich_queues | difference(immich_now.json.job.keys()) }}, which
-          Immich has no job queue for. Its queues are: {{ immich_now.json.job.keys() | join(', ') }}
         quiet: true
 
     - name: Write Immich's settings

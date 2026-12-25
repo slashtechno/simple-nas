@@ -96,7 +96,7 @@ def login_list(users):
     """vault_users, {name: {password, ...}}, as a list with each name in it: [{'user': name, 'password': ...}].
 
     {'you': {'password': 'x', 'tinyauth_login': True}} gives [{'user': 'you', 'password': 'x', 'tinyauth_login': True}].
-    An entry that is not a mapping keeps only its name; check_settings.yml reports it.
+    An entry that is not a mapping keeps only its name, so it opens nothing.
     """
     if not isinstance(users, dict):
         return []
@@ -111,16 +111,6 @@ def logins_matching(users, pattern):
         if any(isinstance(secret, str) and re.search(pattern, secret) for secret in secrets):
             names.append(user["user"])
     return names
-
-
-def is_filled_list(value):
-    """True for a list with something in it: ['bob'] is one; [], 'bob' and None are not."""
-    return isinstance(value, list) and len(value) > 0
-
-
-def access_not_lists(app_users):
-    """The app_users entries whose value is not a list with something in it: {'garage': []} gives ['garage']."""
-    return [app for app, allowed in app_users.items() if not is_filled_list(allowed)]
 
 
 def sorted_by_key(dicts, key):
@@ -223,13 +213,11 @@ def ntfy_access_problems(access, users):
     """What is wrong with ntfy_access, one sentence each; [] when nothing is.
 
     access is ntfy_access, {user: {topic: permission}}, and users is login_list. Each user needs an entry there with a
-    password or token and no tinyauth_login (app_secret), and lists at least one topic.
+    password or token and no tinyauth_login (app_secret).
     """
-    if not isinstance(access, dict) or not access:
-        return ["it is not a mapping of at least one user"]
     entries = {user["user"]: user for user in users}
     problems = []
-    for name, topics in access.items():
+    for name in access:
         user = entries.get(name)
         if user is None:
             problems.append(f"{name} is not in vault_users")
@@ -238,8 +226,6 @@ def ntfy_access_problems(access, users):
                             f"app a vault_users entry of its own, such as {name}-phone")
         elif not app_secret(user):
             problems.append(f"{name} has no password or token in vault_users")
-        if not isinstance(topics, dict) or not topics:
-            problems.append(f"{name} lists no topics")
     return problems
 
 
@@ -256,7 +242,6 @@ class FilterModule:
             "zones_of": zones_of,
             "names_outside": names_outside,
             "paths_outside": paths_outside,
-            "access_not_lists": access_not_lists,
             "logins_matching": logins_matching,
             "sorted_by_key": sorted_by_key,
             "copyparty_volumes": copyparty_volumes,

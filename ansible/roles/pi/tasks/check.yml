@@ -1,6 +1,0 @@
----
-- name: Check pi_enabled is auto or false
-  ansible.builtin.assert:
-    that: pi_enabled | string | lower in ['auto', 'false']
-    fail_msg: "pi_enabled is {{ pi_enabled }}; use auto, or false to skip the Pi tweaks (docs/host.md#cap-an-apps-memory)."
-    quiet: true

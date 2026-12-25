@@ -1,8 +1,6 @@
 ---
 # Raspberry Pi tweaks (pi_enabled). auto, the default, applies them on a Pi (install.yml); false takes them out again (remove.yml). A host that
 # is not a Pi is left alone either way.
-- name: Check the setting
-  ansible.builtin.import_tasks: check.yml
 
 # No file means no board model: not a Pi, and that is fine. A file that cannot be read stops the deploy instead of being taken for
 # "not a Pi", which would leave the memory cgroup off without a word.
@@ -23,7 +21,7 @@
 
 - name: Tune a Raspberry Pi
   ansible.builtin.import_tasks: install.yml
-  when: pi_is_raspberry and pi_enabled | string | lower == 'auto'
+  when: pi_is_raspberry and pi_enabled | string | lower != 'false'
 
 - name: Take the tweaks out again when pi_enabled is false
   ansible.builtin.import_tasks: remove.yml

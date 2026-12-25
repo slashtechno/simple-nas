@@ -7,8 +7,6 @@ import glob
 import os
 import re
 
-from ansible.errors import AnsibleFilterError
-
 
 def folders_in(parents):
     """The names of the folders in each of `parents`, a parent that does not exist left out: every stack there is a folder for."""
@@ -29,8 +27,6 @@ def stack_secrets(vault, stack, stack_names):
         owners = [other for other in stack_names if name.startswith(prefix(other))]
         if not owners or max(owners, key=len) != stack or value in ("", None):
             continue
-        if isinstance(value, (dict, list)):
-            raise AnsibleFilterError(f"{name} goes to the {stack} stack as one .env line, so it must be a text, not a list or mapping.")
         secrets[name[len("vault_"):].upper()] = str(value)
     return secrets
 

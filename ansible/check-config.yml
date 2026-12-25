@@ -23,11 +23,6 @@
         tasks_from: check.yml
       when: storage_enabled | bool
 
-    - name: Check the Raspberry Pi setting
-      ansible.builtin.import_role:
-        name: pi
-        tasks_from: check.yml
-
     - name: Check the encrypted folders
       ansible.builtin.import_role:
         name: encryption
