@@ -18,8 +18,8 @@ wifi_powersave_dropin: /etc/NetworkManager/conf.d/wifi-powersave-off.conf
 docker_storage_dir: "{{ docker_options['data-root'] | default('/var/lib/docker') }}"
 
 # The address and login of each alert sender (every setting named <sender>_alert_to), from that name and ntfy_destinations
-# ("" gives url "" and user ""). A name that is not in ntfy_destinations, a destination with no url and a login that is not in
-# vault_users stop the deploy. The roles read alert_targets.<sender>.url, .user and .password. Never print it: it holds passwords.
+# ("" gives url "" and user ""). A name that is not in ntfy_destinations, a destination with no url and a login with no password
+# for apps (app_password) stop the deploy. The roles read alert_targets.<sender>.url, .user and .password. Never print it: it holds passwords.
 alert_targets: >-
   {%- set out = {} -%}
   {%- for setting in query('ansible.builtin.varnames', '^[a-z0-9_]+_alert_to$') -%}
@@ -29,8 +29,8 @@ alert_targets: >-
           | default(undef(hint=sender ~ '_alert_to names a destination that ntfy_destinations does not have')) -%}
   {%-   set url = dest['url'] if 'url' in dest else undef(hint=sender ~ '_alert_to names a destination with no url') -%}
   {%-   set user = dest.get('login', '') -%}
-  {%-   set password = '' if user | length == 0 else (vault_users[user] | default({})).password
-          | default(undef(hint=name ~ ' in ntfy_destinations has a login with no password in vault_users: ' ~ user)) -%}
+  {%-   set password = '' if user | length == 0 else (vault_users[user] | default({}) | app_password)
+          or undef(hint=name ~ ' in ntfy_destinations needs a login that has a password in vault_users and no tinyauth_login, not ' ~ user) -%}
   {%-   set _ = out.update({sender: {'url': url, 'user': user, 'password': password}}) -%}
   {%- endfor -%}
   {{ out }}

@@ -201,6 +201,7 @@ class FilterModule:
             "copyparty_volumes": copyparty_volumes,
             "copyparty_accounts": copyparty_accounts,
             "login_list": login_list,
+            "app_password": app_password,
             "ntfy_logins": ntfy_logins,
             "copyparty_named_logins": copyparty_named_logins,
             "ntfy_access_problems": ntfy_access_problems,

@@ -398,7 +398,7 @@ First look for it in `config/.vault-pass` on any laptop that you deployed from. 
    |---|---|
    | `/opt/stacks/<app>/.env` | An app's secrets. `IMMICH_DB_PASSWORD` is `vault_immich_db_password` in the vault. |
    | `~/.config/rclone/rclone.conf` | The Google Drive login: what comes after `token =` is `vault_rclone_gdrive_token` |
-   | `/opt/stacks/scripts/alert.conf` | The addresses and tokens for alerts |
+   | `/opt/stacks/scripts/alert.conf` | The addresses and logins for alerts |
 
 3. Move every old `vault.yml` in `config/group_vars/all/` and `config/host_vars/*/` out of `config/`, and `config/.vault-pass` too if there is one. Then create new ones, for each server:
 
