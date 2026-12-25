@@ -111,7 +111,7 @@ If the folder already holds data, run a backup first. The drive needs free space
 
 2. On the server, make sure the folder exists. The deploy creates `appdata`; create any other yourself with `sudo mkdir -p <folder>`.
 3. Stop the containers that use the folder, with `docker stop <name>`, and note their names for step 6. If you miss one, the script in the next step names it and stops.
-4. Run the setup script. It asks for a passphrase, moves the existing files in and compares their checksums. If the connection drops, run the same command again.
+4. Run the setup script. It asks for a passphrase, copies the existing files in, compares the two copies and then deletes the originals. If the connection drops, run the same command again.
 
    ```bash
    ssh -t <user>@<server's address>   # -t: a terminal, for the passphrase prompt
@@ -216,16 +216,16 @@ This takes seconds, because the master key stays the same. You need the current 
 Do this if someone may have the master key. A folder's key can't be changed, so you decrypt the folder and encrypt it again, which takes hours if it is large.
 
 1. Run a backup with `sudo systemctl start backup-local` on the server, then stop the containers that use the folder.
-2. Move the files out of the encrypted folder, on the server. The path must still be in `encrypted_folders`, so don't change that setting.
+2. Copy the files out of the encrypted folder, on the server. The path must still be in `encrypted_folders`, so don't change that setting.
 
    ```bash
    sudo /opt/stacks/scripts/remove-encrypted-folder.sh /mnt/data/appdata
    ```
 
-3. When the script has ended with `is a plain folder again`, ignore the steps it prints and delete the hidden folder. Otherwise the old key would be used again.
+3. When the script has ended with `is a plain folder again`, ignore the steps it prints. Look at a few files in the folder, then delete the hidden folder. Otherwise the old key would be used again.
 
    ```bash
-   sudo rm -r /mnt/data/.appdata.gocryptfs   # -r: with the empty folders inside
+   sudo rm -r /mnt/data/.appdata.gocryptfs   # -r: with everything inside
    ```
 
 4. [Set up the folder](#set-up-a-folder) again from step 4, and save the new key. Do this right away, because the files are not encrypted now and backups are skipped.
@@ -371,7 +371,7 @@ If `gocryptfs.conf` is missing, first [make it again from the master key](#make-
 This makes a folder plain again. Do it before you remove the folder from `encrypted_folders`, because the script only works on a folder in that list, and a deploy with an empty list removes the script. The drive needs free space for a second copy of the folder, plus 2%.
 
 1. Run a backup, then stop the containers that use the folder.
-2. Run the script on the server. It moves the files out and compares their checksums. If the connection drops, run the same command again.
+2. Run the script on the server. It copies the files out and compares the two copies. If the connection drops, run the same command again.
 
    ```bash
    ssh -t <user>@<server's address>   # -t: a terminal, for the passphrase prompt
@@ -379,10 +379,10 @@ This makes a folder plain again. Do it before you remove the folder from `encryp
    ```
 
 3. Remove the path from `encrypted_folders`, run `just deploy encryption,backup --limit pinas`, and start the containers.
-4. When everything works, delete the hidden folder. Only `gocryptfs.conf` and empty folders are left in it.
+4. When everything works, delete the hidden folder. It still has the whole encrypted copy, which takes up space and is included in backups until you delete it.
 
    ```bash
-   sudo rm -r /mnt/data/.appdata.gocryptfs   # -r: with the folders inside
+   sudo rm -r /mnt/data/.appdata.gocryptfs   # -r: with everything inside
    ```
 
 ## Limits
@@ -406,9 +406,9 @@ Something wrote files there while the folder was locked. Move them somewhere els
 
 If a backup is running, wait until it finishes and run the command again. If the folder can't be unmounted, the lock lists what still uses it. Stop that program, or run `cd ~` in any shell that is inside the folder, then lock again. The containers that the lock already stopped stay down until you unlock.
 
-### The setup or remove script reports a checksum mismatch
+### The setup or remove script says that files differ
 
-Nothing was deleted, but the files may be split between the folder and `<folder>.plain`. Look in both, then run the script again.
+The copy doesn't match the original for the files it names. Nothing was deleted: the setup script keeps the originals in `<folder>.plain`, and the remove script keeps them in the encrypted folder. Run the script again, which copies those files once more. If it names the same files again, check the drive ([drive-health.md](./drive-health.md)) before you go on.
 
 ### The unlock page refuses to connect
 

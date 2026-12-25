@@ -67,7 +67,7 @@ The title of an alert starts with the server's name. Search for the rest of the 
 | `<stack> gets ...localhost, because this host has no private names` | [apps.md](apps.md#stack-gets-localhost-because-this-host-has-no-private-names) |
 | `These data directories are outside every path in restic_local_paths` | [backups.md](backups.md#choose-what-is-backed-up) |
 | SSH: the host's key changed | [network.md](network.md#ssh-says-the-hosts-key-changed) |
-| The encryption scripts: `is not empty`, `A backup is running`, a checksum mismatch | [encryption.md](encryption.md#if-it-breaks) |
+| The encryption scripts: `is not empty`, `A backup is running`, `these differ between` | [encryption.md](encryption.md#if-it-breaks) |
 | `tailscale ip -4 did not print one address` | [web-access.md](web-access.md#tailscale-ip--4-did-not-print-one-address) |
 | `No zone found with name ...` | [web-access.md](web-access.md#no-zone-found-with-name-examplecom) |
 | The deploy fails at `Point each hostname at the tunnel` | [web-access.md](web-access.md#the-deploy-fails-at-point-each-hostname-at-the-tunnel) |

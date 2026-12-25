@@ -13,8 +13,7 @@ FOLDER="${FOLDER%/}"
 # The deploy writes encrypted_folders to this file, one path per line. -x: the whole line; -F: as text, not a pattern.
 grep -qxF -- "$FOLDER" "$here/encrypted-folders" || { echo "ERROR: $FOLDER is not in encrypted_folders. Add it there and deploy encryption first." >&2; exit 1; }
 CIPHER="$(dirname "$FOLDER")/.$(basename "$FOLDER").gocryptfs"   # the hidden folder that holds the encrypted files
-PLAIN="$FOLDER.plain"          # where the existing files wait while they move in
-SUMS="$FOLDER.plain.sha256"    # their checksums, taken before the move
+PLAIN="$FOLDER.plain"   # where the existing files stay until the encrypted copy is checked
 
 # A folder that does not exist usually means its drive is not mounted: creating it here would put the files on the root drive.
 [ -d "$FOLDER" ] || { echo "ERROR: $FOLDER does not exist. Is its drive mounted? (A new folder: create it first with mkdir.)" >&2; exit 1; }
@@ -47,15 +46,11 @@ fi
 if [ "$NEW" = 1 ]; then
   if [ -n "$(ls -A "$FOLDER")" ]; then
     [ ! -e "$PLAIN" ] || { echo "ERROR: $FOLDER and $PLAIN both exist. Move one away." >&2; exit 1; }
-    # rsync deletes a finished source file late (observed: gigabytes behind the copy), so both copies can exist at once.
-    # A full drive stops the move half way, and Docker and the logs on that drive fail with it. This runs only on a fresh
-    # start: on a rerun the half-moved $PLAIN would count files that are already copied.
+    # Both copies exist until the end. A full drive would stop the copy half way, and fail Docker and the logs on it too.
     NEED=$(du -sb "$FOLDER" | cut -f1)
     NEED=$((NEED + NEED / 50))
     HAVE=$(df -B1 --output=avail "$FOLDER" | tail -n 1)
     [ "$HAVE" -ge "$NEED" ] || { echo "ERROR: $FOLDER needs $NEED bytes free for the encrypted copy (its size plus 2%), and the drive has $HAVE. Free space first." >&2; exit 1; }
-    echo "Taking checksums of $FOLDER (this reads every file once)"
-    (cd "$FOLDER" && find . -type f -exec sha256sum {} + | sort -k2) > "$SUMS"
     mv "$FOLDER" "$PLAIN"
     mkdir "$FOLDER"
     chown --reference="$PLAIN" "$FOLDER"
@@ -87,30 +82,26 @@ if ! mountpoint -q "$FOLDER/."; then
 fi
 mountpoint -q "$FOLDER/." || { echo "ERROR: $FOLDER is not mounted." >&2; exit 1; }
 
-# A backup during the move could see a file in neither folder and save a snapshot without it. The backup jobs hold the
+# A backup during the copy would save a half-filled folder. The backup jobs hold the
 # same lock (roles/backup/templates/backup-job.service.j2); it ends with this script. Taken after the unlock: gocryptfs
 # keeps the descriptors it starts with, so a lock taken before it would be held for as long as the folder is mounted.
 exec 9<"$here"
 flock -n 9 || { echo "A backup is running. Run this again when it finishes." >&2; exit 1; }
 
-# 3. Move the files in, then compare checksums. --remove-source-files deletes each source after it copied, but late, so
-# step 1 checks for room for both copies. The same command finishes an interrupted move. --inplace leaves no hidden temporary file behind when it is cut off.
-# The checksums were taken before the move.
+# 3. Copy the files in, compare every byte, and only then delete the originals. The same command finishes an interrupted
+# copy. --inplace leaves no hidden temporary file behind when it is cut off.
 if [ -d "$PLAIN" ]; then
-  echo "Moving the files into $FOLDER"
-  rsync -aHAX --inplace --remove-source-files "$PLAIN/" "$FOLDER/"
-  echo "Comparing checksums"
-  if ! diff "$SUMS" <(cd "$FOLDER" && find . -type f -exec sha256sum {} + | sort -k2) >/dev/null; then
-    echo "ERROR: the files in $FOLDER do not match the checksums in $SUMS. Nothing is deleted. Run this again, or look at the difference with diff." >&2
+  echo "Copying the files into $FOLDER"
+  rsync -aHAX --inplace "$PLAIN/" "$FOLDER/"
+  echo "Comparing the two copies (this reads every file)"
+  # -c: by content; -n: change nothing, only name what differs.
+  DIFFERENT=$(rsync -aHcn --out-format=%n "$PLAIN/" "$FOLDER/")
+  if [ -n "$DIFFERENT" ]; then
+    echo "ERROR: these differ between $PLAIN (the originals) and $FOLDER. Nothing is deleted. Run this again." >&2
+    echo "$DIFFERENT" >&2
     exit 1
   fi
-  # Only empty folders are left in $PLAIN. Anything else (a file rsync could not move) stays for you to look at.
-  find "$PLAIN" -depth -type d -empty -delete
-  if [ -d "$PLAIN" ]; then
-    echo "WARNING: $PLAIN still holds files the move did not take. Look at them, then delete them and $SUMS yourself." >&2
-  else
-    rm -f "$SUMS"
-  fi
+  rm -rf "$PLAIN"
 fi
 
 echo "$FOLDER is encrypted and unlocked. Start the containers that use it."
