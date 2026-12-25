@@ -8,7 +8,7 @@
     tokens, the restic password) in the two vault files, creating them if needed and adding only the names that are
     missing, never changing one that exists,
   - starts vault_users with four logins: `you` for the login page, `you-dav` for Copyparty, `you-phone` for the ntfy app
-    and `hosts` for every host's alerts, each with a random password.
+    and `ntfy_alerts` for sending alerts, each with a random password.
 
 It does not touch the host and never prints a secret. Every other secret in the examples (Cloudflare, GitHub, Google
 Drive, optional ones) is listed at the end; add the ones your stacks use with `just edit vault`.
@@ -35,7 +35,7 @@ HOST_EXAMPLE = EXAMPLE / "host_vars/pi"
 LINE = re.compile(r'^(vault_[a-z0-9_]+): "(.*)"$')
 PLACEHOLDER = re.compile(r"^change-me-generate")
 # The first logins, the names the example host's vars.yml uses: you (the login page), you-dav (Copyparty over WebDAV
-# and its host port), you-phone (the ntfy app) and hosts (every host's alerts). Others are added by hand (docs/login.md).
+# and its host port), you-phone (the ntfy app) and ntfy_alerts (sends alerts). Others are added by hand (docs/login.md).
 STARTER_USERS = (
     "\n  you:"
     '\n    password: "{you}"'
@@ -44,8 +44,8 @@ STARTER_USERS = (
     '\n    password: "{dav}"'
     "\n  you-phone:"
     '\n    password: "{phone}"'
-    "\n  hosts:"
-    '\n    password: "{hosts}"'
+    "\n  ntfy_alerts:"
+    '\n    password: "{alerts}"'
 )
 
 
@@ -76,7 +76,7 @@ def fill(vault_file, example):
             wanted[match.group(1)] = '"' + random_value(match.group(2)) + '"'
         elif line == "vault_users:":
             wanted["vault_users"] = STARTER_USERS.format(you=random_value("")[:24], dav=random_value("")[:24],
-                                                          phone=random_value("")[:24], hosts=random_value("")[:24])
+                                                          phone=random_value("")[:24], alerts=random_value("")[:24])
         else:
             name = re.match(r"^(vault_[a-z0-9_]+):", line)
             if name:

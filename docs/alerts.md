@@ -31,14 +31,14 @@ Put this in `config/group_vars/all/vars.yml`, so that every server uses it. Keep
 ```yaml
 ntfy_destinations:
   public: {url: "{{ vault_ntfy_public_url }}"}   # a free topic, https://ntfy.sh/<topic>
-  home: {url: "https://ntfy.pinas.example.com/alerts", login: hosts}   # your own ntfy server
+  home: {url: "https://ntfy.pinas.example.com/alerts", login: ntfy_alerts}   # your own ntfy server
 system_alert_to: home
 unlock_alert_to: home
 scrutiny_alert_to: home
 ```
 
 - **A free topic on ntfy.sh** has no password: anyone who knows its name can read it. Choose a name nobody can guess. Keep the address in the shared vault (`just edit vault --all`), for example as `vault_ntfy_public_url: "https://ntfy.sh/<topic>"`.
-- **Your own server** is the `ntfy` stack, [described below](#run-your-own-ntfy-server). One of your servers runs it for all of them. The address above is a private name, so a server must be on the tailnet to send to it. `login: hosts` is the entry in [`vault_users`](./login.md#add-a-user-or-change-a-password) that the servers sign in with. `just setup` made it.
+- **Your own server** is the `ntfy` stack, [described below](#run-your-own-ntfy-server). One of your servers runs it for all of them. The address above is a private name, so a server must be on the tailnet to send to it. `login: ntfy_alerts` is the entry in [`vault_users`](./login.md#add-a-user-or-change-a-password) that the servers and apps sign in with. `just setup` made it.
 - **Any other ntfy server,** or a paid ntfy.sh account, works the same way: give its address, and as `login` an entry in `vault_users` with your name and password on that server. The password is sent with every message, so use `https://` or a tailnet address such as `http://pinas:8090/alerts`.
 
 Deploy after every change here:
@@ -56,13 +56,13 @@ A server that sets its own `ntfy_destinations` doesn't use the shared list, so i
    ```yaml
    ntfy_access:
      you-phone: {"*": rw}        # you, in the ntfy app: read and write every topic
-     hosts: {"*": wo}            # the servers: write to every topic, read none
+     ntfy_alerts: {"*": wo}      # the servers and apps: write to every topic, read none
      alice-phone: {alerts: ro}   # someone else: read only the topic "alerts"
    ```
 
-   Nobody else gets in. Always keep `hosts` in the list, because the servers send their alerts with it.
+   Nobody else gets in. Always keep `ntfy_alerts` in the list, because the alerts are sent with it.
 
-2. Check that each name is in [`vault_users`](./login.md#add-a-user-or-change-a-password), with a password. `just setup` made `you-phone` and `hosts`. An entry with `tinyauth_login` can't be used, because the ntfy app can't show that login page.
+2. Check that each name is in [`vault_users`](./login.md#add-a-user-or-change-a-password), with a password. `just setup` made `you-phone` and `ntfy_alerts`. An entry with `tinyauth_login` can't be used, because the ntfy app can't show that login page.
 3. Deploy, and again after any change:
 
    ```bash

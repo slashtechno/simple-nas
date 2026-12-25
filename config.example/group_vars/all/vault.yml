@@ -39,6 +39,6 @@ vault_users:
     password: "change-me-generate-with-openssl-rand-base64-32"
   friend2:
     password: "change-me-generate-with-openssl-rand-base64-32"
-  # Every host's alerts.
-  hosts:
+  # What the hosts and apps send their alerts to ntfy as.
+  ntfy_alerts:
     password: "change-me-generate-with-openssl-rand-base64-24"

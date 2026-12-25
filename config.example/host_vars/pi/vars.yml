@@ -50,11 +50,11 @@ app_users:
   "*": [you]
 
 # --- ntfy ---
-# Who may use this host's ntfy server, each a vault_users entry: you-phone in the ntfy app, and every host's alerts
+# Who may use this host's ntfy server, each a vault_users entry: you-phone in the ntfy app, and ntfy_alerts, which sends the alerts
 # (docs/alerts.md#run-your-own-ntfy-server).
 ntfy_access:
   you-phone: {"*": rw}
-  hosts: {"*": wo}
+  ntfy_alerts: {"*": wo}
 
 # --- Copyparty ---
 # The folders Copyparty serves, read once copyparty is in `stacks` ("*": what you get in every folder, as you-dav, and

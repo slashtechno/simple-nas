@@ -3,7 +3,7 @@
 
 # Who may use the ntfy server, and which topics: {user: {topic pattern: rw | ro | wo | deny}} (* matches every topic). Each
 # user is a vault_users entry and signs in with its password. Everyone else is refused. The default lets
-# the `hosts` entry, which every host sends its alerts as, post to any topic and read none; add a login for
+# the `ntfy_alerts` entry, which the hosts and apps send their alerts as, post to any topic and read none; add a login for
 # the ntfy app, such as you-phone (docs/alerts.md#run-your-own-ntfy-server). A host's own value replaces this whole.
 ntfy_access:
-  hosts: {"*": wo}
+  ntfy_alerts: {"*": wo}

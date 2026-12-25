@@ -43,7 +43,7 @@ The letters are `r` read, `w` write, `m` move, `d` delete and `A` everything. Th
 - **The `"*"` entry is required** and must name at least one login. These logins also get the [plugged-in drives](../../../docs/drives.md#mount-plugged-in-usb-drives) at `/drives` and [other servers' folders](#show-another-servers-folders).
 - **A login** is an entry in `vault_users`. Only the ones you name here can sign in.
 - **`"*"` inside a folder's `access` means everyone,** including strangers if Copyparty has a public name. Never give it `w`, `m`, `d` or `A`, or they can add, change or delete files. `"@acct"` means everyone who is signed in.
-- **`dir`** shares a folder from anywhere on the server. A symbolic link to a place outside the shared folder does not work, but you can [show another folder there for a while](#show-another-folder-without-a-deploy).
+- **`dir`** shares a folder from anywhere on the server. Without it, the folder is `<primary drive>/shared/<name>`. A symbolic link to a place outside the shared folder does not work, but you can [show another folder there for a while](#show-another-folder-without-a-deploy).
 - **A name can have several levels,** such as `apps/myapp/photos`. Copyparty then also shows read-only pages for `/apps` and `/apps/myapp`, so you can click your way down.
 - **To let an app use a folder,** add an entry for it to `vault_users`, name it in the folder's `access` and give the app the address `/<name>`. Its Compose file can [read the password from the entry](../../../docs/login.md#add-a-user-or-change-a-password). Without `d`, the app can't overwrite files either.
 - **A folder inside a locked [encrypted folder](../../../docs/encryption.md)** looks empty until you unlock it.
