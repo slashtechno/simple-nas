@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
-SKIP = {".git", ".ansible", "scratch"}
+SKIP = {".git", ".ansible", ".playwright-mcp", "scratch"}
 SUFFIXES = {".md", ".yml", ".j2", ".py", ".example", ".html", ".sh"}
 
 
