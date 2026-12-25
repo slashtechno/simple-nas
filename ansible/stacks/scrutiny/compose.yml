@@ -21,6 +21,9 @@ services:
       TZ: ${TZ}
       COLLECTOR_CRON_SCHEDULE: "0 */6 * * *"   # when every drive is read, as a cron expression
       COLLECTOR_HOST_ID: ${HOST}   # names this host in the dashboard
+      # No time limit on the image's startup scripts. The limit is 5 seconds, which is too short while a host boots: Scrutiny
+      # then never starts, and its container stays up without it.
+      S6_CMD_WAIT_FOR_SERVICES_MAXTIME: 0
       # Where a failing drive is reported: the ntfy destination scrutiny_alert_to names (docs/alerts.md), nothing without one.
       # Tapping the alert opens the dashboard (click).
       SCRUTINY_NOTIFY_URLS: ${SCRUTINY_ALERT_SHOUTRRR:+${SCRUTINY_ALERT_SHOUTRRR}&click=https://scrutiny.${DOMAIN}}
