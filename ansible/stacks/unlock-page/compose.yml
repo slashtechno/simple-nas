@@ -26,5 +26,5 @@ services:
 
 networks:
   default:
-    name: login-unlock-page
+    name: login-${COMPOSE_PROJECT_NAME}
     external: true

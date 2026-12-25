@@ -25,5 +25,5 @@ services:
 
 networks:
   default:
-    name: login-dockge
+    name: login-${COMPOSE_PROJECT_NAME}
     external: true

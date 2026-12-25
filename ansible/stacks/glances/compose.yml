@@ -28,5 +28,5 @@ services:
 
 networks:
   default:
-    name: login-glances
+    name: login-${COMPOSE_PROJECT_NAME}
     external: true

@@ -40,5 +40,5 @@ services:
 
 networks:
   default:
-    name: login-crafty
+    name: login-${COMPOSE_PROJECT_NAME}
     external: true

@@ -20,5 +20,5 @@ services:
 
 networks:
   default:
-    name: login-homepage
+    name: login-${COMPOSE_PROJECT_NAME}
     external: true

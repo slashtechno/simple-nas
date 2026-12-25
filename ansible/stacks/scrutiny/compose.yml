@@ -35,5 +35,5 @@ services:
 
 networks:
   default:
-    name: login-scrutiny
+    name: login-${COMPOSE_PROJECT_NAME}
     external: true

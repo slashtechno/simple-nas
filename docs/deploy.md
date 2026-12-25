@@ -162,7 +162,7 @@ To take one app away from this repo and keep it running, here `dozzle`:
          tinyauth.apps.dozzle.users.allow: you   # add: who may open it (you,friend for two); dozzle: the first part of its web name
    networks:
      default:
-       name: tinyauth-apps                       # was login-dozzle
+       name: tinyauth-apps                       # was login-${COMPOSE_PROJECT_NAME}
    ```
 
    ```bash

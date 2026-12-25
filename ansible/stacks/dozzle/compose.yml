@@ -23,5 +23,5 @@ services:
 
 networks:
   default:
-    name: login-dozzle
+    name: login-${COMPOSE_PROJECT_NAME}
     external: true

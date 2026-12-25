@@ -76,7 +76,7 @@ services:
 
 networks:
   default:
-    name: login-uptime-kuma
+    name: login-${COMPOSE_PROJECT_NAME}
     external: true
 ```
 
@@ -196,7 +196,7 @@ For Dozzle, which is behind the login, two lines change first in `/opt/stacks/do
       tinyauth.apps.dozzle.users.allow: you   # add: who may open it
 networks:
   default:
-    name: tinyauth-apps                       # was login-dozzle
+    name: tinyauth-apps                       # was login-${COMPOSE_PROJECT_NAME}
 ```
 
 ```bash

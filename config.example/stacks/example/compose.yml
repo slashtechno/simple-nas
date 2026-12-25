@@ -26,5 +26,5 @@ services:
 
 networks:
   default:
-    name: login-example   # this stack's own, shared only with Caddy, so no other app reaches it
+    name: login-${COMPOSE_PROJECT_NAME}   # this stack's own, shared only with Caddy, so no other app reaches it
     external: true

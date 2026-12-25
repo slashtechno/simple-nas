@@ -76,6 +76,7 @@ You can use these names as `${NAME}`. If a file uses any other, the deploy stops
 | `${HOST}` | The server's short name, such as `pinas` | `config/inventory.yml` |
 | `${ADDRESS}` | The address Ansible uses to reach the server | `ansible_host` in `config/inventory.yml` |
 | `${TZ}` | The time zone | `timezone` |
+| `${COMPOSE_PROJECT_NAME}` | The app's name, which is its folder's name | Compose itself |
 | `${MYAPP_PASSWORD}` | A secret for the app `myapp` | `vault_myapp_password` in the vault |
 | `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_TOKEN}`, `${MYAPP_ALERT_SHOUTRRR}` | Where the app sends its [alerts](./extending.md#send-alerts-from-it) | `myapp_alert_to` |
 | `${FILES_CHECKSUM}` | A value that changes when a file beside `compose.yml` changes, used to restart the app | Calculated by the deploy ([example](./extending.md#give-it-a-config-file)) |
@@ -113,8 +114,8 @@ services:
       caddy.reverse_proxy: myapp:8080        # the service's name, and the port it listens on inside the container
 networks:
   default:
-    name: login-myapp    # always login-<app>
-    external: true       # the deploy creates it
+    name: login-${COMPOSE_PROJECT_NAME}      # paste as it is: it becomes login-myapp
+    external: true                           # the deploy creates it
 ```
 
 The app gets a network that only Caddy shares, so other apps can't go around the login ([why](./how-it-works.md#how-the-apps-are-networked)).
