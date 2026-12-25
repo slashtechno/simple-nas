@@ -145,7 +145,8 @@ tunnel host container port:
     address="$(ssh "$target" "docker inspect -f '{{{{range .NetworkSettings.Networks}}{{{{.IPAddress}} {{{{end}}' {{ container }}" | awk '{print $1}')"
     [ -n "$address" ] || { echo "{{ container }} has no address here: it is not running, or it uses the host's network." >&2; exit 1; }
     echo "Open http://localhost:{{ port }} (Ctrl-C closes it)"
-    ssh -N -L "{{ port }}:$address:{{ port }}" "$target"   # -N: no shell; -L: this port here goes to that address from the host
+    # -N: no shell; -L: this port here goes to that address from the host; ExitOnForwardFailure: stop if the port is taken here
+    ssh -N -o ExitOnForwardFailure=yes -L "{{ port }}:$address:{{ port }}" "$target"
 
 # Prints user@address for a host, from the inventory (the same ones `deploy` uses).
 _ssh_target host:

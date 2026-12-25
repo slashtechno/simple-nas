@@ -12,6 +12,7 @@ services:
     environment:
       TZ: ${TZ}
       DOZZLE_NO_ANALYTICS: "true"
+      DOZZLE_DISABLE_SETUP_WIZARD: "true"   # it asks to set up a login of its own; Tinyauth is the login
     labels:
       caddy: dozzle.${DOMAIN}
       caddy.import: tinyauth_forwarder
