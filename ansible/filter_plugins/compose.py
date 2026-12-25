@@ -55,17 +55,15 @@ def misplaced_compose_files(shipped_dir, owner_dir, hosts):
     return sorted(os.path.normpath(path) for path in unread)
 
 
-def compose_config(files, stack, folder, shared, secrets, lists=""):
+def compose_config(files, stack, folder, shared, secrets, docker_root, lists):
     """What Compose makes of one stack's `files` (compose_files): its configuration as a dict.
 
     `folder` is the stack's folder on the host, which ./ paths are in; `shared` and `secrets` are the two halves of its .env.
     Compose gets the word "secret" for each secret, so none is in the result. `lists` is the text of compose.lists.yml.
+    The `source` of every volume in the result is a folder on the host; a named volume's is inside `docker_root`.
     A variable nothing sets, or a file Compose does not accept, stops the deploy with the reason.
     """
     where = os.path.abspath(os.path.dirname(files[0]["src"]))
-    if not os.path.isfile(files[0]["src"]):
-        raise AnsibleFilterError(f"`stacks` names {stack}, but there is no {os.path.normpath(files[0]['src'])} "
-                                 "(a file named docker-compose.yml or compose.yaml must be renamed to compose.yml).")
     for name in (".env", ".env.j2"):
         if os.path.exists(f"{where}/{name}"):
             raise AnsibleFilterError(f"{os.path.normpath(where)}/{name} would do nothing: the deploy writes the .env itself. Write plain "
@@ -92,13 +90,17 @@ def compose_config(files, stack, folder, shared, secrets, lists=""):
                                  + f" The files: {', '.join(os.path.normpath(file['src']) for file in files)}.")
     if done.returncode != 0:
         raise AnsibleFilterError(f"Compose does not accept the {stack} stack ({os.path.normpath(where)}): {done.stderr.strip()}")
-    config = _single_dollars(yaml.safe_load(done.stdout))
+    config = yaml.safe_load(done.stdout.replace("$$", "$"))   # Compose prints a literal $ as $$
     # Compose read ./data, and any file it extends or includes, in the folder here. On the host ./data is in `folder`.
     here, there = os.path.dirname(where) + "/", os.path.dirname(folder) + "/"
     for service in config["services"].values():
         for volume in service.get("volumes", []):
             if volume["type"] == "bind" and volume["source"].startswith(here):
                 volume["source"] = there + volume["source"][len(here):]
+            elif volume["type"] == "volume":
+                # A volume with no name gets a long random one from Docker.
+                name = config["volumes"][volume["source"]]["name"] if "source" in volume else "<unnamed>"
+                volume["source"] = f"{docker_root}/volumes/{name}/_data"
     return config
 
 
@@ -116,40 +118,21 @@ def _why_unset(name, stack):
             f"${{{prefix}_<WHAT>}}, or write $$ for a real dollar sign.")
 
 
-def _single_dollars(value):
-    """Compose prints a literal $ as $$; this undoes it, all the way down."""
-    if isinstance(value, dict):
-        return {key: _single_dollars(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_single_dollars(item) for item in value]
-    return value.replace("$$", "$") if isinstance(value, str) else value
-
-
 def _inside(path, folder):
     return path == folder or path.startswith(folder.rstrip("/") + "/")
 
 
-def _mounts(config, service, docker_root):
+def _mounts(config, service):
     """The folders on the host one service mounts: [{target (in the container), dir (on the host), writable}]."""
-    mounts = []
-    for volume in config["services"][service].get("volumes", []):
-        if volume["type"] == "bind":
-            directory = volume["source"]
-        elif volume["type"] == "volume":
-            # A named volume; one with no name gets a long random one from Docker.
-            name = config.get("volumes", {}).get(volume.get("source"), {}).get("name", "<unnamed>")
-            directory = f"{docker_root}/volumes/{name}/_data"
-        else:
-            continue
-        mounts.append({"target": volume["target"].rstrip("/"), "dir": directory.rstrip("/") or "/",
-                       "writable": not volume.get("read_only", False)})
-    return mounts
+    return [{"target": volume["target"].rstrip("/"), "dir": volume["source"].rstrip("/") or "/",
+             "writable": not volume.get("read_only", False)}
+            for volume in config["services"][service].get("volumes", []) if volume["type"] in ("bind", "volume")]
 
 
-def host_path(config, service, path, docker_root="/var/lib/docker"):
+def host_path(config, service, path):
     """Where `path` in a service's container is on the host: with gitea's data on /mnt/fast/gitea:/data, /data/ssh is /mnt/fast/gitea/ssh."""
     path = path.rstrip("/")
-    holding = [mount for mount in _mounts(config, service, docker_root) if _inside(path, mount["target"])]
+    holding = [mount for mount in _mounts(config, service) if _inside(path, mount["target"])]
     if not holding:
         raise AnsibleFilterError(f"{config['name']}: the service {service} mounts nothing at {path}, which the deploy or its "
                                  "x-not-backed-up list names. Mount a folder there, or take the line away.")
@@ -157,16 +140,16 @@ def host_path(config, service, path, docker_root="/var/lib/docker"):
     return mount["dir"] + path[len(mount["target"]):]
 
 
-def left_out_dirs(config, docker_root="/var/lib/docker"):
+def left_out_dirs(config):
     """The folders on the host that a stack's x-not-backed-up lists name (paths in the container, under a service)."""
-    return [host_path(config, service, path, docker_root)
+    return [host_path(config, service, path)
             for service, settings in config["services"].items() for path in settings.get("x-not-backed-up", [])]
 
 
-def data_dirs(config, docker_root="/var/lib/docker"):
+def data_dirs(config):
     """The folders on the host where a stack's containers can write, less the system's and those left_out_dirs names."""
-    left_out = left_out_dirs(config, docker_root)
-    dirs = [mount["dir"] for service in config["services"] for mount in _mounts(config, service, docker_root)
+    left_out = left_out_dirs(config)
+    dirs = [mount["dir"] for service in config["services"] for mount in _mounts(config, service)
             if mount["writable"] and not any(_inside(mount["dir"], folder) for folder in SYSTEM_FOLDERS)
             and not any(_inside(mount["dir"], folder) for folder in left_out)]
     return list(dict.fromkeys(dirs))
@@ -194,14 +177,14 @@ def _sites(config):
     return sites
 
 
-def login_sites(config):
+def _login_sites(config):
     """The web names of a stack that are behind the Tinyauth login, as its compose files write them."""
     return [name for site in _sites(config) if site["login"] for name in site["names"]]
 
 
 def stacks_behind_login(stack_compose):
     """The stacks with at least one web name behind the login."""
-    return [stack for stack, config in stack_compose.items() if login_sites(config)]
+    return [stack for stack, config in stack_compose.items() if _login_sites(config)]
 
 
 def login_networks(stack_compose):
@@ -231,13 +214,13 @@ def web_name(address):
 def access_rules(users, app_users, stack_compose, caddy_sites, private_domain, named_by_app):
     """Tinyauth's rules, one per web name behind the login: [{domain, users, emails}] (docs/login.md#decide-who-may-open-an-app).
 
-    The names are those of each stack (login_sites), each caddy_sites address behind the login, and <app>.<private domain> for
+    The names are those of each stack (_login_sites), each caddy_sites address behind the login, and <app>.<private domain> for
     any other app in app_users (one you run by hand or in Dockge). A name opens to the people app_users lists under "*", under
     its stack's name and under its address, and to the people named_by_app gives the stack: {'copyparty': [...]}.
     """
     apps_of = {}   # {web name: the app_users keys that decide it}
     for stack, config in stack_compose.items():
-        for name in login_sites(config):
+        for name in _login_sites(config):
             apps_of.setdefault(web_name(name), []).append(stack)
     for address, site in caddy_sites.items():
         if (site or {}).get("import") == LOGIN_SNIPPET:
@@ -258,29 +241,29 @@ def access_rules(users, app_users, stack_compose, caddy_sites, private_domain, n
     return rules
 
 
-def compose_problems(stack_compose, stacks_dir, has_private_names, docker_root="/var/lib/docker"):
+def compose_problems(stack_compose, stacks_dir, has_private_names):
     """What would go wrong with this host's stacks without an error from Docker, one sentence each; [] when nothing."""
     has_login = "caddy" in stack_compose and "tinyauth" in stack_compose and has_private_names
     problems = []
     for stack, config in stack_compose.items():
-        problems += _data_problems(stack, config, f"{stacks_dir}/{stack}", docker_root)
+        problems += _data_problems(stack, config, f"{stacks_dir}/{stack}")
         problems += _login_problems(stack, config, has_login)
         problems += _env_file_problems(stack, config)
         problems += _address_problems(stack, config) if not has_private_names else []
     return problems
 
 
-def _data_problems(stack, config, folder, docker_root):
+def _data_problems(stack, config, folder):
     """Data in the stack's own folder, such as ./data."""
     return [f"{stack} keeps data in {directory}, which goes when the stack is removed and is not backed up: write "
             f"${{FAST}}/appdata/{stack} (or ${{PRIMARY}}/appdata/{stack}) in its place, or name the path in the "
             "container under x-not-backed-up if it can be made again"
-            for directory in data_dirs(config, docker_root) if _inside(directory, folder)]
+            for directory in data_dirs(config) if _inside(directory, folder)]
 
 
 def _login_problems(stack, config, has_login):
     """An app behind the login on a host without one, or with a port that skips it."""
-    if not login_sites(config):
+    if not _login_sites(config):
         return []
     problems = [] if has_login else [f"{stack} is behind the login, which needs caddy and tinyauth in `stacks` and a private_domain"]
     for name, service in config["services"].items():
@@ -306,7 +289,7 @@ def _address_problems(stack, config):
             if ".localhost" in str(value)]
 
 
-def stack_facts(config, rules, docker_root="/var/lib/docker"):
+def stack_facts(config, rules):
     """What the deploy found in one stack's compose files, for `just facts` to print. `rules` is what access_rules gives."""
     people = {rule["domain"]: rule["users"] for rule in rules}
     return {
@@ -315,8 +298,8 @@ def stack_facts(config, rules, docker_root="/var/lib/docker"):
         "networks": sorted(network.get("name", "") for network in config.get("networks", {}).values()),
         "open_ports": sorted({str(port.get("published") or port["target"]) for service in config["services"].values()
                               for port in service.get("ports", [])}),
-        "data_folders": data_dirs(config, docker_root),
-        "left_out_of_backup": left_out_dirs(config, docker_root),
+        "data_folders": data_dirs(config),
+        "left_out_of_backup": left_out_dirs(config),
     }
 
 
@@ -332,7 +315,6 @@ class FilterModule:
             "left_out_dirs": left_out_dirs,
             "data_dirs": data_dirs,
             "databases_without_dump": databases_without_dump,
-            "login_sites": login_sites,
             "stacks_behind_login": stacks_behind_login,
             "login_networks": login_networks,
             "web_name": web_name,

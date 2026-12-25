@@ -1,5 +1,5 @@
 ---
-# tests/copyparty.yml runs these with good and bad input. Only what Copyparty would not report itself:
+# tests/access.yml runs the first one with bad input. Only what Copyparty would not report itself:
 # it refuses a bad config at its start and says why in `docker logs copyparty`.
 # Without a "*" login nobody has the access the folders and remotes are set up around; a * or @acct there would open every
 # file to strangers or to every login; and a misspelt name would leave someone out with no error.
@@ -17,7 +17,9 @@
       page. Not a login: {{ missing }} (ansible/stacks/copyparty/README.md#folders-and-logins).
     quiet: true
   vars:
-    missing: "{{ copyparty_named_logins | difference(copyparty_logins) }}"
+    with_password: "{{ copyparty_accounts | map(attribute='user') | list }}"
+    on_login_page: "{{ tinyauth_users | map(attribute='user') | list if copyparty_sso_enabled | bool else [] }}"
+    missing: "{{ copyparty_named_logins | difference(with_password + on_login_page) }}"
 
 # Copyparty's folders say who may open it, on the login page too, so a list in app_users would be a second one.
 - name: Check app_users leaves Copyparty to its folders

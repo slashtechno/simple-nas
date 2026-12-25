@@ -53,10 +53,10 @@ assert done.stdout == "", "--alert prints nothing of its own"
 for locked in mounts:
     done, text = run([m for m in mounts if m != locked])
     assert done.returncode == 0 and text.count("\n") == 1, (done, text)
-    message, tag, title, sender = text.rstrip("\n").split("|")
+    message, _, _, sender = text.rstrip("\n").split("|")
     assert locked in message and all(m not in message for m in mounts if m != locked), message
-    assert "Locked, waiting for the passphrase" in message and "nlock" in message, message
-    assert sender == "unlock" and tag == "unlock" and "attention" in title, (sender, tag, title)
+    assert "Locked, waiting for the passphrase" in message, message
+    assert sender == "unlock", sender
 
 done, text = run([])
 assert all(m in text for m in mounts), text

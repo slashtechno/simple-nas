@@ -70,7 +70,7 @@ oidc:
       trustedRedirectUris:
         - "app.immich:///oauth-callback"
 {%   set immich_names = stack_compose.immich.services.immich_server.labels.caddy | replace(',', ' ') | split %}
-{%   for address in immich_names | prefix_each('https://') + immich_extra_origins %}
+{%   for address in immich_names | map('regex_replace', '^(https?://)?', 'https://') | list + immich_extra_origins %}
         - {{ address }}/auth/login
         - {{ address }}/user-settings
 {%   endfor %}

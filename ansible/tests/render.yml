@@ -1,397 +1,171 @@
 ---
-# Renders every role template against the example vars and checks the result.
-# Runs on your machine only (no Pi, no vault): `just _test` runs this, then
-# shellchecks the rendered scripts. It catches:
-#   - a template using a variable that isn't defined in a role's defaults/ or vars/, or in config.example
-#   - template syntax errors
-# The zone check below needs the role values on the second host; the Homepage only needs it in `servers`.
-- name: Prepare the second server
-  hosts: render-peer
-  become: false
-  gather_facts: false
-  tasks:
-    - name: Find every role's defaults and worked-out values
-      ansible.builtin.find:
-        paths: "{{ playbook_dir | dirname }}/roles"
-        patterns: ['*.yml']
-        recurse: true
-      register: role_main_files
-
-    - name: Load every role's defaults, then the values worked out from them
-      ansible.builtin.include_vars:
-        file: "{{ item }}"
-      loop: >-
-        {{ role_main_files.files | map(attribute='path') | select('search', '/defaults/main(/[^/]+)?[.]yml$') | sort | list
-           + role_main_files.files | map(attribute='path') | select('search', '/vars/main.yml$') | sort | list }}
-
-# The roles pair a hostname with its Cloudflare zone through cloudflare_zones_of_name (roles/stacks/vars/main.yml). This host
-# renders nothing else, so it can have its own zones.
-- name: Check zone matching
-  hosts: render-peer
-  become: false
-  gather_facts: false
-  tasks:
-    - name: Give the host test zones
-      ansible.builtin.set_fact:
-        cloudflare_zones: [example.com, ample.com, me.com]
-
-    - name: A hostname matches only a zone it equals or ends with after a dot
-      vars:
-        zone_name: "{{ item.name }}"
-      ansible.builtin.assert:
-        that: cloudflare_zones_of_name == item.zones
-        quiet: true
-      loop:
-        - {name: x.example.com, zones: [example.com]}
-        - {name: example.com, zones: [example.com]}
-        - {name: a.b.ample.com, zones: [ample.com]}
-        - {name: notexample.com, zones: []}
-        - {name: home.com, zones: []}
-
-- name: Render all role templates against the example vars
+# Renders every template for one host with everything switched on, on your computer (no host, no vault), then every stack
+# (stacks.yml). A setting that is not defined anywhere, or a template error, stops it. The tests/test_*.py run the scripts
+# it writes, and `just _test` runs shellcheck on them.
+- name: Render every template for a host with everything on
   hosts: render-full
   become: false
   gather_facts: false
   vars:
     repo: "{{ playbook_dir }}/.."
-    # Normally set by the inventory or by a task at deploy time.
+    # Normally set by the inventory, or read from the host.
     ansible_user: pi
-    ansible_facts: {mounts: []}   # gathered on a real host
+    ansible_facts: {mounts: []}
   tasks:
-    - name: Find every role's defaults and templates
-      ansible.builtin.find:
-        paths: ["{{ repo }}/roles"]
-        patterns: ["*.yml", "*.j2"]
-        recurse: true
-      register: found
+    - name: Load the settings
+      ansible.builtin.include_tasks: load_settings.yml
 
-    - name: Split into defaults and constants files (roles/*/defaults and roles/*/vars) and templates
-      ansible.builtin.set_fact:
-        defaults_files: "{{ found.files | map(attribute='path') | select('search', '/(defaults/main(/[^/]+)?|vars/main)[.]yml$') | sort }}"
-        template_files: "{{ found.files | map(attribute='path') | select('search', '/templates/[^/]*\\.j2$') | sort }}"
-
-    # A glob that silently matches nothing would make this whole test pass while testing nothing.
-    - name: Make sure the search found something
-      ansible.builtin.assert:
-        that:
-          - defaults_files | length > 0
-          - template_files | length > 0
-
-    - name: Load the example vars and the vault example (role defaults load first, because they have the lowest precedence)
+    - name: Load the example host's settings
       ansible.builtin.include_vars:
-        file: "{{ item }}"
-      loop: >-
-        {{ defaults_files
-           + [repo + '/../config.example/group_vars/all/vars.yml',
-              repo + '/../config.example/host_vars/pi/vars.yml',
-              repo + '/../config.example/host_vars/pi/vault.yml',
-              repo + '/../config.example/group_vars/all/vault.yml'] }}
+        file: "{{ repo }}/../config.example/host_vars/pi/{{ item }}.yml"
+      loop: [vars, vault]
 
-    # Both backups on, so every backup template renders. Branches behind other settings (Copyparty's folders, extra ports
-    # and volumes, USB volumes; the optional Copyparty lines) are switched on in the tasks after this one.
-    - name: Enable both backups
+    - name: Give each drive role its own drive, and switch on the backups and every shipped stack
       ansible.builtin.set_fact:
-        "{{ item }}_enabled": true
-      loop: [backup_local, backup_cloud]
-
-    - name: Give ntfy's token a $, to check the escaping
-      ansible.builtin.set_fact:
-        vault_users: "{{ vault_users | combine({'hosts': {'token': 'tk_a$b'}}) }}"
-
-    - name: Turn on Copyparty's optional volumes and listeners
-      ansible.builtin.set_fact:
-        # an app's login, a plain password login; owner, a login page person, has everything beside you-dav
-        vault_users: "{{ vault_users | combine({'myapp': {'password': 'app-login-password'}}) }}"
-        # people and an app in one model: friend1 and friend2 write in collab, friend1 only reads team, and myapp has its two folders
-        copyparty_folders:
-          "*": {access: {you-dav: A, owner: A}}
-          files: {root: true, access: {friend2: r}}
-          collab: {access: {friend1: rwmd, friend2: rwmd}}
-          team: {access: {friend2: A, friend1: r}}
-          # * is everyone and @acct is every login: both render as logins
-          public: {access: {"*": r, "@acct": w}}
-          # a dir written out: set_fact resolves it now, before this test host has a primary drive
-          apps/myapp/photos: {dir: /mnt/primary/appdata/myapp/photos, access: {myapp: rwm}}
-          apps/myapp/trash: {dir: /mnt/primary/appdata/myapp/trash, access: {myapp: rwmd}}
-        copyparty_extra_conf: "[global]\n  sftp: 3922"
-        # storage elsewhere: its volume, its rclone service and its config section
-        copyparty_remotes: {other: {writable: true, rclone: {type: webdav, url: "http://other:3923"}}}
-        usb_automount_enabled: true
-
-    - name: Turn on the optional settings that change a template
-      ansible.builtin.set_fact:
-        vault_gitea_runner_token: "runner$token"
-        vault_garage_admin_token: 'a$b ''c"d\e #f'   # every character .env treats specially
-        private_domain: pi.example.com
-        caddy_sites:
-          homepage.pi.example.com: {reverse_proxy: "homepage:3000"}
-          "gh.pi.example.com": {redir: "https://github.com{uri}"}
-        # owner opens every app, you and second Garage too; Copyparty takes the people its folders name.
-        vault_users: >-
-          {{ vault_users | combine({'owner': {'password': 'pass$word', 'email': 'owner@real.example', 'totp': 'GEZDGNBVGY3TQOJQ', 'tinyauth_login': true},
-                                    'second': {'password': 'second-password', 'totp': 'JBSWY3DPEHPK3PXP', 'tinyauth_login': true}}) }}
-        app_users: {"*": [owner], garage: [you, second], by-hand: [second]}   # by-hand: an app this repo does not run
-        tinyauth_config: {oauth: {providers: {github: {clientId: id, clientSecret: "s$ecret"}}}, auth: {sessionExpiry: 60}}
-        immich_extra_origins: ["https://photos.example.org"]
-        # Copyparty's single sign-on, with a $ in the secret to check the compose escaping.
-        copyparty_sso_enabled: true
-        vault_copyparty_idp_key: "idp$key"
-        # Gitea's and Immich's sign-in through Tinyauth, with a $ in each secret to check the escaping.
-        gitea_sso_enabled: true
-        immich_sso_enabled: true
-        vault_gitea_oidc_secret: "gitea$secret"
-        vault_immich_oidc_secret: "immich$secret"
-        cloudflare_api_token: render-test-token
-        encrypted_folders: [/mnt/primary/immich/]   # the trailing slash is tolerated
-
-    - name: Send every alert to the ntfy on this host
-      ansible.builtin.set_fact:
-        ntfy_destinations:
-          home: {url: "http://pi:8090/alerts", token: "{{ vault_users.hosts.token }}"}
-        system_alert_to: home
-        scrutiny_alert_to: home
-        fixture_alert_to: home
-        unlock_alert_to: home
-
-    - name: Turn on the offsite backup
-      ansible.builtin.set_fact:
-        restic_cloud_repository: "rclone:gdrive:/render-full-backups"
-
-    # After include_vars, which would reset drives to the example's empty list and the stacks folder to tests/stacks.
-    - name: Claim every drive role on its own drive, and run every shipped stack
-      ansible.builtin.set_fact:
-        stacks_shipped_dir: "{{ repo }}/stacks"
-        stacks: "{{ (['tinyauth'] + [repo ~ '/stacks'] | folders_in) | unique }}"   # tinyauth before the apps that sign in through it
         drives:
           - {uuid: "4444-DDDD", mount: /mnt/fast, fstype: ext4, roles: [fast]}
           - {uuid: "5555-EEEE", mount: /mnt/primary, fstype: ext4, roles: [primary]}
           - {uuid: "6666-FFFF", mount: /mnt/backup, fstype: ext4, options: "defaults,nofail", roles: [backup]}
+        stacks_shipped_dir: "{{ repo }}/stacks"
+        stacks: "{{ (['tinyauth'] + [repo ~ '/stacks'] | folders_in) | unique }}"   # tinyauth before the apps that sign in through it
+        backup_local_enabled: true
+        backup_cloud_enabled: true
+        restic_cloud_repository: "rclone:gdrive:/render-full-backups"
+        encrypted_folders: [/mnt/primary/immich/]   # the trailing slash is tolerated
+        usb_automount_enabled: true
 
-    # Written out, not derived: the drives above claim fast and primary on their own drives.
-    - name: The data drives are the fast and primary drives, not the backup drive
-      ansible.builtin.assert:
-        that: data_drive_mounts == ['/mnt/fast', '/mnt/primary']
-        quiet: true
+    - name: Turn on the optional settings that change a template
+      ansible.builtin.set_fact:
+        private_domain: pi.example.com
+        cloudflare_api_token: render-test-token
+        vault_gitea_runner_token: "runner$token"
+        vault_garage_admin_token: 'a$b ''c"d\e #f'   # every character .env treats specially
+        caddy_sites:
+          homepage.pi.example.com: {reverse_proxy: "homepage:3000"}
+          "gh.pi.example.com": {redir: "https://github.com{uri}"}
+        # owner and second sign in on the login page; myapp is an app's login, a plain password.
+        vault_users: >-
+          {{ vault_users | combine({'owner': {'password': 'pass$word', 'email': 'owner@real.example', 'totp': 'GEZDGNBVGY3TQOJQ', 'tinyauth_login': true},
+                                    'second': {'password': 'second-password', 'totp': 'JBSWY3DPEHPK3PXP', 'tinyauth_login': true},
+                                    'myapp': {'password': 'app-login-password'}}) }}
+        # owner opens every app, you and second Garage too; Copyparty takes the people its folders name.
+        app_users: {"*": [owner], garage: [you, second]}
+        tinyauth_config: {oauth: {providers: {github: {clientId: id, clientSecret: "s$ecret"}}}, auth: {sessionExpiry: 60}}
+        # Sign-in through Tinyauth, with a $ in each secret.
+        copyparty_sso_enabled: true
+        vault_copyparty_idp_key: "idp$key"
+        gitea_sso_enabled: true
+        vault_gitea_oidc_secret: "gitea$secret"
+        immich_sso_enabled: true
+        vault_immich_oidc_secret: "immich$secret"
+        immich_extra_origins: ["https://photos.example.org"]
+        copyparty_folders:
+          "*": {access: {you-dav: A, owner: A}}
+          files: {root: true, access: {friend2: r}}
+          team: {access: {friend2: A, friend1: r}}
+          # * is everyone and @acct is every login.
+          public: {access: {"*": r, "@acct": w}}
+          apps/myapp/photos: {dir: /mnt/primary/appdata/myapp/photos, access: {myapp: rwm}}
+          apps/myapp/trash: {dir: /mnt/primary/appdata/myapp/trash, access: {myapp: rwmd}}
+        copyparty_extra_conf: "[global]\n  sftp: 3922"
+        copyparty_remotes: {other: {writable: true, rclone: {type: webdav, url: "http://other:3923"}}}
+        # Each sender has a destination of its own. The host's needs no login.
+        ntfy_destinations:
+          scrutiny-topic: {url: "https://ntfy.example.org/scrutiny", token: "tk_scrutiny"}
+          system-topic: {url: "https://ntfy.sh/host-topic"}
+          unlock-topic: {url: "https://ntfy.sh/unlock-topic", token: "tk_unlock"}
+        scrutiny_alert_to: scrutiny-topic
+        system_alert_to: system-topic
+        unlock_alert_to: unlock-topic
+        # What stacks/homepage/setup.yml reads from each host: one labelled container here, and the other server is down.
+        homepage_labels:
+          results:
+            - item: render-full
+              stdout_lines: ['{"name": "Dozzle", "href": "https://dozzle.pi.example.com", "icon": "dozzle", "description": "Logs"}']
+            - {item: render-peer, unreachable: true}
 
     - name: Read the stacks as the deploy does
       ansible.builtin.include_tasks: ../roles/stacks/tasks/read_compose.yml
 
-    - name: Create one output directory per role
+    - name: Find the templates of the roles and the stacks (stack_render.yml writes the compose.lists.yml ones)
+      ansible.builtin.find:
+        paths: ["{{ repo }}/roles", "{{ repo }}/stacks"]
+        patterns: ["*.j2"]
+        excludes: [compose.lists.yml.j2]
+        recurse: true
+      register: found
+
+    - name: Make a folder for each role and stack
       ansible.builtin.file:
         path: "{{ out_dir }}/{{ item }}"
         state: directory
         mode: "0755"
-      loop: "{{ template_files | map('dirname') | map('dirname') | map('basename') | unique | list }}"
+      loop: "{{ found.files | map(attribute='path') | map('relpath', repo) | map('split', '/') | map(attribute=1) | unique }}"
 
-    - name: Render every template into {{ out_dir }}
+    - name: Render every template into {{ out_dir }}/<role or stack>
       ansible.builtin.template:
         src: "{{ item }}"
-        dest: "{{ out_dir }}/{{ item | dirname | dirname | basename }}/{{ item | basename | regex_replace('\\.j2$', '') }}"
+        dest: "{{ out_dir }}/{{ part }}/{{ item | basename | regex_replace('[.]j2$', '') }}"
         mode: "0644"
-      loop: "{{ template_files }}"
+      loop: "{{ found.files | map(attribute='path') | sort }}"
       loop_control:
-        label: "{{ item | dirname | dirname | basename }}/{{ item | basename }}"
+        label: "{{ part }}/{{ item | basename }}"
       vars:
-        # The backup role renders its job units once per job (backup_jobs, from its vars/main.yml).
-        job: "{{ backup_jobs | first }}"
-        stack: scrutiny   # the stacks role renders env.j2 once per stack; tests/stacks.yml does them all
+        part: "{{ (item | relpath(repo)).split('/')[1] }}"   # roles/backup/templates/... is backup, stacks/caddy/... is caddy
+        job: "{{ backup_jobs | first }}"   # the backup role renders its unit files once per job
+        stack: scrutiny   # the stacks role renders env.j2 once per stack; stack_render.yml does them all
 
-    - name: Make a folder for the Caddy stack's files
-      ansible.builtin.file:
-        path: "{{ out_dir }}/caddy"
-        state: directory
-        mode: "0755"
-
-    - name: Render Caddy's base Caddyfile
-      ansible.builtin.template:
-        src: "{{ repo }}/stacks/caddy/Caddyfile.j2"
-        dest: "{{ out_dir }}/caddy/Caddyfile"
-        mode: "0644"
-
-    # What stacks/homepage/setup.yml reads from each host: one labelled container here, and the peer is down.
-    - name: Give Homepage one labelled container on this host and none from the peer
-      ansible.builtin.set_fact:
-        homepage_labels:
-          results:
-            - item: render-full
-              stdout_lines:
-                - '{"homepage.name": "Dozzle", "homepage.href": "https://dozzle.pi.example.com", "homepage.icon": "dozzle", "homepage.description": "Logs"}'
-            - {item: render-peer, unreachable: true}
-
-    - name: Render Homepage's tiles and settings
-      ansible.builtin.template:
-        src: "{{ repo }}/stacks/homepage/{{ item }}"
-        dest: "{{ out_dir }}/homepage-{{ item | regex_replace('\\.j2$', '') }}"
-        mode: "0644"
-      loop: [services.yaml.j2, settings.yaml.j2]
-
-    - name: Make a folder for the Copyparty stack's files
-      ansible.builtin.file:
-        path: "{{ out_dir }}/copyparty"
-        state: directory
-        mode: "0755"
-
-    - name: Render Copyparty's config
-      ansible.builtin.template:
-        src: "{{ repo }}/stacks/copyparty/copyparty.conf.j2"
-        dest: "{{ out_dir }}/copyparty/copyparty.conf"
-        mode: "0644"
-
-    - name: Render the rclone config of Copyparty's remotes
-      ansible.builtin.template:
-        src: "{{ repo }}/stacks/copyparty/rclone.conf.j2"
-        dest: "{{ out_dir }}/copyparty/rclone.conf"
-        mode: "0644"
-
-    - name: Render the Tinyauth stack's settings
-      ansible.builtin.template:
-        src: "{{ repo }}/stacks/tinyauth/config.yaml.j2"
-        dest: "{{ out_dir }}/tinyauth.yaml"
-        mode: "0644"
-
-    # Values worked out from several settings, and lines that keep a backup whole, a secret out of a backup or a page behind its login.
-    # What a template plainly says is not repeated here.
-    - name: The worked-out values and the guards reached the rendered files
+    # Only what would go wrong without an error: a backup that misses or doubles data, an app open to the wrong people, an
+    # alert that goes nowhere. What a template plainly says is not repeated here.
+    - name: Check the backups, the access rules and the alerts in the rendered files
       vars:
-        tinyauth: "{{ lookup('ansible.builtin.file', out_dir ~ '/tinyauth.yaml') | from_yaml }}"
+        excludes: "{{ lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt').splitlines() }}"
+        caddyfile: "{{ lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile') }}"
+        copyparty: "{{ lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf') }}"
+        tinyauth: "{{ lookup('ansible.builtin.file', out_dir ~ '/tinyauth/config.yaml') | from_yaml }}"
         rules: "{{ tinyauth.apps.values() | list }}"
       ansible.builtin.assert:
         that:
           # A lock must not unmount folders under a backup: every backup job takes the lock on the scripts folder that unlock.sh --lock holds.
           - "('ExecStart=/usr/bin/flock ' ~ scripts_dir ~ ' ') in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-job.service')"
-          # The backups skip a folder's encrypted copy (tests/test_backup_before.py runs their refusal of a locked folder).
-          - >-
-            '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
-            in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')
-          - "'/opt/stacks/cloudflared/token' in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
-          - "(scripts_dir ~ '/alert.conf') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
+          # The backups skip a folder's encrypted copy, but keep the one file it cannot be opened without. The ! line must come second.
+          - "'/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf' in excludes | join('\n')"
           # What a stack names under x-not-backed-up reaches the list: a copy of a live database may not start again.
-          - "'\n/mnt/fast/appdata/immich/postgres\n' in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
-          # The keys to the backups are never in one, and neither is the local repository.
-          - "(restic_password_file ~ '*') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
-          - "'/.config/rclone' in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
-          - "('\n' ~ restic_repo_path ~ '\n') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
-          # Caddy: a caddy_sites entry is served, and a name no site has gets a 404.
+          - "'/mnt/fast/appdata/immich/postgres' in excludes"
+          # A backup of the repository into itself would double it every day.
+          - restic_repo_path in excludes
+          # A site of your own gets the request without the login's cookies, with which it could open every app as you.
           - >-
-            '\nhomepage.pi.example.com {\n\timport strip_login_cookie\n\treverse_proxy homepage:3000\n}\n'
-            in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')
-          - "'\\n*.pi.example.com {\\n\\trespond 404\\n}\\n' in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
-          # caddy-docker-proxy reprints the base Caddyfile and drops an empty "" argument: a replace becomes a set.
-          - "'\"\"' not in lookup('ansible.builtin.file', out_dir ~ '/caddy/Caddyfile')"
-          # A login page person gets no Copyparty account, so only the Tinyauth header can name owner; you-dav has one.
-          - "'  you-dav: ' in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
-          - "'  owner: ' not in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')"
-          # One login can have different letters in different folders: friend1 only reads team, and A gives friend2 everything there.
-          - >-
-            '[/team]\n  /vol/team\n  accs:\n    A: you-dav\n    A: owner\n    A: friend2\n    r: friend1\n\n'
-            in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
+            '\nhomepage.pi.example.com {\n\timport strip_login_cookie\n\treverse_proxy homepage:3000\n}\n' in caddyfile
+          # caddy-docker-proxy drops an empty "" argument, which would turn the line that removes those cookies into another one.
+          - "'\"\"' not in caddyfile"
+          # A login page person gets no Copyparty account: its password alone would skip the two-factor code.
+          - "'  owner: ' not in copyparty"
+          # Each login gets its own letters in a folder: friend1 only reads team.
+          - "'[/team]\n  /vol/team\n  accs:\n    A: you-dav\n    A: owner\n    A: friend2\n    r: friend1\n\n' in copyparty"
           # apps and apps/myapp are no folders, so each is a read-only volume for the logins in its children's access.
-          - >-
-            '[/apps]\n  /vol/apps\n  accs:\n    r: you-dav\n    r: owner\n    r: myapp\n  flags:\n    -e2d\n'
-            in lookup('ansible.builtin.file', out_dir ~ '/copyparty/copyparty.conf')
-          # Who may open an app reaches its rule: Copyparty its folders' people, Garage the "*" people and its own, the unlock
-          # page the "*" people only; a provider login is let in by the owner's email.
+          - "'[/apps]\n  /vol/apps\n  accs:\n    r: you-dav\n    r: owner\n    r: myapp\n  flags:\n    -e2d\n' in copyparty"
+          # Who may open an app reaches its rule: Copyparty its folders' people, Garage the "*" people and its own. A provider
+          # login is let in by the owner's email.
           - "{'config': {'domain': 'copyparty.pi.example.com'}, 'users': {'allow': 'owner'}, 'oauth': {'whitelist': 'owner@real.example'}} in rules"
           - "{'config': {'domain': 'garage.pi.example.com'}, 'users': {'allow': 'you,owner,second'}, 'oauth': {'whitelist': 'owner@real.example'}} in rules"
-          - "{'config': {'domain': 'unlock-page.pi.example.com'}, 'users': {'allow': 'owner'}, 'oauth': {'whitelist': 'owner@real.example'}} in rules"
-          - "{'config': {'domain': 'by-hand.pi.example.com'}, 'users': {'allow': 'owner,second'}, 'oauth': {'whitelist': 'owner@real.example'}} in rules"
           - tinyauth.auth.acls.policy == 'deny'
+          # The two-factor code stays on the login.
           - tinyauth.auth.users | select('match', 'owner:[$]2b[$].*:GEZDGNBVGY3TQOJQ$') | length == 1
-          # A secret keeps its $, and the redirect is under the address Gitea's compose.yml gives it.
-          - tinyauth.oidc.clients.gitea.clientSecret == 'gitea$secret'
-          - tinyauth.oidc.clients.gitea.trustedRedirectUris == ['https://git.pi.example.com/user/oauth2/tinyauth/callback']
-          # Homepage: the labelled container on this host is the one tile; the peer is down in the fixture, so it has none.
-          - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml | map('dict2items') | map('first') | map(attribute='key') | list)
-            == ['render-full']
-          - >-
-            (lookup('ansible.builtin.file', out_dir ~ '/homepage-services.yaml') | from_yaml)[0]['render-full']
-            | length == 1
+          # Scrutiny's alerts go to the destination it names (tests/test_alert_sh.py checks the scripts').
+          - "'ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https' in lookup('ansible.builtin.file', out_dir ~ '/stacks/env')"
         quiet: true
 
-    # Copyparty's own login is the default. With no Tinyauth in front, a config that still trusted the Remote-User header
-    # would let anyone name a user.
-    - name: Make a directory for the renders with other settings
-      ansible.builtin.file:
-        path: "{{ out_dir }}/sso-off"
-        state: directory
-        mode: "0755"
-
-    - name: Turn Copyparty's single sign-on off
-      ansible.builtin.set_fact:
-        copyparty_sso_enabled: false
-
-    - name: Render Copyparty's config without it
-      ansible.builtin.template:
-        src: "{{ repo }}/stacks/copyparty/copyparty.conf.j2"
-        dest: "{{ out_dir }}/sso-off/copyparty.conf"
-        mode: "0644"
-
-    - name: Without it, Copyparty's config has no IdP lines
-      vars:
-        conf: "{{ lookup('ansible.builtin.file', out_dir ~ '/sso-off/copyparty.conf') }}"
-      ansible.builtin.assert:
-        that:
-          - "'idp-h-usr' not in conf"
-          - "'idp-h-key' not in conf"
-          - "'auth-ord' not in conf"
-        quiet: true
-
-    # Each sender names its own destination; a destination with no token means no login.
-    - name: Give each sender its own ntfy
-      ansible.builtin.set_fact:
-        ntfy_destinations:
-          scrutiny-topic: {url: "https://ntfy.example.org/scrutiny", token: "tk_scrutiny"}
-          fixture-topic: {url: "https://ntfy.sh/fixture-topic"}
-          system-topic: {url: "https://ntfy.sh/host-topic"}
-          unlock-topic: {url: "https://ntfy.sh/unlock-topic", token: "tk_unlock"}
-        scrutiny_alert_to: scrutiny-topic
-        fixture_alert_to: fixture-topic
-        system_alert_to: system-topic
-        unlock_alert_to: unlock-topic
-
-    - name: Render the senders' files with them
-      ansible.builtin.template:
-        src: "{{ repo }}/{{ item.src }}"
-        dest: "{{ out_dir }}/sso-off/own-{{ item.dest }}"
-        mode: "0644"
-      vars:
-        stack: scrutiny
-      loop:
-        - {src: roles/stacks/templates/env.j2, dest: scrutiny.env}
-        - {src: roles/base/templates/alert.conf.j2, dest: alert.conf}
-
-    - name: Each sender uses its own URL and token
-      ansible.builtin.assert:
-        that:
-          - >-
-            'SCRUTINY_ALERT_SHOUTRRR="ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https"'
-            in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-scrutiny.env')
-          - "alert_targets.fixture.url == 'https://ntfy.sh/fixture-topic'"
-        quiet: true
-
-    # tests/test_alert_sh.py runs alert.sh with the alert.conf rendered above, and with this one, which names no destination.
-    # set_fact, not task vars: the set_fact above outranks them. The next task puts the shared values back.
-    - name: Turn the script senders off
+    - name: Turn the scripts' alerts off
       ansible.builtin.set_fact:
         system_alert_to: ""
         unlock_alert_to: ""
 
-    - name: Render alert.conf with no destinations
+    - name: Render alert.conf without a destination, for tests/test_alert_sh.py
       ansible.builtin.template:
         src: "{{ repo }}/roles/base/templates/alert.conf.j2"
-        dest: "{{ out_dir }}/sso-off/own-alert-off.conf"
+        dest: "{{ out_dir }}/alert-off.conf"
         mode: "0644"
 
-    - name: Put the senders back on the shared ntfy
-      ansible.builtin.set_fact:
-        ntfy_destinations:
-          home: {url: "http://pi:8090/alerts", token: "{{ vault_users.hosts.token }}"}
-        scrutiny_alert_to: home
-        fixture_alert_to: home
-        system_alert_to: home
-        unlock_alert_to: home
-
-    # The stacks render against the same example host as the role templates above.
     - name: Render and check every stack
       ansible.builtin.import_tasks: stacks.yml

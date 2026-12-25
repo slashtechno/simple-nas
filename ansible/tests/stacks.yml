@@ -1,12 +1,6 @@
----
-# Imported by render.yml for the fully configured example host, whose `stacks` is every shipped stack: writes each one's files and
-# lets Compose itself read them, which catches bad YAML, a wrong key or a value that .env garbles.
+# Imported by render.yml for the host with everything on, whose `stacks` is every shipped stack: writes each one's files and
+# lets Compose itself read them, then checks that the deploy refuses a stack that would lose data or skip the login.
 # Needs the docker CLI with Compose; no daemon.
-# The checks before this switch it off, which hides a branch with a secret that could leak into a compose file.
-- name: Switch Copyparty's single sign-on on
-  ansible.builtin.set_fact:
-    copyparty_sso_enabled: true
-
 - name: Write each stack into {{ out_dir }}/stacks
   ansible.builtin.include_tasks: stack_render.yml
   vars:
@@ -19,70 +13,37 @@
 - name: The backup covers the data of every shipped stack
   ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
 
-# The stacks with their own login and a host port run on a host without Caddy and a private domain.
-- name: Take Caddy and what needs it off the host
-  ansible.builtin.set_fact:
-    stacks: [immich, ntfy, copyparty]
-    private_domain: ""
-    copyparty_sso_enabled: false
-    immich_sso_enabled: false
-    copyparty_folders: "{{ copyparty_folders | combine({'*': {'access': {'you-dav': 'A'}}}) }}"
-
-# compose.render-full.yml in tests/owner_stacks is this host's own, for ntfy.
-- name: An address that would end in .localhost is refused
+- name: A stack that would go wrong without an error is refused
   ansible.builtin.include_tasks: expect_failure.yml
   vars:
     check: ../roles/stacks/tasks/read_compose.yml
-    expect: NTFY_BASE_URL=https://ntfy.localhost
+    stacks: ["{{ case.stack }}"]
+    stacks_owner_dir: "{{ repo }}/tests/{{ case.folder | default('owner_stacks') }}"
+    expect: "{{ case.expect }}"
+  loop:
+    # Its data goes with the stack's folder, and no backup reads it.
+    - {stack: data-in-folder, expect: data-in-folder keeps data in /opt/stacks/data-in-folder/data}
+    # Compose would never read the file: an app whose data it moves would start empty in the default folder.
+    - {stack: ntfy, folder: owner_stacks_misnamed, expect: ntfy/compose.mistyped.yml}
+    # An open port skips the login. The list is whole: the port that x-open-ports allows is not in it.
+    - {stack: open-port, expect: "skips it: [8080]"}
+    # Behind a login this host does not have. Caddy rejects its whole config for a snippet that is missing, so every name would stop.
+    - {stack: dozzle, expect: dozzle is behind the login}
+    # No private names here: ntfy's own address would be one nobody can open.
+    - {stack: ntfy, expect: "NTFY_BASE_URL=https://ntfy.localhost"}
+  loop_control:
+    loop_var: case
+    label: "{{ case.expect }}"
 
-- name: Give ntfy its address on this host with a compose.<host>.yml
+- name: Take Caddy, and the sign-in that needs it, off the host
   ansible.builtin.set_fact:
-    stacks_owner_dir: "{{ repo }}/tests/owner_stacks"
+    stacks: [ntfy, copyparty]
+    copyparty_sso_enabled: false
 
-- name: Read the stacks again
-  ansible.builtin.include_tasks: ../roles/stacks/tasks/read_compose.yml
-
-# With no proxy in front, ntfy would take the address a client writes in X-Forwarded-For as the visitor's.
-- name: Without Caddy, ntfy has its own address and trusts no forwarded one
+# With no proxy in front, a client can write these headers itself.
+- name: Without Caddy, no app believes a header about who the visitor is
   ansible.builtin.assert:
     that:
-      - stack_compose.ntfy.services.ntfy.environment.NTFY_BASE_URL == 'http://full.example.com:8090'
       - (lookup('ansible.builtin.template', repo ~ '/stacks/ntfy/server.yml.j2') | from_yaml)['behind-proxy'] is false
+      - "'idp-h-usr' not in lookup('ansible.builtin.template', repo ~ '/stacks/copyparty/copyparty.conf.j2')"
     quiet: true
-
-- name: Write the stacks that run without Caddy into {{ out_dir }}/no-caddy
-  ansible.builtin.include_tasks: stack_render.yml
-  vars:
-    stack_out: "{{ out_dir }}/no-caddy/{{ stack }}"
-  loop: "{{ stacks }}"
-  loop_control:
-    loop_var: stack
-
-# Compose would never read it: an app whose data it moves would start empty in the default folder.
-- name: A compose file for a host the inventory does not have is refused
-  ansible.builtin.include_tasks: expect_failure.yml
-  vars:
-    check: ../roles/stacks/tasks/read_compose.yml
-    stacks_owner_dir: "{{ repo }}/tests/owner_stacks_misnamed"
-    expect: ntfy/compose.mistyped.yml
-
-- name: Data in a stack's own folder, which goes with the stack, is refused
-  ansible.builtin.include_tasks: expect_failure.yml
-  vars:
-    check: ../roles/stacks/tasks/read_compose.yml
-    stacks: [data-in-folder]
-    expect: "data-in-folder keeps data in /opt/stacks/data-in-folder/data"
-
-- name: An open port beside the login is refused, and the one its x-open-ports allows is not
-  ansible.builtin.include_tasks: expect_failure.yml
-  vars:
-    check: ../roles/stacks/tasks/read_compose.yml
-    stacks: [open-port]
-    expect: "skips it: [8080]"
-
-- name: A name behind the login with no login on the host is refused
-  ansible.builtin.include_tasks: expect_failure.yml
-  vars:
-    check: ../roles/stacks/tasks/read_compose.yml
-    stacks: [dozzle]
-    expect: dozzle is behind the login

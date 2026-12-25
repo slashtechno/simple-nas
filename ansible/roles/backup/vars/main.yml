@@ -34,7 +34,7 @@ backup_cloud_paths: "{{ [stack_dumps_dir] + restic_cloud_paths }}"
 # Example: the scrutiny stack gives [/mnt/fast/appdata/scrutiny/config].
 backup_stack_dirs: >-
   {{ stack_compose | dict2items | rejectattr('key', 'equalto', 'backups') | map(attribute='value')
-     | map('data_dirs', docker_storage_dir) | flatten }}
+     | map('data_dirs') | flatten }}
 # The directories the backup must cover: the data of every stack this host runs (backup_stack_dirs), plus the folders in
 # encrypted_folders, which can be anywhere, and the hidden folder next to each that holds its gocryptfs.conf (the backups
 # keep the conf, docs/encryption.md).

@@ -48,10 +48,9 @@ def top_level(path):
 def owner_overrides():
     found = {}
     for path in OWNER_FILES:
-        if (REPO / path).exists():
-            where = "all hosts" if path.startswith("config/group_vars") else path.split("/")[2]
-            for name, value, _ in top_level(path):
-                found.setdefault(name, []).append((where, value))
+        where = "all hosts" if path.startswith("config/group_vars") else path.split("/")[2]
+        for name, value, _ in top_level(path):
+            found.setdefault(name, []).append((where, value))
     return found
 
 

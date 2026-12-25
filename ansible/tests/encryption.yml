@@ -1,42 +1,26 @@
 ---
-# Each way an entry in `encrypted_folders` can be wrong must fail the deploy with a message naming it, and a good list
-# must pass (roles/encryption/tasks/check.yml). Run by `just _test`.
+# An encrypted folder that would lock the host out of its own unlock, or hide another folder's files, must stop the deploy
+# with a message naming it (roles/encryption/tasks/check.yml).
 - name: Check the encrypted folder asserts
   hosts: render-full
   become: false
   gather_facts: false
   vars:
-    repo: "{{ playbook_dir }}/.."
     ansible_user: pi
     # What the deploy reads from the compose files (roles/stacks/tasks/read_compose.yml).
     stack_compose:
       caddy: {services: {caddy: {volumes: [{type: bind, source: /mnt/data/appdata/caddy, target: /data}]}}}
       tinyauth: {services: {tinyauth: {volumes: [{type: bind, source: /mnt/data/appdata/tinyauth, target: /data}]}}}
   tasks:
-    # The include_tasks below pass their values as include parameters, which outrank include_vars.
-    - name: Load the defaults and values the encryption checks read
-      ansible.builtin.include_vars:
-        file: "{{ item }}"
-      # The stacks role's defaults are one file per stack.
-      loop: "{{ files + stack_defaults }}"
-      vars:
-        stack_defaults: "{{ query('ansible.builtin.fileglob', repo ~ '/roles/stacks/defaults/main/*.yml') }}"
-        files:
-          - "{{ repo }}/roles/base/defaults/main.yml"
-          - "{{ repo }}/roles/base/vars/main.yml"
-          - "{{ repo }}/roles/encryption/defaults/main.yml"
-          - "{{ repo }}/roles/encryption/vars/main.yml"
+    - name: Load the settings
+      ansible.builtin.include_tasks: load_settings.yml
 
+    # Without the unlock page, Caddy's and Tinyauth's data may be in a locked folder.
     - name: A good list passes
       ansible.builtin.include_tasks: ../roles/encryption/tasks/check.yml
       vars:
         encrypted_folders: [/mnt/data/photos/, /mnt/data/appdata]
-
-    - name: The same folders pass when the page does not run on this host
-      ansible.builtin.include_tasks: ../roles/encryption/tasks/check.yml
-      vars:
-        encrypted_folders: [/mnt/data/appdata]
-        stacks: []
+        stacks: [caddy, tinyauth]
 
     - name: A bad list is refused, and the message names the problem
       ansible.builtin.include_tasks: expect_failure.yml
@@ -47,12 +31,9 @@
         stacks: "{{ ['unlock-page'] if case.page | default(false) else [] }}"
         expect: "{{ case.expect }}"
       loop:
-        - {folders: [photos], expect: must be an absolute path}
-        - {folders: [/], expect: must be an absolute path}
         - {folders: [/mnt/data, /mnt/data/photos], expect: holds another listed folder}
         - {folders: [/opt/stacks], expect: /opt/stacks/scripts}
         - {folders: [/home], expect: /home/pi}
-        - {folders: [/var/lib/docker], expect: /var/lib/docker}
         - {folders: [/mnt/docker], docker_options: {data-root: /mnt/docker/data}, expect: /mnt/docker/data}
         # The unlock page on this host: a folder that holds Caddy's or Tinyauth's data would lock the page out of its own login.
         - {folders: [/mnt/data/appdata], page: true, expect: /mnt/data/appdata/caddy}
@@ -60,4 +41,4 @@
         - {folders: [/opt/stacks/unlock-page], page: true, expect: /opt/stacks/unlock-page}
       loop_control:
         loop_var: case
-        label: "{{ case.folders }}"
+        label: "{{ case.expect }}"

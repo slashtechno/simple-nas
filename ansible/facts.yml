@@ -28,7 +28,7 @@
       ansible.builtin.debug:
         msg: "{{ {'read_from': stack_files | map(attribute='src') | map('realpath') | list,
                   'env_names': (stack_shared_env.keys() | list) + (stack_secret_env.keys() | list)}
-                 | combine(stack_compose[stack] | stack_facts(rules, docker_storage_dir)) }}"
+                 | combine(stack_compose[stack] | stack_facts(rules)) }}"
       vars:
         rules: "{{ tinyauth_rules if 'tinyauth' in stacks else [] }}"
       loop: "{{ stacks | select('equalto', only) | list if only else stacks }}"

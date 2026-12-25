@@ -96,12 +96,6 @@ copyparty_named_logins: "{{ copyparty_everywhere | copyparty_named_logins(copypa
 # Copyparty's password logins, [{user, password}]: the vault_users entries it names, except tinyauth_login ones. Only
 # these reach this host's copyparty.conf; a tinyauth_login person signs in through Tinyauth (copyparty_sso_enabled).
 copyparty_accounts: "{{ logins | copyparty_accounts(copyparty_named_logins) }}"
-# The names that are a Copyparty login: each account, and with copyparty_sso_enabled each person the login page lets
-# through to it (signed in by Tinyauth's header). A name in both is one login, reached either way.
-copyparty_logins: "{{ (copyparty_accounts | map(attribute='user') | list + copyparty_sso_names) | unique | list }}"
-copyparty_sso_names: >-
-  {{ tinyauth_users | map(attribute='user') | select('in', copyparty_named_logins + (app_users['*'] | default([]))) | list
-     if copyparty_sso_enabled | bool else [] }}
 # copyparty_folders with every dir, access and root filled in: {name: {dir, access, root}}. The container mounts each dir.
 copyparty_volumes: "{{ copyparty_folders | copyparty_volumes(copyparty_shared_dir) }}"
 # Parents of nested folder names (myapp for myapp/photos) that are not folders themselves: {parent: [logins]}. Each becomes a

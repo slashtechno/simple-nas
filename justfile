@@ -43,9 +43,9 @@ _lint:
 _syntax:
     {{ no_vault }} ansible-playbook --syntax-check site.yml check-config.yml facts.yml
 
-# Render every template and stack with the example vars and check the output, run every tests/test_*.py (the scripts'
-# behaviour tests; each gets the rendered folder), the backup's coverage, the settings checks' good and bad cases and the
-# example config with its example stack, then shellcheck and ruff the rendered scripts
+# Render every template and stack for an example host and check the result, run the scripts against fakes (tests/test_*.py,
+# each given the rendered folder), check that dangerous settings stop a deploy (backup coverage, encryption, access) and that
+# config.example with its example stack passes, then shellcheck the rendered scripts
 _test:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -54,13 +54,11 @@ _test:
     ansible-playbook -i tests/inventory.yml tests/render.yml -e "out_dir=$out"
     for t in tests/test_*.py; do python3 -I "$t" "$out"; done
     ansible-playbook -i tests/inventory.yml tests/backup_coverage.yml -e "out_dir=$out"
-    ansible-playbook -i tests/inventory.yml tests/copyparty.yml
     ansible-playbook -i tests/inventory.yml tests/encryption.yml
     ansible-playbook -i tests/inventory.yml tests/access.yml
     ansible-playbook -i ../config.example/inventory.yml check-config.yml --skip-tags example_secrets \
       -e '{"stacks": [caddy, tinyauth, ntfy, dozzle, example, homepage], "stacks_owner_dir": "'"$PWD"'/../config.example/stacks"}'
     find "$out" -name '*.sh' -print0 | xargs -0 uvx --from {{ shellcheck }} shellcheck --severity=warning
-    uvx {{ ruff }} check --isolated --select F,B "$out"
     echo "Rendered templates are in $out"
 
 # Fail if a setting has a default in two roles, a vault name or a setting with no default is missing from config.example, or

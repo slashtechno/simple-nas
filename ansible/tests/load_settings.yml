@@ -1,0 +1,21 @@
+---
+# Loads what a real run gets from the roles and the inventory: every role's defaults, the values worked out from them, then
+# config.example's group_vars/all. A test changes them afterwards with set_fact, or with the vars of an include_tasks: both
+# outrank what is loaded here. A play's or a task's own vars do not.
+- name: Find every role's settings
+  ansible.builtin.find:
+    paths: "{{ playbook_dir }}/../roles"
+    patterns: ["*.yml"]
+    recurse: true
+  register: role_files
+
+- name: Load the defaults, the worked-out values and the example settings
+  ansible.builtin.include_vars:
+    file: "{{ item }}"
+  loop: "{{ [defaults, worked_out, example ~ '/vars.yml', example ~ '/vault.yml'] | flatten }}"
+  vars:
+    role_paths: "{{ role_files.files | map(attribute='path') | sort }}"
+    # defaults/main.yml, or one file per stack in the stacks role's defaults/main/.
+    defaults: "{{ role_paths | select('search', '/defaults/main(/[^/]+)?[.]yml$') | list }}"
+    worked_out: "{{ role_paths | select('search', '/vars/main[.]yml$') | list }}"
+    example: "{{ playbook_dir }}/../../config.example/group_vars/all"

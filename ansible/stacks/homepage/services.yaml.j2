@@ -8,11 +8,11 @@
 - {{ host }}:
 {%   endif %}
 {%   set host_note = ' · ' ~ host if groups['servers'] | length > 1 else '' %}
-{%   for labels in containers | sorted_by_key('homepage.name') %}
-    - {{ labels['homepage.name'] | to_json }}:
-        href: {{ labels['homepage.href'] | default('') | to_json }}
-        description: {{ (labels['homepage.description'] | default('') ~ host_note) | to_json }}
-        icon: {{ labels['homepage.icon'] | default('') | to_json }}
-        siteMonitor: {{ labels['homepage.href'] | default('') | to_json }}
+{%   for labels in containers | sort(attribute='name') %}
+    - {{ labels.name | to_json }}:
+        href: {{ labels.href | default('') | to_json }}
+        description: {{ (labels.description | default('') ~ host_note) | to_json }}
+        icon: {{ labels.icon | default('') | to_json }}
+        siteMonitor: {{ labels.href | default('') | to_json }}
 {%   endfor %}
 {% endfor %}

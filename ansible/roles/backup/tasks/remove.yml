@@ -12,8 +12,12 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
-  loop: >-
-    {{ ['/usr/local/bin/resticprofile']
-       + ['restore-stacks.sh', 'backup-before.sh', 'backup-stale.sh', 'backup-alert.sh', 'profiles.yaml',
-          'restic-excludes.txt'] | prefix_each(scripts_dir ~ '/')
-       + [encryption_hooks_dir ~ '/50-backups.sh'] }}
+  loop:
+    - /usr/local/bin/resticprofile
+    - "{{ scripts_dir }}/restore-stacks.sh"
+    - "{{ scripts_dir }}/backup-before.sh"
+    - "{{ scripts_dir }}/backup-stale.sh"
+    - "{{ scripts_dir }}/backup-alert.sh"
+    - "{{ scripts_dir }}/profiles.yaml"
+    - "{{ scripts_dir }}/restic-excludes.txt"
+    - "{{ encryption_hooks_dir }}/50-backups.sh"

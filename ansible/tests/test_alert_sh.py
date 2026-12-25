@@ -38,9 +38,9 @@ def run(path, sender, fail=""):
     return (curl_log.read_text() if curl_log.exists() else ""), logger_log.read_text()
 
 
-rendered = Path(sys.argv[1]) / "sso-off"
-on = script(rendered / "own-alert.conf", "on")
-off = script(rendered / "own-alert-off.conf", "off")
+rendered = Path(sys.argv[1])
+on = script(rendered / "base/alert.conf", "on")
+off = script(rendered / "alert-off.conf", "off")
 
 # Each sender sends to its own destination, with its own token or none, and every alert is logged.
 curl, logged = run(on, "unlock")

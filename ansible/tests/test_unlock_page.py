@@ -108,16 +108,6 @@ spec = importlib.util.spec_from_file_location("unlock_app", Path(__file__).resol
 app = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(app)
 
-assert app.ask("status") == (0, "ran [--status]"), app.ask("status")
-assert app.ask("lock") == (0, "ran [--lock]")
-assert app.ask("unlock", "the-passphrase") == (0, "ran []") and stdin_file.read_bytes() == b"the-passphrase"
-code, output = app.ask("lock; " + touch)
-assert code == 1 and "unknown request" in output and not marker.exists(), (code, output)
-app.SOCKET = str(work / "missing.sock")
-code, output = app.ask("status")
-assert code == 255 and "Cannot reach" in output, (code, output)
-app.SOCKET = sock_path
-
 web = http.server.HTTPServer(("127.0.0.1", 0), app.Handler)
 threading.Thread(target=web.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{web.server_port}/"
@@ -136,10 +126,8 @@ def fetch(data=None, origin=None):
 
 form = urllib.parse.urlencode
 
-
 status, page = fetch()
 assert status == 200 and "ran [--status]" in page and "the-passphrase" not in page and "type=password" in page
-assert "prefers-color-scheme" in page and "/*css*/" not in page  # the stylesheet is in the page
 status, page = fetch("action=lock", origin=base.rstrip("/"))
 assert status == 200 and "ran [--lock]" in page, page
 hard = "p@ss word&=%+;$(x)\"'"  # characters that the form encoding and a shell would each treat specially

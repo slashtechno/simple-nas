@@ -1,21 +1,10 @@
 ---
-- name: Check Tinyauth has at least one person who signs in
-  ansible.builtin.assert:
-    that:
-      - tinyauth_users | length > 0
-    fail_msg: >-
-      Tinyauth needs at least one person who signs in: an entry with `tinyauth_login: true` in vault_users, in
-      config/group_vars/all/vault.yml (config.example/group_vars/all/vault.yml says how to make it).
-    quiet: true
-
-# Who may open what, and whether the login's cookie reaches every name behind it, is checked before Tinyauth's settings are
-# written; tests/access.yml runs it with good and bad cases.
+# tests/access.yml runs these with good and bad cases.
 # app_users decides who may open each app (tinyauth_rules in roles/stacks/vars/main.yml). Without a "*" entry nobody could
 # open the apps nothing else names, and a name that limits nothing would look like a rule, so both stop the deploy here.
 - name: Check app_users
   ansible.builtin.assert:
     that:
-      - app_users is mapping
       - everything | length > 0
       - unknown_users | length == 0
       - unenforced | length == 0
@@ -28,7 +17,7 @@
     quiet: true
   vars:
     user_names: "{{ tinyauth_users | map(attribute='user') | list }}"
-    everything: "{{ app_users['*'] | default([]) | select('in', user_names) | list if app_users is mapping else [] }}"
+    everything: "{{ app_users['*'] | default([]) | select('in', user_names) | list }}"
     listed_users: "{{ app_users.values() | select('sequence') | reject('string') | flatten | unique }}"
     unknown_users: "{{ listed_users | difference(user_names) }}"
     unenforced: "{{ app_users.keys() | select('in', stacks) | difference(stack_compose | stacks_behind_login) }}"

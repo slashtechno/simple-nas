@@ -22,7 +22,8 @@
   ansible.builtin.set_fact:
     stack_compose: "{{ stack_compose | combine({stack: config}) }}"
   vars:
-    config: "{{ stack_files | compose_config(stack, stacks_dir ~ '/' ~ stack, stack_shared_env, stack_secret_env, lists_text) }}"
+    config: "{{ stack_files | compose_config(stack, stacks_dir ~ '/' ~ stack, stack_shared_env, stack_secret_env,
+              docker_storage_dir, lists_text) }}"
     lists_file: "{{ stack_dirs[stack] }}/compose.lists.yml.j2"
     lists_text: "{{ lookup('ansible.builtin.template', lists_file) if lists_file is file else '' }}"
   loop: "{{ stacks | reject('equalto', 'caddy') | list + stacks | select('equalto', 'caddy') | list }}"
@@ -35,4 +36,4 @@
     fail_msg: "{{ problems | join('. ') }}."
     quiet: true
   vars:
-    problems: "{{ stack_compose | compose_problems(stacks_dir, has_private_names | bool, docker_storage_dir) }}"
+    problems: "{{ stack_compose | compose_problems(stacks_dir, has_private_names | bool) }}"

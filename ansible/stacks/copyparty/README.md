@@ -1,125 +1,139 @@
 # Copyparty
 
-File sharing in the browser, over WebDAV and in apps, with thumbnails for photos, video and RAW files ([Copyparty](https://github.com/9001/copyparty)), on a host port, with its own logins. Caddy is optional: with `caddy` and a private domain it adds `https://copyparty.<private domain>`, and single sign-on needs it.
+[Copyparty](https://github.com/9001/copyparty) shares the files on your server in the browser, over WebDAV and in apps. It has its own logins and opens at `http://pinas:3923`. With `caddy` and a private domain, it also opens at `https://copyparty.<private domain>`.
 
 ## Turn it on
 
-Give `copyparty_folders` a `"*"` entry that names your login and a `files` folder, as `config.example/host_vars/pi/vars.yml` does. Each login is an entry of `vault_users` ([login.md](../../../docs/login.md#add-a-user-or-change-a-password)); `just setup` made `you-dav` for this. Then [turn the stack on](../README.md#turn-a-stack-on). It serves `/files` to you. Tunnel service: `http://copyparty:3923`.
+1. Choose what to share, in the server's `vars.yml`. This gives you one folder at `/files`:
+
+   ```yaml
+   copyparty_folders:
+     "*": {access: {you-dav: A}}   # you may do everything in every folder
+     files: {}
+   ```
+
+   `you-dav` is a login that `just setup` made. Its password is in [`vault_users`](../../../docs/login.md#add-a-user-or-change-a-password).
+2. [Turn the stack on](../README.md#turn-a-stack-on).
+
+To give it a public name, use the tunnel service `http://copyparty:3923`.
 
 ## Data
 
-- Each folder's `dir`, by default `<copyparty_shared_dir>/<name>` on the primary drive, and `<fast drive>/appdata/copyparty/config`: the backup covers them, with the config folder's root-only `copyparty` folder inside, which holds the share links and the salts of file-key links.
-- `hist` beside it, thumbnails and indexes: the backup leaves it out; Copyparty rebuilds them.
-- `remotes` beside it, where `copyparty_remotes` are mounted: the backup leaves it out.
+- **Your files** are in `<primary drive>/shared/<folder>`, unless you choose another place. The backup covers them.
+- **`<fast drive>/appdata/copyparty/config`** holds the settings and share links. The backup covers it.
+- **`hist` and `remotes`,** beside `config`, hold thumbnails and other servers' files. The backup leaves them out.
 
 ## Settings worth knowing
 
 ### Folders and logins
 
-Copyparty serves each folder of `copyparty_folders` (the host's `vars.yml`) at `/<name>`, to the logins its `access` names. The `"*"` entry is no folder: its logins get their letters in every folder, on the plugged-in drives and on `copyparty_remotes`. It is required, with at least one login. `/` lists the folders a login may open. To add a folder or a login, edit them and deploy.
-
-A login is a `vault_users` entry these settings name; an entry they do not name never reaches this host's Copyparty. The kind of entry decides where it signs in ([login.md](../../../docs/login.md#add-a-user-or-change-a-password)):
-
-- **A plain entry** (`you-dav`, a friend, an app writing to its folder) is a Copyparty account: its name and `password` work on the host port, on a tunnel hostname, over WebDAV and in apps.
-- **A `tinyauth_login` entry** (`you`) gets no Copyparty password. With `copyparty_sso_enabled` the login page signs it in on the private name; without it, the deploy stops for that name.
-
-`you` and `you-dav` are two Copyparty accounts. For the same folders in the browser and over WebDAV, name both.
+`copyparty_folders` lists the folders. Each one opens at `/<name>`, for the logins under its `access`:
 
 ```yaml
 copyparty_folders:
-  "*": {access: {you-dav: A, you: A}}                                 # everything, everywhere; `you` only with copyparty_sso_enabled
-  files: {}                                                           # /files, for the "*" logins only
-  collab: {access: {friend1: rwmd, friend2: r}}                       # friend2 can only read
-  apps/myapp/photos: {dir: /mnt/data/appdata/myapp/photos, access: {myapp: rwm}}   # an app's own data folder
-  public: {access: {"*": r, "@acct": w}}                              # anyone reads, any login uploads
+  "*": {access: {you-dav: A}}                           # not a folder: these logins may open every folder
+  files: {}                                             # only for the logins above
+  collab: {access: {friend1: rwmd, friend2: r}}         # friend2 can only read
+  apps/myapp/photos: {dir: /mnt/data/appdata/myapp/photos, access: {myapp: rwm}}   # an app's own folder
+  public: {access: {"*": r}}                            # anyone can read, without a login
 ```
 
-- The letters, the name rules, `dir` and `root` are in the setting's comment: `just settings copyparty_folders`.
-- In a folder's `access`, `*` is everyone, signed in or not, wherever Copyparty is reachable without Tinyauth: the host port and a tunnel hostname. With `w`, `m`, `d` or `A`, strangers can change or remove files. `@acct` is every login above: the entries these settings name, and with single sign-on the `"*"` people of `app_users`. Neither may be in the `"*"` entry.
-- To give an app a folder, set `dir` to a folder of the app's data, add a plain `vault_users` entry for the app, and point the app at `/<name>` through Copyparty; the app's Compose file gets the password [from that entry](../../../docs/login.md#add-a-user-or-change-a-password). Leave out `d`: without it Copyparty also refuses to overwrite a file.
-- With `usb_automount_enabled`, plugged-in drives show at `/drives` for the `"*"` logins ([drives.md](../../../docs/drives.md)). `copyparty_drives_access: {otherhost: r}` opens them to another login too.
-- A symlink in a served folder dangles inside the container, which sees only the folders it mounts. To serve another host folder without a deploy, bind-mount it onto an empty folder there. The mount lasts until a reboot or an unlock. With writes allowed, `rm -r` on the mount point deletes the host folder's files, so unmount first:
+The letters are `r` read, `w` write, `m` move, `d` delete and `A` everything. The setting's comment has the rest: `just settings copyparty_folders`.
 
-  ```bash
-  sudo mount --bind -o ro <host folder> <served folder>/<name>          # ro: Copyparty cannot change it
-  docker restart copyparty                                              # Copyparty sees the new mount
-  sudo umount <served folder>/<name> && rmdir <served folder>/<name>   # undo
-  ```
-- A folder inside a locked encrypted folder shows empty until you unlock it ([encryption.md](../../../docs/encryption.md)).
+- **The `"*"` entry is required** and must name at least one login. These logins also get the [plugged-in drives](../../../docs/drives.md#mount-plugged-in-usb-drives) at `/drives` and [other servers' folders](#show-another-servers-folders).
+- **A login** is an entry in `vault_users`. Only the ones you name here can sign in.
+- **`"*"` inside a folder's `access` means everyone,** including strangers if Copyparty has a public name. Never give it `w`, `m`, `d` or `A`, or they can add, change or delete files. `"@acct"` means everyone who is signed in.
+- **`dir`** shares a folder from anywhere on the server. A symbolic link to a place outside the shared folder does not work.
+- **A name can have several levels,** such as `apps/myapp/photos`. Copyparty then also shows read-only pages for `/apps` and `/apps/myapp`, so you can click your way down.
+- **To let an app use a folder,** add an entry for it to `vault_users`, name it in the folder's `access` and give the app the address `/<name>`. Its Compose file can [read the password from the entry](../../../docs/login.md#add-a-user-or-change-a-password). Without `d`, the app can't overwrite files either.
+- **A folder inside a locked [encrypted folder](../../../docs/encryption.md)** looks empty until you unlock it.
 
 ### Sign in with Tinyauth
 
-`copyparty_sso_enabled: true` puts the private name behind the Tinyauth login. It needs `caddy` and `tinyauth` in `stacks`, a private domain, and `vault_copyparty_idp_key` (`just setup pinas` fills it); deploy `tinyauth,copyparty`. The login page lets through the people these settings name and the `"*"` people of `app_users`; `copyparty` itself is never listed there ([login.md](../../../docs/login.md#decide-who-may-open-an-app)). Which login applies depends on where you connect:
+With `copyparty_sso_enabled: true`, Copyparty's private name uses the Tinyauth login page. You need the `caddy` and `tinyauth` stacks, a private domain, and `vault_copyparty_idp_key`, which `just setup pinas` adds to the vault.
 
-| You connect to | Login |
+Name the people in `copyparty_folders`, using their `tinyauth_login` entry from `vault_users`. To have the same folders in the browser and over WebDAV, name both of your logins:
+
+```yaml
+copyparty_folders:
+  "*": {access: {you: A, you-dav: A}}
+```
+
+Then deploy `tinyauth,copyparty`. Which login you use depends on the address:
+
+| Address | Login |
 |---|---|
-| The host port, or a tunnel hostname | A plain entry's name and password (`you-dav`) |
-| The private name, in a browser | The Tinyauth login page (`you`). Copyparty uses the Tinyauth user name |
-| The private name, from WebDAV, rclone or a script | A `tinyauth_login` name and its password as HTTP Basic auth. A plain entry is refused there, and so is a person with a `totp` code: use the host port |
+| `https://copyparty.<private domain>`, in a browser | The Tinyauth login page, as `you` |
+| The same address, from WebDAV or a script | The name and password of `you`. This doesn't work if `you` has a two-factor code. |
+| `http://pinas:3923`, or a public name | Copyparty's own login, as `you-dav` |
 
-- A person signed in by Tinyauth sees the folders that name it, the ones open to `*` or `@acct`, and every folder if the `"*"` entry names it.
-- A GitHub or Google sign-in carries the name at the provider, which must not equal another entry's name ([login.md](../../../docs/login.md)).
-- A share link made on the private name asks for the Tinyauth login. Give out links made on the host port or the tunnel hostname.
+- The people under `"*"` in `app_users` get past the login page too, but see only the folders that name them or are open to everyone. Don't list `copyparty` itself in `app_users`.
+- A share link made on the private name asks for the Tinyauth login. To share with others, make the link at the port or the public name.
 
 ### Show another server's folders
 
-`copyparty_remotes` mounts storage elsewhere with rclone and serves it at `/<name>` to the `"*"` logins, with their letters where `writable` is true and read-only where it is not. The `rclone` key is a section of an rclone config, so it takes anything [rclone reaches](https://rclone.org/overview/). For another server's Copyparty, in this server's `vars.yml`:
+`copyparty_remotes` shows files from somewhere else at `/<name>`, for the logins under `"*"`. It uses rclone, so it works with [anything rclone supports](https://rclone.org/overview/). For the Copyparty on another server:
 
-```yaml
-copyparty_remotes:
-  pinas:                # served at /pinas
-    writable: false     # true: this Copyparty offers upload, move and delete there
-    rclone:
-      type: webdav      # `http` instead (and no vendor line) reads about twice as fast and cannot write
-      vendor: owncloud
-      url: "http://pinas:3923"                                         # its tailnet name and Copyparty's port
-      headers: "Cookie,cppwd={{ vault_users.otherhost.password }}"     # the password of a login there, read from its vault_users entry
-      pacer_min_sleep: 0.01ms                                          # no pause between requests (Copyparty's rclone guide)
-```
+1. Add a login for this server to the shared `vault_users`, such as `otherhost`, with only a password.
+2. In the `vars.yml` of the server that has the files, say what this login may open:
 
-Then deploy `copyparty`. The other server needs no setting: it sees a normal login, and that login's letters there are the access control.
+   ```yaml
+   copyparty_folders:
+     files: {access: {otherhost: r}}         # rwmd: may also change files
+   copyparty_drives_access: {otherhost: r}   # optional: its plugged-in drives too
+   ```
 
-- **Which login.** The mount shows what the login may open there. `vault_users` is shared by every host, so one plain entry serves both sides: this server reads its password, as `vault_users.<login>.password`, and the other server's `vars.yml` names it:
+3. In the `vars.yml` of the server that shows them:
 
-  ```yaml
-  copyparty_folders:
-    files: {access: {otherhost: r}}         # rwmd to let it change files
-  copyparty_drives_access: {otherhost: r}   # plugged-in drives too
-  ```
+   ```yaml
+   copyparty_remotes:
+     pinas:                # opens at /pinas
+       writable: false     # true: allow uploads, moves and deletes
+       rclone:
+         type: webdav
+         vendor: owncloud
+         url: "http://pinas:3923"
+         headers: "Cookie,cppwd={{ vault_users.otherhost.password }}"   # the password can't contain a comma or semicolon
+         pacer_min_sleep: 0.01ms                                        # no pause between requests
+   ```
 
-- **`writable`.** Keep it `false` for a login that cannot write: with `true`, an upload looks done here and is then refused in the background.
-- **Uploads.** A file waits in the `remotes` folder and is sent a few seconds later. While the remote is off, rclone keeps trying and every upload waits there, so that drive needs the room.
-- **Search.** A remote has none here.
-- **Passwords.** One with a comma or a semicolon does not work in `headers`.
+4. Deploy `copyparty` on both servers.
+
+Set `writable: true` only if the login may write on the other server. Otherwise uploads seem to work here, and are refused in the background.
+
+Uploads are kept in the `remotes` folder and sent a few seconds later. While the other server is off they wait there, so the fast drive needs room for them. You can't search in these folders.
 
 ### Add an SFTP listener or a mounted folder
 
-`copyparty_extra_conf` is text added to Copyparty's config ([options](https://github.com/9001/copyparty#global-options)). A port or mount it needs goes in `config/stacks/copyparty/compose.override.yml`.
+`copyparty_extra_conf` adds [any other Copyparty option](https://github.com/9001/copyparty#global-options). If the option needs a port or a folder from the server, add that in `config/stacks/copyparty/compose.override.yml`. This example turns on SFTP and shares the database dumps:
 
 ```yaml
-# the host's vars.yml
+# the server's vars.yml
 copyparty_extra_conf: |
   [global]
-    sftp: 3922          # an SFTP listener for a sync client
-    sftp-pw
-  [/backup]             # serve the folder mounted below at /backup
-    /backup
+    sftp: 3922          # the port for SFTP
+    sftp-pw             # sign in with a password
+  [/backup]             # the address
+    /backup             # the folder inside the container
     accs:
-      r: you-dav   # the "*" entry does not reach a volume of your own, so name each login
+      r: you-dav        # name every login: the "*" entry does not apply here
+```
 
+```yaml
 # config/stacks/copyparty/compose.override.yml
 services:
   copyparty:
-    ports: ["3922:3922"]                        # "host:container"
+    ports: ["3922:3922"]
+    x-open-ports: [3922]    # needed if you use the Tinyauth sign-in: this port skips its login page
     volumes:
-      - /mnt/backup/stack-dumps:/backup:ro    # "host path:path in the container:ro" (read-only)
+      - /mnt/backup/stack-dumps:/backup:ro    # ro: read-only
 ```
 
-Mount one folder, never a whole drive: a drive root can hold `appdata` (passwords, tokens) and the backup repository.
+Mount only the folder you need. A whole drive can include `appdata`, with your apps' passwords, and the backups.
 
 ### Fix the tile without Caddy
 
-On a host without Caddy, a Homepage tile links to a name that does not open. Give it the host port in `config/stacks/copyparty/compose.<host>.yml`:
+Without Caddy, the Homepage tile links to an address that does not open. Point it at the port, in `config/stacks/copyparty/compose.<host>.yml`:
 
 ```yaml
 services:
@@ -132,18 +146,18 @@ services:
 
 ### Copyparty keeps restarting after a deploy
 
-Copyparty refuses a config it cannot read: a permission letter it does not know, two folders with `root: true`, a folder named `drives` beside the plugged-in drives, a remote named like a folder. The deploy checks only the logins, so read Copyparty's own message on the host:
+Copyparty found a mistake in its settings, such as a permission letter it doesn't know, or a remote with the same name as a folder. Its log names the line:
 
 ```bash
-docker logs --tail 30 copyparty   # --tail 30: the last 30 lines, where the refused line is named
+docker logs --tail 30 copyparty   # --tail 30: the last 30 lines
 ```
 
 ### A remote's folder is empty or does not open
 
-Its rclone container is not running, cannot reach the other server or cannot sign in. Its log says which:
+Each remote has a container of its own. Its log says whether it can't reach the other server or can't sign in:
 
 ```bash
-docker logs --tail 30 copyparty-remote-<name>   # --tail 30: the last 30 lines
+docker logs --tail 30 copyparty-remote-<name>
 ```
 
-If the log says the folder is not empty, files were written while nothing was mounted: move them out of `<fast drive>/appdata/copyparty/remotes/mounts/<name>` on the host.
+If the log says the folder is not empty, files were written there while the other server was not connected. Move them out of `<fast drive>/appdata/copyparty/remotes/mounts/<name>`.

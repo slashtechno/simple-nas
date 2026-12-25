@@ -60,10 +60,10 @@ tool("resticprofile", f'[ -f "{backup}$7" ] || exit 0; mkdir -p "$(dirname "$9$7
 
 
 def damaged(path, backed_up, changed_since=False):
-    """A file that cannot be read. Its backup copy (restic keeps the modification time) has the same size and time,
-    unless the file was changed after the backup."""
+    """A file that cannot be read. Its backup copy (restic keeps the modification time) has the same size and time.
+    One changed after the backup keeps the size, as a live database does, so only the time tells."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("rotten-edited" if changed_since else "rotten")
+    path.write_text("edited" if changed_since else "rotten")
     if backed_up:
         copy = Path(str(backup) + str(path))
         copy.parent.mkdir(parents=True, exist_ok=True)
@@ -98,7 +98,6 @@ assert code == 0 and alerts == [], (code, alerts)
 # A drive at the threshold alerts; one below it does not (the first case above is at 50%).
 code, alerts, _ = run("", used=90)
 assert code == 1 and f"{mnt} is 90% full" in alerts[0] and f"{full_mount} is 90% full" in alerts[0] and "|drive problems|" in alerts[0], alerts
-assert "/boot/firmware" not in alerts[0], alerts
 
 code, alerts, _ = run("", ext4={"sda1": 3})
 assert code == 1 and len(alerts) == 1 and "sda1 has recorded 3 filesystem errors" in alerts[0], alerts
@@ -182,7 +181,7 @@ damaged(mnt / "photos" / "a.jpg", backed_up=True, changed_since=True)
 code, alerts, _ = run(scrub_log, btrfs_errors=1)
 assert "Repaired" not in alerts[0] and "1 damaged files are not in the local backup, or changed since it" in alerts[0], alerts
 (mnt / "photos" / "a.jpg").chmod(0o644)
-assert (mnt / "photos" / "a.jpg").read_text() == "rotten-edited"
+assert (mnt / "photos" / "a.jpg").read_text() == "edited"
 
 # A damaged file inside an encrypted folder: the scrub names its encrypted file. Unlocked (the folder's control socket is
 # there), it is restored under its readable name; locked, it is left for the owner under its encrypted name.

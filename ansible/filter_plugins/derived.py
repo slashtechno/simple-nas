@@ -8,7 +8,6 @@ ansible.cfg (https://docs.ansible.com/ansible/latest/plugins/filter.html). To tr
 """
 
 import os
-import re
 
 
 def mounts_by_role(drives):
@@ -22,11 +21,6 @@ def mounts_by_role(drives):
         for role in drive.get("roles", []):
             mounts[role] = drive["mount"]
     return mounts
-
-
-def prefix_each(items, prefix):
-    """Each item with prefix put in front, as a list: ['a.com', 'b.com'] | prefix_each('git.') gives ['git.a.com', 'git.b.com']."""
-    return [f"{prefix}{item}" for item in items]
 
 
 def data_mounts(drives):
@@ -70,12 +64,8 @@ def zones_of(zones, name):
     return [zone for zone in zones if name == zone or name.endswith("." + zone)]
 
 
-def names_outside(addresses, domain):
-    """The names of `addresses` that are neither `domain` nor under it, each without its scheme, port or path.
-
-    ['https://git.example.com:8443/x', 'nas.other.org'] and domain 'example.com' give ['nas.other.org'].
-    """
-    names = [re.sub(r"[:/].*$", "", re.sub(r"^https?://", "", address)) for address in addresses]
+def names_outside(names, domain):
+    """The `names` that are neither `domain` nor under it: ['git.example.com', 'nas.other.org'] and 'example.com' give ['nas.other.org']."""
     return [name for name in names if not zones_of([domain], name)]
 
 
@@ -96,19 +86,8 @@ def login_list(users):
     """vault_users, {name: {password, ...}}, as a list with each name in it: [{'user': name, 'password': ...}].
 
     {'you': {'password': 'x', 'tinyauth_login': True}} gives [{'user': 'you', 'password': 'x', 'tinyauth_login': True}].
-    An entry that is not a mapping keeps only its name, so it opens nothing.
     """
-    if not isinstance(users, dict):
-        return []
-    return [{**(entry if isinstance(entry, dict) else {}), "user": name} for name, entry in users.items()]
-
-
-def sorted_by_key(dicts, key):
-    """The dicts in the order of their value for `key`. Jinja's sort(attribute='homepage.name') would read the dot as a nested key.
-
-    [{'homepage.name': 'Immich'}, {'homepage.name': 'Gitea'}] by 'homepage.name' gives Gitea's dict, then Immich's.
-    """
-    return sorted(dicts, key=lambda item: item[key])
+    return [{**entry, "user": name} for name, entry in users.items()]
 
 
 def copyparty_volumes(folders, shared_dir):
@@ -225,14 +204,12 @@ class FilterModule:
     def filters(self):
         return {
             "mounts_by_role": mounts_by_role,
-            "prefix_each": prefix_each,
             "data_mounts": data_mounts,
             "encrypted_pairs": encrypted_pairs,
             "stack_dirs": stack_dirs,
             "zones_of": zones_of,
             "names_outside": names_outside,
             "paths_outside": paths_outside,
-            "sorted_by_key": sorted_by_key,
             "copyparty_volumes": copyparty_volumes,
             "copyparty_accounts": copyparty_accounts,
             "login_list": login_list,

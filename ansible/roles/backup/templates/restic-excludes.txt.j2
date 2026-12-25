@@ -30,7 +30,7 @@
 {% endif %}
 # What each stack this host runs leaves out: x-not-backed-up in its compose files (docs/apps.md).
 {% for stack, config in stack_compose.items() %}
-{% for folder in config | left_out_dirs(docker_storage_dir) %}
+{% for folder in config | left_out_dirs %}
 # {{ stack }}
 {{ folder }}
 {% endfor %}
