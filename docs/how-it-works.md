@@ -43,7 +43,9 @@ The Python runs on your laptop. On the server, each app is an ordinary Compose p
 - A **role** is a folder of tasks for one part of the server, such as `backup`.
 - A **playbook** lists what to run and in which order. Ours is `ansible/site.yml`.
 - A **template** is a text file with gaps that Ansible fills in. Its name ends in `.j2`, and `{{ timezone }}` in it is replaced by the value of `timezone`.
-- A **filter** is a function, written with the value first. `{{ drives | mounts_by_role }}` calls the Python function `mounts_by_role(drives)` and puts the result in the file. Extra arguments go in brackets: `{{ x | f(y) }}` is `f(x, y)`.
+- A **filter** is a Python function, written with the value first. `{{ drives | mounts_by_role }}` calls `mounts_by_role(drives)` and is replaced by the result. Extra arguments go in brackets: `{{ x | f(y) }}` is `f(x, y)`.
+
+A filter's name is never imported where it is used. Ours are ordinary functions in `ansible/filter_plugins/`: `mounts_by_role` is a `def` in `worked_out.py`. Ansible loads that folder when it starts, because `ansible.cfg` names it, and the `FilterModule` class at the end of each file lists the functions that templates may use. A name you can't find there, such as `default` or `join`, is built into Jinja or Ansible.
 
 ## What a deploy does
 
@@ -68,7 +70,7 @@ Compose handles the last two steps. Ours is the first one, from the vault to `.e
 2. The template prints each entry of the variable `stack_secret_env`, which is defined in `ansible/roles/stacks/vars/main.yml`.
 3. That variable uses the filter `stack_secrets` from `env.py`. It finds the vault entries that start with `vault_myapp_`, removes `vault_` and puts the rest in capitals. Secrets that the app's Compose files never mention are left out.
 
-You won't find a line that runs `env.py`. Ansible loads every Python file in `ansible/filter_plugins/` when it starts, and the `FilterModule` class at the end of each file tells it which functions are filters.
+No line runs `env.py` directly: it is loaded [like every other filter file](#ansibles-vocabulary).
 
 To trace any other value, search for its name. The results show where it is set and where it is used:
 
