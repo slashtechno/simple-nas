@@ -14,11 +14,12 @@ flowchart LR
   dest --> phone[ntfy app on the phone]
 ```
 
-Each sender's `<sender>_alert_to` names one topic in `ntfy_destinations`. The host's scripts send through `alert.sh`, which writes the message to the system log first, so a `system` alert with no destination still leaves a record, and puts the host's name before each title. A stack with its own `_alert_to` sends from its container.
+Each sender's `<sender>_alert_to` names one topic in `ntfy_destinations`. The host's scripts send through `/opt/stacks/scripts/alert.sh`, which reads the addresses and tokens from `alert.conf` beside it. It writes the message to the system log first, so a `system` alert with no destination still leaves a record, and puts the host's name before each title. A stack with its own `_alert_to` sends from its container.
 
 | Setting | Alerts when | Title | Without an alert |
 |---|---|---|---|
-| `system_alert_to` | A backup job failed | `backup failed` | `just backups <host>` (FAILED and why), `journalctl -t backup` |
+| `system_alert_to` | A stack's database dump failed; the backup ran | `dump failed` | [backups.md](./backups.md#error-dump-script-name-failed) |
+| `system_alert_to` | A backup job failed | `backup failed` | The alert's own text, `journalctl -u <job>` |
 | | A backup or check did not run within its limit ([backups.md](./backups.md)) | `backup stale` | `just backups <host>` (LATE), `journalctl -t backup` |
 | | A drive is full or has errors ([drive-health.md](./drive-health.md)) | `drive problems` | `just disks <host>` |
 | | The network is back after an outage ([network.md](./network.md#turn-on-the-connectivity-watchdog)) | `connectivity restored` | `journalctl -t connectivity` |
@@ -42,7 +43,7 @@ scrutiny_alert_to: home
 Each url is a full topic address, so each sender can use its own topic. Deploy the roles that send, then run the same deploy after changing a destination or a sender's setting:
 
 ```bash
-just deploy base,encryption   # base writes alert.sh, encryption the after-boot job; add scrutiny and ntfy if the host runs those stacks
+just deploy base,encryption   # base writes alert.conf, encryption the after-boot job; add scrutiny and ntfy if the host runs those stacks
 ```
 
 - A host's own `ntfy_destinations` replaces the shared one whole: list every name that host uses.

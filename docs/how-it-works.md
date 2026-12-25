@@ -135,6 +135,7 @@ Ansible prints the name of the task that failed, and the reason after `msg:`. Ev
 | `stacks/<app>/` | The apps that come with this repo |
 | `roles/stacks/` | The steps that deploy an app |
 | `roles/<part>/tasks/` | The steps for one part of the server |
+| `roles/<part>/files/` | The scripts and systemd units a deploy copies to the server as they are |
 | `roles/<part>/defaults/` | The settings of that part, each with a comment |
 | `roles/<part>/vars/` | Values calculated from the settings |
 | `filter_plugins/` | The Python: `env.py`, `compose.py`, and `derived.py`, which reshapes lists such as your drives and users |

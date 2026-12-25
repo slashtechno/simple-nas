@@ -60,8 +60,8 @@ def random_value(example):
 
 def vault(*args, stdin=None):
     """Run ansible-vault. A failure is a plain message, like the rest of this script, not a traceback."""
-    result = subprocess.run(["ansible-vault", *args, "--vault-password-file", str(VAULT_PASS)],
-                            input=stdin, capture_output=True, text=True)
+    env = {**os.environ, "ANSIBLE_VAULT_PASSWORD_FILE": str(VAULT_PASS)}
+    result = subprocess.run(["ansible-vault", *args], input=stdin, capture_output=True, text=True, env=env)
     if result.returncode != 0:
         sys.exit(f"ansible-vault {args[0]} failed: {result.stderr.strip()}\n"
                  "Either config/.vault-pass is not the password this vault was made with, or the file is not encrypted "

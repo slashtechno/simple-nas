@@ -8,7 +8,7 @@ Give `copyparty_folders` a `"*"` entry that names your login and a `files` folde
 
 ## Data
 
-- Each folder's `dir`, by default `<copyparty_shared_dir>/<name>` on the primary drive, and `<fast drive>/appdata/copyparty/config`: the backup covers them. The config folder's root-only `copyparty` folder inside, which holds the share links and the salts of file-key links, is covered only with `backup_read_all_files_enabled`; without it, a restore breaks every link sent out.
+- Each folder's `dir`, by default `<copyparty_shared_dir>/<name>` on the primary drive, and `<fast drive>/appdata/copyparty/config`: the backup covers them, with the config folder's root-only `copyparty` folder inside, which holds the share links and the salts of file-key links.
 - `hist` beside it, thumbnails and indexes: the backup leaves it out; Copyparty rebuilds them.
 - `remotes` beside it, where `copyparty_remotes` are mounted: the backup leaves it out.
 

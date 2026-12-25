@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
 """disk-check.sh: alerts on filesystem and disk errors, repairs damaged btrfs files from the backup, and is quiet otherwise.
 
-Runs the script with a fake /sys/fs/ext4, kernel log, alert.sh (records its arguments), findmnt, btrfs (error counters
+Runs the shipped script beside a fake alert.sh, with a fake /sys/fs/ext4, kernel log, findmnt, btrfs (error counters
 in a file, the scrub's status in another), systemd-run (runs the command), resticprofile (restores from a folder) and
 gocryptfs-xray (answers per socket and encrypted name). A damaged file is one that cannot be read. Standard library only.
 """
 import os
-import re
 import shutil
 import socket
 import subprocess
 import tempfile
 from pathlib import Path
 
-template = Path(__file__).resolve().parent.parent / "roles/base/templates/disk-check.sh.j2"   # disk-check.sh.j2: its five settings are replaced below
 work = Path(tempfile.mkdtemp(dir="/tmp")).resolve()
 bin_dir, mnt, backup, sent, counters = work / "bin", work / "mnt", work / "backup", work / "sent", work / "counters"
 scrub, scrubs, state = work / "scrub", work / "scrubs", work / "state"   # the scrub's status, each scrub started, the check's state
@@ -21,20 +19,12 @@ state.mkdir()
 bin_dir.mkdir()
 sockets = work / "s"   # short: macOS allows 104 bytes in a socket path
 log = work / "kernel.log"
-profiles = work / "profiles.yaml"
-
-
-# The template's five settings, pointed at the fakes; the rest of it is plain bash.
-settings = {"alert": str(bin_dir / "alert.sh"), "profiles": str(profiles), "ctlsock_dir": str(sockets), "full_percent": "90",
-            "mounts": f"({mnt})"}
-source = template.read_text()
-for name, value in settings.items():
-    source, n = re.subn(rf"^{name}=.*$", lambda _, line=f"{name}={value}": line, source, flags=re.M)
-    assert n == 1, f"{name}= appears once in the template"
-source = source.replace("{% raw %}\n", "").replace("{% endraw %}\n", "")
-assert "{{" not in source and "{%" not in source, "the template has Jinja beyond its five settings"
-script = work / "disk-check.sh"
-script.write_text(source)
+scripts = work / "scripts"   # the host's scripts folder
+scripts.mkdir()
+profiles = scripts / "profiles.yaml"
+script = Path(shutil.copy(Path(__file__).resolve().parent.parent / "roles/base/files/disk-check.sh", scripts))
+full_mount = work / "my drive"
+(scripts / "drive-mounts").write_text(f"/\n{mnt}\n{full_mount}\n")   # as the deploy writes it
 
 
 def tool(name, body):
@@ -43,6 +33,7 @@ def tool(name, body):
 
 
 tool("alert.sh", f'printf "%s|%s|%s|%s\\n" "$1" "$2" "$3" "$4" >> {sent}\n')
+shutil.move(bin_dir / "alert.sh", scripts)
 # Every file is on the one btrfs drive, /dev/sda1; another device has no mount, as with the real findmnt.
 tool("findmnt", f'while [ $# -gt 0 ]; do [ "$1" = -S ] && [ "$2" != /dev/sda1 ] && exit 1; shift; done\necho {mnt}\n')
 tool("btrfs", f'''case "$1 $2" in
@@ -93,7 +84,8 @@ def run(kernel_log, ext4=None, btrfs_errors=0, has_backup=True, status=False, us
     tool("df", f'echo Use%; echo " {used}%"\n')
     profiles.write_text("") if has_backup else profiles.unlink(missing_ok=True)
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "DISK_CHECK_SYS": str(work / "sys"), "DISK_CHECK_LOG": f"cat {log}",
-           "DISK_CHECK_BTRFS_MOUNTS": str(mnt), "DISK_CHECK_STATE": str(state)}
+           "DISK_CHECK_BTRFS_MOUNTS": str(mnt), "DISK_CHECK_STATE": str(state),
+           "DISK_CHECK_SOCKETS": str(sockets)}
     args = ["bash", str(script)] + (["--status"] if status else [])
     result = subprocess.run(args, env=env, capture_output=True, text=True)
     alerts = sent.read_text().splitlines() if sent.exists() else []
@@ -105,7 +97,8 @@ assert code == 0 and alerts == [], (code, alerts)
 
 # A drive at the threshold alerts; one below it does not (the first case above is at 50%).
 code, alerts, _ = run("", used=90)
-assert code == 1 and f"{mnt} is 90% full" in alerts[0] and "|drive problems|" in alerts[0], alerts
+assert code == 1 and f"{mnt} is 90% full" in alerts[0] and f"{full_mount} is 90% full" in alerts[0] and "|drive problems|" in alerts[0], alerts
+assert "/boot/firmware" not in alerts[0], alerts
 
 code, alerts, _ = run("", ext4={"sda1": 3})
 assert code == 1 and len(alerts) == 1 and "sda1 has recorded 3 filesystem errors" in alerts[0], alerts

@@ -35,21 +35,21 @@ Done: pinas's `backup` drive is the IronWolf at `/mnt/backup`, and the daily bac
 
 ## 2. Primary drive and fast/primary split
 
-- [ ] Format the P10 btrfs (or ext4, per step 0). In `drives`, add `mount: /mnt/primary`, `roles: [primary]`, `fstype: btrfs`, and change the T7 to `roles: [fast]`.
+- [ ] Format the P10 btrfs (or ext4, per step 0, with `mkfs.ext4 -m 0`, or run `sudo tune2fs -m 1` on it: the deploy does not set the share kept for root). In `drives`, add `mount: /mnt/primary`, `roles: [primary]`, `fstype: btrfs`, and change the T7 to `roles: [fast]`.
 - [ ] `just deploy storage --limit <host>` mounts `/mnt/primary`. The bulk folders in `appdata`, `files` and `shared` come from the rsync below and from the stacks.
 - [ ] Stop the stacks that write to the bulk folders, `files` and `shared`: `docker compose down` in `/opt/stacks/<stack>` for immich, copyparty, garage, crafty and pics.
 - [ ] Copy: `rsync -aHAX /mnt/fast/appdata/<app>/<part>/ /mnt/primary/appdata/<app>/<part>/` for each bulk part (Immich `photos`, Garage `data`, Crafty, pics `photos` and `trash`), the same for `files` and `shared`. Databases, Docker and config directories stay on the T7.
 - [ ] Run no full `just deploy` between changing `drives` and finishing the copy: the stacks would start again on the empty `/mnt/primary`. Deploy `storage` only until the copy is done.
 - [ ] `just deploy`, then check Immich. Copyparty re-scans its index on the first start; that is expected.
 - [ ] After a good backup and a check that the copies match (`diff -rq` or file counts and sizes), delete the old folders from the T7 (the bulk parts, `files`, `shared`): left behind they are backed up twice and fill the SSD.
-- [ ] Docker's images and layers stay on the root drive unless `docker_data_root` is set ([drives.md](../docs/drives.md#move-dockers-storage)); the table above does not assume it. Setting it means Docker does not start when the T7 is missing.
+- [ ] Docker's images and layers stay on the root drive unless `docker_options` has a `data-root` ([drives.md](../docs/drives.md#move-dockers-storage)); the table above does not assume it. Setting it means Docker does not start when the T7 is missing.
 
 ## 3. Encryption (optional, after steps 1 and 2)
 
 Do this only once the new repository has verified snapshots, and one folder at a time ([encryption.md](../docs/encryption.md#set-up-a-folder)). Doing it during step 2 would move the data twice.
 
-- [ ] Pick the folders ([encryption.md](../docs/encryption.md#which-folders-to-list)); they must sit under `/mnt/primary` or `/mnt/fast`, which the default backup rules cover. To encrypt `stack_dumps_dir` as well, add it to `restic_local_extra_rules`.
-- [ ] Decide on `/mnt/fast/appdata`: it holds Immich's Postgres, which would then run on the encrypted view. `docker_data_root` must stay outside every listed folder.
+- [ ] Pick the folders ([encryption.md](../docs/encryption.md#which-folders-to-list)); they must sit under `/mnt/primary` or `/mnt/fast`, which the default backup paths cover. To encrypt `stack_dumps_dir` as well, add it to `restic_local_extra_paths`.
+- [ ] Decide on `/mnt/fast/appdata`: it holds Immich's Postgres, which would then run on the encrypted view. Docker's `data-root` must stay outside every listed folder.
 - [ ] After each reboot of pinas, nothing is backed up and the encrypted apps stay down until someone runs `sudo /opt/stacks/scripts/unlock.sh`. Point `unlock_alert_to` at a destination on a host that stays up so a locked pinas raises an alert.
 - [ ] After the first backup of each encrypted folder, check that the snapshot holds its `gocryptfs.conf`.
 

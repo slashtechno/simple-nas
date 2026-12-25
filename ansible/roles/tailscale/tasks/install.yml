@@ -1,33 +1,34 @@
 ---
-# Tailscale's install script adds its own apt source and keyring. The collection role below writes a source for
-# the same repository (tailscale.sources, key in /etc/apt/keyrings), and apt refuses two sources with different
-# keys. These two files are the install script's; the collection never writes them.
-- name: Remove the install script's Tailscale apt source
-  ansible.builtin.file:
-    path: /etc/apt/sources.list.d/tailscale.list
-    state: absent
+# Tailscale's own install command (https://tailscale.com/download/linux). It adds Tailscale's apt source, installs the package and
+# starts the service, and does nothing on a host that has Tailscale. A deploy never upgrades it: `just os-upgrade` does. It
+# does not log in: join a new host once by hand with `sudo tailscale up`. No auth key is stored anywhere in this repo.
+- name: Install Tailscale  # noqa: command-instead-of-module (the vendor's own command)
+  ansible.builtin.shell:
+    cmd: set -o pipefail; curl -fsSL https://tailscale.com/install.sh | sh   # pipefail: a failed download fails the deploy
+    executable: /bin/bash
+    creates: /usr/bin/tailscale
 
-- name: Remove the install script's Tailscale apt keyring
-  ansible.builtin.file:
-    path: /usr/share/keyrings/tailscale-archive-keyring.gpg
-    state: absent
+# A host not yet logged in, or a preview of the install, has no settings to change: its status fails.
+- name: Check whether the host is logged in
+  ansible.builtin.command: tailscale status
+  register: tailscale_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
 
-# artis3n.tailscale.machine installs the package and starts the service. It does not log in:
-# join a new host once by hand with `sudo tailscale up` (an exit node, routes and other
-# `tailscale set` flags are the tailscale_set_args setting). No auth key is stored anywhere in this repo.
-# state: present installs Tailscale if missing but never upgrades it during a deploy; the role's
-# default, latest, would. Upgrade it with `just os-upgrade`.
-# include_role, not import_role (AGENTS.md exception): import_role would tag every inner task of the collection role.
-# Skipped under --check: the collection reads `tailscale status --json` with a plain command task, which
-# --check skips, so its next task then fails parsing the empty output. A preview therefore does not show
-# Tailscale's install.
-- name: Install Tailscale
-  ansible.builtin.include_role:
-    name: artis3n.tailscale.machine
-  vars:
-    state: present
-    tailscale_up_skip: true
-  when: not ansible_check_mode
+# An exit node or a route also needs an admin's approval, once, in the Tailscale admin console.
+- name: Let the host forward packets for an exit node or routes
+  ansible.posix.sysctl:
+    name: "{{ item }}"
+    value: "1"
+    sysctl_file: /etc/sysctl.d/99-tailscale-forwarding.conf
+    reload: true
+  loop: [net.ipv4.ip_forward, net.ipv6.conf.all.forwarding]
+  when: "'--advertise-' in tailscale_set_args | join(' ')"
 
-- name: Apply this host's Tailscale flags
-  ansible.builtin.import_tasks: set.yml
+# `tailscale set` changes only the flags it is given, so running it again changes nothing.
+- name: Apply tailscale_set_args
+  ansible.builtin.command:
+    argv: "{{ ['tailscale', 'set'] + tailscale_set_args }}"
+  changed_when: false
+  when: tailscale_status.rc == 0 and tailscale_set_args | length > 0

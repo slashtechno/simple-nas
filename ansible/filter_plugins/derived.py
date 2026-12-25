@@ -103,16 +103,6 @@ def login_list(users):
     return [{**(entry if isinstance(entry, dict) else {}), "user": name} for name, entry in users.items()]
 
 
-def logins_matching(users, pattern):
-    """The names of the `users` (login_list) whose password or token matches `pattern`."""
-    names = []
-    for user in users:
-        secrets = [user.get("password"), user.get("token")]
-        if any(isinstance(secret, str) and re.search(pattern, secret) for secret in secrets):
-            names.append(user["user"])
-    return names
-
-
 def sorted_by_key(dicts, key):
     """The dicts in the order of their value for `key`. Jinja's sort(attribute='homepage.name') would read the dot as a nested key.
 
@@ -242,7 +232,6 @@ class FilterModule:
             "zones_of": zones_of,
             "names_outside": names_outside,
             "paths_outside": paths_outside,
-            "logins_matching": logins_matching,
             "sorted_by_key": sorted_by_key,
             "copyparty_volumes": copyparty_volumes,
             "copyparty_accounts": copyparty_accounts,

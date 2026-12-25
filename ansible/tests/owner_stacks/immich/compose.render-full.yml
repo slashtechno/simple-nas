@@ -1,0 +1,8 @@
+# For tests/backup_coverage.yml: Immich's photos and its database moved, on this host alone, to a place no backup reads.
+services:
+  immich_server:
+    volumes:
+      - /not-backed-up/photos:/data
+  immich_postgres:
+    volumes:
+      - /not-backed-up/postgres:/var/lib/postgresql/data

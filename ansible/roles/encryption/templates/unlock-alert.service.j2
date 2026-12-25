@@ -4,4 +4,8 @@ Description=Alert while an encrypted folder is locked
 
 [Service]
 Type=oneshot
-ExecStart={{ (scripts_dir ~ '/unlock.sh') | quote }} --alert
+{% if 'unlock-page' in stacks %}
+ExecStart=/opt/stacks/scripts/unlock.sh --alert "Unlock at https://unlock-page.{{ private_domain }}"
+{% else %}
+ExecStart=/opt/stacks/scripts/unlock.sh --alert
+{% endif %}

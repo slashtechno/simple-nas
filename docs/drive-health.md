@@ -1,6 +1,6 @@
 # Drive health
 
-What notices a failing drive or a damaged file, and what to do about each report. Switch: none; the daily check runs on every host, and the scrub and the weekly defragment on every btrfs drive in `drives`. Settings: `just settings drive_full`, and `system_alert_to` ([alerts.md](./alerts.md)); unset, a finding reaches only the system log. SMART history is the [Scrutiny](../ansible/stacks/scrutiny/README.md) stack.
+What notices a failing drive or a damaged file, and what to do about each report. Switch: none; the daily check runs on every host, and the scrub and the weekly defragment on every btrfs drive in `drives`. Setting: `system_alert_to` ([alerts.md](./alerts.md)); unset, a finding reaches only the system log. SMART history is the [Scrutiny](../ansible/stacks/scrutiny/README.md) stack.
 
 ## How it works
 
@@ -53,7 +53,10 @@ A forced backup reads every backed-up file again, and restic marks each one whos
 
 ```bash
 rp local.snapshots --latest 1                 # note the newest snapshot's ID
-rp local.backup --force                       # --force: read every file, not only the changed ones
+# As the backup job runs it: --uid: your user, the Ansible one; -p: with the capability to read root-only files; --wait: until it ends
+# --force: read every file, not only the changed ones
+sudo systemd-run --unit=backup-forced --collect --wait --uid=$USER -p AmbientCapabilities=CAP_DAC_READ_SEARCH \
+  resticprofile -c /opt/stacks/scripts/profiles.yaml local.backup --force
 rp local.diff <that-id> latest | grep '^M?'   # M?: the content changed and nothing else did
 ```
 
@@ -119,7 +122,7 @@ The alert "`<host>`: drive problems" repeats every morning until its cause is go
 
 ### `<mount> is <N>% full`
 
-The drive is at least `drive_full_percent` full. Find what fills it with `sdu <mount>` ([terminal tools](./host.md#use-the-terminal-tools)). On the backup drive, the backup's pruning frees space only as old snapshots expire ([backups.md](./backups.md)); on the root drive, look at `/var/lib/docker` (`docker system df`). On a btrfs drive, the weekly [defragment](#defragment-a-btrfs-drive) frees what rewritten files hold; run it now if the drive filled within the week.
+The drive is at least 90% full (`full_percent` at the top of `ansible/roles/base/files/disk-check.sh`). Find what fills it with `sdu <mount>` ([terminal tools](./host.md#use-the-terminal-tools)). On the backup drive, the backup's pruning frees space only as old snapshots expire ([backups.md](./backups.md)); on the root drive, look at `/var/lib/docker` (`docker system df`). On a btrfs drive, the weekly [defragment](#defragment-a-btrfs-drive) frees what rewritten files hold; run it now if the drive filled within the week.
 
 ### `A USB device disconnected since the last check`
 

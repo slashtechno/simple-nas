@@ -16,8 +16,7 @@ A `drives` entry is a mount point, the drive's UUID and the roles the drive fill
 └─ shared/                 copyparty_shared_dir: your files in Copyparty
 /mnt/backup/               role backup
 ├─ restic-repo/            the local backup
-├─ stack-dumps/            database dumps
-└─ logs/
+└─ stack-dumps/            database dumps
 /opt/stacks/<stack>/       root drive: the compose.yml and .env each deploy writes
 /var/lib/docker/           root drive: Docker's images and layers
 ```
@@ -33,7 +32,6 @@ Containers keep their data in bind mounts on these drives, where the backup read
 | `mount` | The mount point (required) |
 | `uuid` | The ID written when the drive was formatted. `/dev/sdb1` changes with plug order; the UUID changes only on a reformat. Without it the entry is a folder on the root drive |
 | `fstype` | The filesystem the drive was formatted with, `btrfs` or `ext4` (required with a `uuid`; [which to pick](./drive-health.md#choose-btrfs-or-ext4)) |
-| `reserved_percent` | ext4 only: the share kept for root ([below](#set-an-ext4-drives-reserved-space)) |
 | `options` | Mount options, `defaults` unless set |
 | `roles` | Any of `fast`, `primary`, `backup`. None: the drive is only mounted |
 
@@ -107,7 +105,7 @@ With `usb_automount_enabled`, the host may mount the new filesystem as a [plugge
 
 ## Retire a drive
 
-Remove its `drives` entry and deploy. The role never removes an fstab line: delete the drive's line from `/etc/fstab` by hand, then [detach it](#detach-a-drive).
+Remove its `drives` entry and deploy. The role never removes an fstab line: delete the drive's line from `/etc/fstab` by hand, then [detach it](#detach-a-drive). When it was the host's last btrfs drive, also empty `BTRFS_SCRUB_MOUNTPOINTS` and set `BTRFS_DEFRAG_PERIOD="none"` in `/etc/default/btrfsmaintenance`, then `sudo systemctl restart btrfsmaintenance-refresh`.
 
 ## Detach a drive
 
@@ -174,7 +172,7 @@ Format the drive fresh and copy the files back onto it. `btrfs-convert`, which c
   1. [Copy](#copy-a-folder-between-drives) everything to a drive with room (a locked [encrypted folder](./encryption.md) copies as its `.gocryptfs` folder and keeps its key).
   2. [Detach](#detach-a-drive) the drive.
   3. Format it with its old UUID ([`mkfs.btrfs -U`](./drive-health.md#a-drive-will-not-mount)), so the `drives` entry stays right.
-  4. In its `drives` entry, set `fstype: btrfs` and drop `reserved_percent`, then deploy:
+  4. In its `drives` entry, set `fstype: btrfs`, then deploy:
 
      ```bash
      just deploy storage --limit pinas   # mounts it as btrfs
@@ -192,23 +190,38 @@ sudo btrfs filesystem defragment -r -czstd -f <mount>
 
 ## Set an ext4 drive's reserved space
 
-ext4 keeps 5% of a drive for root. With only that share left, a program running as another user, such as a database in a container, fails with `No space left on device` while `df` shows free space. On a data drive set `reserved_percent: 1` on its entry and run `just deploy storage`; it applies without a remount.
+ext4 keeps 5% of a drive for root. With only that share left, a program running as another user, such as a database in a container, fails with `No space left on device` while `df` shows free space. [Preparing a drive](#prepare-a-drive) as shown keeps no share. For a drive formatted another way, set it once on the host; the drive remembers it, and it applies without a remount:
+
+```bash
+sudo tune2fs -m 1 /dev/disk/by-uuid/<uuid>   # -m 1: keep 1% for root instead of 5%
+```
 
 ## Move Docker's storage
 
-Docker keeps images, layers and volumes in `/var/lib/docker` and `/var/lib/containerd` on the root drive. A deploy can re-create all of it: state lives in bind mounts, and named volumes hold only caches. `docker_data_root` moves both folders to a drive; Docker then does not start while that drive is missing.
+Docker keeps images, layers and volumes in `/var/lib/docker` and `/var/lib/containerd` on the root drive. A deploy can re-create all of it: state lives in bind mounts, and named volumes hold only caches. Two settings, Docker's and containerd's own, move them to a drive; Docker then does not start while that drive is missing.
 
 1. Add the drive to `drives` and run `just deploy storage --limit pinas`.
-2. Set `docker_data_root: "/mnt/data/docker-root"` in the host's `vars.yml`.
+2. Copy `docker_options` (`just settings docker_options` names its file) into the host's `vars.yml` and add the folder:
+
+   ```yaml
+   docker_options:   # becomes /etc/docker/daemon.json and replaces the default whole, so keep its other lines
+     data-root: /mnt/data/docker-root
+     log-driver: json-file
+     log-opts: {max-size: "10m", max-file: "3"}
+     default-address-pools:
+       - {base: 172.16.0.0/12, size: 24}
+   ```
+
 3. Stop Docker and containerd on the host, so neither keeps running on the old location.
 
    ```bash
    sudo systemctl stop docker.service docker.socket containerd.service   # docker.socket too, or it restarts Docker
    ```
 
-4. Write the new location, start them, and deploy everything so the images are pulled and the containers recreated.
+4. Write the new locations, start them, and deploy everything so the images are pulled and the containers recreated.
 
    ```bash
+   sudo sed -i '1i root = "/mnt/data/docker-root/containerd"' /etc/containerd/config.toml   # on the host; 1i: insert as the first line. Edit a `root =` line already there instead
    just deploy base --limit pinas                           # from your laptop
    sudo systemctl start containerd.service docker.service   # on the host
    just deploy '' --limit pinas                             # from your laptop
@@ -216,7 +229,7 @@ Docker keeps images, layers and volumes in `/var/lib/docker` and `/var/lib/conta
 
 5. When the stacks are healthy, delete the old contents of `/var/lib/docker` and `/var/lib/containerd`.
 
-To go back, set `docker_data_root: ""` and repeat, then delete the folder on the data drive: the backup leaves it out only while the setting names it. Do not rsync layers: whiteouts, hard links and extended attributes copy badly.
+To go back, take `docker_options` out of `vars.yml` and the `root =` line out of `/etc/containerd/config.toml`, and repeat, then delete the folder on the data drive: the backup leaves it out only while the setting names it. Do not rsync layers: whiteouts, hard links and extended attributes copy badly.
 
 ## Mount plugged-in USB drives
 

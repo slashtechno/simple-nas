@@ -2,6 +2,8 @@
 dependencies:
   - role: geerlingguy.docker
     vars:
+      # docker_options has a name of its own because this role's empty default for docker_daemon_options would win over ours.
+      docker_daemon_options: "{{ docker_options }}"
       docker_users: ["{{ ansible_user }}"]
       docker_install_compose_plugin: true
       docker_install_compose: false

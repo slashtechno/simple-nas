@@ -2,7 +2,7 @@
 
 Ansible playbooks that turn a Raspberry Pi, or any Debian-family machine, into a home server. Its apps run in Docker and keep their data on the plugged-in drives.
 
-Runs on arm64 (tested on Raspberry Pi 4 and 5) and on x64 (a mini PC, an old laptop); `just platforms` checks every pinned image has both builds.
+Runs on arm64 (tested on Raspberry Pi 4 and 5) and on x64 (a mini PC, an old laptop).
 
 ## Start here
 
@@ -41,7 +41,7 @@ In learning order. Each page explains one part, then its tasks, then what goes w
 | [network.md](./docs/network.md) | Tailscale, direct link, Wi-Fi, watchdog | `roles/tailscale/`, `roles/connectivity_watchdog/`, `roles/base/tasks/network.yml` |
 | [host.md](./docs/host.md) | SSH keys, logs, terminal tools, memory, swap, Pi tweaks | `roles/base/`, `roles/pi/`, `roles/zram/` |
 | [drives.md](./docs/drives.md) | The `drives` list, drive roles, adding and moving drives | `roles/storage/` |
-| [drive-health.md](./docs/drive-health.md) | Finding and repairing drive damage: disk check, btrfs, SMART | `roles/base/templates/disk-check.sh.j2`, `stacks/scrutiny/` |
+| [drive-health.md](./docs/drive-health.md) | Finding and repairing drive damage: disk check, btrfs, SMART | `roles/base/files/disk-check.sh`, `stacks/scrutiny/` |
 | [backups.md](./docs/backups.md) | Local and cloud backups, what they cover, status | `roles/backup/`, `stacks/backups/` |
 | [recover.md](./docs/recover.md) | Getting back files, a database, a drive, a host | `roles/backup/files/` |
 | [encryption.md](./docs/encryption.md) | Encrypted folders, unlocking after a boot, the unlock page | `roles/encryption/`, `stacks/unlock-page/` |

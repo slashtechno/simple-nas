@@ -12,9 +12,18 @@
     update_cache: true
     cache_valid_time: 3600
 
+# Before the scripts, which read it and stop without it.
+- name: Write the list of encrypted folders
+  ansible.builtin.copy:
+    content: "{{ encrypted_pairs | map(attribute='mount') | join('\n') }}\n"
+    dest: "{{ scripts_dir }}/encrypted-folders"
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Install the encryption scripts
-  ansible.builtin.template:
-    src: "{{ item }}.j2"
+  ansible.builtin.copy:
+    src: "{{ item }}"
     dest: "{{ scripts_dir }}/{{ item }}"
     owner: root
     group: root
@@ -30,8 +39,8 @@
     mode: "0755"
 
 - name: Install the container restart script
-  ansible.builtin.template:
-    src: 00-containers.sh.j2
+  ansible.builtin.copy:
+    src: 00-containers.sh
     dest: "{{ encryption_hooks_dir }}/00-containers.sh"
     owner: root
     group: root

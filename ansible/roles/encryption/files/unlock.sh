@@ -1,13 +1,26 @@
 #!/bin/bash
-# Ansible-managed (roles/encryption). Run after every boot: sudo {{ scripts_dir }}/unlock.sh   (--status: show what is locked)
+# Ansible-managed (roles/encryption). Run after every boot: sudo /opt/stacks/scripts/unlock.sh   (--status: show what is locked)
 # --lock stops the containers that use the folders and unmounts them (the next unlock starts those again).
-# --alert, run by unlock-alert.timer, sends an alert while a folder is locked (docs/encryption.md#unlock-after-a-boot).
+# --alert [how to unlock], run by unlock-alert.timer, sends an alert while a folder is locked (docs/encryption.md#unlock-after-a-boot).
 # Asks for the passphrase once (only if a folder is locked) and mounts each encrypted folder. If it mounted any, it
-# runs every *.sh in {{ encryption_hooks_dir }}, in name order, giving each the folders it mounted (docs/encryption.md).
+# runs every *.sh in after-unlock.d beside this script, in name order, giving each the folders it mounted (docs/encryption.md).
 # The deploy installs 00-containers.sh there; your own start commands go beside it.
 # The passphrase can also arrive on stdin (`printf %s "$PASS" | sudo unlock.sh`), so another program can run this script.
 # No -e: a folder that fails must not stop the others, so each step is checked where it can fail.
 set -uo pipefail
+
+here=$(dirname "$(readlink -f "$0")")
+hooks="$here/after-unlock.d"
+containers="$hooks/00-containers.sh"        # stops, lists and restarts the containers that use a folder
+stopped_file="$here/.stopped-for-lock"      # the containers the last lock stopped
+
+# The folders to unlock: encrypted_folders, which the deploy writes to this file, one path per line.
+FOLDERS=()
+while IFS= read -r folder; do FOLDERS+=("$folder"); done <"$here/encrypted-folders"
+[ -n "${FOLDERS[*]:-}" ] || { echo "ERROR: $here/encrypted-folders is missing or empty. Deploy encryption." >&2; exit 1; }
+
+# The hidden folder beside a folder that holds its encrypted files: /mnt/data/photos has /mnt/data/.photos.gocryptfs.
+cipher_of() { echo "$(dirname "$1")/.$(basename "$1").gocryptfs"; }
 
 PASS=""
 MOUNTED=()   # the folders this run mounted
@@ -30,7 +43,8 @@ ask_passphrase() {
 
 # One line per folder: unlocked, locked, or no encrypted files found.
 show_state() {
-  local mount=$1 cipher=$2
+  local mount=$1 cipher
+  cipher=$(cipher_of "$mount")
   # The trailing "/." opens the path, as the backup's checks do (roles/backup/templates/backup-before.sh.j2): mountpoint -q
   # on the bare path can succeed on the automount placeholder of a missing drive.
   if mountpoint -q "$mount/."; then
@@ -52,16 +66,16 @@ esac
 
 if [ "${1:-}" = "--lock" ]; then
   MOUNTED_NOW=()
-{% for folder in encrypted_pairs %}
-  mountpoint -q {{ (folder.mount ~ '/.') | quote }} && MOUNTED_NOW+=({{ folder.mount | quote }})
-{% endfor %}
+  for mount in "${FOLDERS[@]}"; do
+    mountpoint -q "$mount/." && MOUNTED_NOW+=("$mount")
+  done
   if [ -z "${MOUNTED_NOW[*]:-}" ]; then echo "Already locked."; exit 0; fi
   # A backup reads these folders. Unmounting under it makes files vanish, and restic would save a snapshot without them.
   # The backup jobs hold the same lock (roles/backup/templates/backup-job.service.j2). The lock ends with this script.
-  exec 9<{{ scripts_dir | quote }}
+  exec 9<"$here"
   flock -n 9 || { echo "A backup is running. Lock again when it finishes." >&2; exit 1; }
-  if [ -x {{ (encryption_hooks_dir ~ '/00-containers.sh') | quote }} ]; then
-    {{ (encryption_hooks_dir ~ '/00-containers.sh') | quote }} --stop "${MOUNTED_NOW[@]}" || FAILED=1
+  if [ -x "$containers" ]; then
+    "$containers" --stop "${MOUNTED_NOW[@]}" || FAILED=1
   fi
   for mount in "${MOUNTED_NOW[@]}"; do
     if umount "$mount"; then
@@ -77,30 +91,22 @@ if [ "${1:-}" = "--lock" ]; then
 fi
 
 if [ "${1:-}" = "--alert" ]; then
-{% for folder in encrypted_pairs %}
-  show_state {{ folder.mount | quote }} {{ folder.cipher | quote }} >/dev/null
-{% endfor %}
+  for mount in "${FOLDERS[@]}"; do show_state "$mount" >/dev/null; done
   [ -n "${LOCKED[*]:-}${MISSING[*]:-}" ] || exit 0
-{% if 'unlock-page' in stacks %}
-  HOW={{ ('Unlock at https://unlock-page.' ~ private_domain) | quote }}
-{% else %}
-  HOW={{ ('Run on the host: sudo ' ~ scripts_dir ~ '/unlock.sh') | quote }}
-{% endif %}
+  HOW="${2:-Run on the host: sudo $here/unlock.sh}"   # unlock-alert.service gives the unlock page's address when there is one
   MESSAGE=""
   [ -z "${LOCKED[*]:-}" ] || MESSAGE="Locked, waiting for the passphrase: ${LOCKED[*]}. "
   [ -z "${MISSING[*]:-}" ] || MESSAGE="${MESSAGE}No encrypted files found (the drive is not mounted, or it was never set up): ${MISSING[*]}. "
   MESSAGE="${MESSAGE}Containers that use them stay down. $HOW"
-  {{ (scripts_dir ~ '/alert.sh') | quote }} unlock unlock "encrypted folders need attention" "$MESSAGE"
+  "$here/alert.sh" unlock unlock "encrypted folders need attention" "$MESSAGE"
   exit 0
 fi
 
 if [ "${1:-}" = "--status" ]; then
-{% for folder in encrypted_pairs %}
-  show_state {{ folder.mount | quote }} {{ folder.cipher | quote }}
-{% endfor %}
-  if [ -n "${LOCKED[*]:-}" ] && [ -x {{ (encryption_hooks_dir ~ '/00-containers.sh') | quote }} ]; then
+  for mount in "${FOLDERS[@]}"; do show_state "$mount"; done
+  if [ -n "${LOCKED[*]:-}" ] && [ -x "$containers" ]; then
     echo "Containers that use a locked folder (restarted or started when it unlocks):"
-    {{ (encryption_hooks_dir ~ '/00-containers.sh') | quote }} -n "${LOCKED[@]}"
+    "$containers" -n "${LOCKED[@]}"
   fi
   exit 0
 fi
@@ -113,17 +119,17 @@ finish() {
   local status=$?
   if [ -n "${MOUNTED[*]:-}" ]; then
     shopt -s nullglob
-    for script in {{ encryption_hooks_dir | quote }}/*.sh; do
+    for script in "$hooks"/*.sh; do
       echo "Running $(basename "$script")"
       if ! bash "$script" "${MOUNTED[@]}"; then
         echo "ERROR: $(basename "$script") failed." >&2
         [ "$status" = 0 ] && status=1
       fi
     done
-  elif [ "$status" = 0 ] && [ -s {{ encryption_stopped_file | quote }} ]; then
+  elif [ "$status" = 0 ] && [ -s "$stopped_file" ]; then
     # A lock that failed on a busy folder stopped containers and left the folder mounted: every folder is unlocked, so they
     # must start. An unlock that failed (wrong passphrase, missing drive) leaves them stopped, as the lock left them.
-    bash {{ (encryption_hooks_dir ~ '/00-containers.sh') | quote }} || status=1
+    bash "$containers" || status=1
   fi
   exit "$status"
 }
@@ -132,12 +138,14 @@ trap finish EXIT
 # Returns 1 for a folder that cannot be unlocked (the others carry on). Exits for a wrong or missing passphrase,
 # which would fail every folder.
 unlock_folder() {
-  local mount=$1 cipher=$2 rc
+  local mount=$1 cipher user rc
+  cipher=$(cipher_of "$mount")
   # gocryptfs writes gocryptfs.conf as root with mode 0400 (at init, and again at every -passwd), so the backup user could
   # not read it and every backup would fail on it. The backups keep the conf (docs/encryption.md), so give it to
-  # {{ ansible_user }}, who runs them. Done on every run, mounted or not, so running this after a -passwd repairs it.
+  # the Ansible user, who runs them and owns this script's folder. Done on every run, mounted or not, so running this after a -passwd repairs it.
   if [ -e "$cipher/gocryptfs.conf" ]; then
-    chown {{ ansible_user | quote }} "$cipher/gocryptfs.conf" || echo "WARNING: could not give $cipher/gocryptfs.conf to {{ ansible_user }}, so backups cannot read it." >&2
+    user=$(stat -c %U "$here")
+    chown "$user" "$cipher/gocryptfs.conf" || echo "WARNING: could not give $cipher/gocryptfs.conf to $user, so backups cannot read it." >&2
   fi
   mountpoint -q "$mount/." && return 0
   # Checked before the prompt, so a folder that was never set up, or whose drive is not mounted, says so.
@@ -165,8 +173,8 @@ unlock_folder() {
   fi
   # -allow_other lets containers, which run as other user ids, read the files. Never -nonempty.
   # -ctlsock: gocryptfs answers on this socket with the readable name of an encrypted file, so the daily disk check can
-  # repair a damaged file inside the folder (gocryptfs-xray -decrypt-paths). Named after the folder: /mnt/a/b -> <dir>/mnt/a/b.sock.
-  sock={{ encryption_ctlsock_dir | quote }}"$mount.sock"
+  # repair a damaged file inside the folder (gocryptfs-xray -decrypt-paths). Named after the folder: /mnt/a/b has /run/gocryptfs/mnt/a/b.sock.
+  sock="/run/gocryptfs$mount.sock"
   mkdir -p "$(dirname "$sock")"
   gocryptfs -allow_other -ctlsock "$sock" "$cipher" "$mount" <<<"$PASS" >/dev/null
   rc=$?
@@ -181,10 +189,10 @@ unlock_folder() {
 }
 
 # Root only: the sockets give out the folders' file names.
-install -d -m 700 {{ encryption_ctlsock_dir | quote }}
-{% for folder in encrypted_pairs %}
-unlock_folder {{ folder.mount | quote }} {{ folder.cipher | quote }} || FAILED=1
-{% endfor %}
+install -d -m 700 /run/gocryptfs
+for mount in "${FOLDERS[@]}"; do
+  unlock_folder "$mount" || FAILED=1
+done
 
 if [ -z "${MOUNTED[*]:-}" ] && [ "$FAILED" = 0 ]; then
   echo "Already unlocked."

@@ -16,7 +16,7 @@ flowchart LR
 
 The two backups are not nested. The local one holds the data drives, so it restores a file or a drive. It sits in the same box as the data: theft, fire, a power fault or a bad batch of drives takes both, and only the cloud or an [offline copy](#keep-an-offline-copy) survives that. The cloud one is small by default: the dumps and the rendered files, enough to rebuild the apps but not your photos, until you add paths to it. A live database server is never copied as files; its stack's `dump.sh` writes a dump first and the backup takes that.
 
-Each run makes one snapshot of every path in its list, and only when each data drive is mounted and each [encrypted folder](./encryption.md) unlocked: a snapshot of an empty folder would push good ones out. After a run that succeeded, restic forgets the old snapshots that `restic_local_keep` or `restic_cloud_keep` does not keep, counting all of a host's snapshots together, so a changed path list needs nothing. `backup-stale` (daily 09:00) alerts when the local backup has not run for 30 hours, its check for 5 weeks, or a cloud backup for 8 days. With `system_alert_to` unset nothing is pushed: `just backups <host>` shows each failed and late job.
+Each run makes one snapshot of every path in its list, and only when each data drive is mounted and each [encrypted folder](./encryption.md) unlocked: a snapshot of an empty folder would push good ones out. After a run that succeeded, restic forgets the old snapshots that `restic_local_keep` or `restic_cloud_keep` does not keep, counting all of a host's snapshots together, so a changed path list needs nothing. Each job that succeeds touches its file in `/var/lib/backup`, and `backup-stale` (daily 09:00) alerts when the local backup has had no good run for 30 hours, its check for 5 weeks, or a cloud backup for 8 days. With `system_alert_to` unset nothing is pushed: `just backups <host>` shows each failed and late job.
 
 ## Switch backups on
 
@@ -49,7 +49,7 @@ To get a phone alert when a job fails, set `system_alert_to` ([alerts.md](./aler
 ## Check backup status
 
 ```bash
-just backups pinas   # each job's last run and result, then when each runs next
+just backups pinas   # each job's last good run, this week's alerts, then when each runs next
 ```
 
 On the host (`rp` is the alias from [recover.md](./recover.md#before-you-start)):
@@ -83,26 +83,29 @@ rp local.diff <old-id> <new-id>           # what changed between two snapshots
 
 A host with no `fast` or `primary` drive backs up the Ansible user's home in place of the drives.
 
-Two lists decide it, one rule per line: `restic_local_rules` and `restic_cloud_rules`. Add to the defaults with `restic_local_extra_rules` and `restic_cloud_extra_rules`. The deploy fails on a line that is none of these three forms.
+Each backup has its list of paths, `restic_local_paths` and `restic_cloud_paths`, and both share one list of what to leave out. Add to the defaults:
 
 ```yaml
-restic_local_extra_rules:
-  - /home/pi/notes                          # a path: back it up
-  - "- **/*.iso"                            # "- " and a pattern: leave it out (quote these lines)
-  - "- !/mnt/primary/downloads/keep.iso"    # "- !": put back what an earlier line left out
-restic_cloud_extra_rules:
-  - /mnt/primary/appdata/immich/photos      # upload Immich's photos too
+restic_local_extra_paths:
+  - /home/pi/notes
+restic_cloud_extra_paths:
+  - /mnt/primary/appdata/immich/photos     # upload Immich's photos too
+restic_extra_excludes:                     # left out of both backups, in restic's own syntax; quote each line
+  - "**/*.iso"
+  - "!/mnt/primary/downloads/keep.iso"     # "!": put back what an earlier line left out
 ```
+
+The finished lists on the host are `profiles.yaml` (`source`) and `restic-excludes.txt`, both in `/opt/stacks/scripts`.
 
 After the path list changes, the next run reads every file again: slower, but unchanged content is stored only once. A removed path stays restorable until its last snapshot ages out.
 
-The local backup must cover every folder a stack's containers can write to, which the deploy reads from the Compose files. It fails when one of them, or an encrypted folder, lies outside every local path, so data moved to a drive without a role cannot drop out unnoticed. To leave a folder out on purpose, add `"- /that/folder"` to `restic_local_extra_rules`.
+The local backup must cover every folder a stack's containers can write to, which the deploy reads from the Compose files. It fails when one of them, or an encrypted folder, lies outside every local path, so data moved to a drive without a role cannot drop out unnoticed. To leave a folder out on purpose, add that folder itself, not one above it, to `restic_extra_excludes`.
 
 A stack leaves out what a restore rebuilds with `x-not-backed-up` in its Compose file, a list of paths in the container, and dumps a live database with its `dump.sh` ([extending.md](./extending.md#dump-a-database)). Caddy's certificates and Tinyauth's OIDC keys are left out too, and both are made again.
 
 ### Root-only files
 
-The backup runs as the Ansible user, which cannot read root-only files such as a container's secrets. With `backup_read_all_files_enabled: true` it runs its own copy of restic, `/usr/local/bin/restic-backup`, with the Linux capability `cap_dac_read_search` ("read any file"). The cost: whoever runs commands as the Ansible user can read any file on the host through that copy, without sudo. With `false`, each root-only file makes a run [exit 3](#a-job-ends-with-exit-3); every drive's `lost+found` is one.
+The backup jobs run as the Ansible user, which cannot read root-only files such as a container's secrets. systemd gives each job the Linux capability `CAP_DAC_READ_SEARCH` ("read any file") for as long as it runs. A backup you run by hand with `resticprofile` does not have it, so it ends with [exit 3](#a-job-ends-with-exit-3): start the job instead (`sudo systemctl start backup-local`).
 
 ## Set up the cloud repository
 
@@ -159,16 +162,17 @@ restic -r /mnt/offline/restic-repo copy \
 - Lose `vault_restic_password` and no repository opens: keep a copy in your password manager, since no backup holds it.
 - A job missed while the host was off runs at the next boot. A backup that finds an [encrypted folder](./encryption.md) locked is skipped, not failed, and sends no alert of its own (the [unlock alert](./encryption.md#unlock-after-a-boot) and `backup-stale` do); `just backups` shows it as `SKIPPED`, and unlocking runs it once. A backup that ran or failed is not run again by an unlock.
 - The local repository is one copy on one drive. A damaged piece is found by the monthly check, up to a month later, and is rebuilt only from files still on the data drive. Times are in the host's `timezone`.
-- A cloud-only host keeps its dumps and logs in `/var/lib/backup-work` on the root drive, and nothing checks its repository.
-- A job is stopped after `restic_command_timeout`, so a stalled drive or network cannot hold the repository lock past the next run.
+- A cloud-only host keeps its dumps in `/var/lib/backup-work` on the root drive, and nothing checks its repository.
+- Only a job counts as a good run: a backup run by hand with `resticprofile` does not touch its file in `/var/lib/backup`.
+- A job is stopped after 23 hours, so a stalled drive or network cannot hold the repository lock past the next run.
 
 ## If it breaks
 
-A failed job alerts "backup failed" and names its log: `journalctl -u <job>`. `just backups pinas` shows restic's first error. `is not a mounted filesystem` is a missing drive ([drives.md](./drives.md#if-it-breaks)); with `it is locked` added (resticprofile run by hand), run `just unlock pinas`. A job started with `systemctl start` while a folder is locked is skipped without a message: `just backups pinas` shows it as `SKIPPED`.
+A failed job alerts "backup failed" with the first errors of that run; its whole log is `journalctl -u <job>`. `just backups pinas` shows it as `FAILED` until its next run or a reboot, and lists the week's alerts. `is not a mounted filesystem` is a missing drive ([drives.md](./drives.md#if-it-breaks)); with `it is locked` added (resticprofile run by hand), run `just unlock pinas`. A job started with `systemctl start` while a folder is locked is skipped without a message: `just backups pinas` shows it as `SKIPPED`.
 
 ### `ERROR: dump script <name> failed`
 
-A stack's dump failed, usually because its container is stopped. The backup still ran and saved everything else, with that stack's older dumps; the job then failed so it alerts. Start the stack again, or take it out of `stacks`.
+A stack's dump failed, usually because its container is stopped. The "dump failed" alert names the stack. The backup still saved everything else, with that stack's older dumps, and its job counts as a success. Start the stack again, or take it out of `stacks`.
 
 ### `the drive holding <repository> is <N>% full`
 
@@ -176,7 +180,7 @@ The local backup stops at 95%, because a prune needs room to work. Free space, o
 
 ### A job ends with exit 3
 
-restic could not read some files. The snapshot is saved, nothing is pruned, and the job alerts. An `input/output error` on a file means the drive damaged it: delete it, then [restore it](./recover.md#1-restore-files-or-a-folder) from the newest snapshot that has it, before that snapshot expires. Delete it first because restic reads a file it restores over, to keep its unchanged parts, and the damaged one fails or hangs. For any other error, leave the file out with a `"- "` rule, fix its permissions, or let the backup read [root-only files](#root-only-files).
+restic could not read some files. The snapshot is saved, nothing is pruned, and the job alerts. An `input/output error` on a file means the drive damaged it: delete it, then [restore it](./recover.md#1-restore-files-or-a-folder) from the newest snapshot that has it, before that snapshot expires. Delete it first because restic reads a file it restores over, to keep its unchanged parts, and the damaged one fails or hangs. For any other error, leave the file out with `restic_extra_excludes`, or fix its permissions. `permission denied` on many files means the backup did not run as its job ([root-only files](#root-only-files)).
 
 ### `backup-check failed`
 
@@ -192,7 +196,7 @@ If that check fails too, only old snapshots held the file: step 5 of restic's [t
 
 ### `No run within its limit`
 
-The "backup stale" alert: a job (a backup, or the local check) did not run, so it sent no failure of its own. The host was off, the timers are stopped (a restore stops them; a deploy that includes the `backup` role starts them), or the first run was never started. [Start the job now](#check-backup-status) (the check is `backup-check`); the alert repeats each morning until it has run.
+The "backup stale" alert: a job (a backup, or the local check) has had no good run for longer than its limit. When it failed, a "backup failed" alert came before this one. Otherwise the host was off, the timers are stopped (a restore stops them; a deploy that includes the `backup` role starts them), or the first run was never started. [Start the job now](#check-backup-status) (the check is `backup-check`); the alert repeats each morning until it has run well once.
 
 ### `403 RATE_LIMIT_EXCEEDED` from Google Drive
 
@@ -216,7 +220,7 @@ just deploy backups --limit pinas                                               
 ```
 
 <details>
-<summary>Rule order</summary>
+<summary>Exclude order</summary>
 
-- Your `- ` lines come after the built-in excludes (`ansible/roles/backup/templates/restic-excludes-*.txt.j2`), so `- !` can undo a default. The syntax is [restic's](https://restic.readthedocs.io/en/stable/040_backup.html), not gitignore's: `- !` cannot bring back a file inside a folder left out whole.
+- Your lines come after the built-in ones (`ansible/roles/backup/templates/restic-excludes.txt.j2`), so a `!` line can undo a default. The syntax is [restic's](https://restic.readthedocs.io/en/stable/040_backup.html#excluding-files), not gitignore's: `!` cannot bring back a file inside a folder left out whole.
 </details>

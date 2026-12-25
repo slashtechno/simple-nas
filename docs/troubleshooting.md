@@ -21,7 +21,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `backup failed` | [backups.md](backups.md#if-it-breaks) |
 | `backup-check failed` | [backups.md](backups.md#backup-check-failed) |
 | `backup failed`, and the job's log ends with exit 3 | [backups.md](backups.md#a-job-ends-with-exit-3) |
-| `ERROR: dump script <name> failed` | [backups.md](backups.md#error-dump-script-name-failed) |
+| `dump failed`, `ERROR: dump script <name> failed` | [backups.md](backups.md#error-dump-script-name-failed) |
 | `encrypted folders need attention` | [encryption.md](encryption.md#unlock-after-a-boot) |
 | `Scrutiny SMART error (ScrutinyFailure) detected on device` | [drive-health.md](drive-health.md#read-a-drives-smart-counters) |
 | Scrutiny shows a failed drive but `smartctl -H` says PASSED | [scrutiny README](../ansible/stacks/scrutiny/README.md#scrutiny-shows-a-failed-drive-but-smartctl--h-says-passed) |
@@ -33,11 +33,12 @@ An index: find what you see, follow the link to the page that explains it. If no
 | The message | Go to |
 |---|---|
 | `No tag '<name>' in site.yml` | [deploy.md](deploy.md#no-tag-name-in-siteyml) |
+| `argument -t/--tags: expected one argument` | [deploy.md](deploy.md#argument--t--tags-expected-one-argument) |
 | `Missing sudo password` | [deploy.md](deploy.md#missing-sudo-password) |
 | A task fails on `password_hash` | [deploy.md](deploy.md#a-task-fails-on-password_hash) |
 | An assert names a setting | [deploy.md](deploy.md#if-it-breaks) |
 | `Who may open what ...` | [login.md](login.md#decide-who-may-open-an-app) |
-| `These secrets are still a change-me example ...` | [config.md](config.md#edit-a-secret) |
+| `These secrets still hold a change-me example ...` | [config.md](config.md#edit-a-secret) |
 | `Found duplicate mapping key ...` | [login.md](login.md#add-a-user-or-change-a-password) |
 | `ntfy_access is {user: {topic: ...}}` | [alerts.md](alerts.md#run-your-own-ntfy-server) |
 | `copyparty_folders needs a "*" entry ...` or `app_users names copyparty ...` | [Copyparty README](../ansible/stacks/copyparty/README.md#folders-and-logins) |
@@ -51,7 +52,7 @@ An index: find what you see, follow the link to the page that explains it. If no
 | `<stack> keeps data in /opt/stacks/...` | [apps.md](apps.md#stack-keeps-data-in-optstacks) |
 | `The deploy reads the stacks with docker compose ...` | [deploy.md](deploy.md#the-deploy-reads-the-stacks-with-docker-compose-which-is-not-installed-on-this-computer) |
 | `<stack> gets ...localhost, because this host has no private names` | [apps.md](apps.md#change-a-shipped-stack), or [alerts.md](alerts.md#run-your-own-ntfy-server) for ntfy |
-| `These data directories are outside every path in restic_local_rules` | [backups.md](backups.md#choose-what-is-backed-up) |
+| `These data directories are outside every path in restic_local_paths` | [backups.md](backups.md#choose-what-is-backed-up) |
 | SSH: the host's key changed | [network.md](network.md#ssh-says-the-hosts-key-changed) |
 | The encryption scripts: `is not empty`, `A backup is running`, a checksum mismatch | [encryption.md](encryption.md#if-it-breaks) |
 | `No zone found with name ...` | [web-access.md](web-access.md#no-zone-found-with-name-examplecom) |

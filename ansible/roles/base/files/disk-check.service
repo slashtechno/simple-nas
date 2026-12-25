@@ -4,4 +4,4 @@ Description=Daily disk check
 
 [Service]
 Type=oneshot
-ExecStart={{ (scripts_dir ~ '/disk-check.sh') | quote }}
+ExecStart=/opt/stacks/scripts/disk-check.sh

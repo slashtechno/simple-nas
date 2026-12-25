@@ -3,8 +3,6 @@
 # Runs on your machine only (no Pi, no vault): `just _test` runs this, then
 # shellchecks the rendered scripts. It catches:
 #   - a template using a variable that isn't defined in a role's defaults/ or vars/, or in config.example
-#   - a key in a vars.yml of config/ (group_vars/all, host_vars/<host>) that no example or role defaults
-#     file declares
 #   - template syntax errors
 # The zone check below needs the role values on the second host; the Homepage only needs it in `servers`.
 - name: Prepare the second server
@@ -178,21 +176,6 @@
     - name: Read the stacks as the deploy does
       ansible.builtin.include_tasks: ../roles/stacks/tasks/read_compose.yml
 
-    # A copy of the repo with no vars.yml of its own has none to check.
-    - name: Find every vars.yml (shared and per host)
-      ansible.builtin.find:
-        paths: ["{{ repo }}/../config/group_vars", "{{ repo }}/../config/host_vars"]
-        patterns: ["vars.yml"]
-        recurse: true
-      register: host_vars_found
-
-    # include_tasks, not import_tasks: each file in the loop is checked with its own variables.
-    - name: Every key in each vars.yml must also be in its example
-      ansible.builtin.include_tasks: check_keys.yml
-      loop: "{{ host_vars_found.files | map(attribute='path') | list }}"
-      loop_control:
-        loop_var: real_file
-
     - name: Create one output directory per role
       ansible.builtin.file:
         path: "{{ out_dir }}/{{ item }}"
@@ -272,25 +255,22 @@
       vars:
         tinyauth: "{{ lookup('ansible.builtin.file', out_dir ~ '/tinyauth.yaml') | from_yaml }}"
         rules: "{{ tinyauth.apps.values() | list }}"
-        setup_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/setup-encrypted-folder.sh') }}"
-        unlock_sh: "{{ lookup('ansible.builtin.file', out_dir ~ '/encryption/unlock.sh') }}"
       ansible.builtin.assert:
         that:
-          # Encryption: the encrypted copy's folder is worked out from the path; the backups skip its encrypted copy
-          # (tests/test_backup_before.py runs their refusal of a locked folder).
-          - "'.immich.gocryptfs' in setup_sh"
-          - "'unlock_folder /mnt/primary/immich /mnt/primary/.immich.gocryptfs' in unlock_sh"
-          - "'/mnt/primary/..gocryptfs' not in unlock_sh"
           # A lock must not unmount folders under a backup: every backup job takes the lock on the scripts folder that unlock.sh --lock holds.
           - "('ExecStart=/usr/bin/flock ' ~ scripts_dir ~ ' ') in lookup('ansible.builtin.file', out_dir ~ '/backup/backup-job.service')"
+          # The backups skip a folder's encrypted copy (tests/test_backup_before.py runs their refusal of a locked folder).
           - >-
             '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
-            in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-local.txt')
-          - "'/opt/stacks/cloudflared/token' in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')"
-          - "(scripts_dir ~ '/alert.sh') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')"
-          - >-
-            '/mnt/primary/.immich.gocryptfs/*\n!/mnt/primary/.immich.gocryptfs/gocryptfs.conf'
-            in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes-cloud.txt')
+            in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')
+          - "'/opt/stacks/cloudflared/token' in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
+          - "(scripts_dir ~ '/alert.conf') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
+          # What a stack names under x-not-backed-up reaches the list: a copy of a live database may not start again.
+          - "'\n/mnt/fast/appdata/immich/postgres\n' in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
+          # The keys to the backups are never in one, and neither is the local repository.
+          - "(restic_password_file ~ '*') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
+          - "'/.config/rclone' in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
+          - "('\n' ~ restic_repo_path ~ '\n') in lookup('ansible.builtin.file', out_dir ~ '/backup/restic-excludes.txt')"
           # Caddy: a caddy_sites entry is served, and a name no site has gets a 404.
           - >-
             '\nhomepage.pi.example.com {\n\timport strip_login_cookie\n\treverse_proxy homepage:3000\n}\n'
@@ -379,7 +359,7 @@
         stack: scrutiny
       loop:
         - {src: roles/stacks/templates/env.j2, dest: scrutiny.env}
-        - {src: roles/base/templates/alert.sh.j2, dest: alert.sh}
+        - {src: roles/base/templates/alert.conf.j2, dest: alert.conf}
 
     - name: Each sender uses its own URL and token
       ansible.builtin.assert:
@@ -388,24 +368,19 @@
             'SCRUTINY_ALERT_SHOUTRRR="ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https"'
             in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-scrutiny.env')
           - "alert_targets.fixture.url == 'https://ntfy.sh/fixture-topic'"
-          # alert.sh has one branch per sender, with its own address and token (only the unlock destination has a token).
-          - "'https://ntfy.sh/host-topic' in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
-          - "'https://ntfy.sh/unlock-topic' in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
-          - "\"unlock) url=https://ntfy.sh/unlock-topic; token=tk_unlock ;;\" in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
-          - "\"system) url=https://ntfy.sh/host-topic; token='' ;;\" in lookup('ansible.builtin.file', out_dir ~ '/sso-off/own-alert.sh')"
         quiet: true
 
-    # With no destination named, alert.sh only writes to the system log (tests/test_alert_sh.py runs it).
+    # tests/test_alert_sh.py runs alert.sh with the alert.conf rendered above, and with this one, which names no destination.
     # set_fact, not task vars: the set_fact above outranks them. The next task puts the shared values back.
     - name: Turn the script senders off
       ansible.builtin.set_fact:
         system_alert_to: ""
         unlock_alert_to: ""
 
-    - name: Render alert.sh with no destinations
+    - name: Render alert.conf with no destinations
       ansible.builtin.template:
-        src: "{{ repo }}/roles/base/templates/alert.sh.j2"
-        dest: "{{ out_dir }}/sso-off/own-alert-off.sh"
+        src: "{{ repo }}/roles/base/templates/alert.conf.j2"
+        dest: "{{ out_dir }}/sso-off/own-alert-off.conf"
         mode: "0644"
 
     - name: Put the senders back on the shared ntfy

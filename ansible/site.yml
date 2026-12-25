@@ -1,6 +1,6 @@
 ---
 # Full deployment playbook.
-# Run with: just deploy, or ansible-playbook site.yml.
+# Run with: just deploy, or in ansible/: ansible-playbook site.yml   (--check --diff: a preview).
 #
 # One play over every server. Each host role except `base` has a switch (docs/overview.md lists them): on installs its
 # part, off removes the files it wrote (never data, drives or packages); `storage` off is skipped and keeps its mounts.
@@ -14,12 +14,26 @@
   become: true
 
   pre_tasks:
+    # Ansible runs nothing for a tag it does not know and reports success.
+    - name: Check every tag names a role or a stack
+      vars:
+        this_play: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/site.yml') | from_yaml | first }}"
+        role_tags: "{{ this_play.tasks | map(attribute='tags', default=[]) | flatten }}"
+        stack_tags: "{{ groups.servers | map('extract', hostvars) | map(attribute='stacks', default=[]) | flatten | unique }}"
+      ansible.builtin.assert:
+        that: ansible_run_tags | difference(['all'] + role_tags + stack_tags) | length == 0
+        fail_msg: >-
+          No tag '{{ ansible_run_tags | difference(['all'] + role_tags + stack_tags) | join(', ') }}' in site.yml.
+          Tags: {{ (role_tags + stack_tags) | join(' ') }}
+        quiet: true
+      tags: [always]
+
     - name: Check the settings and read the stacks' compose files
       ansible.builtin.import_tasks: check_settings.yml
       tags: [always]
 
   tasks:
-    # Drives first: docker_data_root (base) may sit on one.
+    # Drives first: Docker's storage (data-root in docker_options) may sit on one.
     - name: Mount the drives
       ansible.builtin.import_role:
         name: storage

@@ -1,21 +1,19 @@
 # Ansible-managed: edit the restic_* settings and re-deploy. resticprofile's reference: https://creativeprojects.github.io/resticprofile/
-# Run a job by hand as {{ ansible_user }}:  resticprofile -c {{ scripts_dir }}/profiles.yaml local.backup   (or local.snapshots, cloud.backup ...)
+# By hand, as {{ ansible_user }}:  resticprofile -c {{ scripts_dir }}/profiles.yaml local.snapshots   (or cloud.snapshots, local.ls latest ...)
+# A backup: sudo systemctl start backup-local, which can also read root-only files (docs/backups.md#root-only-files).
 version: "1"
-
-global:
-  # With backup_read_all_files_enabled, a copy of restic that can read root-only files (roles/backup/tasks/install.yml).
-  restic-binary: {{ restic_binary }}
 
 # Settings every profile below inherits.
 base:
   password-file: {{ restic_password_file }}
   cache-dir: {{ restic_cache_dir }}
-  # Each job's last result: what `just backups` and the stale-backup check read.
-  status-file: {{ backup_status_file }}
   # A restic killed mid-run (reboot, power loss) leaves its lock behind; resticprofile removes one that is stale.
   force-inactive-lock: true
   env:
     RCLONE_CONFIG: {{ rclone_config_dir }}/rclone.conf
+    # Four requests a second: rclone's own Google Drive client is shared by all its users, so a burst of small uploads
+    # can fail with 403 RATE_LIMIT_EXCEEDED.
+    RCLONE_TPSLIMIT: "4"
 {% if backup_local_enabled | bool %}
 
 # The daily backup to the backup drive.
@@ -24,17 +22,14 @@ local:
   repository: "local:{{ restic_repo_path }}"
   backup:
     # The mount checks and the free-space check, whose failure stops the backup, then the database dumps, whose failure
-    # fails the job after it (run-after). In this section, not the profile, so the monthly check does not run them.
+    # only alerts. In this section, not the profile, so the monthly check does not run them.
     run-before:
       - "{{ scripts_dir }}/backup-before.sh local"
-    run-after:
-      - "{{ scripts_dir }}/backup-after.sh"
     source:
 {% for path in backup_local_paths %}
       - {{ path | to_json }}
 {% endfor %}
-    exclude-file: {{ scripts_dir }}/restic-excludes-local.txt
-    extended-status: true
+    exclude-file: {{ scripts_dir }}/restic-excludes.txt
   # Runs only after a backup that read every file: a run that exits 3 (some files unreadable) alerts and keeps every snapshot.
   retention:
     after-backup: true
@@ -57,20 +52,14 @@ cloud:
   repository: {{ restic_cloud_repository | to_json }}
   # Google Drive counts requests per minute: 64 MiB packs need a quarter as many as restic's 16 MiB.
   pack-size: 64
-{% if restic_cloud_repository.startswith('rclone:') %}
-  option: {{ ('rclone.args=' ~ restic_cloud_rclone_args) | to_json }}
-{% endif %}
   backup:
     run-before:
       - "{{ scripts_dir }}/backup-before.sh cloud"
-    run-after:
-      - "{{ scripts_dir }}/backup-after.sh"
     source:
 {% for path in backup_cloud_paths %}
       - {{ path | to_json }}
 {% endfor %}
-    exclude-file: {{ scripts_dir }}/restic-excludes-cloud.txt
-    extended-status: true
+    exclude-file: {{ scripts_dir }}/restic-excludes.txt
   retention:
     after-backup: true
     # As the local profile's.

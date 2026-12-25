@@ -1,0 +1,6 @@
+# Ansible-managed (roles/base): where alert.sh sends. It holds tokens: only root and the Ansible user may read it.
+host={{ inventory_hostname | quote }}
+system_url={{ alert_targets.system.url | quote }}
+system_token={{ alert_targets.system.token | quote }}
+unlock_url={{ alert_targets.unlock.url | quote }}
+unlock_token={{ alert_targets.unlock.token | quote }}

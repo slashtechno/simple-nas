@@ -22,8 +22,8 @@
   when: resticprofile_version not in resticprofile_installed.stdout | default('')
 
 # always: a stack's deploy (`just deploy <stack>`) changes what the backup copies and leaves out (its mounts and
-# x-not-backed-up), so the lists are rendered on every deploy, not only the backup's; the other files ride along.
-- name: Render the backup profiles, the before-backup check and the exclude lists
+# x-not-backed-up), so the list is rendered on every deploy, not only the backup's; the other files ride along.
+- name: Render the backup profiles, the before-backup check and the exclude list
   tags: [always]
   ansible.builtin.template:
     src: "{{ item.src }}"
@@ -34,10 +34,8 @@
   loop: >-
     {{ [{'src': 'profiles.yaml.j2', 'dest': 'profiles.yaml', 'mode': '0644'},
         {'src': 'backup-before.sh.j2', 'dest': 'backup-before.sh', 'mode': '0755'},
-        {'src': 'backup-after.sh.j2', 'dest': 'backup-after.sh', 'mode': '0755'},
-        {'src': 'backup-stale.py.j2', 'dest': 'backup-stale.py', 'mode': '0755'}]
-       + ([{'src': 'restic-excludes-local.txt.j2', 'dest': 'restic-excludes-local.txt', 'mode': '0644'}] if backup_local_enabled | bool else [])
-       + ([{'src': 'restic-excludes-cloud.txt.j2', 'dest': 'restic-excludes-cloud.txt', 'mode': '0644'}] if backup_cloud_enabled | bool else []) }}
+        {'src': 'backup-stale.sh.j2', 'dest': 'backup-stale.sh', 'mode': '0755'},
+        {'src': 'restic-excludes.txt.j2', 'dest': 'restic-excludes.txt', 'mode': '0644'}] }}
   loop_control:
     label: "{{ item.dest }}"
 
@@ -71,8 +69,8 @@
   when: item.rc != 0 and 'already exists' not in item.stderr ~ item.stdout
 
 - name: Install the alert a failed job sends
-  ansible.builtin.template:
-    src: backup-alert@.service.j2
+  ansible.builtin.copy:
+    src: backup-alert@.service
     dest: /etc/systemd/system/backup-alert@.service
     owner: root
     group: root
@@ -93,29 +91,6 @@
     job: "{{ item.0 }}"
   notify: Reload systemd
   register: backup_units
-
-# Stopped and disabled first: a deleted unit file leaves a loaded timer firing until reboot, and its enable link behind.
-- name: Stop the timers of a backup that is switched off
-  ansible.builtin.systemd_service:
-    name: "{{ item }}.timer"
-    state: stopped
-    enabled: false
-  loop: "{{ backup_all_job_names | difference(backup_jobs | map(attribute='name')) }}"
-  register: backup_timer_stop
-  # A timer that was never installed is fine; any other failure stops here, before its unit file is deleted.
-  failed_when: backup_timer_stop is failed and 'Could not find the requested service' not in backup_timer_stop.msg | default('')
-
-- name: Remove the jobs and the exclude list of a backup that is switched off
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  vars:
-    jobs_off: "{{ backup_all_job_names | difference(backup_jobs | map(attribute='name')) }}"
-    unit_files_off: "{{ jobs_off | product(['.service', '.timer']) | map('join') | prefix_each('/etc/systemd/system/') }}"
-    local_list_off: "{{ [] if backup_local_enabled | bool else [scripts_dir ~ '/restic-excludes-local.txt'] }}"
-    cloud_list_off: "{{ [] if backup_cloud_enabled | bool else [scripts_dir ~ '/restic-excludes-cloud.txt'] }}"
-  loop: "{{ unit_files_off + local_list_off + cloud_list_off }}"
-  notify: Reload systemd
 
 - name: Apply the new jobs before starting their timers
   ansible.builtin.meta: flush_handlers

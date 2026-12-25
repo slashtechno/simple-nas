@@ -46,7 +46,7 @@ Switches go in `config/host_vars/<host>/vars.yml`. What off removes: [deploy.md]
 |---|---|---|---|
 | Base: packages, Docker, SSH keys | none | | [host.md](./host.md) |
 | Terminal tools | `terminal_tools_enabled` | `true` | [host.md](./host.md) |
-| Raspberry Pi tweaks | `pi_enabled` (`auto` or `false`) | `auto` | [host.md](./host.md) |
+| Raspberry Pi tweaks | `pi_enabled` | `auto` (on a Pi) | [host.md](./host.md) |
 | zram swap | `zram_enabled` | `false` | [host.md](./host.md) |
 | Drives | `storage_enabled` | `true` | [drives.md](./drives.md) |
 | USB automount | `usb_automount_enabled` | `false` | [drives.md](./drives.md) |

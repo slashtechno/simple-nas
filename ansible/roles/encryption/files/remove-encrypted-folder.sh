@@ -1,18 +1,19 @@
 #!/bin/bash
 # Ansible-managed (roles/encryption). Turns one encrypted folder back into a plain folder, files included:
-#   sudo {{ scripts_dir }}/remove-encrypted-folder.sh <folder>
+#   sudo /opt/stacks/scripts/remove-encrypted-folder.sh <folder>
 # Run it in a terminal (ssh -t). Stop the containers that use the folder first. If it stops half way, run the same command
 # again. The files move out through the unlocked folder, which deletes each encrypted copy: what stays of the .gocryptfs
 # folder is its gocryptfs.conf and empty folders, for you to delete. See docs/encryption.md#turn-it-off.
 set -euo pipefail
 
+here=$(dirname "$(readlink -f "$0")")
+containers="$here/after-unlock.d/00-containers.sh"
+
 FOLDER="${1:?Usage: $0 <folder from encrypted_folders>}"
-case "${FOLDER%/}" in
-{% for folder in encrypted_pairs %}
-  {{ folder.mount | quote }}) FOLDER={{ folder.mount | quote }}; CIPHER={{ folder.cipher | quote }} ;;
-{% endfor %}
-  *) echo "ERROR: $FOLDER is not in encrypted_folders." >&2; exit 1 ;;
-esac
+FOLDER="${FOLDER%/}"
+# The deploy writes encrypted_folders to this file, one path per line. -x: the whole line; -F: as text, not a pattern.
+grep -qxF -- "$FOLDER" "$here/encrypted-folders" || { echo "ERROR: $FOLDER is not in encrypted_folders." >&2; exit 1; }
+CIPHER="$(dirname "$FOLDER")/.$(basename "$FOLDER").gocryptfs"   # the hidden folder that holds the encrypted files
 PLAIN="$FOLDER.plain"          # where the files go while they move out
 SUMS="$FOLDER.plain.sha256"    # their checksums, taken before the move
 
@@ -20,8 +21,8 @@ SUMS="$FOLDER.plain.sha256"    # their checksums, taken before the move
 [ -d "$CIPHER" ] || { echo "ERROR: $CIPHER does not exist, so there is nothing to decrypt. Is its drive mounted?" >&2; exit 1; }
 
 # A container that has the folder open would keep using it after the files move. Stop it first.
-if [ -x {{ (encryption_hooks_dir ~ '/00-containers.sh') | quote }} ]; then
-  BUSY=$({{ (encryption_hooks_dir ~ '/00-containers.sh') | quote }} -n "$FOLDER") || true   # no answer from Docker: carry on, the check cannot run without it
+if [ -x "$containers" ]; then
+  BUSY=$("$containers" -n "$FOLDER") || true   # no answer from Docker: carry on, the check cannot run without it
   if [ -n "$BUSY" ]; then
     echo "ERROR: stop these containers first (docker stop <name>):" >&2
     echo "$BUSY" >&2
@@ -31,14 +32,14 @@ fi
 
 # 1. Unlock it (unlock.sh asks for the passphrase).
 if ! mountpoint -q "$FOLDER/."; then
-  {{ (scripts_dir ~ '/unlock.sh') | quote }}
+  "$here/unlock.sh"
 fi
 mountpoint -q "$FOLDER/." || { echo "ERROR: $FOLDER is not mounted." >&2; exit 1; }
 
 # A backup during the move could see a file in neither folder and save a snapshot without it. The backup jobs hold the
 # same lock (roles/backup/templates/backup-job.service.j2); it ends with this script. Taken after the unlock: gocryptfs
 # keeps the descriptors it starts with, so a lock taken before it would be held for as long as the folder is mounted.
-exec 9<{{ scripts_dir | quote }}
+exec 9<"$here"
 flock -n 9 || { echo "A backup is running. Run this again when it finishes." >&2; exit 1; }
 
 # 2. Move the files out into $PLAIN, then compare checksums. --remove-source-files deletes each source after it copied, but

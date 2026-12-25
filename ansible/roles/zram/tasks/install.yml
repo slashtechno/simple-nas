@@ -17,11 +17,13 @@
         group: root
         mode: "0755"
 
+    # zram+file, rpi-swap's own default: idle pages go to a file on the root drive, first a few hours after boot, then daily.
+    # That frees RAM at a few writes a day.
     - name: Set the zram size and writeback for rpi-swap
       ansible.builtin.copy:
         content: |
           [Main]
-          Mechanism={{ 'zram+file' if zram_writeback_enabled | bool else 'zram' }}
+          Mechanism=zram+file
 
           [Zram]
           RamMultiplier={{ zram_ram_fraction }}

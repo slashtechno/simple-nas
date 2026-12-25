@@ -34,6 +34,8 @@ just edit vars --all          # open the shared vars.yml in your editor
 just edit vars --host pinas   # open one host's vars.yml
 ```
 
+A deploy, a preview and `just check-config` print a `WARNING` for a setting no role or stack reads, such as a misspelt one, and go on; `just check` fails on it.
+
 `just edit` asks for what you leave out and opens `$VISUAL` or `$EDITOR` (`--editor <command>` names another); `just setup <host>` creates a missing file. A `CAUTION:` in a setting's comment says what changing the value later does. To apply a change, [deploy](./deploy.md).
 
 ## Edit a secret
@@ -51,11 +53,11 @@ The vault is encrypted again when the editor closes. The comments in `config.exa
 - `just setup <host>` adds missing random secrets and never changes an existing one.
 - Every deploy stops while a secret is still an example's `change-me-…` value: this repo, and so each example, is public.
 
-Without `just edit`, from the repo root:
+Without `just edit`, in `ansible/`, whose `ansible.cfg` names the vault password file:
 
 ```bash
-ansible-vault edit --vault-password-file config/.vault-pass config/group_vars/all/vault.yml   # --vault-password-file: where the vault password is
-head -1 config/group_vars/all/vault.yml   # must print $ANSIBLE_VAULT...: an unencrypted vault still deploys, its secrets in plain text on the laptop
+ansible-vault edit ../config/group_vars/all/vault.yml   # opens $EDITOR; `view` in place of `edit` prints it
+head -1 ../config/group_vars/all/vault.yml   # must print $ANSIBLE_VAULT...: an unencrypted vault still deploys, its secrets in plain text on the laptop
 ```
 
 ## Keep `config/` in git

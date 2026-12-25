@@ -3,7 +3,7 @@
 Description=Unlock page requests
 
 [Socket]
-ListenStream={{ unlock_page_socket_dir }}/unlock.sock
+ListenStream=/run/unlock-page/unlock.sock
 DirectoryMode=0700
 SocketMode=0600
 # One copy of the service per connection (unlock-page@.service).

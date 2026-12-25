@@ -1,7 +1,7 @@
 #!/bin/bash
-# Ansible-managed (roles/base, tasks/alerts.yml): the settings below come from the deploy.
+# Ansible-managed (roles/base).
 # The daily drive check (docs/drive-health.md#if-it-breaks), run as root by disk-check.timer. It alerts when a drive is
-# fuller than <percent>, a filesystem has recorded errors (ext4's error count, btrfs's error counters) or the kernel logged
+# fuller than full_percent, a filesystem has recorded errors (ext4's error count, btrfs's error counters) or the kernel logged
 # disk errors since the last check. A file on a btrfs drive that fails its checksums or cannot be read is replaced with its copy
 # from the newest local backup first, when this host has one, so the alert says what was repaired and lists only what
 # still needs you. A damaged file inside an encrypted folder is restored under its readable name while the folder is
@@ -9,7 +9,8 @@
 # but the kernel log names no file, it starts a scrub, which reads every block and logs each damaged file for the next check.
 # Usage: disk-check.sh [--status]
 #   --status: print each drive's state and the damaged files; alert and repair nothing (`just disks <host>`).
-# For tests (tests/test_disk_check.py, which also replaces the settings):
+# For tests (tests/test_disk_check.py):
+#   DISK_CHECK_SOCKETS       replaces /run/gocryptfs
 #   DISK_CHECK_SYS           replaces /sys/fs/ext4
 #   DISK_CHECK_LOG           a command that prints the kernel log
 #   DISK_CHECK_BTRFS_MOUNTS  the btrfs mount points, one per line
@@ -18,13 +19,16 @@ set -uo pipefail
 export PATH="$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"   # after the caller's PATH, so a test's fake tools come first
 status=false
 if [ "${1:-}" = --status ]; then status=true; shift; fi
-alert={{ (scripts_dir ~ '/alert.sh') | quote }}
-profiles={{ (scripts_dir ~ '/profiles.yaml') | quote }}   # the backup's, to restore damaged files from
-full_percent={{ drive_full_percent }}
-ctlsock_dir={{ encryption_ctlsock_dir | quote }}   # the encrypted folders' control sockets (unlock.sh)
-mounts=({{ (['/'] + drives | selectattr('uuid', 'defined') | map(attribute='mount') | list) | map('quote') | join(' ') }})   # checked for space
-# Below, plain bash: raw keeps Jinja from reading bash array lengths as a Jinja comment.
-{% raw %}
+here=$(dirname "$(readlink -f "$0")")
+alert="$here/alert.sh"
+profiles="$here/profiles.yaml"   # the backup's, to restore damaged files from
+full_percent=90   # a drive at least this full, in percent, is reported
+ctlsock_dir="${DISK_CHECK_SOCKETS:-/run/gocryptfs}"   # the encrypted folders' control sockets (unlock.sh)
+# Checked for space, one mount point per line: / and each drive in `drives` (roles/base/tasks/alerts.yml).
+mounts=()
+while IFS= read -r mount; do
+  mounts+=("$mount")
+done < "$here/drive-mounts"
 sys="${DISK_CHECK_SYS:-/sys/fs/ext4}"
 # What the next run needs to know: last-run, when the last check started; damaged, the damaged files not yet repaired
 # (the kernel log names each only once); scrub_<mount>, the scrub this check started or found clean for a drive.
@@ -60,7 +64,7 @@ for mount in "${mounts[@]}"; do
 done
 
 # Since the last check started, so a check that runs late (the host was off) still reads what was logged before the
-# shutdown (journal_storage keeps it); 25 hours before the first one.
+# shutdown (the base role keeps the log on disk); 25 hours before the first one.
 since=-25h
 [ -s "$state/last-run" ] && since="@$(cat "$state/last-run")"
 started=$(date +%s)
@@ -221,4 +225,3 @@ if [ -z "$problems" ]; then
 fi
 "$alert" system drives "drive problems" "$problems(docs/drive-health.md#if-it-breaks)"
 exit 1
-{% endraw %}

@@ -14,11 +14,20 @@ ConditionPathIsMountPoint={{ folder.mount }}
 Type=oneshot
 User={{ ansible_user }}
 {% if job.lock %}
+# The Linux capability to read any file, so root-only files (a container's secrets, say) are backed up without running as root. Only
+# this unit has it: restic started by hand reads what its user may read (docs/backups.md#root-only-files).
+AmbientCapabilities=CAP_DAC_READ_SEARCH
 # Gives back what a command run by hand with sudo left root-owned (backup_owned_dirs). +: this line runs as root.
 ExecStartPre=+/usr/bin/chown -R {{ ansible_user }}: {{ backup_owned_dirs | map('quote') | join(' ') }}
 {% endif %}
 # flock: the lock unlock.sh --lock holds on the scripts folder, so a backup never runs while encrypted folders are being locked.
-# A job with lock: false (the stale check, which only reads a file) must not wait behind a hung backup.
+# A job with lock: false (the stale check, which only reads file times) must not wait behind a hung backup.
 ExecStart={{ ('/usr/bin/flock ' ~ (scripts_dir | quote) ~ ' ') if job.lock else '' }}{{ job.command }}
-# A hung restic (a stalled drive or network) must end as a failed run: while it hangs it holds the repository lock.
-TimeoutStartSec={{ restic_command_timeout }}
+{% if job.max_hours is defined %}
+# Runs only when the job succeeded: `just backups` and backup-stale.sh read this file's time as its last good run.
+StateDirectory=backup
+ExecStartPost=/usr/bin/touch /var/lib/backup/{{ job.name }}
+{% endif %}
+# A hung restic (a stalled drive or network) must end as a failed run: while it hangs it holds the repository lock past
+# the next daily run. Long on purpose: the first backup, or one after a big change, can take many hours on a slow USB drive.
+TimeoutStartSec=23h

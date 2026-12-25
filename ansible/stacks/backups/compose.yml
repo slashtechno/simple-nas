@@ -21,6 +21,7 @@ services:
       BACKREST_CONFIG: /data/config.json
       XDG_CACHE_HOME: /cache
       RCLONE_CONFIG: /rclone/rclone.conf
+      RCLONE_TPSLIMIT: "4"   # requests a second, as the backup jobs (roles/backup/templates/profiles.yaml.j2)
     labels:
       caddy: backups.${DOMAIN}
       caddy.import: tinyauth_forwarder

@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""backup-before.sh stops a backup when the backup drive, a data drive or an encrypted folder is not mounted.
+"""backup-before.sh stops a backup when the backup drive, a data drive or an encrypted folder is not mounted, and runs the dumps.
 
 A backup that ran anyway would save a snapshot of an empty folder, and enough of those push the good snapshots out. The
 mistakes this catches: the check inverted or its exit dropped, a drive or the encrypted folder left out of the list, and
 the trailing /. dropped from the mountpoint call (the placeholder of a missing automount drive is a mount point too).
+A dump that fails must not stop the backup or cost an older dump, and must alert.
 
-Runs the rendered script (the argument is the folder tests/render.yml rendered into) with a fake mountpoint and df, and
-a fake backup-stacks.sh that records that the dumps ran. Standard library only.
+Runs the rendered script (the argument is the folder tests/render.yml rendered into) beside a fake dump.d and alert.sh, with a
+fake mountpoint and df. Standard library only.
 """
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,38 +22,52 @@ required = ["/mnt/backup", "/mnt/fast", "/mnt/primary", "/mnt/primary/immich"]
 work = Path(tempfile.mkdtemp(dir="/tmp"))
 bin_dir = work / "bin"
 bin_dir.mkdir()
-dumped = work / "dumped"
+dumps, sent = work / "dumps", work / "sent"
+scripts = work / "scripts"
+(scripts / "dump.d").mkdir(parents=True)
 
 
-def tool(name, body):
-    (bin_dir / name).write_text("#!/bin/bash\n" + body)
-    (bin_dir / name).chmod(0o755)
+def tool(name, body, folder=bin_dir):
+    (folder / name).write_text("#!/bin/bash\n" + body)
+    (folder / name).chmod(0o755)
 
 
 # mountpoint -q <path>/. succeeds for each path in "mounted"; a bare path always succeeds, as an automount placeholder does.
 tool("mountpoint", f'[[ "$2" == */. ]] || exit 0\ngrep -qxF "${{2%/.}}" {work}/mounted\n')
 tool("df", 'echo Use%; echo " 50%"\n')
-tool("backup-stacks.sh", f"touch {dumped}\n")
+tool("alert.sh", f'echo "$*" >> {sent}\n', scripts)
+tool("app.sh", 'echo new > "$1/app-20260105.sql"\n', scripts / "dump.d")
+tool("broken.sh", 'touch "$1/broken-20260105.sql.tmp"; exit 1\n', scripts / "dump.d")
 
-script, n = re.subn(r"(?m)^bash \S+/backup-stacks\.sh'?", f"bash {bin_dir}/backup-stacks.sh", (Path(sys.argv[1]) / "backup/backup-before.sh").read_text())
-assert n == 1, "the script ends by running backup-stacks.sh"
-(work / "backup-before.sh").write_text(script)
+script, n = re.subn(r"(?m)^dump_dir=.*$", f"dump_dir={dumps}", (Path(sys.argv[1]) / "backup/backup-before.sh").read_text())
+assert n == 1, "the script sets dump_dir once"
+(scripts / "backup-before.sh").write_text(script)
 
 
 def run(mounted):
-    dumped.unlink(missing_ok=True)
+    shutil.rmtree(dumps, ignore_errors=True)
+    dumps.mkdir()
+    for stack in ("app", "broken"):
+        for day in range(1, 5):
+            (dumps / f"{stack}-2026010{day}.sql").touch()
+    sent.unlink(missing_ok=True)
     (work / "mounted").write_text("".join(f"{path}\n" for path in mounted))
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin"}
-    return subprocess.run(["bash", str(work / "backup-before.sh"), "local"], env=env, capture_output=True, text=True)
+    return subprocess.run(["bash", str(scripts / "backup-before.sh"), "local"], env=env, capture_output=True, text=True)
 
 
 done = run(required)
-assert done.returncode == 0 and dumped.exists(), (done.returncode, done.stderr)
+assert done.returncode == 0, (done.returncode, done.stderr)   # though one dump failed
+kept = sorted(path.name for path in dumps.iterdir() if not path.name.endswith(".tmp"))
+assert [name for name in kept if name.startswith("app")] == ["app-20260103.sql", "app-20260104.sql", "app-20260105.sql"], kept
+assert len([name for name in kept if name.startswith("broken")]) == 4, ("a failed dump keeps every older one", kept)
+alerts = sent.read_text().splitlines()
+assert len(alerts) == 1 and "dump script broken failed" in alerts[0], alerts
 
 for missing in required:
     done = run([path for path in required if path != missing])
     assert done.returncode != 0, f"a backup ran with {missing} not mounted"
     assert f"ERROR: {missing} is not a mounted filesystem" in done.stderr, done.stderr
-    assert not dumped.exists(), f"the dumps ran with {missing} not mounted"
+    assert not (dumps / "app-20260105.sql").exists(), f"the dumps ran with {missing} not mounted"
 
 print("backup-before.sh: all cases passed")

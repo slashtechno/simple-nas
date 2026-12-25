@@ -1,4 +1,11 @@
-# Patterns shared by the local and cloud exclude lists (included by both).
+# Ansible-managed (roles/backup): what both backups leave out, one pattern per line. Yours come from restic_extra_excludes, at the end.
+# restic's syntax, not gitignore's: https://restic.readthedocs.io/en/stable/040_backup.html#excluding-files
+# Caches that can be rebuilt.
+**/.cache
+{% if backup_local_enabled | bool %}
+# The repository itself, for a drive that holds both the data and the backup.
+{{ restic_repo_path }}
+{% endif %}
 # restic's own cache: it changes while the backup reads it, and restic rebuilds it.
 {{ restic_cache_dir }}
 {% for folder in encrypted_pairs %}
@@ -15,11 +22,11 @@
 {{ rclone_config_dir }}
 # The Cloudflare tunnel token: a deploy writes it again from Cloudflare. A line for it stays when cloudflared is not in `stacks`.
 {{ stacks_dir }}/cloudflared/token
-# The alert script holds the destinations and their tokens; a deploy writes it again from the vault.
-{{ scripts_dir }}/alert.sh
-{% if docker_data_root | length > 0 %}
+# The alert destinations and their tokens; a deploy writes them again from the vault.
+{{ scripts_dir }}/alert.conf
+{% if 'data-root' in docker_options %}
 # Docker's images and layers: root-owned and rebuilt by pulling.
-{{ docker_data_root }}
+{{ docker_options['data-root'] }}
 {% endif %}
 # What each stack this host runs leaves out: x-not-backed-up in its compose files (docs/apps.md).
 {% for stack, config in stack_compose.items() %}
@@ -27,4 +34,8 @@
 # {{ stack }}
 {{ folder }}
 {% endfor %}
+{% endfor %}
+# Yours (restic_extra_excludes).
+{% for pattern in restic_extra_excludes %}
+{{ pattern }}
 {% endfor %}

@@ -1,0 +1,104 @@
+---
+# Data the local backup would miss must stop the deploy with its folder named (roles/backup/tasks/check_coverage.yml), and a host with
+# only a cloud backup must render the backup's files. Run by `just _test` after tests/render.yml, which checks the other files.
+- name: Check the backup's coverage
+  hosts: render-full
+  become: false
+  gather_facts: false
+  vars:
+    repo: "{{ playbook_dir }}/.."
+    ansible_user: pi
+  tasks:
+    - name: Find every role's defaults and worked-out values
+      ansible.builtin.find:
+        paths: "{{ repo }}/roles"
+        patterns: ['*.yml']
+        recurse: true
+      register: role_main_files
+
+    # The include_tasks below pass their values as include parameters, which outrank include_vars.
+    - name: Load every role's defaults and worked-out values, then the all/ examples
+      ansible.builtin.include_vars:
+        file: "{{ item }}"
+      loop: >-
+        {{ role_main_files.files | map(attribute='path') | select('search', '/defaults/main(/[^/]+)?[.]yml$') | sort | list
+           + role_main_files.files | map(attribute='path') | select('search', '/vars/main.yml$') | sort | list
+           + [repo ~ '/../config.example/group_vars/all/vars.yml', repo ~ '/../config.example/group_vars/all/vault.yml'] }}
+
+    # set_fact, because these outrank the values loaded above. The folder on the root drive has no `backup` role.
+    - name: Make this a host with one data drive
+      ansible.builtin.set_fact:
+        stacks_shipped_dir: "{{ repo }}/stacks"
+        drives: [{mount: /mnt/data, roles: [fast, primary]}]
+        stacks: [caddy, immich, gitea]
+        private_domain: example.com
+        vault_immich_db_password: coverage-test
+
+    - name: Read the stacks as the deploy does
+      ansible.builtin.include_tasks: ../roles/stacks/tasks/read_compose.yml
+
+    - name: Data on the drive passes
+      ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
+      vars:
+        encrypted_folders: [/mnt/data/private]
+
+    - name: Read the stacks again, with this host's own compose.render-full.yml, which moves Immich's photos and its database
+      ansible.builtin.include_tasks: ../roles/stacks/tasks/read_compose.yml
+      vars:
+        stacks_owner_dir: "{{ repo }}/tests/owner_stacks"
+
+    - name: A folder left out on purpose passes
+      ansible.builtin.include_tasks: ../roles/backup/tasks/check_coverage.yml
+      vars:
+        restic_extra_excludes: [/not-backed-up/photos/]
+
+    # `expect` is the whole list, so it also shows that the database, which Immich's x-not-backed-up leaves out, is not named.
+    - name: Data the backup would miss is refused, and the message names the folder
+      ansible.builtin.include_tasks: expect_failure.yml
+      vars:
+        check: ../roles/backup/tasks/check_coverage.yml
+        encrypted_folders: "{{ case.encrypted | default([]) }}"
+        restic_extra_excludes: "{{ case.excludes | default([]) }}"
+        expect: "{{ case.expect }}"
+      loop:
+        - {expect: "['/not-backed-up/photos']"}
+        - {excludes: ["/not-backed-up/*"], expect: "['/not-backed-up/photos']"}
+        - {excludes: [/not-backed-up/photos], encrypted: [/not-backed-up/vault], expect: "['/not-backed-up/vault', '/not-backed-up/.vault.gocryptfs']"}
+      loop_control:
+        loop_var: case
+        label: "{{ case.expect }}"
+
+    - name: Find the backup templates
+      ansible.builtin.find:
+        paths: "{{ repo }}/roles/backup/templates"
+        patterns: ["*.j2"]
+      register: backup_templates
+
+    - name: Create the output directory
+      ansible.builtin.file:
+        path: "{{ out_dir }}/cloud-only"
+        state: directory
+        mode: "0755"
+
+    - name: Switch on only the cloud backup
+      ansible.builtin.set_fact:
+        backup_cloud_enabled: true
+        restic_cloud_repository: "rclone:gdrive:/test"
+
+    # Fails when one of them needs the backup drive, which this host does not have.
+    - name: Render the backup templates for a host with only the cloud backup
+      ansible.builtin.template:
+        src: "{{ item.path }}"
+        dest: "{{ out_dir }}/cloud-only/{{ item.path | basename | regex_replace('\\.j2$', '') }}"
+        mode: "0644"
+      vars:
+        job: "{{ backup_jobs | first }}"   # the role renders its unit files once per job
+      loop: "{{ backup_templates.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+
+    # A pattern that leaked into the list would be backed up as a folder name.
+    - name: Every cloud source is a path
+      ansible.builtin.assert:
+        that: (lookup('ansible.builtin.file', out_dir ~ '/cloud-only/profiles.yaml') | from_yaml).cloud.backup.source | reject('match', '/') | list == []
+        quiet: true

@@ -119,7 +119,7 @@ just check-config                 # every host; it reaches none of them and writ
 just check-config --limit pinas   # one host
 ```
 
-It runs the checks a deploy makes on the laptop, with the same messages, and has Compose read each stack. It opens the vault as a deploy does, and prints no secret. Only a preview sees the host itself. A misspelt name in `vars.yml` is found by `just check`.
+It runs the checks a deploy makes on the laptop, with the same messages, and has Compose read each stack. It opens the vault as a deploy does, and prints no secret. Only a preview sees the host itself. It also names a misspelt setting in `vars.yml`, as a warning; `just check` fails on one.
 
 To see what Compose makes of a stack, on the host:
 

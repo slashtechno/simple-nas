@@ -3,13 +3,20 @@
 # you it is waiting (Tailscale and the network are up two minutes after boot). It is sent to the destination unlock_alert_to names.
 - name: Install the locked-folder alert's job
   ansible.builtin.template:
-    src: "{{ item }}.j2"
-    dest: /etc/systemd/system/{{ item }}
+    src: unlock-alert.service.j2
+    dest: /etc/systemd/system/unlock-alert.service
     owner: root
     group: root
     mode: "0644"
-  loop: [unlock-alert.service, unlock-alert.timer]
-  register: encryption_alert_units
+
+- name: Install the locked-folder alert's timer
+  ansible.builtin.copy:
+    src: unlock-alert.timer
+    dest: /etc/systemd/system/unlock-alert.timer
+    owner: root
+    group: root
+    mode: "0644"
+  register: encryption_alert_timer
 
 - name: Alert two minutes after boot if a folder is locked
   ansible.builtin.systemd_service:
@@ -18,4 +25,4 @@
     state: started
     daemon_reload: true
   # A preview has not installed new unit files, so there is nothing to start yet.
-  when: not (ansible_check_mode and encryption_alert_units is changed)
+  when: not (ansible_check_mode and encryption_alert_timer is changed)

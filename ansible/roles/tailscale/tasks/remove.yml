@@ -5,4 +5,10 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
-  loop: [/etc/apt/sources.list.d/tailscale.sources, /etc/apt/keyrings/tailscale.gpg, /etc/sysctl.d/99-tailscale-forwarding.conf]
+  loop:
+    - /etc/apt/sources.list.d/tailscale.list
+    - /usr/share/keyrings/tailscale-archive-keyring.gpg
+    # The names Tailscale's packaged source has on a host that was not set up by the install script.
+    - /etc/apt/sources.list.d/tailscale.sources
+    - /etc/apt/keyrings/tailscale.gpg
+    - /etc/sysctl.d/99-tailscale-forwarding.conf

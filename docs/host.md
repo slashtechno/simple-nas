@@ -1,6 +1,6 @@
 # Host
 
-What every host gets before any app runs, and how it handles memory. Switch: the `base` role always runs; `pi_enabled`, `zram_enabled`, `terminal_tools_enabled`. Settings: `just settings ssh`, `just settings journal`, `just settings docker`, `just settings pi_`, `just settings zram`. Needs: a Debian-family OS with SSH, Python and no Docker snap (the deploy checks).
+What every host gets before any app runs, and how it handles memory. Switch: the `base` role always runs; `pi_enabled`, `zram_enabled`, `terminal_tools_enabled`. Settings: `just settings ssh`, `just settings docker`, `just settings pi_`, `just settings zram`. Needs: a Debian-family OS with SSH, Python and no Docker snap (the deploy checks).
 
 ## How it works
 
@@ -9,7 +9,7 @@ The `base` role prepares every host: sudo and your SSH keys for the Ansible user
 Memory is handled in four steps, in the order they act:
 
 1. **Limit.** A container that passes its memory limit is killed alone; the rest of the host carries on.
-2. **Cgroup.** The kernel's memory cgroup enforces the limit. Raspberry Pi firmware starts the kernel with it off, so on a Pi Docker accepts a limit and ignores it. The `pi` role turns it on (`auto` applies on a Pi, which the role tells from `/proc/device-tree/model`).
+2. **Cgroup.** The kernel's memory cgroup enforces the limit. Raspberry Pi firmware starts the kernel with it off, so on a Pi Docker accepts a limit and ignores it. The `pi` role turns it on. It acts only where `/boot/firmware/cmdline.txt` exists, which is a Raspberry Pi image.
 3. **Swap.** When RAM runs short, the kernel moves idle memory to swap. The `zram` role makes that swap a compressed part of RAM, on any host.
 4. **Kill.** With RAM and swap full, the kernel kills the process that holds the most memory.
 
@@ -24,23 +24,27 @@ Memory is handled in four steps, in the order they act:
 
 Keys are added, never removed. To take one away, delete it from the setting and from `~/.ssh/authorized_keys` on each host.
 
-## Choose where the system log is kept
+## Read the log of the previous boot
 
-`journal_storage: persistent` keeps the log on the root drive, so a host that froze or reset leaves a record:
+The deploy keeps the system log on the root drive, so a host that froze or reset leaves a record:
 
 ```bash
 journalctl -b -1   # on the host: the log of the previous boot
 ```
 
-`volatile` keeps it in RAM and spares the root drive the writes. Deploy `base` to apply either.
-
 ## Use the terminal tools
 
-The Ansible user's interactive shell on the host has `sdu <folder>` (what fills a drive, folder by folder: gdu as root, its delete key off), `zellij` (sessions that survive a dropped SSH connection), `cd <word>` (zoxide: jumps to the most-used folder matching the word) and bat and eza as `cat` and `ls` (`\cat` runs the real one), plus the Ghostty terminfo entry. Scripts, timers and `ssh pinas <command>` get the real commands. `terminal_tools_enabled: false` and a deploy of `base` take all of it out.
+The Ansible user's interactive shell on the host has `sdu <folder>` (what fills a drive, folder by folder: gdu as root, its delete key off), `zellij` (sessions that survive a dropped SSH connection), `cd <word>` (zoxide: jumps to the most-used folder matching the word) and bat and eza as `cat` and `ls` (`\cat` runs the real one). Scripts, timers and `ssh pinas <command>` get the real commands. `terminal_tools_enabled: false` and a deploy of `base` take all of it out.
+
+A host does not know the Ghostty terminal, so full-screen programs misbehave there until it has Ghostty's entry. Ghostty installs that itself at the first `ssh` to a host, with this line in its config on your laptop:
+
+```
+shell-integration-features = ssh-env,ssh-terminfo
+```
 
 ## Enforce memory limits on a Raspberry Pi
 
-With `pi_enabled: auto` a deploy adds `cgroup_enable=memory cgroup_memory=1` to the kernel command line (`pi_cmdline_file`).
+With `pi_enabled: auto`, the default, a deploy adds `cgroup_enable=memory cgroup_memory=1` to the end of the kernel command line, `/boot/firmware/cmdline.txt`.
 
 1. Deploy, then reboot the host. Unlock its encrypted folders if it has any ([encryption.md](./encryption.md)).
 
@@ -61,7 +65,7 @@ With `pi_enabled: auto` a deploy adds `cgroup_enable=memory cgroup_memory=1` to 
    docker inspect <container> --format '{{.HostConfig.Memory}}'   # the limit in bytes; 0 means none
    ```
 
-`pi_enabled: false`, a deploy and a reboot take the two arguments out again, also if you added them by hand.
+`pi_enabled: false`, a deploy and a reboot take the two arguments out again.
 
 ## Cap an app's memory
 
@@ -71,7 +75,7 @@ Size a limit to the app's peak, not its average: below the peak the kernel kills
 
 ## Add compressed swap
 
-zram costs some RAM. It writes nothing to a drive, except on Raspberry Pi OS, where `zram_writeback_enabled` moves idle pages to the root drive a few times a day. Use it when `free -m` shows swap in use under normal load. It delays kills but does not help when the apps need more than the RAM.
+zram costs some RAM. It writes nothing to a drive, except on Raspberry Pi OS, where the kernel moves idle pages to the root drive a few times a day. Use it when `free -m` shows swap in use under normal load. It delays kills but does not help when the apps need more than the RAM.
 
 1. Set `zram_enabled: true` in the host's `vars.yml`. `zram_ram_fraction` sizes it.
 2. Deploy, then reboot:
@@ -86,7 +90,7 @@ zram costs some RAM. It writes nothing to a drive, except on Raspberry Pi OS, wh
 
 ## Limits
 
-- `docker_log_opts` applies to containers created after the change.
+- A log setting in `docker_options` applies to containers created after the change.
 - Caddy, Dockge, Dozzle, Glances and Gitea's runner have the Docker socket, and with it control every container, whatever their network; `:ro` on the socket does not limit what they may ask. Tinyauth reads labels through a proxy that allows reading only.
 - eza needs Debian 13 or Ubuntu 24.04; an older host keeps the real `ls`. zellij is installed on arm64 and x64 only.
 
@@ -106,4 +110,4 @@ Then take a stack out of `stacks`, [cap one](#cap-an-apps-memory), [enforce the 
 
 ### A Pi does not boot after a deploy changed its command line
 
-The deploy keeps the old file beside the new one, as `cmdline.txt.bak`. Put the root drive in another machine and copy it over `cmdline.txt` in the boot partition.
+The deploy keeps the file as it first found it beside the new one, as `cmdline.txt.bak`. Put the root drive in another machine and copy it over `cmdline.txt` in the boot partition.

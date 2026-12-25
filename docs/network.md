@@ -4,7 +4,7 @@ How you and Ansible reach a host: its LAN address, its tailnet name, or a cable.
 
 ## How it works
 
-Every deploy and every `just` command that touches a host is SSH to the `ansible_host` of its entry in `config/inventory.yml`. A new host starts with its LAN address there. Once it has joined the tailnet, its tailnet name replaces it and works from any network. The `tailscale` role installs Tailscale and never logs it in: no key for your tailnet is in the repo or the vault.
+Every deploy and every `just` command that touches a host is SSH to the `ansible_host` of its entry in `config/inventory.yml`. A new host starts with its LAN address there. Once it has joined the tailnet, its tailnet name replaces it and works from any network. The `tailscale` role installs Tailscale with Tailscale's own install script and never logs it in: no key for your tailnet is in the repo or the vault.
 
 The host picks its network through NetworkManager:
 
@@ -48,7 +48,7 @@ The host picks its network through NetworkManager:
 
 3. Approve an exit node or routes in the Tailscale admin console (Machines, the host, Edit route settings).
 
-Taking a flag out of the list leaves it as it is: deploy its off form once (`--advertise-exit-node=false`, `--advertise-routes=`). A host that has not run `tailscale up` is skipped: deploy `tailscale` again after it joins.
+Taking a flag out of the list leaves it as it is: deploy its off form once (`--advertise-exit-node=false`, `--advertise-routes=`), then take that out too. The host keeps forwarding packets, as it does for Docker anyway; to stop it, delete `/etc/sysctl.d/99-tailscale-forwarding.conf` after that, because a deploy with either form in the list writes the file. A host that has not run `tailscale up` is skipped: deploy `tailscale` again after it joins.
 
 ## Set up a direct Ethernet link
 
@@ -98,7 +98,7 @@ A host can keep its Wi-Fi address and answer ping while every TCP connection fai
 just deploy connectivity_watchdog --limit pinas
 ```
 
-Every 2 minutes it tries TCP port 443 on each of `connectivity_watchdog_probe_addresses`; one answer means online. After several failures in a row it reconnects, a bounded number of times per outage (`just settings connectivity` has the numbers). Back online, it sends one alert ([alerts.md](./alerts.md)).
+Every 2 minutes it tries TCP port 443 on two public addresses; one answer means online. After several failures in a row it reconnects, a bounded number of times per outage (the numbers are at the top of `ansible/roles/connectivity_watchdog/files/connectivity-watchdog.sh`). Back online, it sends one alert ([alerts.md](./alerts.md)).
 
 ```bash
 journalctl -t connectivity   # on the host: every failed check, and the link's state before each reconnect
@@ -108,7 +108,6 @@ journalctl -t connectivity   # on the host: every failed check, and the link's s
 
 - A deploy that breaks the connection it runs over leaves the host reachable only from its console. Before changing Wi-Fi, the direct link or Wi-Fi power saving, check that a second way in works and run `just preview base --limit pinas`.
 - The watchdog never reboots, and without NetworkManager it only logs. It cannot tell an internet outage from a fault on the host.
-- A preview does not show Tailscale's install.
 
 ## If it breaks
 

@@ -103,7 +103,7 @@ Check: `just check`.
 
 - One sentence: format a drive fresh and copy the files onto it; `btrfs-convert` is not used here, because it packs neighbouring files into shared extents whose space is freed only when all of them are rewritten.
 - With a second drive: [Add or replace a drive](../docs/drives.md#add-or-replace-a-drive), the new one formatted btrfs.
-- On the same drive: [copy](../docs/drives.md#copy-a-folder-between-drives) everything to a drive with room (a locked encrypted folder copies as its `.gocryptfs` folder and keeps its key), [detach](../docs/drives.md#detach-a-drive), format with the old UUID (a link to the `mkfs.btrfs -U` line in [drive-health.md](../docs/drive-health.md#a-drive-will-not-mount), not a second copy), set `fstype: btrfs`, drop `reserved_percent`, `just deploy storage`, copy back. With no spare drive, the local backup is the copy: [recover.md section 3](../docs/recover.md#3-replace-a-lost-drive).
+- On the same drive: [copy](../docs/drives.md#copy-a-folder-between-drives) everything to a drive with room (a locked encrypted folder copies as its `.gocryptfs` folder and keeps its key), [detach](../docs/drives.md#detach-a-drive), format with the old UUID (a link to the `mkfs.btrfs -U` line in [drive-health.md](../docs/drive-health.md#a-drive-will-not-mount), not a second copy), set `fstype: btrfs`, `just deploy storage`, copy back. With no spare drive, the local backup is the copy: [recover.md section 3](../docs/recover.md#3-replace-a-lost-drive).
 
 `docs/drive-health.md` needs no edit. `docs/research/data-integrity.md` is a research note and is left alone.
 
@@ -132,7 +132,7 @@ On pi4 as the ansible user unless a line says laptop. `rp` is the alias from [re
 findmnt -R /mnt/apps -o TARGET,SOURCE,FSTYPE          # -R: everything mounted on or under the stick, hand-made mounts included
 findmnt -no SOURCE,UUID,LABEL /mnt/apps               # expected: /dev/sda (whole disk); note the UUID and label
 sudo /opt/stacks/scripts/unlock.sh --status           # the three folders
-/opt/stacks/scripts/backup-stale.py --status          # last night's backup ended well
+/opt/stacks/scripts/backup-stale.sh --status          # last night's backup ended well
 journalctl -u backup-local -n 30 --no-pager           # no "exit 3": every file was read
 sudo btrfs filesystem usage -b /mnt/apps | grep -E 'Device unallocated|Used:|Free \(estimated\)'   # -b: bytes
 sudo btrfs device stats /mnt/apps                     # all 0
@@ -260,7 +260,7 @@ Steps 7 to 9 change nothing on the stick. **Step 10 is the point of no return**:
 What the backup does not hold, so a reformat loses it:
 
 - Files changed after the last backup (step 9 takes one with the writers stopped).
-- What the exclude list names (`grep -v '^#' /opt/stacks/scripts/restic-excludes-local.txt`): by default caches, which rebuild.
+- What the exclude list names (`grep -v '^#' /opt/stacks/scripts/restic-excludes.txt`): by default caches, which rebuild.
 - The encrypted files themselves. The backup holds the decrypted files and each `gocryptfs.conf`; the restore encrypts them again under the same keys (step 11).
 - Any file the backup could not read (an "exit 3" run names them).
 - The extra gocryptfs folder, if step 2 found it outside the snapshot.

@@ -6,6 +6,7 @@
 # passphrase the owner typed. It goes to unlock.sh on standard input (a pipe, so it is in no file, argument or environment
 # variable) and is not kept: no passphrase is stored on this host. The last line sent back is "exit N", the exit code of the command.
 set -uo pipefail
+here=$(dirname "$(readlink -f "$0")")
 
 # At most 16 characters, so a long input cannot fill memory. "|| true": a closed connection or a timeout leaves the word empty.
 IFS= read -r -t 10 -n 16 word || true
@@ -15,12 +16,12 @@ case "$word" in
     # At most 1024 characters, on one line. "|| true": a closed connection or a timeout leaves it empty.
     IFS= read -r -t 10 -n 1024 pass || true
     if [ -n "$pass" ]; then
-      printf '%s' "$pass" | {{ (scripts_dir ~ '/unlock.sh') | quote }}
+      printf '%s' "$pass" | "$here/unlock.sh"
     else
       echo "no passphrase sent" >&2; false
     fi ;;
-  lock) {{ (scripts_dir ~ '/unlock.sh') | quote }} --lock </dev/null ;;
-  status) {{ (scripts_dir ~ '/unlock.sh') | quote }} --status </dev/null ;;
+  lock) "$here/unlock.sh" --lock </dev/null ;;
+  status) "$here/unlock.sh" --status </dev/null ;;
   *) echo "unknown request" >&2; false ;;
 esac
 status=$?   # must stay the first line after esac: it is the exit code of the request

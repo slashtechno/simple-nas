@@ -30,6 +30,13 @@ just deploy '' --limit pinas              # everything on one host
 - **Flags** come after the tags and go to `ansible-playbook` as they are. `--limit <host>` runs on one host (`--limit pinas,otherhost` on two). `-K` asks for the sudo password, which only a host's first deploy needs. `-e name=value` sets a setting for this run only.
 - **`''`** is an empty tag list: the first argument is always the tags, so a deploy of everything with flags needs the placeholder.
 
+Without `just`, the same in Ansible's own words, in `ansible/`, whose `ansible.cfg` names the inventory and the vault password:
+
+```bash
+ansible-playbook site.yml --tags immich --limit pinas                  # just deploy immich --limit pinas
+ansible-playbook site.yml --tags immich --limit pinas --check --diff   # just preview immich --limit pinas
+```
+
 ## Preview a deploy
 
 ```bash
@@ -91,12 +98,11 @@ A deploy never moves a version by itself, and nothing announces a new one: watch
 3. Change the version in `compose.yml`, on every line that has it (Immich has two), then:
 
    ```bash
-   just platforms                      # the new image has a build for each kind of host; needs Docker
    just preview immich --limit pinas
    just deploy immich --limit pinas
    ```
 
-To go back, put the old version back and deploy. If the app converted its data, also [restore its database](./recover.md#2-restore-an-apps-database) from before the update.
+An image with no build for the host's processor stops the deploy at the pull, with the old containers still running. To go back, put the old version back and deploy. If the app converted its data, also [restore its database](./recover.md#2-restore-an-apps-database) from before the update.
 
 A floating tag such as `latest` moves only when asked:
 
@@ -113,7 +119,7 @@ just os-upgrade         # apt's safe upgrade on every host
 just os-upgrade pinas   # on one host; add -K if it asks for the sudo password
 ```
 
-Only this command upgrades OS packages (Docker Engine, Tailscale, restic, rclone, gocryptfs, the kernel, Pi firmware); a deploy never does, and never moves a pinned image. A Docker Engine upgrade restarts the containers, so pick a quiet time. After a kernel or firmware upgrade, reboot, unlock, and [recreate the containers](#recreate-containers). After a restic upgrade, deploy `backup`: with `backup_read_all_files_enabled` the backup runs its own copy of restic, which that deploy replaces.
+Only this command upgrades OS packages (Docker Engine, Tailscale, restic, rclone, gocryptfs, the kernel, Pi firmware); a deploy never does, and never moves a pinned image. A Docker Engine upgrade restarts the containers, so pick a quiet time. After a kernel or firmware upgrade, reboot, unlock, and [recreate the containers](#recreate-containers).
 
 Two tools are pinned in role defaults instead: `zellij_version` (deploy `base`) and `resticprofile_version` (deploy `backup`). On the laptop, `just deps` updates the Ansible collections.
 
@@ -123,7 +129,7 @@ Two tools are pinned in role defaults instead: `zellij_version` (deploy `base`) 
 
 | Switch | Off removes | Stays | Then |
 |---|---|---|---|
-| `backup_local_enabled` and `backup_cloud_enabled`, both off | the backup jobs and scripts | repositories, dumps, logs, the password file, the rclone login | |
+| `backup_local_enabled` and `backup_cloud_enabled`, both off | the backup jobs and scripts | repositories, dumps, the times of the last good runs (`/var/lib/backup`), the password file, the rclone login | |
 | `encrypted_folders: []` | the unlock scripts and the unlock page's socket | the encrypted data | Decrypt each folder with its script first: [encryption.md](./encryption.md) |
 | `tailscale_enabled` | Tailscale's apt source and key, the forwarding file for an exit node or routes | the package, its login and the connection | |
 | `pi_enabled: false` | the memory cgroup arguments | | Reboot |
@@ -223,7 +229,11 @@ Install the Docker CLI with its Compose plugin on the laptop ([setup.md](./setup
 
 ### `No tag '<name>' in site.yml`
 
-The tag matches no role and no stack in any host's `stacks`; the message lists the valid ones. A flag where the tags go is refused with its own message: pass `''` first (`just deploy '' --limit pinas`).
+The tag matches no role and no stack in any host's `stacks`; the message lists the valid ones.
+
+### `argument -t/--tags: expected one argument`
+
+A flag stands where the tags go. Pass `''` first (`just deploy '' --limit pinas`).
 
 ### `Missing sudo password`
 

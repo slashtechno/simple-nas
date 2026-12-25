@@ -47,7 +47,7 @@
   tags: [always]
 
 # Each dump runs before every backup (docs/backups.md), so one left behind by a stack this host no longer runs, or whose
-# dump.sh is gone, would fail the backup against a container that is gone. Every other file there is removed.
+# dump.sh is gone, would alert at every backup about a container that is gone. Every other file there is removed.
 - name: Find the installed database dumps
   ansible.builtin.find:
     paths: "{{ stack_dump_scripts_dir }}"

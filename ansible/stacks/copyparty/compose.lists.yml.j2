@@ -14,16 +14,9 @@ services:
       # Other servers' folders, mounted by the remote-* services below; rslave shows a mount made after this container started.
       - ${FAST}/appdata/copyparty/remotes/mounts:/host/remotes:rslave
 {% endif %}
-{% if copyparty_remotes or not backup_read_all_files_enabled | bool %}
-    x-not-backed-up:
-{% endif %}
 {% if copyparty_remotes %}
+    x-not-backed-up:
       - /host/remotes   # not this host's files
-{% endif %}
-{% if not backup_read_all_files_enabled | bool %}
-      # Its root-only folder, which the backup cannot read without backup_read_all_files_enabled: share links (shares.db) and the
-      # salts of file-key links. A restore without it makes new salts, and every link sent out stops working.
-      - /cfg/copyparty
 {% endif %}
     labels:
 {% if copyparty_sso_enabled | bool %}
