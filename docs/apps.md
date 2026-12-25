@@ -1,144 +1,181 @@
 # Apps
 
-Add an app of your own, or change a shipped one. Switch: the app's name in a host's `stacks`. Needs: `caddy` and `tinyauth` for an app behind the login.
+How to add an app of your own, or change one that comes with this repo. An app runs on a server when its name is in that server's `stacks` list. Apps behind the login also need `caddy` and `tinyauth` in the list.
 
 ## How it works
 
-An app is a folder with an ordinary `compose.yml`. Its image, ports, data folders, limits and web name are written there, as in any Compose project. The folder's name is the app's name everywhere: in `stacks`, in `just deploy <name>`, and on the host as `/opt/stacks/<name>`. The docs call such a folder a stack.
+An app is a folder with an ordinary `compose.yml` in it. Your own go in `config/stacks/<name>/`; the ones that come with the repo are in `ansible/stacks/<name>/` ([list](../ansible/stacks/README.md)). The docs and settings call such a folder a stack.
 
-- **Yours** are in `config/stacks/<name>/`, the **shipped** ones in `ansible/stacks/<name>/` ([list](../ansible/stacks/README.md)).
-- **`${NAME}`** in the file is filled in on the host, from a `.env` the deploy writes.
-- **Labels** do the wiring: `caddy*` gives the app its web name, `homepage.*` its tile.
+The folder's name is the app's name everywhere: in the `stacks` list, in `just deploy <name>`, and on the server, where the folder is copied to `/opt/stacks/<name>`.
 
-You need no Ansible for any of this. What a deploy does with the folder: [how-it-works.md](./how-it-works.md).
+Two things in these Compose files may be new to you:
+
+- **`${DOMAIN}`, `${FAST}` and similar** are filled in on the server, from a `.env` file that the deploy writes. That lets the same Compose file work on every server.
+- **Labels** set up the rest. The `caddy` labels give the app its web address, and the `homepage` labels give it a tile on Homepage.
+
+You don't need Ansible for anything on this page. If you're curious what the deploy does with the folder, see [how-it-works.md](./how-it-works.md).
 
 ## Add a stack
 
-1. Save the app's own Compose example as `config/stacks/myapp/compose.yml`. Name the folder with lower-case letters, digits and `-` only.
-2. Adapt it ([what to change](#change-the-apps-own-compose-file)). An app on a host port needs only its data folder moved:
+1. Copy the Compose example from the app's own docs into `config/stacks/myapp/compose.yml`. The folder name can have lower-case letters, digits and `-`.
+2. Adapt the example. The simplest kind of app is one you open at a port, such as `http://pinas:8080`. For that, change where it stores its data, so that the data is on your data drive and gets backed up:
 
    ```yaml
    services:
      myapp:
        image: example/myapp:1.2.3
-       container_name: myapp              # the name `just tunnel` and `docker logs` take
+       container_name: myapp
        restart: unless-stopped
        ports:
-         - "8080:80"                      # opens at http://pinas:8080, on the home network too
+         - "8080:80"
        volumes:
-         - ${FAST}/appdata/myapp:/data    # was ./data:/data
+         - ${FAST}/appdata/myapp:/data    # the example had ./data:/data
    ```
 
-3. Add `myapp` to `stacks` in `config/host_vars/pinas/vars.yml`, anywhere before `homepage`, which stays last.
-4. Check and deploy:
+   Anyone on your home network can open that port, so the app should have a login of its own. To give the app an `https://` address, or to put it behind Tinyauth, see [Choose how people sign in](#choose-how-people-sign-in). For passwords, `.env` files and other things an example may contain, see [Change the app's own Compose file](#change-the-apps-own-compose-file).
+3. Add `myapp` to `stacks` in `config/host_vars/pinas/vars.yml`. Keep `homepage` last in the list.
+4. Check it, then deploy:
 
    ```bash
-   just check-config                    # finds mistakes without reaching the host
-   just preview myapp --limit pinas     # the files that would change
+   just check-config                    # look for mistakes, without touching the server
+   just preview myapp --limit pinas     # show what would change on the server
    just deploy myapp --limit pinas
    ```
 
-Deploy these with it when they apply: `caddy,tinyauth` for an app behind the login, `homepage` for one with a tile.
+If the app is behind the login, deploy Caddy and Tinyauth with it so they learn about it: `just deploy myapp,caddy,tinyauth --limit pinas`. If it has a Homepage tile, add `homepage` too.
 
-`config.example/stacks/example` is a working app behind the login, with a data folder and a tile, to copy from.
+`config.example/stacks/example` is a small working app to copy from. It is behind the login and has a data folder and a tile.
 
 ## Change the app's own Compose file
 
-| In the app's example | Here |
-|---|---|
-| `image: app:latest` | a pinned version, `app:1.2.3` |
-| `./data:/data`, or a named volume for data | `${FAST}/appdata/myapp:/data`, or `${PRIMARY}/appdata/myapp` for bulk data |
-| `ports:` | keep it for an app with its own login, or one you mean to leave open; remove it [behind the login](#choose-how-people-sign-in) |
-| a password or token | `${MYAPP_PASSWORD}`, with `vault_myapp_password` in the vault |
-| any other value in `environment:` | keep it |
-| an `.env` file, `env_file: .env` | write each variable under `environment:`, its secrets as above |
-| `network_mode: host` | keep it, with no `networks:` block |
-| a file named in `extends:` or `include:` | keep it beside `compose.yml`, under a name that does not start with `compose.` |
-| a key the app shows after its first start | its own environment variable for it, if it has one; else the vault, after a first deploy |
+What to do with the things you may find in an app's own example:
 
-An app with a database also needs a [dump](./extending.md#dump-a-database).
+| The example has | What to do |
+|---|---|
+| `image: app:latest` | Write a version, such as `app:1.2.3`, so the app only updates when you choose. |
+| `./data:/data`, or a named volume that holds data | Use `${FAST}/appdata/myapp:/data`, or `${PRIMARY}/appdata/myapp:/data` for large files. |
+| `ports:` | Keep it if the app has its own login. Remove it if the app goes [behind the login](#choose-how-people-sign-in), because a port would let people skip the login page. |
+| A password or token | Write `${MYAPP_PASSWORD}`, and put the real value in the vault as `vault_myapp_password`. |
+| Other values under `environment:` | Keep them. |
+| A `.env` file, or `env_file: .env` | Move each variable to `environment:`. Its secrets go in the vault, as above. |
+| `network_mode: host` | Keep it, and leave out the `networks:` block. |
+| Another file, named under `extends:` or `include:` | Put it beside `compose.yml`. Its name can't start with `compose.`. |
+| A key that the app only shows you after its first start | See if the app lets you choose the key with an environment variable. If not, deploy once, then put the key in the vault. |
+
+If the app has a database, it also needs a script that [dumps it for the backup](./extending.md#dump-a-database).
 
 ## What a Compose file can use
 
-These names, and no others, are filled in. The deploy stops at any other and names it.
+You can use these names as `${NAME}`. If a file uses any other, the deploy stops and tells you which.
 
-| Name | Is | From |
+| Name | What it is | Where it comes from |
 |---|---|---|
-| `${DOMAIN}` | the host's private domain, `pinas.example.com` | `private_domain` (`localhost` on a host without `caddy`) |
-| `${FAST}` | the mount of the drive for small, busy data | the `drives` entry with the role `fast` |
-| `${PRIMARY}` | the mount of the drive for bulk data | the `drives` entry with the role `primary` |
-| `${HOST}` | the host's nickname | `config/inventory.yml` |
-| `${ADDRESS}` | the address the inventory reaches it at | `ansible_host` |
-| `${TZ}` | the time zone | `timezone` |
-| `${MYAPP_PASSWORD}` | a secret of the app `myapp` | `vault_myapp_password` in the vault |
-| `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_TOKEN}`, `${MYAPP_ALERT_SHOUTRRR}` | where its [alerts](./extending.md#send-alerts-from-it) go | the setting `myapp_alert_to` |
-| `${FILES_CHECKSUM}` | a value that changes with the files beside `compose.yml` | the deploy ([a config file](./extending.md#give-it-a-config-file)) |
+| `${DOMAIN}` | The server's private domain, such as `pinas.example.com` | `private_domain` (`localhost` on a server without `caddy`) |
+| `${FAST}` | Where the drive for small, busy data is mounted | The entry in `drives` with the role `fast` |
+| `${PRIMARY}` | Where the drive for large files is mounted | The entry in `drives` with the role `primary` |
+| `${HOST}` | The server's short name, such as `pinas` | `config/inventory.yml` |
+| `${ADDRESS}` | The address Ansible uses to reach the server | `ansible_host` in `config/inventory.yml` |
+| `${TZ}` | The time zone | `timezone` |
+| `${MYAPP_PASSWORD}` | A secret for the app `myapp` | `vault_myapp_password` in the vault |
+| `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_TOKEN}`, `${MYAPP_ALERT_SHOUTRRR}` | Where the app sends its [alerts](./extending.md#send-alerts-from-it) | `myapp_alert_to` |
+| `${FILES_CHECKSUM}` | A value that changes when a file beside `compose.yml` changes, used to restart the app | Calculated by the deploy ([example](./extending.md#give-it-a-config-file)) |
 
-- **Secrets:** `vault_<app>_<what>` becomes `${<APP>_<WHAT>}`, in that app alone, with `_` for each `-` in its name. Any character works in the value. Only the secrets its Compose files name reach the host.
-- **Never write a secret in `compose.yml`:** it is in git, and a preview prints it.
-- **A real dollar sign** is `$$`.
+Secrets work for any name you like: `vault_myapp_api_key` in the vault becomes `${MYAPP_API_KEY}`. Only `myapp` can use it. If the app's name has a `-`, write `_` in its place, so `my-app` uses `vault_my_app_api_key`.
+
+Don't write a secret in `compose.yml` itself. That file is in git, and `just preview` prints its changes.
+
+If a value contains a real dollar sign, write `$$`.
 
 ## Choose how people sign in
 
-| The app | Put it | Example |
-|---|---|---|
-| has no login, or can have it switched off | behind the login | Dozzle, Glances, Dockge |
-| can take the user from the proxy (a header such as `Remote-User`) | behind the login | |
-| has accounts of its own | on its own login | Gitea, Immich |
-| has accounts of its own, but the whole tailnet must not reach it | behind the login; people sign in twice | Crafty |
+Tinyauth can handle the sign-in in two ways, and an app can also manage without it:
 
-**Behind the login:** add the labels and the network, and remove `ports:`.
+| | How it works | Good for | Used by |
+|---|---|---|---|
+| **1. Tinyauth in front** | Caddy shows Tinyauth's login page before anyone reaches the app. | Apps with no login, or one you can switch off | Dozzle, Glances, Dockge |
+| **2. A "Sign in with Tinyauth" button** | The app keeps its own user accounts, and you sign in to them with your Tinyauth login. | Apps that support OpenID Connect (OIDC), often listed as "SSO" or "OAuth" in their docs | Gitea, Immich |
+| **3. The app's own login** | Tinyauth is not involved. | Everything else | ntfy |
+
+Gitea and Immich use the second way once you set `gitea_sso_enabled` and `immich_sso_enabled` ([login.md](./login.md#let-an-app-sign-in-through-tinyauth)). Their own password login stays available, so you can still get in when Tinyauth is down.
+
+You can also put an app that has its own login behind Tinyauth, if you want the extra protection. People then sign in twice. Crafty is set up like that.
+
+### 1. Tinyauth in front
+
+Remove `ports:`, then add these labels and this network:
+
+```yaml
+services:
+  myapp:
+    labels:
+      caddy: myapp.${DOMAIN}                 # the app's address
+      caddy.import: tinyauth_forwarder       # ask Tinyauth first
+      caddy.reverse_proxy: myapp:8080        # the service's name, and the port it listens on inside the container
+networks:
+  default:
+    name: login-myapp    # always login-<app>
+    external: true       # the deploy creates it
+```
+
+The app gets a network that only Caddy shares, so other apps can't go around the login ([why](./how-it-works.md#how-the-apps-are-networked)).
+
+People listed under `"*"` in the server's `app_users` setting can open every app. To let someone open only this one, add `myapp: [friend]` there ([login.md](./login.md#decide-who-may-open-an-app)).
+
+The deploy stops if an app behind the login publishes a port, because the port would skip the login page. Some ports are meant to be open, such as SSH or a game server. List those under `x-open-ports`:
+
+```yaml
+    ports:
+      - "2222:22"
+    x-open-ports: [2222]   # the port on the server, the left number above
+```
+
+Some apps can sign you in from a header that the proxy sends. Tinyauth sends `Remote-User`, `Remote-Name`, `Remote-Email` and `Remote-Groups`. The email is the user's `email` in `vault_users`, or by default `<user>@<private domain>` if there is none. `Remote-Groups` is empty for people who sign in with a password.
+
+### 2. A "Sign in with Tinyauth" button
+
+Give the app the labels and network from [the next section](#3-the-apps-own-login). Then connect the two sides:
+
+1. In the app's OpenID Connect settings, use `https://auth.${DOMAIN}` as the provider's address, `myapp` as the client ID and `${MYAPP_OIDC_SECRET}` as the client secret.
+2. Put a long random secret in the vault as `vault_myapp_oidc_secret`.
+3. Tell Tinyauth about the app, in the server's `vars.yml`:
+
+   ```yaml
+   tinyauth_config:
+     oidc:
+       clients:
+         myapp:
+           clientId: myapp
+           clientSecret: "{{ vault_myapp_oidc_secret }}"
+           name: My App
+           trustedRedirectUris: ["https://myapp.pinas.example.com/oauth/callback"]   # the app's docs give this address; it must match exactly
+   ```
+
+Every Tinyauth user can sign in this way: `app_users` does not apply here. Who gets an account is up to the app's own settings.
+
+### 3. The app's own login
 
 ```yaml
 services:
   myapp:
     labels:
       caddy: myapp.${DOMAIN}
-      caddy.import: tinyauth_forwarder       # Caddy asks Tinyauth first
-      caddy.reverse_proxy: myapp:8080        # the service's name, and its port inside the container
+      caddy.import: strip_login_cookie       # don't pass your Tinyauth session on to the app
+      caddy.reverse_proxy: myapp:8080
 networks:
   default:
-    name: login-myapp    # login-<app>: shared with Caddy alone
-    external: true       # the deploy makes it
+    name: stacks         # shared by the apps that have their own login
+    external: true
 ```
 
-The people under `"*"` in the host's `app_users` may open every app; to let someone open this one alone, add `myapp: [friend]` ([login.md](./login.md#decide-who-may-open-an-app)).
-
-A published port skips the login, so the deploy stops for one. Allow a port that is meant to be open, such as ssh or a game's, by its left number:
-
-```yaml
-    ports:
-      - "2222:22"
-    x-open-ports: [2222]   # ssh, which has keys of its own
-```
-
-Tinyauth sends the app `Remote-User`, `Remote-Name`, `Remote-Email` (the user's `email`, or `<user>@<the parent of the login page's name>`) and `Remote-Groups` (empty for a password login).
-
-**Its own login:** the same block with two values changed, and `ports:` may stay.
-
-- `caddy.import: strip_login_cookie`, which keeps your Tinyauth session from the app ([login.md](./login.md#how-it-works));
-- `name: stacks`, the network all such apps share.
-
-**"Sign in with Tinyauth"**, for an app that speaks OpenID Connect: point its OpenID settings at `https://auth.${DOMAIN}`, and name it in the host's `vars.yml`:
-
-```yaml
-tinyauth_config:
-  oidc:
-    clients:
-      myapp:
-        clientId: myapp
-        clientSecret: "{{ vault_myapp_oidc_secret }}"      # and ${MYAPP_OIDC_SECRET} in its compose.yml
-        name: My App
-        trustedRedirectUris: ["https://myapp.pinas.example.com/oauth/callback"]   # from the app's docs; must match exactly
-```
-
-Tinyauth signs in every user to such an app; whom it lets in is the app's own setting.
+You can keep `ports:` as well. The app then also opens at `http://pinas:<port>`.
 
 ## Keep its data backed up
 
-Mount data under `${FAST}/appdata/<app>` or `${PRIMARY}/appdata/<app>` ([which drive](./drives.md)), and the backup finds it by itself once [backups are on](./backups.md#switch-backups-on). The deploy stops for data in `/opt/stacks/<app>` (`./data`), which goes with the app. With the local backup on, it also stops for data that backup does not cover, such as a named volume.
+Keep the app's data in `${FAST}/appdata/<app>` or `${PRIMARY}/appdata/<app>` ([which drive?](./drives.md)). Once [backups are on](./backups.md#switch-backups-on), they include it automatically.
 
-Leave out what the app can make again, by its path in the container:
+The deploy stops if an app keeps data in its own folder (`./data`), because that folder is deleted when you remove the app. If the local backup is on, the deploy also stops for data that the backup would miss, such as a named volume.
+
+Some data isn't worth backing up, because the app can make or download it again. List it under `x-not-backed-up`, using the path inside the container:
 
 ```yaml
     volumes:
@@ -149,7 +186,7 @@ Leave out what the app can make again, by its path in the container:
       - /cache             # downloads
 ```
 
-Docker creates a missing folder owned by root. For an app that runs as another user, create it on the host first:
+If a data folder doesn't exist yet, Docker creates it and makes root the owner. An app that runs as another user then can't write to it, so create the folder on the server first:
 
 ```bash
 sudo install -d -o 1000 -g 1000 /mnt/fast/appdata/myapp   # -d: a folder; -o, -g: its owner and group
@@ -157,7 +194,7 @@ sudo install -d -o 1000 -g 1000 /mnt/fast/appdata/myapp   # -d: a folder; -o, -g
 
 ## Give it a Homepage tile
 
-Add labels, then deploy `homepage` ([Homepage](../ansible/stacks/homepage/README.md)):
+Add these labels to the app, then deploy the app and `homepage` ([more about Homepage](../ansible/stacks/homepage/README.md)):
 
 ```yaml
       homepage.name: My App
@@ -168,15 +205,15 @@ Add labels, then deploy `homepage` ([Homepage](../ansible/stacks/homepage/README
 
 ## Change a shipped stack
 
-Port, version, memory limit, data folder, web name, any variable from the app's docs: all are in its Compose file. Change it in one of three places, then deploy the app:
+An app's port, version, memory limit, data folder, web address and environment variables are all in its Compose file. You can edit that file directly, or put your changes in a second file that Compose merges over it:
 
-| File | For | When you merge a newer version of this repo |
+| File | Applies to | When you pull a newer version of this repo |
 |---|---|---|
-| `ansible/stacks/<name>/compose.yml` | every host; the plain way | git asks you if both changed the same lines |
-| `config/stacks/<name>/compose.override.yml` | every host, kept out of this repo | no conflict |
-| `config/stacks/<name>/compose.<host>.yml` | one host, by its nickname | no conflict |
+| `ansible/stacks/<name>/compose.yml` | Every server | Git reports a conflict if both of you changed the same lines |
+| `config/stacks/<name>/compose.override.yml` | Every server | Your changes stay separate |
+| `config/stacks/<name>/compose.<host>.yml` | One server, such as `compose.pinas.yml` | Your changes stay separate |
 
-The last two hold only what they change, for an app of your own too. Compose lays them over the first, in this order ([its rules](https://docs.docker.com/reference/compose-file/merge/)):
+Editing `compose.yml` is the simplest. The other two hold only the lines you want to change, and also work for your own apps. If you use both, the one for a single server wins. For example:
 
 ```yaml
 # config/stacks/gitea/compose.pinas.yml
@@ -187,30 +224,30 @@ services:
     ports: !override ["2222:22", "3300:3000"]   # the whole list
 ```
 
-Compose adds the ports of all the files together, so `!override` is there to replace the list. A label replaces the one of the same name, and a mount the one at the same path in the container: `volumes: ["/mnt/data/plain/ntfy:/var/lib/ntfy"]` moves ntfy's data.
+Compose [merges](https://docs.docker.com/reference/compose-file/merge/) most things the way you'd expect: a variable or label replaces the one with the same name, and a volume replaces the one with the same path inside the container. Ports are different. Compose keeps the old ones and adds yours, so write `!override` to replace the list.
 
-To undo a change, take the lines out and deploy. An app that saves its variables keeps the old value: [Gitea](../ansible/stacks/gitea/README.md#change-any-gitea-option) does.
+To undo a change, delete the lines and deploy again. Some apps save the value and keep using it; [Gitea](../ansible/stacks/gitea/README.md#change-any-gitea-option) is one.
 
-An option that is not in the Compose file is a setting, for what Compose cannot do alone: `just settings <name>` lists them.
+A few options are not in the Compose file because the deploy has to do something with them, such as call the app's API. Those are settings, and `just settings <name>` lists them.
 
 ## If it breaks
 
 ### `${MYAPP_...} is a secret: add vault_myapp_... to the vault`
 
-The Compose file uses a name no vault entry gives. Add the entry with `just edit vault`, or correct the name.
+The Compose file uses a secret that isn't in the vault. Add it with `just edit vault`, or check the spelling.
 
 ### `${...} is not one of the names a compose file can use`
 
-Often a variable from the app's own `.env` example. Write a plain value in its place, or use one of [the names](#what-a-compose-file-can-use).
+This is often a variable from the app's own `.env` example. Replace it with the actual value, or with one of [these names](#what-a-compose-file-can-use).
 
 ### `<stack> is behind the login, which needs caddy and tinyauth in stacks and a private_domain`
 
-A `caddy.import: tinyauth_forwarder` label on a host without them. Add them, or give the app [its own login](#choose-how-people-sign-in).
+The app has the label `caddy.import: tinyauth_forwarder`, but this server doesn't run Caddy and Tinyauth, or has no private domain. Set those up, or let the app use [its own login](#3-the-apps-own-login).
 
 ### `<stack> is behind the login, but <service> publishes a port that skips it`
 
-Take the line out of `ports:`, or allow the port with `x-open-ports` ([behind the login](#choose-how-people-sign-in)). `just tunnel` opens the page without a port.
+Anyone could use that port to open the app without signing in. Remove it from `ports:`, or list it under [`x-open-ports`](#1-tinyauth-in-front) if it is meant to be open. To reach the app without Caddy while you test, use `just tunnel`.
 
 ### `<stack> keeps data in /opt/stacks/...`
 
-A mount such as `./data:/data`. Use a folder on a data drive: [Keep its data backed up](#keep-its-data-backed-up).
+The app has a volume such as `./data:/data`. Move it to a data drive: [Keep its data backed up](#keep-its-data-backed-up).

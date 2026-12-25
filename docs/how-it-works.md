@@ -1,96 +1,141 @@
 # How it works
 
-What happens between editing a file on the laptop and a container running on the host. For someone who knows Linux and Docker, but not Ansible. You need none of it to [add or change an app](./apps.md); it is for when you want to know why something happened, or change how the repo itself works.
+This page follows a change from a file on your laptop to a running container. It assumes you know Linux and Docker, but not Ansible. You can [add or change an app](./apps.md) without reading it; come here when a deploy does something you did not expect, or when you want to change the repo itself.
 
 ## The idea
 
-**You edit files on the laptop. `just deploy` makes the host match them.** Ansible does it over SSH, one step at a time, and skips each step that is already true. Nothing of Ansible stays running on the host.
+You edit files on your laptop and run `just deploy`. That starts Ansible, a program that connects to each server over SSH and brings it in line with your files. If something is already correct, Ansible leaves it alone, so you can deploy as often as you like.
 
 ```mermaid
-flowchart LR
-  compose["compose.yml: one app"] -- copied as it is --> hc["compose.yml"]
-  vars["vars.yml: hosts, people, drives"] --> ansible{{Ansible}}
-  vault["vault.yml: secrets"] --> ansible
-  ansible --> env[".env"]
-  subgraph host ["/opt/stacks/myapp on the host"]
-    env --> up["docker compose up -d"]
-    hc --> up
+flowchart TB
+  subgraph laptop ["Your laptop, during a deploy"]
+    vars["vars.yml and vault.yml<br/>your settings and secrets"]
+    compose["compose.yml<br/>one per app"]
+    envpy["env.py<br/>picks the values this app needs"]
+    composepy["compose.py<br/>reads volumes, labels and networks"]
+    vars --> envpy
+    compose --> envpy
+    compose --> composepy
   end
+  subgraph server ["The server"]
+    env[".env"]
+    copy["compose.yml"]
+    up["docker compose up -d"]
+    rest["Backup folder list, login rules,<br/>Caddy's networks"]
+    env --> up
+    copy --> up
+  end
+  envpy --> env
+  compose -- "copied unchanged" --> copy
+  composepy --> rest
 ```
 
-On the host, each app is an ordinary Compose project. Ansible and Compose meet in one file, `.env`: Ansible writes it, Compose reads it.
+The two Python files do different jobs:
 
-## Six words
+- **`env.py`** prepares the values for each app's `.env`. Compose then uses that file to fill in the `${...}` in `compose.yml`.
+- **`compose.py`** reads your Compose files so you don't have to repeat yourself. When you add a volume to an app, the backup learns about the folder from there. When you put an app behind the login, Tinyauth gets its rule from there too.
 
-| Word | Is | Like |
-|---|---|---|
-| **Playbook** | the list of what to do, `ansible/site.yml` | a script's `main` |
-| **Task** | one step: "this file has this content" | one command that is safe to repeat |
-| **Role** | a folder of tasks for one part, such as `backup` | a module |
-| **Variable** | a named value, from `vars.yml`, the vault or a role's defaults | a variable, worked out each time it is read |
-| **Template** | a file with blanks, ending in `.j2` (Jinja) | an f-string |
-| **Filter** | a Python function called inside `{{ }}` | a shell pipe: `{{ x \| f }}` is `f(x)` |
+The Python runs on your laptop. On the server, each app is an ordinary Compose project in `/opt/stacks/<app>`, and you can run `docker compose` there yourself.
+
+## Ansible's vocabulary
+
+- A **task** is one step, such as "this file has this content".
+- A **role** is a folder of tasks for one part of the server, such as `backup`.
+- A **playbook** lists what to run and in which order. Ours is `ansible/site.yml`.
+- A **template** is a text file with gaps that Ansible fills in. Its name ends in `.j2`, and `{{ timezone }}` in it is replaced by the value of `timezone`.
+- A **filter** is a function, written with the value first. `{{ drives | mounts_by_role }}` calls the Python function `mounts_by_role(drives)` and puts the result in the file. Extra arguments go in brackets: `{{ x | f(y) }}` is `f(x, y)`.
 
 ## What a deploy does
 
-`ansible/site.yml`, on every host:
+1. **It checks your files, on the laptop.** `docker compose config` reads every app's Compose files, and `compose.py` looks for mistakes such as a login that an open port would bypass. Most mistakes stop the deploy here, before the server changes. A few checks run later, just before the part they concern. `just check-config` runs all of them without touching the server.
+2. **It sets up the server itself:** `storage`, `base`, `pi`, `zram`, `tailscale`, `encryption`, `connectivity_watchdog` and `backup`, in that order. If you switched a part off, its files are removed ([exceptions](./deploy.md#switch-a-part-off)).
+3. **It deploys the apps.** Apps you took out of `stacks` are removed first. Then, for each app in the list, it copies the folder, writes `.env`, pulls the images and runs `docker compose up -d`. If you deploy a single app by name, nothing is removed.
 
-1. **Check, on the laptop.** Reads the settings, and every app's Compose files with `docker compose config`. Most mistakes stop the deploy here, before any change. A few are found later, just before the part they belong to; `just check-config` finds those on the laptop too.
-2. **Host roles,** in this order: `storage`, `base`, `pi`, `zram`, `tailscale`, `encryption`, `connectivity_watchdog`, `backup`. On, a role sets its part up; off, it removes the files it wrote ([exceptions](./deploy.md#switch-a-part-off)).
-3. **Apps.** Removes those taken out of `stacks` (not when you deploy one app by name), then deploys the rest in list order: copy the folder, write `.env`, pull the images, `docker compose up -d`.
+## How a password reaches a container
 
-Step 1 is why nothing about an app is written twice. A volume in its `compose.yml` tells Docker what to mount and the backup what to copy; a label gives Caddy the web name and Tinyauth the page to guard.
-
-## Follow one value
-
-A password, from the vault to the container:
+Say `myapp` needs a database password. You write it once, in the vault, and it passes through these places:
 
 | Where | What it looks like |
 |---|---|
-| the vault, on the laptop | `vault_myapp_password: hunter2` |
-| `/opt/stacks/myapp/.env` | `MYAPP_PASSWORD=hunter2` |
+| The vault on your laptop | `vault_myapp_password: hunter2` |
+| `/opt/stacks/myapp/.env` on the server | `MYAPP_PASSWORD=hunter2` |
 | `compose.yml` | `DB_PASSWORD: ${MYAPP_PASSWORD}` |
-| inside the container | `DB_PASSWORD=hunter2` |
+| Inside the container | `DB_PASSWORD=hunter2` |
 
-The code between the first two rows:
+Compose handles the last two steps. Ours is the first one, from the vault to `.env`:
 
-1. `ansible/roles/stacks/tasks/stack.yml` has the task "Write the myapp .env", which fills in the template `env.j2`.
-2. The template loops over the variable `stack_secret_env`, defined in `ansible/roles/stacks/vars/main.yml`.
-3. That variable calls the filter `stack_secrets`, in `ansible/filter_plugins/env.py`: it takes the names that start with `vault_myapp_`, drops `vault_` and writes the rest in capitals. Only the names the app's Compose files use as `${...}` are kept.
+1. The task "Write the myapp .env", in `ansible/roles/stacks/tasks/stack.yml`, fills in the template `env.j2`.
+2. The template prints each entry of the variable `stack_secret_env`, which is defined in `ansible/roles/stacks/vars/main.yml`.
+3. That variable uses the filter `stack_secrets` from `env.py`. It finds the vault entries that start with `vault_myapp_`, removes `vault_` and puts the rest in capitals. Secrets that the app's Compose files never mention are left out.
 
-No file says "run `env.py`". Ansible loads every file in `filter_plugins/` when it starts, and the class `FilterModule` at the end of each lists its functions. One runs, on the laptop, when a template or a variable that uses it is read. The host gets only the finished `.env`.
+You won't find a line that runs `env.py`. Ansible loads every Python file in `ansible/filter_plugins/` when it starts, and the `FilterModule` class at the end of each file tells it which functions are filters.
 
-**To trace any other name, search `ansible/` for it.** You find where it is set and where it is used:
+To trace any other value, search for its name. The results show where it is set and where it is used:
 
 ```bash
 grep -rn stack_secret_env ansible/
 ```
 
-## Look inside
+## How the apps are networked
 
-None of these changes a host:
+There are several Docker networks. Which one an app joins depends on who checks the password.
 
-```bash
-just facts dozzle                    # what the deploy read about an app: web names, who may open them, ports, data folders
-just settings backup                 # each setting with "backup" in its name: what it does, its default, your value
-just check-config                    # every check a deploy makes of your settings and Compose files
-just preview dozzle --limit pinas    # the lines a deploy would change; of .env, only that it changed
+```mermaid
+flowchart LR
+  caddy["Caddy"]
+  subgraph n1 ["network login-dozzle"]
+    dozzle["Dozzle"]
+  end
+  subgraph n2 ["network login-glances"]
+    glances["Glances"]
+  end
+  subgraph n3 ["network stacks"]
+    tinyauth["Tinyauth"]
+    gitea["Gitea"]
+    immich["Immich"]
+    ntfy["ntfy"]
+    tunnel["Cloudflare tunnel"]
+  end
+  caddy --- dozzle
+  caddy --- glances
+  caddy --- n3
 ```
 
-`just facts` prints the names in `.env`, never the values. Read those on the host, in `/opt/stacks/<app>/.env`: they split a problem in two. A wrong value there comes from the settings or from Ansible; a right one means the fault is in `compose.yml` or the app.
+- **An app that relies on Tinyauth alone has a network to itself,** called `login-<app>`, and Caddy is the only other container on it. Such an app believes whatever user name Caddy sends. If another container could reach it, that container could claim to be you.
+- **Apps that check their own logins share one network,** called `stacks`, with Tinyauth and the Cloudflare tunnel. They can reach each other: the Gitea runner finds Gitea this way.
 
-## Read an error
+Caddy joins all of these networks. A deploy creates them and gives Caddy the list. There are a few special cases: Garage and Tinyauth also have a private network for their own containers, Homebridge uses the server's network directly, and `tinyauth-apps` is there for apps you start by hand or in Dockge.
 
-Ansible prints the task that failed, then the reason under `msg:`. Tasks before it are done, tasks after it did not run. Fix the cause and deploy again: what is already done is skipped.
+More on [how the login works](./login.md#how-it-works) and [how a browser reaches an app](./web-access.md#how-it-works).
 
-## Find the code
+## See what a deploy would do
 
-| In `ansible/` | Holds |
+None of these commands changes a server:
+
+```bash
+just facts dozzle                    # an app's web names, who may open them, its ports, networks and data folders
+just settings backup                 # every setting with "backup" in its name, with its default and your value
+just check-config                    # look for mistakes in your settings and Compose files
+just preview dozzle --limit pinas    # the lines a deploy would change on pinas
+```
+
+A preview says that `.env` would change but hides the contents, because it holds secrets. `just facts` shows only the names in it.
+
+When an app gets a wrong value, look at `/opt/stacks/<app>/.env` on the server. If the value is wrong there, the cause is in your settings or in Ansible. If it is right there, look at `compose.yml` or the app.
+
+## When a deploy fails
+
+Ansible prints the name of the task that failed, and the reason after `msg:`. Everything before that task is done, and nothing after it has run on that server. Fix the cause and deploy again.
+
+## Where the code is
+
+| In `ansible/` | What is there |
 |---|---|
-| `site.yml` | the order of a deploy |
-| `stacks/<app>/` | the shipped apps |
-| `roles/<part>/tasks/` | the steps for one part of the host; `roles/stacks/` deploys the apps |
-| `roles/<part>/defaults/` | its settings, each with a comment |
-| `roles/<part>/vars/` | values worked out from the settings |
-| `filter_plugins/` | the Python: `compose.py` reads Compose files, `env.py` makes `.env` values, `worked_out.py` turns lists of settings into other lists |
-| `tools/` | the scripts behind some `just` commands |
+| `site.yml` | The order of a deploy |
+| `stacks/<app>/` | The apps that come with this repo |
+| `roles/stacks/` | The steps that deploy an app |
+| `roles/<part>/tasks/` | The steps for one part of the server |
+| `roles/<part>/defaults/` | The settings of that part, each with a comment |
+| `roles/<part>/vars/` | Values calculated from the settings |
+| `filter_plugins/` | The Python: `env.py`, `compose.py`, and `worked_out.py`, which reshapes lists such as your drives and users |
+| `tools/` | The scripts behind some `just` commands |
