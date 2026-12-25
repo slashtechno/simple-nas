@@ -41,12 +41,6 @@ When you log in over SSH, these are ready to use:
 
 Scripts still get the original commands. To remove the tools, set `terminal_tools_enabled: false` and deploy `base`.
 
-If you use the Ghostty terminal, full-screen programs may look wrong on the server. Add this line to Ghostty's config on your laptop:
-
-```
-shell-integration-features = ssh-env,ssh-terminfo
-```
-
 ## Enforce memory limits on a Raspberry Pi
 
 A Raspberry Pi starts with memory limits turned off in the kernel, and Docker then ignores them. A deploy turns them on by adding `cgroup_enable=memory cgroup_memory=1` to `/boot/firmware/cmdline.txt`. That takes effect after a reboot:
