@@ -26,7 +26,8 @@
     msg: >-
       Dockge has no account yet, so its own login stays on. Open Dockge once, create the first account, then deploy
       again: from then on Tinyauth is the only login.
-  when: not dockge_login.stdout.startswith('1|')
+  # 2: sqlite3 is not installed yet, in a preview before the first deploy.
+  when: dockge_login.rc != 2 and not dockge_login.stdout.startswith('1|')
 
 # Dockge writes its own copy of the database back while it runs, so a change made then would be lost.
 - name: Switch Dockge's own login off
