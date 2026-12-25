@@ -29,6 +29,8 @@ if [ -x "$containers" ]; then
   if [ -n "$BUSY" ]; then
     echo "ERROR: stop these containers first (docker stop <name>):" >&2
     echo "$BUSY" >&2
+    # The unlock below would start these before their files are back in the folder.
+    [ ! -s "$here/.stopped-for-lock" ] || echo "Those marked 'stopped by the lock' are stopped already: delete $here/.stopped-for-lock, run this again, and start them yourself at the end." >&2
     exit 1
   fi
 fi

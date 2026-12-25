@@ -33,7 +33,7 @@ def headings_of(text):
 
 
 def files():
-    return [p for p in REPO.rglob("*") if p.is_file() and p.suffix in SUFFIXES and not SKIP & set(p.parts)]
+    return [p for p in REPO.rglob("*") if p.is_file() and p.suffix in SUFFIXES and not SKIP & set(p.relative_to(REPO).parts)]
 
 
 def main():
