@@ -83,6 +83,12 @@ You can use these names as `${NAME}`. If a file uses any other, the deploy stops
 
 Secrets work for any name you like: `vault_myapp_api_key` in the vault becomes `${MYAPP_API_KEY}`. Only `myapp` can use it. If the app's name has a `-`, write `_` in its place, so `my-app` uses `vault_my_app_api_key`.
 
+If the secret is already in the vault under another name, such as a person's password in `vault_users`, you don't have to store it twice. Give it the app's name in the server's `vars.yml`:
+
+```yaml
+vault_myapp_files_password: "{{ vault_users.myapp.password }}"   # becomes ${MYAPP_FILES_PASSWORD}
+```
+
 Don't write a secret in `compose.yml` itself. That file is in git, and `just preview` prints its changes.
 
 If a value in a Compose file contains a real dollar sign, write `$$`. In the vault, write it as it is.

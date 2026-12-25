@@ -36,7 +36,9 @@ for path in [*CONFIG.glob("group_vars/*/vars.yml"), *CONFIG.glob("host_vars/*/va
     for name in top_level_keys(path):
         if name in derived:
             problems.append(f"{name} in {shown} is ignored: a role's vars/main.yml fixes it or works it out")
-        elif name not in words_used and not name.startswith("ansible_"):   # ansible_*: Ansible's own, such as ansible_port
+        # ansible_*: Ansible's own, such as ansible_port. vault_*: an app's secret borrowed from another entry (docs/apps.md);
+        # the deploy itself stops for a name that is missing.
+        elif name not in words_used and not name.startswith(("ansible_", "vault_")):
             problems.append(f"{name} in {shown} is read by no role or stack: misspelt, or a setting that is gone (just settings {name.split('_')[0]})")
 
 for problem in sorted(problems):
