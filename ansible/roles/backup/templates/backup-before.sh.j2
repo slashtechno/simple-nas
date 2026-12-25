@@ -56,6 +56,7 @@ for script in "$here"/dump.d/*.sh; do
     echo "ERROR: dump script $stack failed" >&2
     "$here/alert.sh" system backup "dump failed" \
       "dump script $stack failed. The backup goes on, with that stack's older dumps. Log: journalctl -u backup-${1:-local} (docs/backups.md#error-dump-script-name-failed)" || true
+    rm -f "$dump_dir"/*.tmp   # what it left unfinished
     continue   # keep the old dumps: they may be the only good ones
   fi
   # Keep the newest 3 dumps of this stack: their names end in the date.
