@@ -90,8 +90,8 @@ Don't put a secret in the file, because a preview shows its contents. If the app
 
 If the app can send alerts to ntfy, set `myapp_alert_to` in a `vars.yml` to the name of one of your `ntfy_destinations` ([alerts.md](./alerts.md)). You can then use these in its Compose file:
 
-- `${MYAPP_ALERT_URL}` and `${MYAPP_ALERT_TOKEN}`: the address and the token.
-- `${MYAPP_ALERT_SHOUTRRR}`: both in one `ntfy://` address, which many apps ask for. `ansible/stacks/scrutiny/compose.yml` uses it.
+- `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_USER}` and `${MYAPP_ALERT_PASSWORD}`: the address and the login.
+- `${MYAPP_ALERT_SHOUTRRR}`: all three in one `ntfy://` address, which many apps ask for. `ansible/stacks/scrutiny/compose.yml` uses it.
 
 ## Run it on several servers
 

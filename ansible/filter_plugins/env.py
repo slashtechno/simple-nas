@@ -6,6 +6,7 @@ vars.yml and the vault go in, {NAME: value} comes out. Each function is one filt
 import glob
 import os
 import re
+from urllib.parse import quote
 
 
 def folders_in(parents):
@@ -45,18 +46,18 @@ def names_used(files, stack_dir):
 def alert_env(target, stack):
     """The .env lines of a stack with a <stack>_alert_to setting, {NAME: value}; {} when it sends no alerts.
 
-    `target` is its entry in alert_targets, {url, token}. MYAPP_ALERT_URL and MYAPP_ALERT_TOKEN are for an app that posts to
-    ntfy itself; MYAPP_ALERT_SHOUTRRR is both in one address, for an app that sends through Shoutrrr:
-    http://host:8090/alerts with a token is ntfy://:<token>@host:8090/alerts?scheme=http.
+    `target` is its entry in alert_targets, {url, user, password}. MYAPP_ALERT_URL, MYAPP_ALERT_USER and
+    MYAPP_ALERT_PASSWORD are for an app that posts to ntfy itself; MYAPP_ALERT_SHOUTRRR is all of it in one address, for an
+    app that sends through Shoutrrr: http://host:8090/alerts is ntfy://<user>:<password>@host:8090/alerts?scheme=http.
     """
     if not target or not target["url"]:
         return {}
     prefix = stack.replace("-", "_").upper()
     scheme, address = target["url"].split("://", 1)
-    login = f":{target['token']}@" if target["token"] else ""
+    login = f"{quote(target['user'], safe='')}:{quote(target['password'], safe='')}@" if target["user"] else ""
     lines = {f"{prefix}_ALERT_URL": target["url"], f"{prefix}_ALERT_SHOUTRRR": f"ntfy://{login}{address}?scheme={scheme}"}
-    if target["token"]:
-        lines[f"{prefix}_ALERT_TOKEN"] = target["token"]
+    if target["user"]:
+        lines |= {f"{prefix}_ALERT_USER": target["user"], f"{prefix}_ALERT_PASSWORD": target["password"]}
     return lines
 
 

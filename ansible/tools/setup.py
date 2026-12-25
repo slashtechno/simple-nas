@@ -7,8 +7,8 @@
   - fills the secrets that are random strings (letters and digits, or hex where the example says hex) (database passwords,
     tokens, the restic password) in the two vault files, creating them if needed and adding only the names that are
     missing, never changing one that exists,
-  - starts vault_users with four logins: `you` for the login page, `you-dav` for Copyparty, `you-phone` for the ntfy app,
-    each with a random password, and `hosts`, every host's alerts, with a random token.
+  - starts vault_users with four logins: `you` for the login page, `you-dav` for Copyparty, `you-phone` for the ntfy app
+    and `hosts` for every host's alerts, each with a random password.
 
 It does not touch the host and never prints a secret. Every other secret in the examples (Cloudflare, GitHub, Google
 Drive, optional ones) is listed at the end; add the ones your stacks use with `just edit vault`.
@@ -30,10 +30,10 @@ EXAMPLE = REPO / "config.example"
 GROUP_VAULT = (CONFIG / "group_vars/all/vault.yml", EXAMPLE / "group_vars/all/vault.yml")
 # The example host is named pi in config.example/inventory.yml.
 HOST_EXAMPLE = EXAMPLE / "host_vars/pi"
-# A one-line secret in an example file. It is made at random when the example says to generate it (or is an ntfy token);
+# A one-line secret in an example file. It is made at random when the example says to generate it;
 # any other, such as an API key made in an app, is left to the owner.
 LINE = re.compile(r'^(vault_[a-z0-9_]+): "(.*)"$')
-PLACEHOLDER = re.compile(r"^change-me-generate|^tk_")
+PLACEHOLDER = re.compile(r"^change-me-generate")
 # The first logins, the names the example host's vars.yml uses: you (the login page), you-dav (Copyparty over WebDAV
 # and its host port), you-phone (the ntfy app) and hosts (every host's alerts). Others are added by hand (docs/login.md).
 STARTER_USERS = (
@@ -45,13 +45,11 @@ STARTER_USERS = (
     "\n  you-phone:"
     '\n    password: "{phone}"'
     "\n  hosts:"
-    '\n    token: "{token}"'
+    '\n    password: "{hosts}"'
 )
 
 
 def random_value(example):
-    if example.startswith("tk_"):   # an ntfy token: "tk_" and 29 letters or digits
-        return "tk_" + "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(29))
     hex_bytes = re.search(r"hex-(\d+)", example)   # "...openssl-rand-hex-32": 32 bytes as hex (Garage needs this)
     if hex_bytes:
         return secrets.token_hex(int(hex_bytes.group(1)))
@@ -78,7 +76,7 @@ def fill(vault_file, example):
             wanted[match.group(1)] = '"' + random_value(match.group(2)) + '"'
         elif line == "vault_users:":
             wanted["vault_users"] = STARTER_USERS.format(you=random_value("")[:24], dav=random_value("")[:24],
-                                                          phone=random_value("")[:24], token=random_value("tk_"))
+                                                          phone=random_value("")[:24], hosts=random_value("")[:24])
         else:
             name = re.match(r"^(vault_[a-z0-9_]+):", line)
             if name:

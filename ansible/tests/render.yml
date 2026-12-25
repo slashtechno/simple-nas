@@ -43,11 +43,13 @@
         caddy_sites:
           homepage.pi.example.com: {reverse_proxy: "homepage:3000"}
           "gh.pi.example.com": {redir: "https://github.com{uri}"}
-        # owner and second sign in on the login page; myapp is an app's login, a plain password.
+        # owner and second sign in on the login page; myapp is an app's login, a plain password, and special's
+        # has characters that mean something in an address.
         vault_users: >-
           {{ vault_users | combine({'owner': {'password': 'pass$word', 'email': 'owner@real.example', 'totp': 'GEZDGNBVGY3TQOJQ', 'tinyauth_login': true},
                                     'second': {'password': 'second-password', 'totp': 'JBSWY3DPEHPK3PXP', 'tinyauth_login': true},
-                                    'myapp': {'password': 'app-login-password'}}) }}
+                                    'myapp': {'password': 'app-login-password'},
+                                    'special': {'password': 'p@ss/word'}}) }}
         # owner opens every app, you and second Garage too; Copyparty takes the people its folders name.
         app_users: {"*": [owner], garage: [you, second]}
         tinyauth_config: {oauth: {providers: {github: {clientId: id, clientSecret: "s$ecret"}}}, auth: {sessionExpiry: 60}}
@@ -71,9 +73,9 @@
         copyparty_remotes: {other: {writable: true, rclone: {type: webdav, url: "http://other:3923"}}}
         # Each sender has a destination of its own. The host's needs no login.
         ntfy_destinations:
-          scrutiny-topic: {url: "https://ntfy.example.org/scrutiny", token: "tk_scrutiny"}
+          scrutiny-topic: {url: "https://ntfy.example.org/scrutiny", login: special}
           system-topic: {url: "https://ntfy.sh/host-topic"}
-          unlock-topic: {url: "https://ntfy.sh/unlock-topic", token: "tk_unlock"}
+          unlock-topic: {url: "https://ntfy.sh/unlock-topic", login: myapp}
         scrutiny_alert_to: scrutiny-topic
         system_alert_to: system-topic
         unlock_alert_to: unlock-topic
@@ -153,7 +155,7 @@
           # The two-factor code stays on the login.
           - tinyauth.auth.users | select('match', 'owner:[$]2b[$].*:GEZDGNBVGY3TQOJQ$') | length == 1
           # Scrutiny's alerts go to the destination it names (tests/test_alert_sh.py checks the scripts').
-          - "'ntfy://:tk_scrutiny@ntfy.example.org/scrutiny?scheme=https' in lookup('ansible.builtin.file', out_dir ~ '/stacks/env')"
+          - "'ntfy://special:p%40ss%2Fword@ntfy.example.org/scrutiny?scheme=https' in lookup('ansible.builtin.file', out_dir ~ '/stacks/env')"
         quiet: true
 
     - name: Turn the scripts' alerts off

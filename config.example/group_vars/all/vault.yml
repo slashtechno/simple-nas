@@ -20,7 +20,7 @@ vault_rclone_gdrive_token: ""
 # Every login, people and programs alike, for every host: {name: {password: ...}}. Each name opens only what a host's
 # vars.yml names it for (docs/login.md#decide-who-may-open-an-app). An entry with `tinyauth_login: true` is a person who
 # signs in on the login page, which then lets them into the apps that name them; only Tinyauth checks that password,
-# so its two-factor code (totp) always applies. Any other entry is a plain name and password (or, for ntfy, a token) that
+# so its two-factor code (totp) always applies. Any other entry is a plain name and password that
 # an app checks itself: Copyparty over WebDAV and its host port, the ntfy app, a program. A login page person may add
 # totp (a base32 two-factor secret, docs/login.md#add-two-factor-codes) and email (the address apps see). A stack or setting reads a secret as vault_users.<name>.password. The
 # deploy hashes the passwords where the app allows.
@@ -39,6 +39,6 @@ vault_users:
     password: "change-me-generate-with-openssl-rand-base64-32"
   friend2:
     password: "change-me-generate-with-openssl-rand-base64-32"
-  # Every host's alerts. "tk_" and 29 letters or digits: `docker run --rm binwiederhier/ntfy token generate`.
+  # Every host's alerts.
   hosts:
-    token: "tk_changeMe0123456789abcdefghijk"
+    password: "change-me-generate-with-openssl-rand-base64-24"

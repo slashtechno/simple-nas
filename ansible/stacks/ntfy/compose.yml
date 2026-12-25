@@ -1,5 +1,5 @@
-# ntfy: push notifications, which the backups and the other alerts send (docs/alerts.md). Its users, access and
-# tokens are in server.yml, which the deploy writes from ntfy_access and vault_users; it denies everyone else.
+# ntfy: push notifications, which the backups and the other alerts send (docs/alerts.md). Its users and their
+# access are in server.yml, which the deploy writes from ntfy_access and vault_users; it denies everyone else.
 services:
   ntfy:
     image: binwiederhier/ntfy:v2.33.1

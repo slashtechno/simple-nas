@@ -2,12 +2,11 @@
 # What site.yml checks before it changes anything, and check-config.yml checks on this computer alone.
 
 # The example vaults are public, as this repo is, so a secret still set to one of their change-me values is no secret.
-# (?i) and -?: the example ntfy token is written changeMe, because a token holds only letters and digits.
 - name: Check no secret is still an example value
   vars:
     examples_left: >-
       {% for name in query('ansible.builtin.varnames', '^vault_') %}
-      {% if lookup('ansible.builtin.vars', name) | string is search('(?i)change-?me') %} {{ name }} {% endif %}
+      {% if lookup('ansible.builtin.vars', name) | string is search('change-me') %} {{ name }} {% endif %}
       {% endfor %}
   ansible.builtin.assert:
     that: "'vault_' not in examples_left | string"

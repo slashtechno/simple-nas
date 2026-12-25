@@ -1,6 +1,8 @@
-# Ansible-managed (roles/base): where alert.sh sends. It holds tokens: only root and the Ansible user may read it.
+# Ansible-managed (roles/base): where alert.sh sends. It holds passwords: only root and the Ansible user may read it.
 host={{ inventory_hostname | quote }}
 system_url={{ alert_targets.system.url | quote }}
-system_token={{ alert_targets.system.token | quote }}
+system_user={{ alert_targets.system.user | quote }}
+system_password={{ alert_targets.system.password | quote }}
 unlock_url={{ alert_targets.unlock.url | quote }}
-unlock_token={{ alert_targets.unlock.token | quote }}
+unlock_user={{ alert_targets.unlock.user | quote }}
+unlock_password={{ alert_targets.unlock.password | quote }}

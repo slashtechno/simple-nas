@@ -37,7 +37,7 @@ All logins for Tinyauth, Copyparty and ntfy are in one list, `vault_users`, in t
 |---|---|---|
 | The login page | Has `tinyauth_login: true` | [`app_users`](#decide-who-may-open-an-app), or `copyparty_folders` for [Copyparty's web page](../ansible/stacks/copyparty/README.md#sign-in-with-tinyauth) |
 | Copyparty itself: a WebDAV client, or its port | Only a password | [`copyparty_folders`](../ansible/stacks/copyparty/README.md#folders-and-logins) |
-| ntfy itself: the phone app | Only a password or token | [`ntfy_access`](./alerts.md#run-your-own-ntfy-server) |
+| ntfy itself: the phone app | Only a password | [`ntfy_access`](./alerts.md#run-your-own-ntfy-server) |
 
 One person may need several entries, because a WebDAV client and the ntfy app can't show the login page or ask for a two-factor code. `just setup` therefore creates `you` for the login page, `you-dav` for Copyparty and `you-phone` for ntfy. The endings are only a habit. It also creates `hosts`, which the servers use to send alerts.
 

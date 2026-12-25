@@ -75,7 +75,7 @@ apps_own_lists: "{{ {'copyparty': copyparty_named_logins} if 'copyparty' in stac
 # The provider logins tinyauth_config sets up, such as [github]; [] for none (docs/login.md#add-a-provider-login).
 tinyauth_oauth_providers: "{{ ((tinyauth_config.oauth | default({})).providers | default({})).keys() | list }}"
 
-# ntfy's logins: each user ntfy_access names, from vault_users, with its topics and its password or token.
+# ntfy's logins: each user ntfy_access names, from vault_users, with its topics and its password.
 ntfy_logins: "{{ logins | ntfy_logins(ntfy_access) }}"
 
 # True when the deploy sets something through Immich's API (stacks/immich/setup.yml), which needs vault_immich_api_key.

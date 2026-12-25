@@ -127,43 +127,31 @@ def copyparty_parents(volumes):
     return parents
 
 
-def app_secret(user):
-    """The secret `user` (a login_list entry) gives an app that asks for one itself: {'password': x}, {'token': x}, or {}.
+def app_password(user):
+    """The password `user` (a login_list entry) gives an app that checks one itself, or None.
 
     A tinyauth_login entry gives none: only Tinyauth checks its password, since an app taking it would let it in without
     Tinyauth's two-factor code.
     """
-    if user.get("tinyauth_login"):
-        return {}
-    if "password" in user:
-        return {"password": user["password"]}
-    return {"token": user["token"]} if "token" in user else {}
+    return None if user.get("tinyauth_login") else user.get("password")
 
 
 def copyparty_accounts(users, named):
     """Copyparty's password logins, [{'user', 'password'}]: each entry of `users` (login_list) whose name is in `named`
-    and that has a password for it (app_secret)."""
-    accounts = []
-    for user in users:
-        secret = app_secret(user)
-        if user["user"] in named and "password" in secret:
-            accounts.append({"user": user["user"], "password": secret["password"]})
-    return accounts
+    and that has a password for it (app_password)."""
+    return [{"user": user["user"], "password": app_password(user)}
+            for user in users if user["user"] in named and app_password(user) is not None]
 
 
 def ntfy_logins(users, access):
-    """ntfy's logins: each user `access` names, from `users` (login_list), with its password or token and its topics.
+    """ntfy's logins: each user `access` names, from `users` (login_list), with its password and its topics.
 
     users [{'user': 'me', 'password': 'x'}] and access {'me': {'*': 'rw'}} give [{'user': 'me', 'password': 'x',
-    'access': {'*': 'rw'}}]. A name with no entry in users, or no secret for apps (app_secret), is left out; the ntfy
+    'access': {'*': 'rw'}}]. A name with no entry in users, or no password for apps (app_password), is left out; the ntfy
     stack's check.yml reports it.
     """
-    logins = []
-    for user in users:
-        secret = app_secret(user)
-        if user["user"] in access and secret:
-            logins.append({"user": user["user"], "access": access[user["user"]], **secret})
-    return logins
+    return [{"user": user["user"], "password": app_password(user), "access": access[user["user"]]}
+            for user in users if user["user"] in access and app_password(user)]
 
 
 def copyparty_named_logins(everywhere, volumes, drives_access):
@@ -182,7 +170,7 @@ def ntfy_access_problems(access, users):
     """What is wrong with ntfy_access, one sentence each; [] when nothing is.
 
     access is ntfy_access, {user: {topic: permission}}, and users is login_list. Each user needs an entry there with a
-    password or token and no tinyauth_login (app_secret).
+    password and no tinyauth_login (app_password).
     """
     entries = {user["user"]: user for user in users}
     problems = []
@@ -193,8 +181,8 @@ def ntfy_access_problems(access, users):
         elif user.get("tinyauth_login"):
             problems.append(f"{name} signs in on the login page (tinyauth_login), which ntfy cannot show: give the ntfy "
                             f"app a vault_users entry of its own, such as {name}-phone")
-        elif not app_secret(user):
-            problems.append(f"{name} has no password or token in vault_users")
+        elif not app_password(user):
+            problems.append(f"{name} has no password in vault_users")
     return problems
 
 

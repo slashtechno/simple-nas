@@ -78,7 +78,7 @@ You can use these names as `${NAME}`. If a file uses any other, the deploy stops
 | `${TZ}` | The time zone | `timezone` |
 | `${COMPOSE_PROJECT_NAME}` | The app's name, which is its folder's name | Compose itself |
 | `${MYAPP_PASSWORD}` | A secret for the app `myapp` | `vault_myapp_password` in the vault |
-| `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_TOKEN}`, `${MYAPP_ALERT_SHOUTRRR}` | Where the app sends its [alerts](./extending.md#send-alerts-from-it) | `myapp_alert_to` |
+| `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_USER}`, `${MYAPP_ALERT_PASSWORD}`, `${MYAPP_ALERT_SHOUTRRR}` | Where the app sends its [alerts](./extending.md#send-alerts-from-it) | `myapp_alert_to` |
 | `${FILES_CHECKSUM}` | A value that changes when a file beside `compose.yml` changes, used to recreate the container | Calculated by the deploy ([example](./extending.md#give-it-a-config-file)) |
 
 Secrets work for any name you like: `vault_myapp_api_key` in the vault becomes `${MYAPP_API_KEY}`. Only `myapp` can use it. If the app's name has a `-`, write `_` in its place, so `my-app` uses `vault_my_app_api_key`.

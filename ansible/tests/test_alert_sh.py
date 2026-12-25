@@ -42,12 +42,12 @@ rendered = Path(sys.argv[1])
 on = script(rendered / "base/alert.conf", "on")
 off = script(rendered / "alert-off.conf", "off")
 
-# Each sender sends to its own destination, with its own token or none, and every alert is logged.
+# Each sender sends to its own destination, with its own login or none, and every alert is logged.
 curl, logged = run(on, "unlock")
 assert logged == "backup|disk full\n" and "Title: render-full: backup failed" in curl and "--data-raw disk full" in curl, (curl, logged)
-assert "https://ntfy.sh/unlock-topic" in curl and "Authorization: Bearer tk_unlock" in curl, curl
+assert "https://ntfy.sh/unlock-topic" in curl and "--user myapp:app-login-password" in curl, curl
 curl, _ = run(on, "system")
-assert "https://ntfy.sh/host-topic" in curl and "Authorization" not in curl, curl
+assert "https://ntfy.sh/host-topic" in curl and "--user" not in curl, curl
 
 # A refused alert is written to the system log beside it.
 _, logged = run(on, "system", fail="1")
@@ -57,4 +57,4 @@ assert "backup|disk full\n" in logged and "the alert could not be sent to ntfy" 
 curl, logged = run(off, "system")
 assert curl == "" and logged == "backup|disk full\n", (curl, logged)
 
-print("alert.sh: each sender sends to its own destination with its own token; none sends only to the log")
+print("alert.sh: each sender sends to its own destination with its own login; none sends only to the log")

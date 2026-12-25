@@ -99,7 +99,6 @@ The title of an alert starts with the server's name. Search for the rest of the 
 | The unlock page refuses to connect | [encryption.md](encryption.md#the-unlock-page-refuses-to-connect) |
 | The `.local` name does not answer | [network.md](network.md#the-local-name-does-not-answer-on-the-direct-link) |
 | The unlock page cannot reach the host | [encryption.md](encryption.md#the-unlock-page-cannot-reach-the-host) |
-| ntfy restarts with `UNIQUE constraint failed` | [alerts.md](alerts.md#ntfy-restarts-with-failed-to-provision-tokens-unique-constraint-failed) |
 | One app misbehaves | its README in [ansible/stacks/](../ansible/stacks/README.md) |
 
 ## Drives, memory and data

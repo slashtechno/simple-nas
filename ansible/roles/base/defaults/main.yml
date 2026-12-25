@@ -30,12 +30,12 @@ docker_options:
   default-address-pools:
     - {base: 172.16.0.0/12, size: 24}
 
-# The ntfy topics alerts can go to, by name: {name: {url, token}}. Put it in config/group_vars/all/vars.yml (a host's own value replaces it
+# The ntfy topics alerts can go to, by name: {name: {url, login}}. Put it in config/group_vars/all/vars.yml (a host's own value replaces it
 # whole, so list every name that host needs). The url is the full address of a topic, such as
 # "https://ntfy.sh/<your-topic>", a topic on another ntfy server, or "http://pinas:8090/alerts" (the ntfy stack here, over
-# the tailnet). The token is an access token of that server; leave it out for a topic with no login. A topic name on a
+# the tailnet). The login is the vault_users entry whose name and password that server knows; leave it out for a topic with no login. A topic name on a
 # public server works like a password: keep it in the vault and write "{{ vault_<name> }}" as the url. Use https:// or a
-# tailnet address, because the token travels in the request.
+# tailnet address, because the password travels in the request.
 # Every destination needs a url. A vault name used here must exist on the hosts that send to it (docs/alerts.md).
 ntfy_destinations: {}
 

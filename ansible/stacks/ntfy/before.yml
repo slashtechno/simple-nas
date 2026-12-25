@@ -6,4 +6,4 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0600"
-  diff: false   # it holds password hashes and tokens
+  diff: false   # it holds password hashes
