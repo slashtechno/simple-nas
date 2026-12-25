@@ -4,7 +4,7 @@ Each function is one filter: `{{ drives | mounts_by_role }}` calls mounts_by_rol
 vars/main.yml files and a few tasks (grep a name to find where). Ansible finds this file through `filter_plugins` in
 ansible.cfg (https://docs.ansible.com/ansible/latest/plugins/filter.html). To try one by hand, in ansible/:
 
-    python3 -c "from filter_plugins.worked_out import *; print(zones_of(['example.com'], 'git.example.com'))"
+    python3 -c "from filter_plugins.derived import *; print(zones_of(['example.com'], 'git.example.com'))"
 """
 
 import os

@@ -1,6 +1,6 @@
 """The values the deploy writes in each stack's .env (roles/stacks/templates/env.j2), where Compose finds its ${...}.
 
-vars.yml and the vault go in, {NAME: value} comes out. Each function is one filter, as in worked_out.py.
+vars.yml and the vault go in, {NAME: value} comes out. Each function is one filter, as in derived.py.
 """
 
 import glob

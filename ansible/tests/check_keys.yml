@@ -49,10 +49,10 @@
 # A role's vars/main.yml outranks the inventory, so the owner's value for one of its names would be ignored without a word.
 - name: No key in {{ real_file | basename }} is a value worked out from settings
   vars:
-    worked_out: >-
+    derived: >-
       {{ query('ansible.builtin.file', *(defaults_files | select('search', '/vars/main[.]yml$')))
          | map('from_yaml') | map('default', {}, true) | map('list') | flatten }}
-    ignored: "{{ real_vars.keys() | list | intersect(worked_out) }}"
+    ignored: "{{ real_vars.keys() | list | intersect(derived) }}"
   ansible.builtin.assert:
     that: ignored | length == 0
     fail_msg: >-

@@ -3,7 +3,7 @@
 `docker compose config` does the reading (roles/stacks/tasks/read_compose.yml), on your computer: it merges a stack's files
 and fills in the ${...} the way Compose does on the host. The result, stack_compose, is {stack: its configuration}; the
 functions below take one stack's configuration, or all of them, and pick something out: the folders it mounts, its web names,
-its login networks. Each function is one filter, as in worked_out.py. `just facts <stack>` prints what they find.
+its login networks. Each function is one filter, as in derived.py. `just facts <stack>` prints what they find.
 """
 
 import glob
