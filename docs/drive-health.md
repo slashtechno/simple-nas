@@ -1,177 +1,193 @@
 # Drive health
 
-What notices a failing drive or a damaged file, and what to do about each report. Switch: none; the daily check runs on every host, and the scrub and the weekly defragment on every btrfs drive in `drives`. Setting: `system_alert_to` ([alerts.md](./alerts.md)); unset, a finding reaches only the system log. SMART history is the [Scrutiny](../ansible/stacks/scrutiny/README.md) stack.
+How a server notices a failing drive or a damaged file, and what to do about it. A check runs every morning on every server, and there is nothing to switch on. To get its findings on your phone, set `system_alert_to` ([alerts.md](./alerts.md)). Without that, look at `just disks <server>` now and then.
 
 ## How it works
 
-| What goes wrong | What notices | What fixes it |
-|---|---|---|
-| A drive dies or drops out | Its errors, in the daily check; the nightly backup stops | [Replace the drive](./recover.md#3-replace-a-lost-drive) |
-| A drive returns changed bytes | A checksum, when the block is read: btrfs for files, restic for the local backup, each read in full monthly | The other copy: the daily check puts back a file unchanged since its backup; [the backup stores a damaged piece again](./backups.md#backup-check-failed) from the files still on the data drive; older versions in it are lost |
-| A file is deleted or overwritten | Nothing | [An older snapshot](./recover.md#1-restore-files-or-a-folder), while `restic_local_keep` keeps one |
-| Both drives are lost | | [The cloud or an offline copy](./recover.md#5-restore-from-the-cloud-or-an-offline-copy), for what it holds |
-
-ext4 and the root drive keep no checksum, so nothing notices changed bytes there. The backup keeps its good copy until it reads the file again, which it does only when the file's size or times change ([check by hand](#check-a-drive-that-has-no-checksums)).
+A drive can fail as a whole, or damage a single file without any error. The second kind is only noticed if something kept a checksum of the file. The btrfs filesystem does that, and ext4 does not.
 
 ```mermaid
 flowchart LR
-  E["ext4 error count"] --> C
-  K["kernel log since the last check"] --> C
-  B["btrfs error counters"] --> C
-  S["monthly scrub reads every btrfs file"] --> K
-  C -- "counters, no file named" --> S2["one scrub now"] --> K
-  C["daily check, 07:30"] --> R["damaged btrfs file: put back from the newest local backup"]
-  C --> A["alert: host: drive problems"]
-  M["SMART counters"] --> SC["Scrutiny"] --> A2["its own alert"]
+  S["Monthly scrub<br/>reads every file on btrfs drives"] --> K["Errors that Linux recorded"]
+  D["Drives and filesystems in daily use"] --> K
+  K --> C["Daily check, 07:30"]
+  F["How full each drive is"] --> C
+  C --> R["Repairs damaged files<br/>from the local backup"]
+  C --> A["Alert: drive problems"]
 ```
+
+- The **scrub** reads everything on a btrfs drive once a month and compares it with the checksums.
+- The **daily check** collects the errors. It replaces a damaged file on a btrfs drive with the copy from the newest local backup, if the file has not changed since that backup.
+- The local backup has checksums of its own, and is [checked every month](./backups.md#backup-check-failed).
+
+Nothing warns you when a file is deleted or overwritten by mistake. For that, you have the [older snapshots](./recover.md#1-restore-files-or-a-folder).
+
+The [Scrutiny](../ansible/stacks/scrutiny/README.md) app adds a history of each drive's own health counters, and can warn you before a drive fails.
 
 ## Check a host's drives
 
 ```bash
-just disks pinas   # recorded errors, damaged files not yet repaired, and the last and next run of the daily check, scrub and defragment; changes nothing
+just disks pinas   # recorded errors, damaged files, this week's alerts, and when the checks run; changes nothing
 ```
 
-To run the daily check now, with its repair and alert, on the host:
+To run the daily check now, including its repairs and alert, use this on the server:
 
 ```bash
-sudo /opt/stacks/scripts/disk-check.sh
+sudo /opt/stacks/scripts/disk-check.sh   # "No full drive, filesystem or disk errors." means all is well
 ```
-
-It prints `No full drive, filesystem or disk errors.` when all is well.
 
 ## Choose btrfs or ext4
 
-Use btrfs (`fstype: btrfs`) for every data drive with files you want back, a cheap USB stick most of all: cheap flash is what returns changed bytes. Format a new drive that way ([prepare a drive](./drives.md#prepare-a-drive)) or [move an ext4 drive](./drives.md#move-an-ext4-drive-to-btrfs). A `backup` drive stays ext4: restic checksums its own repository.
+Use **btrfs** for a drive with data you care about, because only btrfs notices damaged files. This matters most for cheap USB sticks.
 
-ext4 is right for a hard drive that holds `fast`: databases rewrite files in place, which btrfs scatters across a hard drive. On a drive that loses writes in a power cut, btrfs can fail to mount where ext4 mounts again with damage it cannot see; with a backup, the loud failure is the one to want ([A drive will not mount](#a-drive-will-not-mount)).
+Use **ext4** for:
 
-On a btrfs drive, keep 10 GB free and read free space with `sudo btrfs filesystem usage <mount>` (`df` can show space a write cannot use). Never run `btrfs check --repair`, and never add `nodatacow` to `options` or run `chattr +C`: both turn the checksums off. Leave quotas off and put no swapfile on it.
+- The `backup` drive. restic already keeps checksums of everything it stores.
+- A hard drive with the role `fast`. btrfs scatters the pieces of a database across the drive, which makes a hard drive slow.
+
+If the power fails, a btrfs drive that loses its last writes may refuse to mount at all, while ext4 would mount with damage that you don't see. Keep a backup either way.
+
+On a btrfs drive:
+
+- Keep 10 GB free. Read the free space with `sudo btrfs filesystem usage <mount>`, because `df` can show space that can't be used.
+- **Never run `btrfs check --repair`.** It can make the damage worse.
+- Don't use the mount option `nodatacow` or `chattr +C`, which turn the checksums off.
+- Don't turn on quotas or put a swap file on it.
+
+To change an ext4 drive, see [Move an ext4 drive to btrfs](./drives.md#move-an-ext4-drive-to-btrfs).
 
 ## Check a drive that has no checksums
 
-A forced backup reads every backed-up file again, and restic marks each one whose bytes changed while its size and times did not. It takes as long as a first backup ([`rp`](./recover.md#before-you-start)).
+On an ext4 data drive, you can use the backup to look for damage. The backup normally skips a file whose size and dates have not changed. Make it read every file, and then list the files whose content is different although nothing wrote to them. This takes as long as a first backup. It uses the short name [`rp`](./recover.md#before-you-start).
 
 ```bash
-rp local.snapshots --latest 1                 # note the newest snapshot's ID
-# As the backup job runs it: --uid: your user, the Ansible one; -p: with the capability to read root-only files; --wait: until it ends
-# --force: read every file, not only the changed ones
+rp local.snapshots --latest 1                 # note the ID of the newest snapshot
+# --uid and -p: run as you, with permission to read every file, as the backup job does; --wait: until it ends
+# --force: read every file
 sudo systemd-run --unit=backup-forced --collect --wait --uid=$USER -p AmbientCapabilities=CAP_DAC_READ_SEARCH \
   resticprofile -c /opt/stacks/scripts/profiles.yaml local.backup --force
-rp local.diff <that-id> latest | grep '^M?'   # M?: the content changed and nothing else did
+rp local.diff <that-id> latest | grep '^M?'   # M?: the content changed, and nothing else did
 ```
 
-[Restore](./recover.md#1-restore-files-or-a-folder) each listed file from `<that-id>` before that snapshot expires. In an [encrypted folder](./encryption.md) a changed block fails to read instead: the backup [ends with exit 3](./backups.md#a-job-ends-with-exit-3) and names the file.
+[Restore](./recover.md#1-restore-files-or-a-folder) each listed file from the snapshot you noted, before that snapshot is deleted. In an [encrypted folder](./encryption.md), a damaged file can't be read at all, so the backup [ends with exit 3](./backups.md#a-job-ends-with-exit-3) and names it.
 
 ## Run a scrub now
 
 ```bash
 sudo btrfs scrub start -B <mount>     # -B: wait, then print a summary
-systemctl list-timers 'btrfs-scrub*'  # when the monthly one runs next
 ```
 
-The next morning's check repairs what the scrub found.
+The next daily check repairs what the scrub found.
 
 ## Defragment a btrfs drive
 
-btrfs never overwrites in place, so a file changed a little at a time (a database, any file in an encrypted folder) ends up in many pieces (btrfs calls them extents). An old piece keeps all its space until no part of it is in use, so such a file can take more room than its size. Every week `btrfsmaintenance` writes each such file over 1 MB out again in one piece, on every btrfs drive in `drives`, which frees the old pieces. It skips a file the drive has no room to copy. The backup does not read a defragmented file again. `just disks` shows its last run; `sudo btrfs filesystem usage <mount>` shows the space before and after.
+On btrfs, a file that is changed a little at a time, such as a database, ends up in many pieces and can take more space than its size. A weekly job writes such files out again in one piece. You only need to run it yourself when a drive fills up quickly:
 
 ```bash
-sudo systemctl start --no-block btrfs-defrag.service   # the weekly job, now; --no-block: return at once
+sudo systemctl start --no-block btrfs-defrag.service   # --no-block: return at once
 journalctl -fu btrfs-defrag                            # -f: follow its log
 ```
 
 ## Read a drive's SMART counters
 
-SMART is the set of health counters inside a hard drive or SSD. USB sticks and SD cards have none. Read the whole-disk entry, not `-part1` (`ls -l /dev/disk/by-id/` lists the names).
+Hard drives and SSDs count their own errors, which is called SMART. USB sticks and SD cards don't have it, and some USB enclosures don't pass it on. Find the drive's name with `ls -l /dev/disk/by-id/`, and use the one without `-part1`.
 
 ```bash
-sudo smartctl -A -d sat /dev/disk/by-id/<drive>   # -A: the counters; -d sat: through a USB adapter (-a: everything)
+sudo smartctl -A -d sat /dev/disk/by-id/<drive>   # -A: the counters; -d sat: through a USB adapter
 ```
 
 | Counter | Meaning |
 |---|---|
-| `Reallocated_Sector_Ct` (5), `Current_Pending_Sector` (197), `Offline_Uncorrectable` (198) | Sectors the drive could not read. A small, stable count can stay. A rising count or a failed `smartctl -t long` means replace the drive |
-| `UDMA_CRC_Error_Count` (199) | The cable or USB bridge, not the disk |
-
-`Temperature_Celsius` (194) is the only temperature reading behind a USB bridge; a hard drive in a closed enclosure can run near its limit. Some bridges cut a long self-test off ("Aborted by host"); use the read-only scan below.
+| `Reallocated_Sector_Ct` (5), `Current_Pending_Sector` (197), `Offline_Uncorrectable` (198) | Places on the disk that could not be read. A small number that stays the same is fine. If it goes up, replace the drive. |
+| `UDMA_CRC_Error_Count` (199) | Errors in the cable or the USB adapter, and not in the disk. |
+| `Temperature_Celsius` (194) | A hard drive in a closed enclosure can get close to its limit. |
 
 ## Vet a used drive
 
-Do this before a cheap, used or worn drive holds data, and never give such a drive the `backup` role or the only copy of anything. Read its [SMART counters](#read-a-drives-smart-counters), then read its whole surface with the drive unmounted. Both take hours on 2 TB.
+Do this before you put data on a used or cheap drive. Even if it passes, don't give it the role `backup` or the only copy of anything.
+
+Look at its [SMART counters](#read-a-drives-smart-counters), then read its whole surface with the drive unmounted. Each test takes hours.
 
 ```bash
-# systemd-run: keeps going after SSH ends. -b 4096: count in 4 KiB blocks. -sv: show progress. -o: write the bad block numbers here
-# read-only; never add -w, which overwrites
+# systemd-run: goes on after you log out. -b 4096: the block size. -sv: show progress. -o: where to write the bad blocks
+# This only reads. Never add -w, which erases the drive.
 sudo systemd-run --unit=scan /usr/sbin/badblocks -b 4096 -sv -o /var/tmp/bad.txt /dev/disk/by-id/<drive>
-journalctl -u scan -f                           # progress
-sudo smartctl -t long /dev/disk/by-id/<drive>   # the drive's own test; a pass means the whole surface reads
+journalctl -u scan -f                           # its progress
+sudo smartctl -t long /dev/disk/by-id/<drive>   # the drive's own test; replace the drive if it fails
 ```
 
-A drive with bad blocks or a failed test does not hold data here.
-
-## Limits
-
-- Immich re-checks its original photos and videos each night and lists a mismatch under Administration, Maintenance; it sends no alert.
-- A damaged file inside an encrypted folder is repaired only while the folder is unlocked. Locked, it is reported under its encrypted name and [restored by hand](#n-damaged-files-are-not-in-the-local-backup-or-changed-since-it-and-need-you).
-- Some USB enclosures pass no SMART data at all.
-- The weekly defragment does not free the space `btrfs-convert` left shared between files ([drives.md](./drives.md#move-an-ext4-drive-to-btrfs)).
+If the scan finds bad blocks or the drive's own test fails, don't use the drive for data. Some USB adapters interrupt the drive's own test ("Aborted by host"). The scan is enough then.
 
 ## If it breaks
 
-The alert "`<host>`: drive problems" repeats every morning until its cause is gone. Its text is one or more of these.
+The alert "drive problems" comes every morning until the cause is gone. It contains one or more of these messages.
+
+### `<mount> is not mounted`
+
+The drive is missing or can't be mounted. See [Paths on a drive hang](./drives.md#paths-on-a-drive-hang-for-30-seconds-then-fail-with-no-such-device), and if the drive is plugged in, [A drive will not mount](#a-drive-will-not-mount).
 
 ### `<mount> is <N>% full`
 
-The drive is at least 90% full (`full_percent` at the top of `ansible/roles/base/files/disk-check.sh`). Find what fills it with `sdu <mount>` ([terminal tools](./host.md#use-the-terminal-tools)). On the backup drive, the backup's pruning frees space only as old snapshots expire ([backups.md](./backups.md)); on the root drive, look at `/var/lib/docker` (`docker system df`). On a btrfs drive, the weekly [defragment](#defragment-a-btrfs-drive) frees what rewritten files hold; run it now if the drive filled within the week.
+The drive is at least 90% full. Run `sdu <mount>` on the server to see what fills it.
+
+- **A btrfs drive:** [defragment it](#defragment-a-btrfs-drive) if it filled up within the last week.
+- **The backup drive:** old snapshots are deleted only as they expire. Lower `restic_local_keep` to keep fewer.
+- **The root drive:** look at Docker's images with `docker system df`.
 
 ### `A USB device disconnected since the last check`
 
-A drive left while it was in use, and the writes in flight failed. Switching a drive off or unplugging it does this; a loose cable or a weak power supply does too. If no one did, see [a drive drops out](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only). Then [check the host's drives](#check-a-hosts-drives); if a backup was running, the next one finishes its work and the monthly check confirms the repository. Before switching a drive off, [detach it](./drives.md#detach-a-drive).
+A drive was disconnected while it was in use. If you unplugged it or switched it off, [detach it](./drives.md#detach-a-drive) first next time. If nobody did, the cable or the power supply is probably at fault ([a drive drops out](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only)). Then [check the drives](#check-a-hosts-drives) for damage.
 
 ### `<N> disk errors on <drives> in the kernel log since the last check`
 
-`<drives>` are the kernel's names, which can change at a reboot; `lsblk -o NAME,MODEL,SERIAL,MOUNTPOINT` on the host shows which drive each is. When the alert names no filesystem error as well, the drive, its cable, its USB bridge or its power misbehaved and no filesystem recorded damage. Nothing needs repair. Read the [SMART counters](#read-a-drives-smart-counters) and check the [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only). The alert stops at the first check after the errors do.
+Linux had trouble reading or writing a drive. If the alert says nothing about a filesystem or a file, nothing needs repair, but the drive, its cable or its power may be failing. Find out which drive it is, then read its [SMART counters](#read-a-drives-smart-counters) and check its [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only).
+
+```bash
+lsblk -o NAME,MODEL,SERIAL,MOUNTPOINT   # the names can change after a reboot
+```
 
 ### `Repaired <N> damaged files from the backup`
 
-Nothing to do, and nothing was lost: each file had not changed since that backup. A drive that keeps damaging files is failing, so read its SMART counters and plan to replace it.
+Nothing was lost, and there is nothing to repair. If this happens again with the same drive, it is failing. Read its SMART counters and plan to replace it.
 
 ### `<N> damaged files are not in the local backup, or changed since it, and need you`
 
-`just disks pinas` lists them all. For each: stop the app that uses it, then [restore it by hand](./recover.md#1-restore-files-or-a-folder) from an older snapshot, take it from another copy, or delete it. The alert is the same when the backup could not be read (its drive missing, or the repository locked by a running job), and the next check tries again. The check keeps the list in `/var/lib/disk-check/damaged` and reads each file again every morning: one that reads, or is gone, drops off, and once none is left on a drive its counters are cleared.
+The check could not repair these files. `just disks pinas` lists all of them. For each file, stop the app that uses it, and then [restore it](./recover.md#1-restore-files-or-a-folder) from an older snapshot, replace it with another copy, or delete it. The file disappears from the list at the next check.
 
-A path under a `.<name>.gocryptfs` folder is listed when that folder was locked at the check: unlock it, and the next morning's check repairs the file. To see its readable name now, with the folder unlocked:
+The same message appears if the backup could not be read, for example because its drive was missing or a backup was running. The next check tries again.
+
+A path with `.<name>.gocryptfs` in it is in an encrypted folder that was locked. Unlock the folder, and the next check repairs the file. To see the file's real name:
 
 ```bash
-# the path after .<name>.gocryptfs/; the socket is the unlocked folder's path under /run/gocryptfs, plus .sock
+# the path after .<name>.gocryptfs/, then the unlocked folder's path
 echo '<encrypted path>' | sudo gocryptfs-xray -decrypt-paths /run/gocryptfs<unlocked folder>.sock
 ```
 
 ### `btrfs on <mount> has recorded errors ... and the kernel log names no damaged file, so a scrub started`
 
-The counters rose, and no log entry since the last check names a file. The check started one scrub, which reads every block and logs each damaged file; the next check after it finishes repairs them or lists them for you. Nothing to do. When the alert says to run one instead, the scrub could not start: [run it by hand](#run-a-scrub-now).
+The drive had errors, but it is not known which files are affected. The scrub finds out, and the next check repairs them. You don't need to do anything. If the message tells you to run a scrub instead, it could not start, so [run it yourself](#run-a-scrub-now).
 
 ### `btrfs on <mount> had recorded errors ...; a scrub read every block and found no damage`
 
-The errors left nothing damaged (a write cut short when a USB drive dropped out is the usual case), so the check cleared the counters. If they come back, check the drive's [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) and [SMART counters](#read-a-drives-smart-counters).
+No file is damaged. This usually happens when a USB drive was disconnected while it was writing. If it comes back, check the drive's [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) and [SMART counters](#read-a-drives-smart-counters).
 
 ### `btrfs on <mount> has recorded errors again ... since a scrub found it clean`
 
-Something keeps failing reads or writes without damaging a file, most often a loose cable or weak power. No second scrub starts; the monthly one reads every block again. Check the drive's [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) and [SMART counters](#read-a-drives-smart-counters).
+Reads or writes keep failing, without damage to a file so far. A loose cable or weak power is the most common cause. Check the drive's [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) and [SMART counters](#read-a-drives-smart-counters).
 
 ### `btrfs on <mount> has recorded errors ..., and a scrub found <N> it could not fix in no file the kernel log names`
 
-The scrub found damage outside any file that it could not fix: btrfs's own metadata. No second scrub starts for it. `sudo btrfs scrub status <mount>` shows the counts; copy off anything newer than the last backup, then treat the drive as [lost](#a-drive-will-not-mount).
+The filesystem itself is damaged. Copy anything newer than the last backup to another drive, then follow [the steps for a btrfs drive that will not mount](#a-drive-will-not-mount). `sudo btrfs scrub status <mount>` shows the details.
 
 ### `<partition> has recorded <N> filesystem errors`
 
-An ext4 filesystem found damage and is read-only (`errors=remount-ro`), so its apps fail to write. The count stays on the drive until `e2fsck` clears it.
+An ext4 filesystem is damaged. Linux makes it read-only to prevent more damage, so apps can't write to it.
 
-1. `dmesg | grep -iE "I/O error|EXT4-fs"` names the device. Read its SMART counters to see whether the drive itself is failing.
-2. Stop the stacks that use it, [unmount it](./drives.md#detach-a-drive) (steps 2 and 3), then check and repair as in [a drive will not mount](#a-drive-will-not-mount), step 2.
-3. Run a backup and [look at what changed](./backups.md#inspect-a-snapshot): a file the repair emptied or moved to `lost+found` shows as modified or removed. Restore those from an older snapshot.
+1. Read the drive's [SMART counters](#read-a-drives-smart-counters) to see if the drive itself is failing. `sudo dmesg | grep -iE "I/O error|EXT4-fs"` shows which drive it is.
+2. Unmount it ([detach it](./drives.md#detach-a-drive), steps 1 to 3), then repair it as in [A drive will not mount](#a-drive-will-not-mount), from step 2.
+3. Run a backup and [compare it with the one before](./backups.md#inspect-a-snapshot). Restore the files that the repair removed or emptied from the older snapshot.
 
-For the root drive, reboot. The boot-time check repairs it when the last field of its `/etc/fstab` line is 1 and the kernel command line has `fsck.repair=yes`, as on Raspberry Pi OS. Without `fsck.repair=yes` the boot stops at a prompt on the screen.
+If it is the root drive, reboot instead, and Linux repairs it as it starts. Look at two things first: the last number in the drive's `/etc/fstab` line must be 1, and the kernel command line should have `fsck.repair=yes`, as it does on Raspberry Pi OS. Without that option, the server may stop and wait for an answer on its screen.
 
 ```bash
 grep ' / ' /etc/fstab; cat /proc/cmdline
@@ -179,43 +195,47 @@ grep ' / ' /etc/fstab; cat /proc/cmdline
 
 ### A drive will not mount
 
-`systemctl status mnt-<name>.mount` says `probably corrupted filesystem` and `dmesg | grep EXT4` shows `error loading journal`, usually after the drive dropped off USB mid-write. Containers that start meanwhile write to the root drive.
+On an **ext4** drive, `systemctl status mnt-<name>.mount` says `probably corrupted filesystem`, and `sudo dmesg | grep EXT4` shows `error loading journal`. This usually happens after a USB drive was disconnected while it was writing.
 
-1. Stop the stacks that use the drive (`docker compose down` in their folders under `/opt/stacks`).
-2. Check, then repair. The repair discards a journal that fails its checksum, losing the writes since the last good mount.
+1. Stop the apps that use the drive, with `docker compose down` in their folders under `/opt/stacks`. Until you do, they may write to the root drive instead.
+2. Look at the damage, then repair it. The repair can lose the last things written before the drive failed.
 
    ```bash
-   sudo e2fsck -fn /dev/disk/by-uuid/<uuid>   # -f: check even if marked clean; -n: change nothing
-   sudo e2fsck -fy /dev/disk/by-uuid/<uuid>   # -y: repair, answering yes to every fix
+   sudo e2fsck -fn /dev/disk/by-uuid/<uuid>   # -f: check even if it looks clean; -n: change nothing
+   sudo e2fsck -fy /dev/disk/by-uuid/<uuid>   # -y: repair everything
    ```
 
-3. Mount it and look.
+3. Mount it and look at the files.
 
    ```bash
-   sudo systemctl reset-failed mnt-<name>.mount mnt-<name>.automount   # clear systemd's give-up state
+   sudo systemctl reset-failed mnt-<name>.mount mnt-<name>.automount   # let systemd try again
    sudo systemctl restart mnt-<name>.automount
    ls <mount>
    ```
 
-4. Start the stacks. Files they wrote to the root drive meanwhile sit under the mount point: [detach the drive](./drives.md#detach-a-drive) to see and remove them, then start its automount again.
+4. Start the apps.
 
    ```bash
-   just deploy '' --limit pinas                  # starts the stacks
-   sudo systemctl start mnt-<name>.automount     # after removing the stray files: mount the drive on next use again
+   just deploy '' --limit pinas
    ```
 
-A btrfs drive that logs `parent transid verify failed`, or will not mount, lost writes it had confirmed, usually in a power cut. Mount it read-only, copy off anything newer than the last backup (the checksums are skipped, so those copies are unverified), reformat it with its old UUID as below, then follow [replace a lost drive](./recover.md#3-replace-a-lost-drive); in its step 2 only the deploy is left, since the `drives` entry is still right.
+If apps wrote to the root drive in the meantime, those files are hidden under the mount point. To see and remove them, unmount the drive again ([detach it](./drives.md#detach-a-drive), steps 1 to 3). Afterwards, start `mnt-<name>.automount` and deploy.
 
-```bash
-sudo mkdir -p /mnt/rescue
-sudo mount -o ro,rescue=all /dev/disk/by-uuid/<uuid> /mnt/rescue   # ro: read-only; rescue=all: skip every check that would refuse the mount
-sudo umount /mnt/rescue                                            # once the copies are off it
-sudo mkfs.btrfs -f -L <label> -U <uuid> /dev/sdX1                  # -f: overwrite the damaged filesystem; -U: its old UUID
-```
+On a **btrfs** drive, the log may show `parent transid verify failed`, usually after a power cut. The filesystem can't be repaired, but you can often still copy files from it:
 
-<details>
-<summary>How the scrub and the check fit together</summary>
+1. Stop the apps that use the drive, as above.
+2. Mount it read-only, and copy anything newer than the last backup to another drive. These copies may be damaged, because the checksums are not checked.
 
-Debian's `btrfsmaintenance` runs the scrub on the 1st of each month: a few hours per TB on a USB hard drive, so it can overlap the nightly backup. Its job ends as succeeded whatever it finds, so the daily check (`disk-check.sh`) reads the kernel log and `btrfs device stats`. It treats a block the drive cannot read like one that fails its checksum. The check restores each file with `--verify`, and clears a drive's counters once it has repaired every damaged file it knows of on it. Counters that rise with no file named start one scrub (as a separate systemd unit, so it outlives the check); the check remembers in `/var/lib/disk-check` which counters it scrubbed for, and clears them only after a newer scrub finished with nothing it could not fix.
+   ```bash
+   sudo mkdir -p /mnt/rescue
+   sudo mount -o ro,rescue=all /dev/disk/by-uuid/<uuid> /mnt/rescue   # ro: read-only; rescue=all: mount despite the damage
+   sudo umount /mnt/rescue                                            # when you have your copies
+   ```
 
-</details>
+3. Format it again with the same UUID, so that its entry in `drives` stays correct. **This erases the drive.**
+
+   ```bash
+   sudo mkfs.btrfs -f -L <label> -U <uuid> /dev/sdX1   # -f: overwrite the old filesystem; -U: the UUID to use
+   ```
+
+4. Restore its files as if it were a new drive ([replace a lost drive](./recover.md#3-replace-a-lost-drive)).

@@ -1,118 +1,119 @@
 # Set up
 
-A fresh clone to a host running its stacks. A later host starts at `just setup` in step 3. The words used here are in [overview.md](./overview.md).
+These steps take you from a fresh clone to a server that runs your apps. For a second server, start at `just setup` in step 3. [overview.md](./overview.md) explains the words used here.
 
-Other paths: [a second laptop](./config.md#set-up-a-second-laptop); moving a host or rebuilding a lost one ([recover.md](./recover.md)).
+See also [a second laptop](./config.md#set-up-a-second-laptop) and [moving a server](./recover.md#4-rebuild-or-move-a-host).
 
 ## 1. Install the tools on the laptop
 
 On macOS:
 
 ```bash
-brew install ansible just uv rclone
-brew install docker docker-compose   # the command line only; Docker Desktop or OrbStack brings both too
+brew install ansible just uv
+brew install docker docker-compose   # the command line only; skip this if you have Docker Desktop or OrbStack
 ```
 
-On Linux, install just, uv, rclone, and Docker's command line with its Compose plugin from your package manager, then Ansible:
+On Linux, install `just`, `uv`, Python 3 and Docker's command line with Compose from your package manager, then Ansible:
 
 ```bash
-# --with-executables-from: also install ansible-playbook and ansible-vault; --with: the password hashing Tinyauth's users need
+# --with-executables-from: also install ansible-playbook and ansible-vault
+# --with: libraries that Ansible needs to hash passwords
 uv tool install ansible --with-executables-from ansible-core --with passlib --with bcrypt
 ```
 
-Python 3 is needed too. `rclone` is only for a Google Drive backup. `docker compose version` must print a version: every deploy reads the stacks with it. No Docker engine has to run on the laptop.
+Check that `docker compose version` prints a version, because every deploy uses it to read your apps' Compose files. If it doesn't work with Homebrew's Docker, `brew info docker-compose` shows a line to add to `~/.docker/config.json`.
 
-Homebrew's `docker-compose` prints, when it installs, the line for `~/.docker/config.json` that lets `docker compose` find it.
+You also need:
 
-You also need a password manager; a Tailscale account, unless the host sets `tailscale_enabled: false` ([network.md](./network.md)); and for `https://` names a domain on Cloudflare, plus Tailscale for private names ([web-access.md](./web-access.md)).
+- A password manager.
+- A Tailscale account, unless you set `tailscale_enabled: false` ([network.md](./network.md)).
+- A domain on Cloudflare, if you want `https://` names for your apps ([web-access.md](./web-access.md)).
+- `rclone`, if you want to back up to Google Drive.
 
 ## 2. Install the OS on the host
 
-Install a Debian-family OS (Raspberry Pi OS, Debian, Ubuntu) on the host's root drive, with SSH, Python and your SSH key; Raspberry Pi Imager sets SSH and the key for a Pi.
+Install Raspberry Pi OS, Debian or Ubuntu on the server, with SSH turned on and your SSH key added. For a Raspberry Pi, Raspberry Pi Imager can do both.
 
 ## 3. Clone the repo and create `config/`
 
 ```bash
 git clone <this repo> simple-nas && cd simple-nas
 just deps            # install the Ansible collections and roles
-just setup pinas     # pinas: the host's nickname, your choice
+just setup pinas     # pinas is a nickname for the server; choose your own
 ```
 
-`just setup` creates `config/` from `config.example/`, the host's `vars.yml`, both vaults with random secrets, your first login (`you`, with random passwords), and `config/.vault-pass`. It never touches the host; a rerun adds only what is missing.
+`just setup` creates the folder `config/`, with settings to fill in and random passwords in the encrypted vaults. It doesn't touch the server, and running it again only adds what is missing.
 
-1. Copy `config/.vault-pass` into your password manager. Without it neither the vaults nor the backups open.
-2. In `config/inventory.yml`, replace the example `pi` entry with your host, under the nickname you gave `just setup`. Set `ansible_host` to its LAN address for this first deploy.
-3. [Put `config/` in a private git repository](./config.md#keep-config-in-git). It is the only copy of your settings off this laptop.
+1. Copy `config/.vault-pass` into your password manager. Without it you can't open the vaults or the backups.
+2. In `config/inventory.yml`, replace the example `pi` with your server. Use the nickname you gave `just setup`, and set `ansible_host` to the server's address on your home network and `ansible_user` to the user you log in as. Set `ansible_ssh_private_key_file` to your SSH key, such as `~/.ssh/id_ed25519`.
+3. [Put `config/` in a private git repository](./config.md#keep-config-in-git), so that you have a copy of your settings outside this laptop.
 
 ## 4. Fill in your values
 
-What each file holds: [config.md](./config.md). `just settings <word>` finds a setting and its comment.
-
-1. In `config/group_vars/all/vars.yml`, set `timezone` and `ssh_authorized_keys`, and `cloudflare_zones` if you use a domain.
-2. In `config/host_vars/pinas/vars.yml`, set `drives` ([drives.md](./drives.md)) and the parts this host runs ([the parts](./overview.md#the-parts)):
+1. In `config/group_vars/all/vars.yml`, set `timezone` and `ssh_authorized_keys`. If you use a domain, set `cloudflare_zones` too.
+2. In `config/host_vars/pinas/vars.yml`, set your `drives` ([drives.md](./drives.md#write-the-drives-list)) and choose the apps:
 
    ```yaml
-   stacks: [caddy, tinyauth, ntfy, dozzle, homepage]   # caddy first, tinyauth before the apps that sign in through it, homepage last
+   stacks: [caddy, tinyauth, ntfy, dozzle, homepage]   # caddy and tinyauth first, homepage last
    private_domain: pinas.example.com
    ```
 
-   Each part's page says what it needs, such as a second drive for the [local backup](./backups.md); each app's notes are in [ansible/stacks/README.md](../ansible/stacks/README.md).
-3. Add the secrets `just setup` listed at its end that your stacks use, such as the Cloudflare tokens for `caddy`. The comments in `config.example/`'s vaults explain each one. Your logins are in `vault_users` in the shared vault: `you` for the login page, `you-dav` for Copyparty and `you-phone` for the ntfy app. To use other names, rename them there and in the host's `app_users`, `ntfy_access` and `copyparty_folders` ([login.md](./login.md#add-a-user-or-change-a-password)).
+   [The apps that come with the repo](../ansible/stacks/README.md) are listed with what each needs. Backups and encryption are off until you [switch them on](./overview.md#the-parts).
+3. Add the secrets that only you can supply, such as the Cloudflare tokens. `just setup` listed them at its end, and the comments in `config.example/`'s vault files explain each one.
 
    ```bash
-   just edit vault --all          # secrets every host shares
-   just edit vault --host pinas   # this host's secrets
+   just edit vault --all          # secrets for every server
+   just edit vault --host pinas   # secrets for this server
    ```
+
+Your logins and their passwords are in the shared vault, under `vault_users`: `you` for the login page, `you-dav` for Copyparty and `you-phone` for the ntfy app. If you rename one, change it in the server's `vars.yml` too.
 
 ## 5. Prepare the host
 
 ```bash
-just deploy storage,base,tailscale --limit pinas -K   # -K: ask for the sudo password (this first run only)
-ssh <user>@<LAN address> sudo tailscale up            # open the link it prints to join the tailnet
+just deploy storage,base,tailscale --limit pinas -K   # -K: ask for the sudo password, on this first run only
+ssh <user>@<LAN address> sudo tailscale up            # open the link it prints, to add the server to your tailnet
 ```
 
-Without Tailscale, leave `tailscale` out of the first line, skip the second and keep the LAN address. Otherwise set `ansible_host` in `config/inventory.yml` to the host's tailnet name (`pinas.<tailnet>.ts.net`), and turn off the host's key expiry in the Tailscale admin console ([network.md](./network.md#join-the-tailnet)).
+Then set `ansible_host` in `config/inventory.yml` to the server's tailnet name, such as `pinas.<tailnet>.ts.net`. In the Tailscale admin console, turn off key expiry for the server, or it [drops off the tailnet](./network.md#join-the-tailnet) after some months.
+
+If you don't use Tailscale, leave `tailscale` out of the first command and skip the rest.
 
 ## 6. Create the encrypted folders
 
-Skip this step without `encrypted_folders`. Do it before any stack writes into the folders.
+Skip this step unless you set `encrypted_folders`.
 
 ```bash
-just deploy encryption --limit pinas   # install the encryption scripts on the host
+just deploy encryption --limit pinas   # install the encryption scripts on the server
 ```
 
-Then set up each folder as [Set up a folder](./encryption.md#set-up-a-folder) describes.
+Then follow [Set up a folder](./encryption.md#set-up-a-folder) for each one.
 
 ## 7. Preview, then deploy
 
 ```bash
-just check-config               # check config/ on the laptop alone
-just preview '' --limit pinas   # '': every role and stack; shows what would change, changes nothing
+just check-config               # look for mistakes in config/, without touching the server
+just preview '' --limit pinas   # '' means everything; shows what would change
 just deploy '' --limit pinas
 ```
 
-A preview does not start a stack new to the host ([Preview a deploy](./deploy.md#preview-a-deploy)). Caddy stops the deploy until the host has joined the tailnet (step 5).
+On a new server, [a preview can't show everything](./deploy.md#preview-a-deploy). If the deploy stops at Caddy because of the Tailscale address, the server hasn't joined the tailnet yet (step 5).
 
 ## 8. Reboot once
 
-The drives' automount ([drives.md](./drives.md)) and a Pi's memory cgroup ([host.md](./host.md)) start at boot; a Pi's containers are then [recreated](./deploy.md#recreate-containers).
+The drive mounts and a Raspberry Pi's memory limits are only complete after a reboot.
 
 ```bash
 ssh <user>@pinas.<tailnet>.ts.net sudo reboot
-just unlock pinas                                          # only with encrypted folders; asks for the passphrase, after every boot
-just deploy '' --limit pinas -e docker_recreate=always     # only on a Pi
+just unlock pinas                                          # only with encrypted folders, and after every boot
+just deploy '' --limit pinas -e docker_recreate=always     # only on a Raspberry Pi, so that memory limits apply
 ```
 
 ## 9. Check it
 
-1. From a device on the tailnet, open `https://<stack>.pinas.example.com`. An app behind the login asks for a Tinyauth login first ([login.md](./login.md)); one with its own login shows it.
-2. With Dockge, finish its first sign-in ([its notes](../ansible/stacks/dockge/README.md)).
-3. List the backup jobs, run the first backup and practise a restore ([backups.md](./backups.md), [recover.md](./recover.md)).
+1. On a device in your tailnet, open `https://dozzle.pinas.example.com`. You should see the Tinyauth login page first.
+2. If you installed Dockge, [finish its setup](../ansible/stacks/dockge/README.md).
+3. If you switched backups on, run the first one ([backups.md](./backups.md#switch-backups-on)) and practise [restoring a file](./recover.md#1-restore-files-or-a-folder). `just backups pinas` shows when each backup last worked.
+4. If you set up alerts, [send a test alert](./alerts.md#send-a-test-alert).
 
-   ```bash
-   just backups pinas   # each job's last good run, and the next runs
-   ```
-
-4. If you set up alerts, send a test alert ([alerts.md](./alerts.md#send-a-test-alert)).
-
-When a step fails: [deploy problems](./deploy.md#if-it-breaks), then [troubleshooting.md](./troubleshooting.md).
+If a step fails, look in [deploy.md](./deploy.md#if-it-breaks), then in [troubleshooting.md](./troubleshooting.md).

@@ -1,79 +1,75 @@
 # Alerts
 
-Push messages to your phone, through [ntfy](https://ntfy.sh), when a backup, a drive or the network needs you. Optional: every fact an alert carries is also in a `just` recipe or the system log (the last column below). Switch: each sender's `<sender>_alert_to` (default `""`, off). Settings: `just settings alert`, `just settings ntfy`. Needs: a topic on any ntfy server: ntfy.sh, one you run elsewhere, or the `ntfy` stack here (it needs no other stack).
+A server can send a message to your phone when a backup fails, a drive has a problem or the network was down. The messages go through [ntfy](https://ntfy.sh), a notification app with a server that you can use for free or run yourself. Alerts are off until you choose where they go. `just settings alert` and `just settings ntfy` list the settings.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  jobs["Backup jobs, disk check, watchdog"] -->|system_alert_to| alert[alert.sh]
-  unlock["unlock.sh, after boot"] -->|unlock_alert_to| alert
-  alert --> log[System log]
-  alert --> dest["A destination in ntfy_destinations"]
-  scrutiny[Scrutiny] -->|scrutiny_alert_to| dest
-  dest --> phone[ntfy app on the phone]
+  jobs["Backups, disk check, network watchdog"] -->|system_alert_to| topic["ntfy topic"]
+  unlock["Encrypted folders, after a reboot"] -->|unlock_alert_to| topic
+  scrutiny[Scrutiny] -->|scrutiny_alert_to| topic
+  topic --> phone["ntfy app on your phone"]
 ```
 
-Each sender's `<sender>_alert_to` names one topic in `ntfy_destinations`. The host's scripts send through `/opt/stacks/scripts/alert.sh`, which reads the addresses and tokens from `alert.conf` beside it. It writes the message to the system log first, so a `system` alert with no destination still leaves a record, and puts the host's name before each title. A stack with its own `_alert_to` sends from its container.
+In ntfy, messages are sent to a topic, and your phone subscribes to that topic. You list your topics under `ntfy_destinations`, each with a name. Then you give each kind of alert the name of a topic:
 
-| Setting | Alerts when | Title | Without an alert |
-|---|---|---|---|
-| `system_alert_to` | A stack's database dump failed; the backup ran | `dump failed` | [backups.md](./backups.md#error-dump-script-name-failed) |
-| `system_alert_to` | A backup job failed | `backup failed` | The alert's own text, `journalctl -u <job>` |
-| | A backup or check did not run within its limit ([backups.md](./backups.md)) | `backup stale` | `just backups <host>` (LATE), `journalctl -t backup` |
-| | A drive is full or has errors ([drive-health.md](./drive-health.md)) | `drive problems` | `just disks <host>` |
-| | The network is back after an outage ([network.md](./network.md#turn-on-the-connectivity-watchdog)) | `connectivity restored` | `journalctl -t connectivity` |
-| `unlock_alert_to` | A folder is still locked two minutes after boot ([encryption.md](./encryption.md)) | `encrypted folders need attention` | `just encryption-status <host>` |
-| `scrutiny_alert_to` | A drive's SMART status fails ([Scrutiny](../ansible/stacks/scrutiny/README.md)) | Scrutiny's own | Scrutiny's dashboard |
+| Setting | You get an alert when | More about it |
+|---|---|---|
+| `system_alert_to` | A backup or database dump fails, or no backup ran for too long | [backups.md](./backups.md#if-it-breaks) |
+| | A drive is almost full or has errors | [drive-health.md](./drive-health.md#if-it-breaks) |
+| | The network is back after an outage | [network.md](./network.md#turn-on-the-connectivity-watchdog) |
+| `unlock_alert_to` | An encrypted folder is still locked two minutes after a reboot | [encryption.md](./encryption.md#unlock-after-a-boot) |
+| `scrutiny_alert_to` | A drive's own health counters (SMART) report a problem | [Scrutiny](../ansible/stacks/scrutiny/README.md) |
+
+The `system_alert_to` messages are also written to the server's system log, even when the setting is empty.
 
 ## Choose where alerts go
 
-Any ntfy server works; nothing here needs the `ntfy` stack. In `config/group_vars/all/vars.yml`, so every host sends alike:
+Put this in `config/group_vars/all/vars.yml`, so that every server uses it. Keep only the topics you want:
 
 ```yaml
 ntfy_destinations:
-  public: {url: "{{ vault_ntfy_public_url }}"}                                            # ntfy.sh, free: https://ntfy.sh/<topic>; the topic is the secret
-  paid: {url: "https://ntfy.sh/<topic>", token: "{{ vault_ntfy_sh_token }}"}              # ntfy.sh with an account, or any other server: its access token
-  home: {url: "https://ntfy.pinas.example.com/alerts", token: "{{ vault_users.hosts.token }}"}   # the ntfy stack here: the token of its `hosts` login
+  public: {url: "{{ vault_ntfy_public_url }}"}   # a free topic, https://ntfy.sh/<topic>
+  home: {url: "https://ntfy.pinas.example.com/alerts", token: "{{ vault_users.hosts.token }}"}   # your own ntfy server
 system_alert_to: home
 unlock_alert_to: home
 scrutiny_alert_to: home
 ```
 
-Each url is a full topic address, so each sender can use its own topic. Deploy the roles that send, then run the same deploy after changing a destination or a sender's setting:
+- **A free topic on ntfy.sh** has no password: anyone who knows its name can read it. Choose a name nobody can guess, and keep the address in the vault.
+- **Your own server** is the `ntfy` stack, [described below](#run-your-own-ntfy-server). `just setup` made the token.
+- **Any other ntfy server,** or a paid ntfy.sh account, works the same way: give its address and an access token. The token is sent with every message, so use `https://` or a tailnet address such as `http://pinas:8090/alerts`.
+
+Deploy after every change here:
 
 ```bash
-just deploy base,encryption   # base writes alert.conf, encryption the after-boot job; add scrutiny and ntfy if the host runs those stacks
+just deploy base,encryption   # add scrutiny if a server runs it
 ```
 
-- A host's own `ntfy_destinations` replaces the shared one whole: list every name that host uses.
-- Use `https://` or a tailnet address (`http://pinas:8090/alerts`, ntfy's host port), because the token travels in the request.
-- A topic on a public server works like a password. Keep its address in the vault.
-- A server that has users but no tokens takes them in the url (`https://user:password@host/topic`); prefer a token.
-
-A stack of your own gets a sender the same way: [extending.md](./extending.md#send-alerts-from-it).
+A server that sets its own `ntfy_destinations` doesn't use the shared list, so it must list every topic it needs. Your own apps can [send alerts](./extending.md#send-alerts-from-it) too.
 
 ## Run your own ntfy server
 
-1. Check that [`vault_users`](./login.md#add-a-user-or-change-a-password) has each login the server admits: `just setup` made `you-phone`, you in the ntfy app, and `hosts`, whose token every host sends its alerts with. ntfy checks a name and a password or token itself, so it takes plain entries only and the deploy stops for one with `tinyauth_login`.
-2. Add `ntfy` to the host's `stacks`, and set who may use which topics in its `vars.yml`:
+1. Add `ntfy` to the server's `stacks`, and set who may use it in its `vars.yml`:
 
    ```yaml
    ntfy_access:
-     you-phone: {"*": rw}        # read and write every topic
-     hosts: {"*": wo}            # post to every topic, read none
-     alice-phone: {alerts: ro}   # read one topic (another person's ntfy app)
+     you-phone: {"*": rw}        # you, in the ntfy app: read and write every topic
+     hosts: {"*": wo}            # the servers: write to every topic, read none
+     alice-phone: {alerts: ro}   # someone else: read only the topic "alerts"
    ```
 
-   Each user's value maps a topic, or `*` for every topic, to `rw` (read and write), `ro` (read), `wo` (post) or `deny`. The server admits only these users. The default admits only `hosts`, and a host's own value replaces it whole, so keep `hosts` in it.
+   Nobody else gets in. Always keep `hosts` in the list, because the servers send their alerts with it.
 
-3. Deploy, and again after a change:
+2. Check that each name is in [`vault_users`](./login.md#add-a-user-or-change-a-password), with a password or token. `just setup` made `you-phone` and `hosts`. An entry with `tinyauth_login` can't be used, because the ntfy app can't show that login page.
+3. Deploy, and again after any change:
 
    ```bash
    just deploy ntfy --limit pinas
    ```
 
-Phones subscribe at one address, `NTFY_BASE_URL` in ntfy's `compose.yml` (iPhone push is keyed by it): `https://ntfy.<private domain>`. On a host without `caddy` or a `private_domain` the deploy stops until you give one, the host port, which is unencrypted, so use it over the tailnet or your own network only:
+The server is then at `https://ntfy.pinas.example.com`. Without Caddy or a private domain, the deploy stops with `ntfy gets NTFY_BASE_URL=...localhost`. In that case, give it the address of its port. That address is not encrypted, so use it only over the tailnet or at home:
 
 ```yaml
 # config/stacks/ntfy/compose.pinas.yml
@@ -85,51 +81,49 @@ services:
 
 ## Set up the phone
 
-1. For the `ntfy` stack here, put the phone on a network that reaches `NTFY_BASE_URL` (the tailnet, or for a host port the home network); ntfy.sh needs nothing.
-2. In the ntfy app, add the server: `NTFY_BASE_URL` with the name `you-phone` and its password from `vault_users`, or ntfy.sh (with your account, for a paid topic).
-3. Subscribe to the topic in the destination's url.
+1. Install the ntfy app. For your own server, also connect the phone to the tailnet.
+2. For your own server, add it in the app with the address from `NTFY_BASE_URL`, the name `you-phone` and its password from `vault_users`. The address must be exactly the same, or an iPhone gets no notifications.
+3. Subscribe to the topic, such as `alerts`.
 
 ## Send a test alert
 
-On the host:
+On the server:
 
 ```bash
-/opt/stacks/scripts/alert.sh system test "test alert" "hello"   # sender, system log tag, title, message
+/opt/stacks/scripts/alert.sh system test "test alert" "hello"   # which setting to use, log tag, title, message
 ```
 
-Scrutiny's test is in [its README](../ansible/stacks/scrutiny/README.md).
+Use `unlock` in place of `system` to test `unlock_alert_to`. For Scrutiny, see [its README](../ansible/stacks/scrutiny/README.md).
 
 ## Limits
 
-- Nothing reports a host that is down or off the network: every sender runs on the host itself.
-- A send gives up after 15 seconds and is not retried.
-- iPhone push for a self-hosted server passes through ntfy.sh, which sees a message ID and a hash of the topic, never the message. Taking the `NTFY_UPSTREAM_BASE_URL` line out of ntfy's `compose.yml` stops that; the iPhone then shows messages only when the app refreshes.
+- **You get no alert when a server is down or offline,** because each server sends its own.
+- **An alert that can't be sent is not sent again.** The system log says so.
+- **iPhone notifications from your own server go through ntfy.sh.** It sees that there is a message, but not the text or the topic's name. To stop that, remove the `NTFY_UPSTREAM_BASE_URL` line from ntfy's `compose.yml`. The iPhone then shows messages only when the app refreshes.
 
 ## If it breaks
 
 ### An alert did not arrive
 
-Send a [test alert](#send-a-test-alert), then read the log on the host:
+Send a [test alert](#send-a-test-alert), then look at the server's log:
 
 ```bash
-journalctl -t test -n 5   # the message, and below it "the alert could not be sent to ntfy" with curl's reason
+journalctl -t test -n 5
 ```
 
-| The log shows | Cause |
+| The log shows | What to do |
 |---|---|
-| Only the message, and the sender has no destination | `just settings alert_to` shows who sets what; deploy `base` after a change |
-| Only the message, and the sender has a destination | It was sent. Check the phone: on a network that reaches the server, subscribed to the same topic at the same server address. On an iPhone, that address must equal `NTFY_BASE_URL` |
-| `403` | The token or login is wrong |
-| A timeout or a name that does not resolve | The host cannot reach the url: the ntfy server is down, or on a network the host cannot reach |
+| `the alert could not be sent to ntfy`, with `403` | The token is wrong, or its user may not write to the topic. |
+| `the alert could not be sent to ntfy`, with a timeout or a name that can't be resolved | The server can't reach the ntfy server. Check the address, and that ntfy is running. |
+| Only the message `hello` | Run `just settings alert_to` to see whether the alert has a destination, and deploy `base` if you just set it. If it has one, the message was sent, so check the phone: it must reach the ntfy server and be subscribed to the same topic at the same address. |
 
 ### ntfy restarts with `failed to provision tokens: UNIQUE constraint failed`
 
-A token moved to another user in `vault_users`, and ntfy's user database still gives it to the old one. Everything in that database comes from `ntfy_access` and `vault_users` at each start, so set it aside and let ntfy write it again:
+You moved a token to another user in `vault_users`, but ntfy's database still has it under the old one. The deploy's settings contain every user, so you can let ntfy make a new database. On the server:
 
 ```bash
 docker stop ntfy
-sudo mv /mnt/fast/appdata/ntfy/user.db /mnt/fast/appdata/ntfy/user.db.old   # rebuilt at the next start
+sudo mv /mnt/fast/appdata/ntfy/user.db /mnt/fast/appdata/ntfy/user.db.old   # keep the old one for now
 sudo rm -f /mnt/fast/appdata/ntfy/user.db-wal /mnt/fast/appdata/ntfy/user.db-shm
 docker start ntfy
 ```
-

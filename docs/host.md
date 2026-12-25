@@ -1,42 +1,47 @@
 # Host
 
-What every host gets before any app runs, and how it handles memory. Switch: the `base` role always runs; `pi_enabled`, `zram_enabled`, `terminal_tools_enabled`. Settings: `just settings ssh`, `just settings docker`, `just settings pi_`, `just settings zram`. Needs: a Debian-family OS with SSH, Python and no Docker snap (the deploy checks).
+What a deploy sets up on every server besides the apps: SSH keys, Docker, logs, terminal tools and memory. The `base` part always runs. Switches for the rest: `terminal_tools_enabled`, `pi_enabled` and `zram_enabled`. Settings: `just settings docker`, `just settings zram`. Needs: a Debian-family OS with SSH and Python.
 
 ## How it works
 
-The `base` role prepares every host: sudo and your SSH keys for the Ansible user, the timezone, base packages, Docker with its networks and log rotation, the system log, sleep and hibernate masked. Its other parts have their own pages: [network.md](./network.md), [alerts.md](./alerts.md), the disk check in [drive-health.md](./drive-health.md), Docker's storage location in [drives.md](./drives.md).
+The `base` role prepares the server. It adds your SSH keys, sets the timezone, installs Docker, keeps the system log across reboots, and stops the machine from going to sleep.
 
-Memory is handled in four steps, in the order they act:
+Two more roles deal with memory, because a small server can run out of it:
 
-1. **Limit.** A container that passes its memory limit is killed alone; the rest of the host carries on.
-2. **Cgroup.** The kernel's memory cgroup enforces the limit. Raspberry Pi firmware starts the kernel with it off, so on a Pi Docker accepts a limit and ignores it. The `pi` role turns it on. It acts only where `/boot/firmware/cmdline.txt` exists, which is a Raspberry Pi image.
-3. **Swap.** When RAM runs short, the kernel moves idle memory to swap. The `zram` role makes that swap a compressed part of RAM, on any host.
-4. **Kill.** With RAM and swap full, the kernel kills the process that holds the most memory.
+- **`pi`** makes memory limits work on a Raspberry Pi. With a limit, an app that uses too much is killed on its own. Without one, it can slow down the whole server until the kernel kills something.
+- **`zram`** adds swap that is a compressed part of the RAM, so more fits before anything has to be killed.
 
 ## Add an SSH key
 
 1. Add the public key to `ssh_authorized_keys` in `config/group_vars/all/vars.yml`, one line per device.
-2. Deploy from a laptop whose key the hosts already have:
+2. Deploy from a laptop that can already log in:
 
    ```bash
    just deploy base
    ```
 
-Keys are added, never removed. To take one away, delete it from the setting and from `~/.ssh/authorized_keys` on each host.
+A deploy only adds keys. To remove one, delete it from the setting and from `~/.ssh/authorized_keys` on each server.
 
 ## Read the log of the previous boot
 
-The deploy keeps the system log on the root drive, so a host that froze or reset leaves a record:
+If a server froze or restarted by itself, look at what it logged before that:
 
 ```bash
-journalctl -b -1   # on the host: the log of the previous boot
+journalctl -b -1   # on the server: the log of the previous boot
 ```
 
 ## Use the terminal tools
 
-The Ansible user's interactive shell on the host has `sdu <folder>` (what fills a drive, folder by folder: gdu as root, its delete key off), `zellij` (sessions that survive a dropped SSH connection), `cd <word>` (zoxide: jumps to the most-used folder matching the word) and bat and eza as `cat` and `ls` (`\cat` runs the real one). Scripts, timers and `ssh pinas <command>` get the real commands. `terminal_tools_enabled: false` and a deploy of `base` take all of it out.
+When you log in over SSH, these are ready to use:
 
-A host does not know the Ghostty terminal, so full-screen programs misbehave there until it has Ghostty's entry. Ghostty installs that itself at the first `ssh` to a host, with this line in its config on your laptop:
+- `sdu /mnt/data` shows what fills a drive, folder by folder. It can't delete anything.
+- `zellij` keeps your terminal session running when the connection drops.
+- `cd photos` jumps to the folder you use most with that word in its path.
+- `cat` and `ls` are replaced by `bat` and `eza`, which add colours. `\cat` runs the original.
+
+Scripts still get the original commands. To remove the tools, set `terminal_tools_enabled: false` and deploy `base`.
+
+If you use the Ghostty terminal, full-screen programs may look wrong on the server. Add this line to Ghostty's config on your laptop:
 
 ```
 shell-integration-features = ssh-env,ssh-terminfo
@@ -44,70 +49,70 @@ shell-integration-features = ssh-env,ssh-terminfo
 
 ## Enforce memory limits on a Raspberry Pi
 
-With `pi_enabled: auto`, the default, a deploy adds `cgroup_enable=memory cgroup_memory=1` to the end of the kernel command line, `/boot/firmware/cmdline.txt`.
+A Raspberry Pi starts with memory limits turned off in the kernel, and Docker then ignores them. A deploy turns them on by adding `cgroup_enable=memory cgroup_memory=1` to `/boot/firmware/cmdline.txt`. That takes effect after a reboot:
 
-1. Deploy, then reboot the host. Unlock its encrypted folders if it has any ([encryption.md](./encryption.md)).
+1. Deploy, reboot the server, and [unlock](./encryption.md#unlock-after-a-boot) its encrypted folders if it has any.
 
    ```bash
    just deploy pi --limit pinas
    ```
 
-2. Recreate each container that has a limit ([deploy.md](./deploy.md#recreate-containers)):
+2. Recreate the containers, because those made before the reboot have no limit ([why](./deploy.md#recreate-containers)):
 
    ```bash
-   just deploy immich --limit pinas -e docker_recreate=always   # -e: a setting for this run only
+   just deploy '' --limit pinas -e docker_recreate=always
    ```
 
-3. Check, on the host:
+3. Check it on the server:
 
    ```bash
-   cat /sys/fs/cgroup/cgroup.controllers                          # lists `memory`
+   cat /sys/fs/cgroup/cgroup.controllers                          # should list `memory`
    docker inspect <container> --format '{{.HostConfig.Memory}}'   # the limit in bytes; 0 means none
    ```
 
-`pi_enabled: false`, a deploy and a reboot take the two arguments out again.
+To undo it, set `pi_enabled: false`, deploy and reboot. On any other machine the setting does nothing.
 
 ## Cap an app's memory
 
-A limit is `mem_limit` under a service in the app's `compose.yml`, such as `mem_limit: 3g`, which Crafty ships with; `compose.<host>.yml` sets it on one host ([apps.md](./apps.md#change-a-shipped-stack)). Immich's machine learning is the one to cap on a small host: `mem_limit` under `immich_machine_learning`.
+Write `mem_limit` under a service in the app's `compose.yml`, such as `mem_limit: 3g`. To set it on one server only, use `compose.<host>.yml` ([apps.md](./apps.md#change-a-shipped-stack)). On a small server, Immich's `immich_machine_learning` is the one to limit first.
 
-Size a limit to the app's peak, not its average: below the peak the kernel kills the app.
+Choose a limit above the most the app ever uses, because the app is killed when it reaches the limit.
 
 ## Add compressed swap
 
-zram costs some RAM. It writes nothing to a drive, except on Raspberry Pi OS, where the kernel moves idle pages to the root drive a few times a day. Use it when `free -m` shows swap in use under normal load. It delays kills but does not help when the apps need more than the RAM.
+Turn this on if `free -m` shows swap in use during normal work. It helps a server that is a little short of memory. It doesn't help if the apps need much more than there is.
 
-1. Set `zram_enabled: true` in the host's `vars.yml`. `zram_ram_fraction` sizes it.
+1. Set `zram_enabled: true` in the server's `vars.yml`. `zram_ram_fraction` sets its size.
 2. Deploy, then reboot:
 
    ```bash
    just deploy zram --limit pinas
    ```
 
-3. Check on the host: `zramctl` shows its size, the data held and its compressed size (`COMPR`).
+3. Run `zramctl` on the server to see its size and how much it holds.
 
-`zram_enabled: false`, a deploy and a reboot return to the OS default.
+To undo it, set `zram_enabled: false`, deploy and reboot.
 
 ## Limits
 
-- A log setting in `docker_options` applies to containers created after the change.
-- Caddy, Dockge, Dozzle, Glances and Gitea's runner have the Docker socket, and with it control every container, whatever their network; `:ro` on the socket does not limit what they may ask. Tinyauth reads labels through a proxy that allows reading only.
-- eza needs Debian 13 or Ubuntu 24.04; an older host keeps the real `ls`. zellij is installed on arm64 and x64 only.
+- Caddy, Dockge, Dozzle, Glances and Gitea's runner can use Docker's socket. Anyone who takes over one of them controls every container on the server.
+- A change to the log settings in `docker_options` applies only to containers created after it.
+- `eza` needs Debian 13 or Ubuntu 24.04. An older server keeps the original `ls`.
 
 ## If it breaks
 
 ### Memory is running out
 
-Load far above the core count, or SSH that stalls. Check on the host:
+The server is very slow, SSH stalls, or apps are killed. Check on the server:
 
 ```bash
 free -m                                        # RAM and swap in use
-journalctl -k | grep -i "out of memory"        # kills since boot (-b -1: the previous boot)
-docker info 2>&1 | grep -i "memory limit"      # "No memory limit support": limits are not enforced
+journalctl -k | grep -i "out of memory"        # what was killed since the boot (-b -1: in the previous boot)
+docker info 2>&1 | grep -i "memory limit"      # "No memory limit support": limits don't work
 ```
 
-Then take a stack out of `stacks`, [cap one](#cap-an-apps-memory), [enforce the limits](#enforce-memory-limits-on-a-raspberry-pi) or [add swap](#add-compressed-swap).
+Then take an app out of `stacks`, [limit one](#cap-an-apps-memory), [make limits work on a Raspberry Pi](#enforce-memory-limits-on-a-raspberry-pi) or [add swap](#add-compressed-swap).
 
 ### A Pi does not boot after a deploy changed its command line
 
-The deploy keeps the file as it first found it beside the new one, as `cmdline.txt.bak`. Put the root drive in another machine and copy it over `cmdline.txt` in the boot partition.
+The deploy keeps the original file as `cmdline.txt.bak`. Put the root drive in another computer, open its boot partition, and copy `cmdline.txt.bak` over `cmdline.txt`.

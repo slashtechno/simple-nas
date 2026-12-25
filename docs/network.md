@@ -1,149 +1,135 @@
 # Network
 
-How you and Ansible reach a host: its LAN address, its tailnet name, or a cable. Switch: `tailscale_enabled`, `direct_link_enabled`, `wifi_powersave_off_enabled`, `connectivity_watchdog_enabled`. Settings: `just settings tailscale`, `just settings direct_link`, `just settings connectivity`. Needs: a Tailscale account for the tailnet; NetworkManager on the host for the Wi-Fi setting and for the watchdog to reconnect.
+How your laptop reaches a server: over the home network, over Tailscale, or through a cable. Tailscale is on by default (`tailscale_enabled`) and needs a Tailscale account. The other parts of this page are optional. `just settings tailscale`, `just settings direct_link` and `just settings connectivity` list the settings.
 
 ## How it works
 
-Every deploy and every `just` command that touches a host is SSH to the `ansible_host` of its entry in `config/inventory.yml`. A new host starts with its LAN address there. Once it has joined the tailnet, its tailnet name replaces it and works from any network. The `tailscale` role installs Tailscale with Tailscale's own install script and never logs it in: no key for your tailnet is in the repo or the vault.
+```mermaid
+flowchart LR
+  laptop[Laptop] -->|"Tailscale: pinas.your-tailnet.ts.net, from anywhere"| server[Server]
+  laptop -->|"home network: its LAN address"| server
+  laptop -->|"direct cable: pinas.local"| server
+```
 
-The host picks its network through NetworkManager:
+Every deploy, and every `just` command that talks to a server, uses SSH. The address comes from `ansible_host` in `config/inventory.yml`.
 
-- `autoconnect-priority` chooses among the saved networks in range. Nothing tests for internet: with the ISP down, the host stays on home Wi-Fi.
-- An active profile is not replaced, so a host on a hotspot stays there when home Wi-Fi returns, until you switch it back with `nmcli con up`.
-- The direct link is a static profile with no gateway: it is up whenever the cable is in, beside Wi-Fi. Each host has its own address in one network, so a cable or switch can join any of them, and Tailscale between two of them takes the cable by itself.
-- The watchdog tests real TCP connections and, when they fail, reconnects the connection that carries the default route.
+A new server starts with its LAN address there. Once it has joined your Tailscale network, called a tailnet, you replace that with its tailnet name, which works from any network.
 
 ## Join the tailnet
 
-1. Deploy the role over the LAN address (on a new host, [setup.md](./setup.md) runs it together with `storage` and `base`):
+1. Install Tailscale on the server, while `ansible_host` is still the LAN address. On a new server, [setup.md](./setup.md#5-prepare-the-host) does this together with other parts:
 
    ```bash
-   just deploy tailscale --limit pinas -K   # -K asks for the sudo password, needed until the base role has run once
+   just deploy tailscale --limit pinas -K   # -K: ask for the sudo password, needed until the base role has run once
    ```
 
-2. Log the host in, and open the link it prints:
+2. Log the server in, and open the link this prints:
 
    ```bash
    ssh <user>@<LAN address> sudo tailscale up
    ```
 
-3. In `config/inventory.yml`, set the host's `ansible_host` to its tailnet name (`pinas.<tailnet>.ts.net`).
-4. In the Tailscale admin console, turn off key expiry for the host. A node key expires after 180 days otherwise, and a headless host then drops off the tailnet.
+3. In `config/inventory.yml`, set `ansible_host` to the tailnet name, `pinas.<tailnet>.ts.net`.
+4. In the Tailscale admin console, turn off key expiry for the server. Otherwise it drops off the tailnet after 180 days, until you log it in again.
 
 ## Set Tailscale's options
 
-`tailscale_set_args` holds flags for `tailscale set` (`tailscale set --help` lists them), applied at each deploy. An exit node lets other tailnet devices send all their traffic through the host; a subnet route lets them reach a device on the host's home network that has no Tailscale.
+`tailscale_set_args` holds options for the command `tailscale set`. For example, this makes the server an exit node, which your other devices can send all their traffic through, and gives them access to the rest of your home network:
 
-1. List the flags in the host's `vars.yml`, each with `=` for a value:
+```yaml
+tailscale_set_args: [--advertise-exit-node, --advertise-routes=192.168.1.0/24]
+```
 
-   ```yaml
-   tailscale_set_args: [--advertise-exit-node, --advertise-routes=192.168.1.0/24]
-   ```
+Deploy `tailscale`, then approve both in the Tailscale admin console, under Machines → the server → Edit route settings. The options are skipped on a server that has not joined the tailnet yet.
 
-2. Deploy:
-
-   ```bash
-   just deploy tailscale --limit pinas
-   ```
-
-3. Approve an exit node or routes in the Tailscale admin console (Machines, the host, Edit route settings).
-
-Taking a flag out of the list leaves it as it is: deploy its off form once (`--advertise-exit-node=false`, `--advertise-routes=`), then take that out too. The host keeps forwarding packets, as it does for Docker anyway; to stop it, delete `/etc/sysctl.d/99-tailscale-forwarding.conf` after that, because a deploy with either form in the list writes the file. A host that has not run `tailscale up` is skipped: deploy `tailscale` again after it joins.
+Removing an option from the list does not undo it. Deploy its opposite once, such as `--advertise-exit-node=false` or `--advertise-routes=`, and then remove that.
 
 ## Set up a direct Ethernet link
 
-A cable from the host's idle Ethernet port to a laptop, to another host, or to a switch that joins several: fast copies, and a way in when Wi-Fi is down. The host hands a laptop an address, on that port only.
+You can connect a laptop to the server's unused Ethernet port for faster copies, and as a way in when Wi-Fi is down. The laptop gets its address from the server. A cable or switch between several servers works too.
 
-1. Set `direct_link_enabled: true` in the host's `vars.yml`. On a host that is not a Pi, also set `direct_link_iface` to the port (`ip link` on the host lists them). The deploy refuses the port that carries the default route.
+1. Set `direct_link_enabled: true` in the server's `vars.yml`. If the server is not a Raspberry Pi, also set `direct_link_iface` to the name of the port, which `ip link` on the server shows. The port can't be the one that connects the server to your network, and the deploy stops if it is.
 2. Deploy:
 
    ```bash
    just deploy base --limit pinas
    ```
 
-3. Plug in the cable and connect to the host's name with `.local`:
+3. Plug in the cable and connect:
 
    ```bash
-   ssh <user>@pinas.local
+   ssh <user>@pinas.local   # the server's own hostname, with .local
    ```
 
-Each host takes its own address, worked out from its inventory name unless you set `direct_link_ip`, so two hosts on one cable do not clash. The `.local` name is the host's `hostname`, answered on every network the host is on.
-
-Between two hosts that are both on the tailnet, nothing more is needed: Tailscale finds the cable and uses it for the tailnet name, and goes back to Wi-Fi when the cable is out. So a backup or a [Copyparty remote](../ansible/stacks/copyparty/README.md#show-another-servers-folders) set up with tailnet names speeds up when the cable is in.
+Two servers that are both on the tailnet find the cable by themselves. Anything that uses their tailnet names, such as a [Copyparty remote](../ansible/stacks/copyparty/README.md#show-another-servers-folders), then goes over the cable, and back over Wi-Fi when you unplug it. To check, run this on one of them:
 
 ```bash
-tailscale ping <other host>   # on one host, the other's name: "via 10.10.20.x" means the cable carries it
+tailscale ping <other server>   # "via 10.10.20.x" means it uses the cable
 ```
 
-Where NetworkManager runs, a changed link setting applies when the cable is next plugged in. To apply it with the cable in, on the host:
-
-```bash
-sudo nmcli con up direct-link   # activates the saved profile again; the cable's link drops for a moment
-```
+If you change a link setting later, unplug the cable and plug it in again after the deploy.
 
 ## Turn off Wi-Fi power saving
 
-Wi-Fi power saving can stall a busy host. `wifi_powersave_off_enabled: true`, then `just deploy base --limit pinas`, turns it off for every NetworkManager Wi-Fi profile that does not set `powersave` itself. It applies at the profile's next connect. To apply it at once, over another link:
-
-```bash
-nmcli con show                                # the profiles
-sudo nmcli connection up "<wifi profile>"     # reconnects it: Wi-Fi drops for a moment, so not over Wi-Fi
-```
+Wi-Fi power saving can make a busy server stall. To turn it off, set `wifi_powersave_off_enabled: true` and deploy `base`. The server needs to use NetworkManager. The change takes effect the next time Wi-Fi connects, such as after a reboot.
 
 ## Turn on the connectivity watchdog
 
-A host can keep its Wi-Fi address and answer ping while every TCP connection fails. Set `connectivity_watchdog_enabled: true` and deploy:
+Sometimes a server keeps its Wi-Fi address and answers ping, while every real connection fails. The watchdog notices this and reconnects the network. It needs NetworkManager to do that.
+
+Set `connectivity_watchdog_enabled: true` and deploy:
 
 ```bash
 just deploy connectivity_watchdog --limit pinas
 ```
 
-Every 2 minutes it tries TCP port 443 on two public addresses; one answer means online. After several failures in a row it reconnects, a bounded number of times per outage (the numbers are at the top of `ansible/roles/connectivity_watchdog/files/connectivity-watchdog.sh`). Back online, it sends one alert ([alerts.md](./alerts.md)).
+It tests the internet connection every 2 minutes and reconnects after several failures in a row. It can't tell a fault on the server from an internet outage, so it stops trying after a few reconnects. It never reboots the server. When the connection is back, it sends an [alert](./alerts.md).
 
-```bash
-journalctl -t connectivity   # on the host: every failed check, and the link's state before each reconnect
-```
+The number of attempts and the time between them are at the top of `ansible/roles/connectivity_watchdog/files/connectivity-watchdog.sh`. To see what it did, run `journalctl -t connectivity` on the server.
 
 ## Limits
 
-- A deploy that breaks the connection it runs over leaves the host reachable only from its console. Before changing Wi-Fi, the direct link or Wi-Fi power saving, check that a second way in works and run `just preview base --limit pinas`.
-- The watchdog never reboots, and without NetworkManager it only logs. It cannot tell an internet outage from a fault on the host.
+A deploy can break the connection it runs over, and then only a monitor and keyboard will get you in. Before you change the direct link or a Wi-Fi setting, check that you have a second way in, and run `just preview base --limit pinas`.
 
 ## If it breaks
 
 ### The host is off the network
 
-Try each way in, and stop at the first that works:
+Try these in order:
 
-1. **The tailnet name.** A host online by any route (home Wi-Fi, a phone hotspot it knows) answers `ssh <user>@pinas.<tailnet>.ts.net` from anywhere.
-2. **The LAN address**, from the same network. This is the way in when the host's Tailscale key expired; then run `sudo tailscale up` again.
-3. **The direct link**, if it is set up: plug in the cable, `ssh <user>@pinas.local`.
+1. **The tailnet name:** `ssh <user>@pinas.<tailnet>.ts.net`. This works from anywhere, as long as the server is online.
+2. **The LAN address,** from your home network. If this works and the tailnet name doesn't, the server's Tailscale key may have expired. Run `sudo tailscale up` on it.
+3. **The direct link,** if you set it up: plug in the cable and run `ssh <user>@pinas.local`.
 4. **A monitor and keyboard.**
 
-Once logged in:
+Once you are in:
 
 ```bash
-nmcli con show                  # saved profiles, and which are active
-nmcli device wifi list          # networks the host sees
-nmcli con up "<home profile>"   # switch to that profile
+nmcli con show                  # the saved networks, and which are active
+nmcli device wifi list          # the Wi-Fi networks the server can see
+nmcli con up "<home network>"   # switch to that one
 journalctl -t connectivity      # what the watchdog saw, if it is on
 ```
 
+A server that moved to another saved network, such as your phone's hotspot, stays there when the home network returns. The third command switches it back.
+
 ### The `.local` name does not answer on the direct link
 
-Use the address instead, and check that the host's port has it. An address or network size that is not the one you set was [not applied yet](#set-up-a-direct-ethernet-link).
+On the server, check that the port has its address and that the service behind `.local` names is running:
 
 ```bash
-ip -4 addr show eth0            # on the host: direct_link_ip and direct_link_prefix, once the cable is in (eth0: its direct_link_iface)
-systemctl status avahi-daemon   # on the host: the service that answers for the .local name
+ip -4 addr show eth0            # eth0: the port in direct_link_iface
+systemctl status avahi-daemon
 ```
 
-A laptop that got no address from the host shows one starting `169.254`; unplug the cable and plug it in again.
+If the port shows an address, use that in place of the name. If it is not the one you set in `direct_link_ip`, or the laptop's own address starts with `169.254`, unplug the cable and plug it in again.
 
 ### SSH says the host's key changed
 
-The host was reinstalled, so its key is new. Forget the saved one:
+This is expected after you reinstall a server. Remove the old key from the laptop:
 
 ```bash
-ssh-keygen -R pinas.example.ts.net   # -R: remove the saved key for this address (the host's ansible_host)
+ssh-keygen -R pinas.<tailnet>.ts.net   # the server's ansible_host
 ```
+
+If you did not reinstall it, find out why the key changed before you connect.

@@ -1,36 +1,39 @@
 # Deploy
 
-A deploy makes each host match `config/`. Settings: `just settings docker_`. Needs: a filled-in `config/` ([config.md](./config.md)) and SSH to the hosts.
+How to apply your changes to the servers, update apps, and switch things off. Settings: `just settings docker_`. Needs: a filled-in [`config/`](./config.md) and SSH to the servers.
 
 ## How it works
 
-`just deploy` runs the playbook `ansible/site.yml` on every host in the inventory: the host roles, then the stacks. It changes only what differs.
+You edit files on your laptop, and `just deploy` makes the servers match them. It changes only what is different. [how-it-works.md](./how-it-works.md) follows one deploy step by step.
 
-Each deploy rewrites what Ansible put on a host: `/opt/stacks/<stack>/`, the scripts and the systemd units. A change made on the host works until the next deploy of that part, which undoes it unless you [bring it back](#try-a-change-on-the-server).
-
-A tag narrows a deploy to some roles or stacks, and `--limit` to some hosts. Both only select: a role switched off, or a stack not in the host's `stacks`, still does nothing.
-
-## List the commands
-
-```bash
-just --list   # every command with its description
+```mermaid
+flowchart LR
+  edit["Edit config/ or an app"] --> check["just check-config<br/>finds mistakes on the laptop"]
+  check --> preview["just preview<br/>shows what would change"]
+  preview --> deploy["just deploy<br/>changes the server"]
 ```
 
-[`just`](https://just.systems) runs the recipes in the repo's `justfile` from any folder in the repo; without it installed, `uvx --from rust-just just <recipe>` runs one. Each part's page explains its own commands. `just check` runs what CI runs ([extending.md](./extending.md#check-a-change)).
+A deploy writes its files again each time: the app folders in `/opt/stacks`, the scripts and the systemd units. If you edit one of them on the server, your edit works until the next deploy of that part. To keep an edit, [copy it back to the laptop](#try-a-change-on-the-server).
+
+`just --list` shows every command. You can run them from any folder in the repo.
 
 ## Deploy part of the system
 
 ```bash
-just deploy                               # every role and stack, on every host
-just deploy immich,dozzle --limit pinas   # two stacks, on one host
-just deploy '' --limit pinas              # everything on one host
+just deploy                               # everything, on every server
+just deploy immich,dozzle --limit pinas   # two apps, on one server
+just deploy '' --limit pinas              # everything, on one server
 ```
 
-- **Tags** are the first argument, separated by commas: a host role by name ([the list](./how-it-works.md#what-a-deploy-does)), a stack by its folder name, or `stacks` for all stacks.
-- **Flags** come after the tags and go to `ansible-playbook` as they are. `--limit <host>` runs on one host (`--limit pinas,otherhost` on two). `-K` asks for the sudo password, which only a host's first deploy needs. `-e name=value` sets a setting for this run only.
-- **`''`** is an empty tag list: the first argument is always the tags, so a deploy of everything with flags needs the placeholder.
+The first argument says what to deploy, separated by commas. It can be an app's folder name, `stacks` for all the apps, or a [part of the server](./how-it-works.md#what-a-deploy-does) such as `backup`. If you want everything but also need a flag, write `''` first, as in the last line.
 
-Without `just`, the same in Ansible's own words, in `ansible/`, whose `ansible.cfg` names the inventory and the vault password:
+Everything after that goes to Ansible as it is:
+
+- `--limit pinas` deploys to one server, and `--limit pinas,otherhost` to two.
+- `-K` asks for your sudo password, which only a server's first deploy needs.
+- `-e name=value` changes a setting for this run only.
+
+The same in Ansible's own commands, in the `ansible/` folder:
 
 ```bash
 ansible-playbook site.yml --tags immich --limit pinas                  # just deploy immich --limit pinas
@@ -40,132 +43,130 @@ ansible-playbook site.yml --tags immich --limit pinas --check --diff   # just pr
 ## Preview a deploy
 
 ```bash
-just preview immich --limit pinas   # the same arguments as deploy
+just preview immich --limit pinas   # takes the same arguments as deploy
 ```
 
-`just check-config` first finds what is wrong in `config/` without the host ([extending.md](./extending.md#check-a-change)). A preview runs the playbook with `--check --diff`: it shows each file's changes and changes nothing. Of a file with secrets (a stack's `.env`, Tinyauth's and ntfy's settings) it says only that it changed. Two limits:
+A preview shows the lines that would change in each file on the server, but changes nothing. For a file with secrets, such as an app's `.env`, it only says that the file would change.
 
-- It does not start a stack new to the host, so nothing after the stack's files is shown.
-- On a host's first deploy it can fail where a step needs a folder or package that only a real run creates.
+If an app is new to the server, the preview shows its files and nothing after that. On a new server, a preview can fail because it needs something that only a real deploy installs.
+
+To look for mistakes in `config/` without connecting to a server, use [`just check-config`](./extending.md#check-a-change).
 
 ## Try a change on the server
 
-`/opt/stacks/<app>` on the host is an ordinary Compose project, and `compose.yml` in it is the same file as in the repo.
+Each app on the server is an ordinary Compose project in `/opt/stacks/<app>`, with the same `compose.yml` as in the repo. You can try something there first:
 
 ```bash
-ssh pi@pinas
+ssh <user>@<server's address>
 cd /opt/stacks/dozzle
-nano compose.yml          # change what you like
+nano compose.yml
 docker compose up -d      # apply it; docker compose logs -f shows how it goes
 ```
 
-After a change to another file in the folder, such as a config file the app reads at its start, run `docker compose restart` instead.
+After a change to a config file in the folder, run `docker compose restart` instead.
 
-To keep it, copy the file back over the repo's (`config/stacks/<app>/` for a stack of your own), from the repo root on the laptop:
+To keep the change, copy the file back to the repo on your laptop. For an app of your own, copy it to `config/stacks/<app>/` instead.
 
 ```bash
 scp pi@pinas:/opt/stacks/dozzle/compose.yml ansible/stacks/dozzle/compose.yml
-git diff                              # your change and nothing else
-just preview dozzle --limit pinas     # shows no change to compose.yml: the host already has it
+git diff                              # should show your change and nothing else
+just preview dozzle --limit pinas     # should show no change to compose.yml
 git commit -am "Dozzle: ..."
 ```
 
-A shipped app's file is the one every host runs. For a change to this host alone, write it in `config/stacks/dozzle/compose.pinas.yml` instead ([apps.md](./apps.md#change-a-shipped-stack)).
+Every server that runs Dozzle uses that file. For a change to one server only, see [apps.md](./apps.md#change-a-shipped-stack).
 
-To drop it, run `just deploy dozzle --limit pinas`, which puts the repo's file back. `.env` and `compose.lists.yml` are written by the deploy: a change to them starts in the vault or in `vars.yml`.
+To undo the change, run `just deploy dozzle --limit pinas`. Don't edit `.env` or `compose.lists.yml` this way: the deploy makes them from your vault and `vars.yml`, so change those.
 
 ## Recreate containers
 
-A container keeps the limits and mounts it was created with. After a change outside its Compose file, a deploy sees nothing to do, so tell it to recreate:
+A container keeps the memory limits and folders it was created with. If you change something outside the Compose file, the deploy doesn't notice, and you have to tell it to recreate the containers:
 
 ```bash
-just deploy '' --limit pinas -e docker_recreate=always   # -e: for this run only; recreate every container, changed or not
+just deploy '' --limit pinas -e docker_recreate=always   # an app's name in place of '' recreates only that app
 ```
 
-Use it once, following the reboot and the [unlock](./encryption.md) where they apply, after a Raspberry Pi's first reboot (containers created while the memory cgroup was off stored no memory limit: [host.md](./host.md)), a kernel or firmware upgrade, or a move of data or of a drive's mount ([drives.md](./drives.md)). Name a stack in place of `''` to recreate only that one.
+You need this in two cases:
+
+- After you moved data, or changed where a drive is mounted ([drives.md](./drives.md)).
+- On a Raspberry Pi, after its first reboot and after a firmware upgrade, so that [memory limits](./host.md#enforce-memory-limits-on-a-raspberry-pi) apply.
+
+If the server has encrypted folders, [unlock](./encryption.md#unlock-after-a-boot) them first.
 
 ## Update an image
 
-A deploy never moves a version by itself, and nothing announces a new one: watch the app's releases. Each version is pinned in its stack's `compose.yml` (`ansible/stacks/<app>/`), as an `image:` tag or, for an image built on the host, a build argument.
+An app stays at the version in its `compose.yml` until you change it. Nothing tells you about new versions, so follow the app's releases.
 
-1. Read the release notes of every version you skip, and the app's [stack notes](../ansible/stacks/README.md).
-2. Before a major version, back up on the host. An app may convert its data on the first start, and the old version then cannot read it.
+1. Read the release notes of every version you skip, and the app's [notes](../ansible/stacks/README.md).
+2. Before a major version, run a backup on the server. The new version may convert its data so that the old one can't read it.
 
    ```bash
-   sudo systemctl start backup-local   # dumps each app's database, then backs up; returns when done
+   sudo systemctl start backup-local   # dumps the databases, then backs up; returns when it is done
    ```
 
-3. Change the version in `compose.yml`, on every line that has it (Immich has two), then:
+3. Change the version in `compose.yml`, on every line that has it (Immich has two). Then:
 
    ```bash
    just preview immich --limit pinas
    just deploy immich --limit pinas
    ```
 
-An image with no build for the host's processor stops the deploy at the pull, with the old containers still running. To go back, put the old version back and deploy. If the app converted its data, also [restore its database](./recover.md#2-restore-an-apps-database) from before the update.
+If the new image doesn't exist for your server's processor, the deploy stops and the old containers keep running.
 
-A floating tag such as `latest` moves only when asked:
+To go back, write the old version again and deploy. If the app converted its data, also [restore its database](./recover.md#2-restore-an-apps-database) from before the update.
 
-```bash
-just deploy <stack> -e docker_pull_policy=always   # pull even when the host has an image with this tag
-```
-
-The stacks that build their image on the host (caddy, copyparty, unlock-page) rebuild on every deploy.
+A tag such as `latest` isn't updated by a normal deploy. To get its newest image, add `-e docker_pull_policy=always`.
 
 ## Upgrade the OS
 
 ```bash
-just os-upgrade         # apt's safe upgrade on every host
-just os-upgrade pinas   # on one host; add -K if it asks for the sudo password
+just os-upgrade         # apt upgrade on every server
+just os-upgrade pinas   # on one server; add -K if it asks for the sudo password
 ```
 
-Only this command upgrades OS packages (Docker Engine, Tailscale, restic, rclone, gocryptfs, the kernel, Pi firmware); a deploy never does, and never moves a pinned image. A Docker Engine upgrade restarts the containers, so pick a quiet time. After a kernel or firmware upgrade, reboot, unlock, and [recreate the containers](#recreate-containers).
+Only this command upgrades packages such as Docker, Tailscale, restic and the kernel. Upgrading Docker restarts the containers, so pick a quiet time. zellij and resticprofile don't come from apt: `just settings version` shows where their versions are set.
 
-Two tools are pinned in role defaults instead: `zellij_version` (deploy `base`) and `resticprofile_version` (deploy `backup`). On the laptop, `just deps` updates the Ansible collections.
+After a kernel or firmware upgrade, reboot the server and unlock its encrypted folders. On a Raspberry Pi, also [recreate the containers](#recreate-containers).
 
 ## Switch a part off
 
-**A host role:** set its switch to `false` ([the switches](./overview.md#the-parts)) and deploy. The role removes the files it wrote, never data, drives or packages. A host where the part never ran shows no change.
+**A part of the server**, such as Tailscale or the backups: set its [switch](./overview.md#the-parts) to `false` and deploy. The deploy removes the files it wrote. It never removes data, drives or installed packages. These parts need more than that:
 
-| Switch | Off removes | Stays | Then |
-|---|---|---|---|
-| `backup_local_enabled` and `backup_cloud_enabled`, both off | the backup jobs and scripts | repositories, dumps, the times of the last good runs (`/var/lib/backup`), the password file, the rclone login | |
-| `encrypted_folders: []` | the unlock scripts and the unlock page's socket | the encrypted data | Decrypt each folder with its script first: [encryption.md](./encryption.md) |
-| `tailscale_enabled` | Tailscale's apt source and key, the forwarding file for an exit node or routes | the package, its login and the connection | |
-| `pi_enabled: false` | the memory cgroup arguments | | Reboot |
-| `zram_enabled` | the zram size drop-ins | | Reboot |
-| `storage_enabled` | nothing: the role is skipped | every fstab line and mount | [drives.md](./drives.md) |
-| the other `*_enabled` switches | what each set up | | |
+| Setting | What stays | What you need to do |
+|---|---|---|
+| `backup_local_enabled` and `backup_cloud_enabled`, both off | The backups themselves, the dumps, and the logins | |
+| `encrypted_folders` emptied | The encrypted files | Decrypt each folder first, because this removes the unlock script ([encryption.md](./encryption.md#turn-it-off)) |
+| `tailscale_enabled` | Tailscale and its connection. It gets no more updates | |
+| `pi_enabled`, `zram_enabled` | | Reboot |
+| `storage_enabled` | Every drive stays mounted | |
 
-**A stack:** take it out of the host's `stacks` and deploy everything, or only the stacks:
+**An app:** take it out of the server's `stacks` list and deploy all the apps.
 
 ```bash
-just deploy stacks --limit pinas   # removes the stacks taken out of `stacks`, deploys the rest
+just deploy stacks --limit pinas   # removes apps that left the list, deploys the others
 ```
 
-- The deploy stops the stack's containers, deletes `/opt/stacks/<stack>` and removes its dump script.
-- Its data folders, named volumes and the dumps already written stay. The data paths are under `volumes:` in the stack's `compose.yml`; delete the data yourself once you are sure.
-- A deploy of other tags (`just deploy immich`) removes nothing. A preview shows the removal.
-- Stacks made in Dockge are never removed, nor is any folder in `/opt/stacks` without the `.deployed-by-ansible` file a deploy writes once a stack's compose file is in place: a Compose project you keep there yourself stays.
+This stops the app's containers and deletes `/opt/stacks/<app>`. The app's data stays, and so do the dumps of its database. Its data folders are listed under `volumes:` in its `compose.yml`, and you can delete them once you are sure.
 
-Two stacks keep something outside their folder, which their `remove.yml` cleans up:
+If you deploy a single app by name, nothing is removed. Compose projects that you made yourself, in Dockge or in `/opt/stacks`, are never removed either.
 
-| Stack | Also removed | Stays |
-|---|---|---|
-| `caddy` | this host's DNS records for its private domain | certificates in Caddy's data folder |
-| `cloudflared` | the tunnel's rules and its DNS records | the empty tunnel, in the Cloudflare dashboard until you delete it there |
+Some apps need care:
 
-Before taking out `tinyauth`, remove `caddy.import: tinyauth_forwarder` from containers the deploy does not run (yours, and stacks made in Dockge): Caddy refuses its whole config while a site imports a snippet that is gone. The unlock page's socket on the host is removed by the `encryption` role, so remove that stack with a full deploy. A stack with a public hostname also has a rule in `cloudflared_ingress`: take the rule out in the same change; its DNS record stays ([web-access.md](./web-access.md#limits)).
+- **`caddy`** also deletes this server's DNS records for its private domain.
+- **`cloudflared`** also deletes its DNS records and the tunnel's rules. The empty tunnel stays until you delete it in the Cloudflare dashboard.
+- **`tinyauth`**: first remove the label `caddy.import: tinyauth_forwarder` from any app you run by hand or in Dockge. If one still has it, Caddy rejects its whole configuration and no name opens.
+- **`unlock-page`** needs a full deploy, because the `encryption` part removes its other half.
+- **An app with a public hostname**: remove its entry from `cloudflared_ingress` too. Its DNS record [stays](./web-access.md#limits).
 
 ## Run an app by hand
 
-To take one app away from this repo and keep it running, here `dozzle`:
+You can take an app out of this repo and keep it running, managed on the server with `docker compose`. For example, `dozzle`:
 
-1. **Only for an app behind the login**, whose `compose.yml` has `caddy.import: tinyauth_forwarder`: the deploy in step 4 removes the network it shares with Caddy, and its rule for who may open it. On the host, change two lines in `/opt/stacks/dozzle/compose.yml`:
+1. **If the app is behind the login** (its `compose.yml` has `caddy.import: tinyauth_forwarder`), change two lines first. The next deploy disconnects Caddy from the app's own network, and drops the rule that says who may open the app. On the server, in `/opt/stacks/dozzle/compose.yml`:
 
    ```yaml
        labels:
-         tinyauth.apps.dozzle.users.allow: you   # add: who may open it (you,friend for two); dozzle: the first part of its web name
+         tinyauth.apps.dozzle.users.allow: you   # add: who may open it (you,friend for two); dozzle is the first part of its web name
    networks:
      default:
        name: tinyauth-apps                       # was login-${COMPOSE_PROJECT_NAME}
@@ -175,75 +176,60 @@ To take one app away from this repo and keep it running, here `dozzle`:
    cd /opt/stacks/dozzle && docker compose up -d   # apply it, then check that the web name still opens
    ```
 
-2. On the host, take the folder out of the deploy's hands:
+2. On the server, delete the file that marks the folder as Ansible's. A deploy only removes folders that have it.
 
    ```bash
-   rm /opt/stacks/dozzle/.deployed-by-ansible   # a deploy removes only folders that hold this file
+   rm /opt/stacks/dozzle/.deployed-by-ansible
    ```
 
-3. On the laptop, take `dozzle` out of the host's `stacks`. If `app_users` names it, leave that line: it still decides who may open the app, and the label then does nothing.
-4. Deploy everything:
+3. On the laptop, take `dozzle` out of the server's `stacks`. If `app_users` has a line for it, that line still decides who may open the app, and the label above is ignored.
+4. Run `just deploy '' --limit pinas`.
+
+The folder, its `.env`, the containers and the web name stay. The deploy no longer does these things for the app:
+
+- **Backups.** Its data is still copied, as part of the drive. Its database is no longer dumped first, and `x-not-backed-up` no longer applies ([backups.md](./backups.md#choose-what-is-backed-up)).
+- **Secrets.** A change in the vault doesn't reach it. Edit its `.env` instead.
+- **"Sign in with Tinyauth"**, for Gitea and Immich. Their own passwords still work. To keep the button, add the app to `tinyauth_config` yourself ([the form](./apps.md#choose-how-people-sign-in)).
+
+To hand the app back, first [copy its `compose.yml` to the laptop](#try-a-change-on-the-server), because the deploy overwrites the one on the server. Check that it still names the right data folder: with a different one, the app starts empty. Then add the app to `stacks` and deploy it.
+
+## Retire a host
+
+1. Set `stacks: []` in the server's `vars.yml` and deploy. This removes every app, and the DNS records of Caddy and the tunnel.
 
    ```bash
    just deploy '' --limit pinas
    ```
 
-The folder, its `.env`, its containers and its web name stay, and from then on you change it there with `docker compose`. What the repo did for it ends:
+2. Take the server out of `config/inventory.yml`, delete `config/host_vars/pinas/`, and remove the machine in the Tailscale admin console.
 
-- **Its data** is still in the local backup, as part of the drive. The dump before each backup stops, and so does leaving out its live files (`x-not-backed-up`): back its database up yourself, or add rules ([backups.md](./backups.md#choose-what-is-backed-up)).
-- **Its secrets** are no longer updated from the vault: they are the lines in its `.env`.
-- **Its sign-in through Tinyauth** (`gitea_sso_enabled`, `immich_sso_enabled`) ends: Tinyauth drops the app as a client. The app's own passwords work. To keep it, add the client to `tinyauth_config` yourself, with the app's id, secret and return addresses ([the form](./apps.md#choose-how-people-sign-in)).
-
-To hand it back, first copy your changes to where the repo reads them, since the next deploy writes over the folder on the host. A shipped app's `compose.yml` goes to `ansible/stacks/<app>/`, as in [Try a change on the server](#try-a-change-on-the-server); a stack of your own goes to `config/stacks/<app>/`, without its `.env`. If you changed a data folder, check that the copied file names it: the app starts empty on any other. Then add the app to `stacks` and deploy it.
-
-## Retire a host
-
-1. Set `stacks: []` in the host's `vars.yml`, then:
-
-   ```bash
-   just deploy '' --limit pinas   # removes every stack, with Caddy's and the tunnel's DNS records
-   ```
-
-2. Take the host out of `config/inventory.yml`, delete `config/host_vars/pinas/`, and, on a tailnet, remove the machine in the Tailscale admin console.
-
-The data on its drives is untouched. To move it to a new host first: [recover.md](./recover.md).
-
-## Deploy from CI
-
-No workflow ships. A CI job needs four things, each from a CI secret: a way to reach the hosts (on a tailnet, Tailscale's GitHub Action with an OAuth client), an SSH key the hosts accept, the vault password in `config/.vault-pass`, and `config/` checked out from [its git repository](./config.md#keep-config-in-git). It installs `ansible`, `just` and `uv`, then runs:
-
-```bash
-just deps     # the Ansible collections and roles
-just deploy
-```
-
-Give the CI key and the Tailscale client only the access a deploy needs.
+The data on its drives is untouched. To move it to a new server first, see [recover.md](./recover.md#4-rebuild-or-move-a-host).
 
 ## If it breaks
 
-Read the last red message first: the checks name the setting or file to fix.
+Read the last red message first. When a check stopped the deploy, the message names the setting or file to fix.
 
 ### `The deploy reads the stacks with docker compose, which is not installed on this computer`
 
-Install the Docker CLI with its Compose plugin on the laptop ([setup.md](./setup.md#1-install-the-tools-on-the-laptop)). It starts nothing there.
+Install Docker's command line with its Compose plugin on the laptop ([setup.md](./setup.md#1-install-the-tools-on-the-laptop)). It is only used to read files there.
 
 ### `No tag '<name>' in site.yml`
 
-The tag matches no role and no stack in any host's `stacks`; the message lists the valid ones.
+No part of the server has that name, and no server has it in `stacks`. The message lists the names you can use.
 
 ### `argument -t/--tags: expected one argument`
 
-A flag stands where the tags go. Pass `''` first (`just deploy '' --limit pinas`).
+A flag stands where the app names go. Write `''` first: `just deploy '' --limit pinas`.
 
 ### `Missing sudo password`
 
-The host has no passwordless sudo yet. Add `-K` for this run; the `base` role installs it.
+The server's first deploy needs your sudo password, so add `-K`. That deploy sets up sudo without a password for the later ones.
 
 ### A task fails on `password_hash`
 
-Ansible's Python lacks the hashing library. Install it there:
+The Python that runs Ansible on your laptop lacks a library. Install it there:
 
 ```bash
-ansible --version                                  # the "python version" line ends with the path of Ansible's Python
-<that path> -m pip install passlib bcrypt          # with uv: uv tool install ansible --with passlib --with bcrypt ... (setup.md)
+ansible --version                             # the "python version" line ends with the path of that Python
+<that path> -m pip install passlib bcrypt     # if you installed Ansible with uv, run the uv command in setup.md again instead
 ```

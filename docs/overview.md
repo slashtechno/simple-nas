@@ -1,85 +1,82 @@
 # Overview
 
-## Vocabulary
-
-- **Laptop**: where you run `just` and keep every file.
-- **Host**: a Debian-family machine Ansible manages over SSH.
-- **`config/`**: the laptop folder with your inventory, settings, secrets and own stacks ([config.md](./config.md)).
-- **Setting**: a named value with a default, overridden in `config/`: the hosts' parts, drives, people and folders ([config.md](./config.md#find-or-change-a-setting)). An app's port, version, limits and names are in its Compose file instead.
-- **Compose file**: an app's `compose.yml`, in `ansible/stacks/<app>/` or `config/stacks/<app>/` ([apps.md](./apps.md)).
-- **Vault**: an encrypted file of secrets in `config/` ([config.md](./config.md#edit-a-secret)).
-- **Host role**: a part of the host outside Docker (drives, Tailscale, backups), switched by one setting.
-- **App**: a program you use, such as Immich or Gitea.
-- **Stack**: one app as a Docker Compose folder (`compose.yml` and any files it needs), run by each host that lists it in `stacks` ([shipped](../ansible/stacks/README.md), [your own](./apps.md)).
-- **Drive role**: what a drive is for: `fast`, `primary` or `backup` ([drives.md](./drives.md)).
-- **Deploy**: one playbook run that makes each host match `config/` ([deploy.md](./deploy.md)).
-- **Tailnet**: your Tailscale network, how you reach a host and its apps ([network.md](./network.md)).
-- **Private domain**: the name Caddy serves a host's apps under, on the tailnet ([web-access.md](./web-access.md)).
-- **Private name**: an app's `https://<name>.<private domain>` address.
-- **Public hostname**: a name the internet reaches through a Cloudflare Tunnel ([web-access.md](./web-access.md#publish-a-public-hostname)).
-- **Ansible user**: the account on the host that Ansible logs in as (`ansible_user` in the inventory). Backups run as it.
-- **Behind the login**: said of an app that Caddy serves only to users Tinyauth has signed in and allowed ([login.md](./login.md)).
-
 ## The system
+
+You keep your settings on a laptop. A command there, `just deploy`, connects to each server over SSH, sets it up, and starts the apps you chose in Docker. [how-it-works.md](./how-it-works.md) explains the steps.
 
 ```mermaid
 flowchart LR
-  subgraph laptop [Laptop]
-    repo["this repo: host roles, shipped stacks"]
-    config["config/: inventory, settings, vaults, own stacks"]
+  subgraph laptop ["Your laptop"]
+    repo["This repo<br/>the code, and apps you can choose"]
+    config["config/<br/>your settings, secrets and own apps"]
   end
-  laptop -- "just deploy: Ansible over SSH" --> host
-  subgraph host [Each host]
-    roles["host roles"] --> stacks["stacks: apps in Docker"]
-    stacks --> drives[("drives: fast, primary, backup")]
-    roles --> drives
+  subgraph server ["Each server"]
+    parts["Parts of the server<br/>drives, Tailscale, backups"]
+    apps["Apps in Docker"]
+    drives[("Data drives")]
+    parts --> drives
+    apps --> drives
   end
+  laptop -- "just deploy, over SSH" --> server
 ```
 
-What a deploy does, step by step: [how-it-works.md](./how-it-works.md#what-a-deploy-does).
+## Vocabulary
+
+- **Host**: a server that you manage from the laptop. It runs Debian, Ubuntu or Raspberry Pi OS.
+- **`config/`**: the folder on your laptop with everything that is yours ([config.md](./config.md)).
+- **Setting**: a named value in a `vars.yml` file, such as `timezone` ([config.md](./config.md#find-or-change-a-setting)).
+- **Vault**: an encrypted file with your passwords and tokens ([config.md](./config.md#edit-a-secret)).
+- **Stack**: an app as a folder with a Docker Compose file. A server runs the ones in its `stacks` list ([apps.md](./apps.md)).
+- **Role**, or host role: the code that sets up one part of the server itself, such as the backups.
+- **Drive role**: what you use a drive for: `fast`, `primary` or `backup` ([drives.md](./drives.md)).
+- **Tailnet**: your private Tailscale network ([network.md](./network.md)).
+- **Private domain**: the domain under which a server's apps get `https://` names, such as `dozzle.pinas.example.com`. These private names open only on your tailnet ([web-access.md](./web-access.md)).
+- **Public hostname**: a name that anyone on the internet can open, through a Cloudflare Tunnel ([web-access.md](./web-access.md#publish-a-public-hostname)).
+- **Behind the login**: an app that you can open only after you sign in on the Tinyauth login page ([login.md](./login.md)).
+- **Ansible user**: the account on the server that a deploy logs in with. Backups run as this user too.
 
 ## The parts
 
-Switches go in `config/host_vars/<host>/vars.yml`. What off removes: [deploy.md](./deploy.md#switch-a-part-off).
+Write these in `config/host_vars/<host>/vars.yml`. Switching a part off removes what it set up, with [a few exceptions](./deploy.md#switch-a-part-off).
 
 | Part | Switch | Default | Page |
 |---|---|---|---|
-| Base: packages, Docker, SSH keys | none | | [host.md](./host.md) |
+| Base: packages, Docker, SSH keys | always on | | [host.md](./host.md) |
 | Terminal tools | `terminal_tools_enabled` | `true` | [host.md](./host.md) |
-| Raspberry Pi tweaks | `pi_enabled` | `auto` (on a Pi) | [host.md](./host.md) |
-| zram swap | `zram_enabled` | `false` | [host.md](./host.md) |
+| Memory limits on a Raspberry Pi | `pi_enabled` | `auto` (on a Pi) | [host.md](./host.md) |
+| Compressed swap (zram) | `zram_enabled` | `false` | [host.md](./host.md) |
 | Drives | `storage_enabled` | `true` | [drives.md](./drives.md) |
-| USB automount | `usb_automount_enabled` | `false` | [drives.md](./drives.md) |
+| Mount USB drives when plugged in | `usb_automount_enabled` | `false` | [drives.md](./drives.md) |
 | Tailscale | `tailscale_enabled` | `true` | [network.md](./network.md) |
 | Wi-Fi power saving off | `wifi_powersave_off_enabled` | `false` | [network.md](./network.md) |
-| Direct Ethernet link | `direct_link_enabled` | `false` | [network.md](./network.md) |
+| Direct Ethernet link to a laptop | `direct_link_enabled` | `false` | [network.md](./network.md) |
 | Connectivity watchdog | `connectivity_watchdog_enabled` | `false` | [network.md](./network.md) |
 | Encrypted folders | `encrypted_folders` (a list) | `[]` | [encryption.md](./encryption.md) |
 | Backups | `backup_local_enabled`, `backup_cloud_enabled` | `false` | [backups.md](./backups.md) |
 | Phone alerts | `system_alert_to`, `unlock_alert_to`, `scrutiny_alert_to` | `""` (off) | [alerts.md](./alerts.md) |
 | Apps | `stacks` (a list) | `[]` | [ansible/stacks/README.md](../ansible/stacks/README.md) |
-| App sign-in through Tinyauth | `copyparty_sso_enabled`, `gitea_sso_enabled`, `immich_sso_enabled` | `false` | [login.md](./login.md) |
+| "Sign in with Tinyauth" in an app | `copyparty_sso_enabled`, `gitea_sso_enabled`, `immich_sso_enabled` | `false` | [login.md](./login.md) |
 | Who may open each app | `app_users` | `{}` (nobody) | [login.md](./login.md#decide-who-may-open-an-app) |
 
 ## Pick what you use
 
-Every part works with the others off. Two hosts' `vars.yml`:
+Every part works without the others. Here are two examples of a server's `vars.yml`.
 
-**Tailscale and backups only**, no stacks:
+**Only Tailscale and backups**, with no apps:
 
 ```yaml
-pi_enabled: false   # on a Pi: leave the kernel command line alone
+pi_enabled: false   # on a Raspberry Pi: don't change how it boots
 backup_local_enabled: true
 drives:
   - { uuid: "1111-AAAA", mount: /mnt/data, fstype: btrfs, roles: [fast, primary] }
   - { uuid: "2222-BBBB", mount: /mnt/backup, fstype: ext4, roles: [backup] }
 ```
 
-**Dockge and Cloudflare:** your Compose stacks in Dockge, public names through the tunnel. Dockge has no port of its own, so Caddy and Tinyauth come too.
+**Dockge and a Cloudflare Tunnel**. Caddy and Tinyauth are in the list because Dockge opens only behind the login.
 
 ```yaml
 stacks: [caddy, tinyauth, cloudflared, dockge]
-app_users: {"*": [you]}   # who opens the apps behind the login
+app_users: {"*": [you]}   # who may open the apps behind the login
 private_domain: pinas.example.com
 cloudflared_ingress:
   - hostname: app.example.com

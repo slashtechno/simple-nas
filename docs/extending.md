@@ -1,22 +1,22 @@
 # Extending
 
-What most apps do not need: database dumps, config files, alerts, steps Compose cannot do, and parts of the host itself. Adding or changing an ordinary app is in [apps.md](./apps.md).
+For what most apps don't need, such as database dumps, config files or extra steps in Ansible. To add or change an ordinary app, see [apps.md](./apps.md).
 
 ## Dump a database
 
-A `dump.sh` in the stack's folder runs before every backup. It writes one file, `<stack>-<what>-<date>...`, into the folder it gets as `$1`. The newest 3 files whose names start with `<stack>-` are kept, so no other stack with a dump may be named `<stack>-<word>`. With a backup on, the deploy stops for a stack that runs a Postgres, MySQL or MariaDB image and has none.
+Copying a database's files while it runs can give you a backup that doesn't work. So an app with a database needs a script named `dump.sh` in its folder, which saves the data to a file. The script runs before every backup, and the backup takes that file. If backups are on, the deploy stops for an app that runs Postgres, MySQL or MariaDB without a `dump.sh`.
 
-For Postgres, change the four names at the top:
+For Postgres, copy this and change the four names at the top:
 
 ```bash
 #!/bin/bash
 # config/stacks/myapp/dump.sh
 set -euo pipefail
-STACK=myapp           # the stack's name
+STACK=myapp           # the app's folder name
 CONTAINER=myapp_db    # the database's container_name in compose.yml
 DB_USER=myapp         # its POSTGRES_USER
 DB_NAME=myapp         # its POSTGRES_DB
-DUMP="$1/$STACK-db-$(date +%Y%m%dT%H%M%S).sql.gz"
+DUMP="$1/$STACK-db-$(date +%Y%m%dT%H%M%S).sql.gz"   # $1 is the folder for dumps
 
 # After an unlock the database may still be starting: wait up to 2 minutes.
 timeout 120 bash -c "until docker exec $CONTAINER pg_isready --quiet --username=$DB_USER; do sleep 2; done"
@@ -25,7 +25,9 @@ docker exec "$CONTAINER" pg_dump --clean --if-exists --username="$DB_USER" "$DB_
 mv "$DUMP.tmp" "$DUMP"   # only a finished dump gets the name that is kept
 ```
 
-Beside it, leave the live files out of the backup, in `compose.yml`:
+For another database, replace the `pg_dump` line with that database's own dump command. For SQLite, use the app's own backup command if it has one, as `ansible/stacks/gitea/dump.sh` does.
+
+Then tell the backup to skip the database's own files, in `compose.yml`:
 
 ```yaml
   myapp_db:
@@ -34,95 +36,114 @@ Beside it, leave the live files out of the backup, in `compose.yml`:
     volumes:
       - ${FAST}/appdata/myapp/postgres:/var/lib/postgresql/data
     x-not-backed-up:
-      - /var/lib/postgresql/data   # the live database, the same path as in the mount: dump.sh copies it
+      - /var/lib/postgresql/data   # the path inside the container, as in the volume above
 ```
 
-After the deploy, run a backup and look for the file ([backups.md](./backups.md)). Restoring it: [recover.md](./recover.md#an-app-of-your-own). For another kind of database, put its own dump command in the place of `pg_dump`; for SQLite, the app's own backup command where it has one (`ansible/stacks/gitea/dump.sh`).
+Deploy the app, run a backup, and check that the dump is there ([backups.md](./backups.md)). To get the data back, see [recover.md](./recover.md#an-app-of-your-own).
+
+The newest 3 dumps of each app are kept. They are found by the start of the file name, `myapp-`, so don't give another app with a dump a name such as `myapp-two`.
 
 ## Give it a config file
 
-Put the file in the stack's folder and mount it. Compose does not see that a mounted file changed, so give the service a label that does; the next deploy then recreates its container:
+Put the file in the app's folder and mount it. Docker doesn't notice when the content of a mounted file changes, so add the label below. The next deploy after a change then recreates the container.
 
 ```yaml
     volumes:
       - ./app.toml:/etc/app.toml:ro
     labels:
-      files-checksum: ${FILES_CHECKSUM}   # changes when any file directly in the folder does, Compose files aside
+      files-checksum: ${FILES_CHECKSUM}
 ```
 
-The file is readable on the host and its changes show in a preview, so it holds no secret. For a secret in a config file, see `server.yml.j2` and `before.yml` in `ansible/stacks/ntfy/`.
+The label only covers files directly in the app's folder, not in a folder inside it.
+
+Don't put a secret in the file, because a preview shows its contents. If the app only reads a secret from a config file, make the file a template, as `server.yml.j2` and `before.yml` in `ansible/stacks/ntfy/` do.
 
 ## Send alerts from it
 
-Set `myapp_alert_to` in a `vars.yml` to the name of an `ntfy_destinations` entry ([alerts.md](./alerts.md)). The stack's `.env` then has the address and token as `${MYAPP_ALERT_URL}` and `${MYAPP_ALERT_TOKEN}`, and both in one `ntfy://...` address, the form many apps ask for, as `${MYAPP_ALERT_SHOUTRRR}` (`ansible/stacks/scrutiny/compose.yml`).
+If the app can send alerts to ntfy, set `myapp_alert_to` in a `vars.yml` to the name of one of your `ntfy_destinations` ([alerts.md](./alerts.md)). You can then use these in its Compose file:
 
-## Run it on several hosts
+- `${MYAPP_ALERT_URL}` and `${MYAPP_ALERT_TOKEN}`: the address and the token.
+- `${MYAPP_ALERT_SHOUTRRR}`: both in one `ntfy://` address, which many apps ask for. `ansible/stacks/scrutiny/compose.yml` uses it.
 
-List the stack in each host's `stacks`. An app with a hub and agents on other hosts is two stacks, `myapp` and `myapp-agent`. What differs on one host goes in `compose.<host>.yml` ([below](./apps.md#change-a-shipped-stack)).
+## Build it from source
 
-## Keep stacks elsewhere
+If the app has no ready-made image, Compose can build it from a git repository:
 
-- **Code in a git repository:** `build: https://github.com/you/app.git#<commit>` in `compose.yml`, so a deploy changes nothing until you change the commit. A branch name in place of the commit (`#main`) builds the branch's latest commit at every deploy: no edit to update, but no pin to go back to, and a deploy needs the repository reachable.
-- **Code in a private repository:** Compose cannot pass a token, so the stack's `before.yml` clones it with the token from the vault, and `compose.yml` builds `./src`. The token goes in git's environment as a header, so it is written to no file and no command line (never write `${MYAPP_REPO_TOKEN}` in a Compose file, which would put it in the stack's `.env`):
+```yaml
+    build: https://github.com/you/app.git#<commit>
+```
 
-  ```yaml
-  - name: Fetch myapp's code
-    ansible.builtin.git:
-      repo: https://github.com/you/myapp
-      dest: "{{ stack_dest }}/src"
-      version: <commit>                      # change it to update, or a branch (main) to follow its latest commit
-    environment:
-      GIT_CONFIG_COUNT: "1"
-      GIT_CONFIG_KEY_0: http.https://github.com/.extraHeader
-      GIT_CONFIG_VALUE_0: "Authorization: Basic {{ ('x-access-token:' ~ vault_myapp_repo_token) | b64encode }}"
-    no_log: true   # a failure would print the token; run the clone by hand to see git's error
-  ```
-- **Your stacks in a repository of their own:** set `stacks_owner_dir` in `config/group_vars/all/vars.yml` to its checkout.
+To update it, change the commit. If you write a branch name instead, such as `#main`, every deploy builds the newest code, and you have no fixed version to go back to.
 
-Read a stack someone else wrote before you list it: its `before.yml`, `setup.yml` and `remove.yml` run as root on the host, and its `*.j2` files render on your laptop with the vault open.
+For a private repository, Compose has no safe way to use a token. Put this in `before.yml` in the app's folder, add `vault_myapp_repo_token` to the vault, and write `build: ./src` in `compose.yml`:
+
+```yaml
+- name: Fetch myapp's code
+  ansible.builtin.git:
+    repo: https://github.com/you/myapp
+    dest: "{{ stack_dest }}/src"
+    version: <commit>
+  environment:   # gives git the token without writing it to a file
+    GIT_CONFIG_COUNT: "1"
+    GIT_CONFIG_KEY_0: http.https://github.com/.extraHeader
+    GIT_CONFIG_VALUE_0: "Authorization: Basic {{ ('x-access-token:' ~ vault_myapp_repo_token) | b64encode }}"
+  no_log: true   # an error could print the token; to see git's message, run the clone by hand
+```
+
+Don't write `${MYAPP_REPO_TOKEN}` in the Compose file, because the deploy would then write the token to a file on the server.
+
+To keep all your apps in a repository of their own, set `stacks_owner_dir` in `config/group_vars/all/vars.yml` to its folder on the laptop.
+
+Read an app's folder before you use one that somebody else wrote. Its `before.yml`, `setup.yml` and `remove.yml` run as root on your server, and its `*.j2` files can read your vault.
 
 ## Add an Ansible role
 
-For something on the host itself (a package, a system setting, a timer), copy the shape of `ansible/roles/zram/`: a `<name>_enabled: false` default with a comment, and a `tasks/main.yml` that imports `install.yml` when it is on and `remove.yml`, which removes what `install.yml` wrote, when it is off. Import it in `ansible/site.yml` with a tag of its name.
+A role sets up something on the server itself, such as a package or a timer. Copy `ansible/roles/zram/`, which is a small one:
 
-A value worked out from settings is one `{{ }}` expression in the role's `vars/main.yml`. When it takes a loop to build, write it as a Python function in `ansible/filter_plugins/derived.py` and call it there as a filter, as `drive_mounts` does in `ansible/roles/storage/vars/main.yml`.
+- `defaults/main.yml` has the switch, `<name>_enabled: false`, with a comment that says what it does.
+- `tasks/install.yml` sets the part up.
+- `tasks/remove.yml` removes the files that `install.yml` wrote.
+- `tasks/main.yml` runs the first when the switch is on, and the second when it is off.
+
+Then add the role to `ansible/site.yml`, with its name as the tag.
+
+If the role needs a value calculated from settings, put it in `vars/main.yml` as one `{{ }}` expression. If that takes a loop, write a Python function in `ansible/filter_plugins/derived.py` instead, and use it as a [filter](./how-it-works.md#ansibles-vocabulary).
 
 ## The files a stack can hold
 
-Only `compose.yml` is required, and most stacks need nothing else. The files that end in `.yml` below hold Ansible tasks, for what Compose cannot do. A deploy handles them in this order (`ansible/roles/stacks/tasks/stack.yml`):
+Only `compose.yml` is required. For steps that Compose can't do, a folder can also have files with Ansible tasks. `ansible/roles/stacks/tasks/stack.yml` handles them in this order:
 
 | File | What the deploy does with it |
 |---|---|
-| `check.yml` | Runs first: asserts on the settings and nothing else, since `just check-config` runs it on the laptop. |
-| `before.yml` | Runs its tasks next: data folders with an owner, a file the app reads at its start. `stack_dest` is the folder on the host, `stack_src` the one on the laptop. |
-| `tasks/` | Not run by itself and not copied: more task files, which `before.yml`, `setup.yml` or `remove.yml` import (`ansible/stacks/cloudflared/`). |
-| other files and folders | Copied as they are (a `Dockerfile`, a config file). A `*.j2` is not copied: `before.yml` renders it. |
-| `compose.yml` | Copied as it is. |
-| `compose.lists.yml.j2` | Renders it to `compose.lists.yml`, merged over `compose.yml`, for mounts or services that follow a list in `vars.yml`. Only `caddy`, `copyparty` and `backups` have one. |
-| `compose.override.yml`, `compose.<host>.yml` | From `config/stacks/<name>/`, copied and merged last. |
-| (`.env`) | Written, mode 0600: the shared values and the secrets the Compose files name. A preview says only that it changed. A `.env` of your own in the folder stops the deploy. |
-| `dump.sh` | Installed as the dump run before every backup. |
-| (start) | `docker compose up -d`, building when the file has `build:`. |
-| `setup.yml` | Runs its tasks after the start, for an app configured through its API (`ansible/stacks/immich/setup.yml`). |
-| `remove.yml` | Runs when the stack leaves `stacks`, before it stops, to clean up what it keeps outside its folder. Keep the stack's folder until that deploy. |
+| `check.yml` | Runs it first, to check settings. `just check-config` runs it too, on the laptop. |
+| `before.yml` | Runs its tasks before the app starts, for example to create a folder. `stack_dest` is the app's folder on the server, and `stack_src` the one on the laptop. |
+| Other files and folders | Copies them as they are, such as a `Dockerfile` or a config file. It skips `README.md`, `tasks/` and templates (`*.j2`), which `before.yml` can use. |
+| `compose.yml` | Copies it as it is. |
+| `compose.override.yml`, `compose.<host>.yml` | Copies [your changes](./apps.md#change-a-shipped-stack) from `config/stacks/<name>/`. |
+| `compose.lists.yml.j2` | Fills it in and saves it as `compose.lists.yml`, for an app whose mounts or services follow a list in `vars.yml`. Only `caddy`, `copyparty` and `backups` have one. |
+| `.env` | Writes it, from your settings and the vault. Don't make one yourself: the deploy stops if there is one. |
+| `dump.sh` | Installs it, to run before every backup. |
+| | Starts the app with `docker compose up -d`. |
+| `setup.yml` | Runs its tasks after the start, for example to change settings through the app's API. |
+| `remove.yml` | Runs when you take the app out of `stacks`, to clean up things outside its folder. Keep the folder on the laptop until that deploy is done. |
 
-A deploy copies and never prunes: a file you delete or rename in the stack's folder, Compose files aside, stays in `/opt/stacks/<name>`. Delete it there, or take the stack out of `stacks` and put it back.
+A file that you delete or rename on the laptop stays in `/opt/stacks/<name>` on the server. Delete it there too. Compose files are the exception: the deploy removes those itself.
 
 ## Check a change
 
-`just check` runs `_lint`, `_syntax`, `_vars`, `_links` and `_test`; the `justfile` comment above each says what it checks, and `just _lint` runs one alone. `_test` renders every shipped stack and the template, and has Compose read each from the folder a deploy would write.
-
-`just check` tests the repo. To check your own `config/`, stacks and `compose.override.yml` files included:
+To check your own `config/`, with your apps:
 
 ```bash
-just check-config                 # every host; it reaches none of them and writes nothing
-just check-config --limit pinas   # one host
+just check-config                 # for every server
+just check-config --limit pinas   # for one
 ```
 
-It runs the checks a deploy makes on the laptop, with the same messages, and has Compose read each stack. It opens the vault as a deploy does, and prints no secret. Only a preview sees the host itself. It also names a misspelt setting in `vars.yml`, as a warning; `just check` fails on one.
+It runs the checks that a deploy makes on the laptop, and connects to no server. What only shows on the server itself needs a [preview](./deploy.md#preview-a-deploy).
 
-To see what Compose makes of a stack, on the host:
+If you changed the repo's own code, run `just check`, which GitHub also runs on every push. It checks the code and the docs, and tests them with example settings. The comments in the `justfile` explain each step.
+
+To see the final Compose file of an app, on the server:
 
 ```bash
-cd /opt/stacks/myapp && docker compose config   # the merged result, with the secrets filled in
+cd /opt/stacks/myapp && docker compose config   # prints secrets too
 ```

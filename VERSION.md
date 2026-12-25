@@ -267,7 +267,7 @@ All features stay: single sign-on, encryption, backups with database dumps, bit 
 - **The error text of a failed deploy** is Ansible's, with the check's own sentence at the top.
 - **An app that needs a step Compose cannot do** (an API call after the start, a folder with a given owner): `before.yml` and `setup.yml`, Ansible tasks. Eleven shipped stacks have one. A `check.yml` holds the asserts on a stack's settings; nine have one.
 - **How the lists become files:** eleven templates in `ansible/stacks/` (Caddy 2, Copyparty 3, Homepage 2, the backups page 2, Tinyauth 1, ntfy 1). You open them only to change how the repo itself works. `compose.lists.yml` on the host is the readable result for caddy, copyparty and backups.
-- **New Python to maintain:** `ansible/filter_plugins/compose.py`, 342 lines, which runs `docker compose config` and reads the result, and `env.py`, 81 lines, which makes the `.env` values. [docs/how-it-works.md](./docs/how-it-works.md) explains both to someone new to Ansible.
+- **New Python to maintain:** `ansible/filter_plugins/compose.py`, which runs `docker compose config` and reads the result, and `env.py`, which makes the `.env` values. [docs/how-it-works.md](./docs/how-it-works.md) explains both to someone new to Ansible.
 - **The host roles** (drives, backups, encryption, Tailscale) are Ansible, switched in `vars.yml`. Their templates are only for files made mostly of settings, such as the backup's.
 
 ## Settings to change in `config/`
@@ -286,6 +286,10 @@ Remove or rename these. `just check` fails with the name of each one left, excep
 | `immich_job_concurrency: {smartSearch: 1}` | `immich_settings: {job: {smartSearch: {concurrency: 1}}}` |
 | `immich_transcode_policy`, `immich_accepted_video_codecs` | `immich_settings: {ffmpeg: {transcode: ..., acceptedVideoCodecs: [...]}}` |
 | `caddy_dns_api_token` naming another vault entry | that entry renamed to `vault_caddy_dns_api_token` in the host's vault |
+| `crafty_mc_ports` | `ports:` and `x-open-ports` in Crafty's Compose file |
+| `scrutiny_collect_schedule` | `COLLECTOR_CRON_SCHEDULE` in Scrutiny's Compose file |
+| `homepage_links` | nothing: Homepage has no group of your own links |
+| `garage_cors_allowed_origins` | edit `ansible/stacks/garage/cors/Caddyfile`, which allows every origin |
 | a runner token in the vault | `gitea-runner` after `gitea` in `stacks` |
 
 | Today, for the host | Here |
@@ -302,7 +306,7 @@ Remove or rename these. `just check` fails with the name of each one left, excep
 
 ## Move the two running hosts, in this order
 
-Container names, image versions, data folders and networks are the same as today. Comparing what Compose makes of every stack before and after, on the test host, only these differ: Tinyauth, ntfy, Gitea and Dozzle (environment or mounts), a `files-checksum` label on five stacks, the runner's project, names under a second private domain, and one environment line of the backups page.
+Container names, image versions, data folders and networks are the same as today. Comparing what Compose makes of every stack before and after, on the test host, only these differ: Tinyauth, ntfy, Gitea and Dozzle (environment or mounts), a `files-checksum` label on five stacks, the runner's project, names under a second private domain, and one environment line of the backups page. Every app with a Homepage tile also loses its `homepage.group` label, so its first deploy recreates its container: a short stop, with no change to its data. That includes Crafty, so choose a moment when nobody is playing.
 
 ### On the laptop, once
 

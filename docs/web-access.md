@@ -1,186 +1,166 @@
 # Web access
 
-How a browser request reaches an app: private `https://` names through Caddy, public hostnames through a Cloudflare Tunnel. Switch: `caddy` and `cloudflared` in the host's `stacks`. Settings: `just settings caddy`, `just settings cloudflare`. Needs: a domain on Cloudflare; for private names, the host on the tailnet ([network.md](./network.md#join-the-tailnet)).
+How to open your apps at `https://` addresses: private ones that only your own devices can reach, and public ones on the internet. Private names need the `caddy` stack, a domain on Cloudflare and the server [on your tailnet](./network.md#join-the-tailnet). Public names need the `cloudflared` stack and a domain on Cloudflare. `just settings caddy` and `just settings cloudflare` list the settings.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  tn[Device on the tailnet] -->|"DNS: *.pinas.example.com = the host's Tailscale address"| caddy[Caddy, host ports 80 and 443]
-  tn -->|"http://pinas:port"| port[An app's host port]
-  lan[Device on the home network] -->|"http://LAN address:port"| port
-  inet[Device on the internet] --> cf[Cloudflare] -->|tunnel| cfd[cloudflared]
-  caddy -->|"asks first, for a name behind the login"| ta[Tinyauth]
-  caddy --> login["Apps behind the login, each on its own network with Caddy"]
-  caddy --> svc["Apps on stacks (their own login)"]
-  cfd --> svc
+  tn["Your device, on the tailnet"] -->|"https://dozzle.pinas.example.com"| caddy[Caddy]
+  inet["Any device on the internet"] -->|"https://photos.example.com"| cf[Cloudflare]
+  home["A device at home"] -->|"http://192.168.1.20:2283"| own
+  cf -->|tunnel| cfd[cloudflared]
+  caddy --> login["Apps behind the login"]
+  caddy --> own["Apps with their own login"]
+  cfd --> own
 ```
 
-A private name resolves, for everyone, to the host's Tailscale address, which only tailnet devices can reach. Caddy answers there and passes each name to its container. It builds that list from container labels, added to a base Caddyfile the deploy writes from your settings, and sees a container only on a Docker network it joins: `stacks`, shared by the apps with their own login, one `login-<stack>` network per app whose only login is Tinyauth, shared with Caddy alone ([login.md](./login.md#how-it-works)), and on a host with Tinyauth `tinyauth-apps`, for apps you run by hand or in Dockge.
-
-The tunnel is an outbound connection from the `cloudflared` container to Cloudflare, so no router port is opened. That container joins `stacks` only: it reaches apps with their own login, and Caddy, and nothing else.
-
-An app with a host port also opens at `http://pinas:<port>`, past Caddy and Tinyauth. Docker publishes a port on every network the host is on, and no firewall stands in front of it: the same port answers at the host's LAN address, to every device on the home network.
+- **Private names** lead to the server's Tailscale address, which only devices on your tailnet can reach. There, Caddy passes each request to the right app, after asking [Tinyauth](./login.md#how-it-works) if the app is behind the login. Caddy learns the names from the `caddy` labels in the apps' Compose files.
+- **Public names** go to Cloudflare, which passes requests on through a tunnel. The `cloudflared` container opens the tunnel from the inside, so you don't open a port on your router.
+- **Ports** skip both. A port that an app publishes is open to your home network as well as the tailnet.
 
 ## Give the host a private domain
 
-Apps get `https://<stack>.pinas.example.com`, with a certificate, on the tailnet only.
+Every app with a `caddy` label then gets an address such as `https://dozzle.pinas.example.com`, with a certificate.
 
-1. In `config/host_vars/pinas/vars.yml`, list `caddy` first in `stacks` and name the domain:
+1. In `config/host_vars/pinas/vars.yml`, put `caddy` first in `stacks` and choose the domain:
 
    ```yaml
    stacks: [caddy, tinyauth, homepage]
    private_domain: pinas.example.com
    ```
 
-2. Put the domain's zone in `cloudflare_zones` (`config/group_vars/all/vars.yml`).
-3. In Cloudflare's dashboard, under My Profile → API Tokens, create two tokens with "Create Custom Token", and put them in the shared vault (`just edit vault --all`):
-   - `vault_cloudflare_api_token`: `Zone` `DNS` `Edit` on every zone in `cloudflare_zones`, and `Account` `Cloudflare Tunnel` `Edit` if you publish public hostnames. It stays on the laptop.
-   - `vault_caddy_dns_api_token`: `Zone` `DNS` `Edit` on the private domain's zone only. It goes to the host, for Caddy's certificates.
-4. Deploy. It writes two DNS records, `pinas.example.com` and `*.pinas.example.com`; a preview shows each one it would write as a changed item:
+2. In `config/group_vars/all/vars.yml`, list the domain you have at Cloudflare: `cloudflare_zones: [example.com]`.
+3. In Cloudflare's dashboard, under My Profile → API Tokens, create two tokens with "Create Custom Token". Put them in the shared vault with `just edit vault --all`:
+
+   | Name in the vault | Permissions | Where it is used |
+   |---|---|---|
+   | `vault_cloudflare_api_token` | `Zone` `DNS` `Edit` on every domain in `cloudflare_zones`, and `Account` `Cloudflare Tunnel` `Edit` for public names | On the laptop, to write DNS records |
+   | `vault_caddy_dns_api_token` | `Zone` `DNS` `Edit` on the private domain's zone only | On the server, to get certificates |
+
+4. Deploy. The first time, the server builds Caddy, which takes 20 minutes or more on a small one:
 
    ```bash
-   just deploy caddy --limit pinas   # --limit: this host only
+   just deploy caddy --limit pinas
    ```
 
-Each name is the `caddy:` label in the app's `compose.yml`: `dozzle.${DOMAIN}` is `dozzle.pinas.example.com`. Most are named after the stack; Gitea is `git`, and the login page is `auth` ([login.md](./login.md#put-the-login-in-front-of-a-public-name)). `http://pinas` redirects to `https://pinas.example.com`: `pinas` is the host's inventory name, so make it its MagicDNS short name.
+The deploy writes two DNS records at Cloudflare, `pinas.example.com` and `*.pinas.example.com`, which point at the server. **It deletes any other A record of these two names.** Most apps are named after their stack. Two are not: Gitea is at `git`, and the login page is at `auth`.
 
 ## Add a name of your own
 
-`caddy_sites` adds sites to Caddy's base Caddyfile, as address: {Caddy directive: arguments}. It puts an app at the bare domain, or makes a redirect:
+An app gets its name from the `caddy` label in its [Compose file](./apps.md#choose-how-people-sign-in). For anything else, such as a redirect or a second address, use `caddy_sites` in the server's `vars.yml`:
 
 ```yaml
 caddy_sites:
-  pinas.example.com: {import: tinyauth_forwarder, reverse_proxy: "homepage:3000"}   # the start page at the bare domain, behind the login
+  pinas.example.com: {import: tinyauth_forwarder, reverse_proxy: "homepage:3000"}   # Homepage at the bare domain, behind the login
   gh.pinas.example.com: {redir: "https://github.com{uri}"}                          # gh.pinas.example.com/owner/repo opens GitHub
 ```
 
-Then deploy `caddy`, with `tinyauth` when a site imports `tinyauth_forwarder` and with the app when one of its settings changed:
+Each entry is an address, followed by [Caddyfile directives](https://caddyserver.com/docs/caddyfile/directives) and their arguments. `import: tinyauth_forwarder` puts the address behind the login, so it needs the `tinyauth` stack. Deploy both when you use it:
 
 ```bash
-just deploy caddy,tinyauth --limit pinas   # caddy: the sites; tinyauth: the rule that opens a new name behind the login
+just deploy caddy,tinyauth --limit pinas
 ```
 
-- A value is one string, the directive's arguments as a Caddyfile has them. `{uri}` takes single braces.
-- `import: tinyauth_forwarder` puts the name behind the login. It needs the `tinyauth` stack and a private domain on the host; the deploy stops without them, because Caddy would reject its whole config.
-- Homepage answers only on the addresses in `HOMEPAGE_ALLOWED_HOSTS`, and Gitea and ntfy build their links from `GITEA__server__ROOT_URL` and `NTFY_BASE_URL`: change that line in the app's `compose.yml` too ([how](./apps.md#change-a-shipped-stack)).
-- An `https` name outside the zones `vault_caddy_dns_api_token` covers gets no certificate: write it with `http://`, or add `tls: internal` (Caddy's own certificate, which browsers warn about).
+Some apps also need to be told their new address, in their [Compose file](./apps.md#change-a-shipped-stack): Homepage in `HOMEPAGE_ALLOWED_HOSTS`, [Gitea](../ansible/stacks/gitea/README.md#settings-worth-knowing) in `GITEA__server__ROOT_URL` and ntfy in `NTFY_BASE_URL`.
+
+Caddy can only get a certificate for names in the zone that `vault_caddy_dns_api_token` covers. Write any other name with `http://` in front.
 
 ## Publish a public hostname
 
-1. Add `cloudflared` to the host's `stacks`, and one `cloudflared_ingress` entry per hostname:
+Only do this for an app with its own login, because anyone on the internet can open it. To publish an app behind Tinyauth, see [login.md](./login.md#put-the-login-in-front-of-a-public-name).
+
+1. Add `cloudflared` to the server's `stacks`, and an entry for each name:
 
    ```yaml
    cloudflared_ingress:
      - hostname: photos.example.com
-       service: "http://immich_server:2283"   # container name and the port it listens on, on the stacks network
+       service: "http://immich_server:2283"   # the container's name, and the port it listens on inside
    ```
 
-2. Check `cloudflare_zones` holds the hostname's zone, and the shared vault holds `vault_cloudflare_account_id` and `vault_cloudflare_api_token` (`Zone:DNS:Edit` on the zones and `Account:Cloudflare Tunnel:Edit`).
-3. Deploy. It creates the tunnel if missing, sets its rules and points each hostname's DNS record at it (a preview shows the rules plan, and each record it would write as a changed item):
+   The README of each [shipped app](../ansible/stacks/README.md) gives its `service`, and ntfy's is `http://ntfy:80`. An app of your own must be on the `stacks` network.
+2. Check that `cloudflare_zones` has the domain, and that the shared vault has `vault_cloudflare_account_id` and the first token from [the table above](#give-the-host-a-private-domain).
+3. Deploy. This creates the tunnel and the DNS records:
 
    ```bash
-   just deploy cloudflared --limit pinas   # --limit: this host only
+   just deploy cloudflared --limit pinas
    ```
 
-An entry has `hostname` and `service` only, no `path`. The service is `http`, because Cloudflare ends the TLS. A hostname not listed answers 404. Each app's service address is in its README ([the stack index](../ansible/stacks/README.md)).
+If a name already has a CNAME record at Cloudflare, the deploy changes it to point at this tunnel.
 
-To take a hostname down, delete its entry and deploy `cloudflared` again: the tunnel answers it 404, and its DNS record stays ([Limits](#limits)). Taking `caddy` or `cloudflared` out of `stacks` deletes the DNS records of the names still in its settings: [deploy.md](./deploy.md#switch-a-part-off).
+To take a name down, delete its entry and deploy again. The name then answers 404. Its DNS record stays until you [delete it](#limits).
 
 ## Choose how to expose an app
 
-| Kind of app | Shipped stacks | Host port | Private name | Through the tunnel |
-|---|---|---|---|---|
-| Own login, on `stacks` | Immich, Gitea, ntfy, Copyparty without single sign-on | Yes | Yes | Yes, pointed at the container |
-| Own login on its port, Tinyauth on its name | Copyparty with single sign-on | Yes | Behind the login | Yes, pointed at the container: the app's own login |
-| Behind the login only, on its own `login-<stack>` network | Dozzle, Glances, Scrutiny, Homepage, Dockge, the backups page, the unlock page, Garage's web UI; Crafty, whose own login comes second | No | Behind the login | Only [through Caddy](#reach-an-app-from-a-device-off-the-tailnet) |
-| An API with its own keys | Garage's S3 API | Yes | No | Yes (`garage-cors-proxy`) |
-| Host network | Homebridge | Yes | No | No |
+| App | At a port | At a private name | At a public name |
+|---|---|---|---|
+| Immich, Gitea, ntfy | Yes | Yes | Yes |
+| Copyparty | Yes | Yes, behind the login if you [choose so](../ansible/stacks/copyparty/README.md#sign-in-with-tinyauth) | Yes |
+| Homebridge | Yes | No | No |
+| Garage's S3 API | Yes | No | Yes |
+| Every other app with a web page | No | Behind the login | Only [through Caddy and the login](./login.md#put-the-login-in-front-of-a-public-name) |
 
-A host port has no TLS of its own: Tailscale encrypts it on the tailnet, but on the home network it travels in plain text.
-
-## Publish an app on a host port
-
-A port is a line in the app's `compose.yml`, `"host:container"`. This one moves Gitea's web page to 3300:
-
-```yaml
-# ansible/stacks/gitea/compose.yml
-    ports:
-      - "2222:22"     # SSH clones
-      - "3300:3000"   # the web page: http://pinas:3300, and the same port on the host's LAN address
-```
-
-Deploy the stack. To move it on one host only, or to give a stack made in Dockge a port, the same line goes in another file: [apps.md](./apps.md#change-a-shipped-stack). Publish only an app with a login of its own, or one you mean to leave open: a port skips Tinyauth ([why that matters](./login.md#how-it-works)), so the deploy stops for one on an app behind the login unless [`x-open-ports`](./apps.md#choose-how-people-sign-in) allows it. To keep an app off the home network, give it no port and reach it through its private name.
+Ports are set under `ports:` in the app's [Compose file](./apps.md#change-a-shipped-stack). A port has no encryption of its own. Tailscale encrypts it on the tailnet, but on your home network passwords and files travel as plain text. To keep an app off the home network, remove its port and use its private name.
 
 ## Reach an app without Caddy or the login
 
-When Caddy or Tinyauth is down, or to look at an app past them, open a tunnel over SSH from the laptop:
+When Caddy or Tinyauth is down, you can open an app through SSH:
 
 ```bash
-just tunnel pinas dozzle 8080   # the host, the container, and the port in its caddy.reverse_proxy label
+just tunnel pinas dozzle 8080   # the server, the container, and the port from its caddy.reverse_proxy label
 ```
 
-Then open `http://localhost:8080`; Ctrl-C closes it. It needs only SSH and a running container, no published port. The container is the `container_name` in the app's Compose file; one without it has a name Compose made, which `docker ps` on the host lists. Without `just`, the same two steps:
-
-```bash
-ssh pi@pinas "docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' dozzle"   # the container's address, say 172.20.0.2
-ssh -N -L 8080:172.20.0.2:8080 pi@pinas   # -N: no shell; -L: port 8080 here goes to that address and port from the host
-```
-
-What each app shows without the login: Dozzle, Glances, Scrutiny, Dockge, Garage's page and the backups page open as they are; Crafty asks for its own login, over `https://`; Homepage refuses the address. On the host itself, `docker logs <container>` and `docker compose` in `/opt/stacks/<app>` always work.
+Then open `http://localhost:8080`, and press Ctrl-C when you are done. Crafty needs `https://localhost:8443`. If a container's name is not the app's name, `docker ps` on the server lists it.
 
 ## Reach an app from a device off the tailnet
 
-A private name does not open on such a device: its DNS record points at a Tailscale address. Options, least exposed first:
+Private names don't open on such a device. You have three options, the safest first:
 
-1. **Put the device on the tailnet.** Install Tailscale on it and sign in. Nothing changes on the host.
-2. **Publish the app's own login** ([above](#publish-a-public-hostname)), for an app that has one. Its "Sign in with Tinyauth" button ([login.md](./login.md#let-an-app-sign-in-through-tinyauth)) opens the login page, so off the tailnet it works only with option 3's login page published; the app's password login works either way.
-3. **Publish a name behind the login**: the tunnel hands it to Caddy, which asks Tinyauth first. On a free Cloudflare plan the name is one level under the zone, and the login page then moves there too: [login.md](./login.md#put-the-login-in-front-of-a-public-name).
+1. **Install Tailscale on the device** and sign in. For someone else's device, first invite them to your tailnet, or share the server with them, in the Tailscale admin console. Nothing changes on the server.
+2. **[Publish the app](#publish-a-public-hostname)**, if it has a login of its own. A "Sign in with Tinyauth" button won't work there unless the login page is public too, but the app's password login will.
+3. **[Publish it behind the login](./login.md#put-the-login-in-front-of-a-public-name)**, which makes the login page public.
 
 ## Change or replace a tunnel
 
-The deploy finds the host's tunnel by name, `cloudflared_tunnel_name`. After a name change (the host's inventory name, or the setting), it creates a tunnel under the new name and points the hostnames at it. The old tunnel stays in the Cloudflare dashboard (Zero Trust, Networks, Tunnels) until you delete it there. A locally managed tunnel of that name stops the deploy: migrate it in the dashboard, or delete it.
+The deploy finds the server's tunnel by its name, `cloudflared_tunnel_name`. If you change that name or rename the server, the deploy creates a new tunnel and moves the public names to it. Delete the old one in Cloudflare's dashboard, under Zero Trust → Networks → Tunnels.
 
 ## Limits
 
-- A hostname belongs to one host's `cloudflared_ingress`; the deploy stops otherwise.
-- While a stack stays in `stacks`, a deploy writes its DNS records and deletes none. The records of an earlier `private_domain`, or of a hostname taken out of `cloudflared_ingress`, stay in Cloudflare: the first points at a tailnet address, the second at the tunnel, which answers 404. Delete them in the Cloudflare dashboard (the domain, DNS, Records).
-- A DNS record is written by name, whoever made the one there. A CNAME on a `cloudflared_ingress` hostname is pointed at this host's tunnel, also one that a tunnel outside this repo serves. On a private domain and its wildcard, every other A record is deleted.
-- No firewall stands in front of the host: every published port, Caddy's 80 and 443 included, answers on the home network as well as the tailnet. A private name resolves only to the Tailscale address, so a LAN device reaches Caddy's sites only when it asks for the name at the LAN address on purpose; a host port it reaches directly.
-- Caddy reads the labels through the Docker socket, so whoever takes over Caddy controls every container and the host. Dockge and the Gitea runner hold it too.
-- Caddy's image is built on the host. The first build compiles Caddy: 20 minutes or more on a small host.
+- **Old DNS records stay.** When you change `private_domain` or remove a name from `cloudflared_ingress`, delete its records in Cloudflare's dashboard, under the domain → DNS → Records. The deploy removes them only when you [take the whole stack out](./deploy.md#switch-a-part-off).
+- **There is no firewall on the server.** Every published port answers on the home network, including Caddy's 80 and 443.
+- **Caddy can control Docker,** because it reads the labels through Docker's socket. Someone who breaks into Caddy controls the whole server.
 
 ## If it breaks
 
 ### A name does not open, or answers 404
 
-Caddy has no site for it. Read the config Caddy built, on the host:
+First check that the device is on the tailnet. If only the names behind the login fail, see [login.md](./login.md#the-names-behind-the-login-do-not-open).
+
+Otherwise, look at the configuration Caddy is using, on the server:
 
 ```bash
-docker exec caddy cat /config/caddy/Caddyfile.autosave   # every site: the base Caddyfile plus the labels
+docker exec caddy cat /config/caddy/Caddyfile.autosave
 ```
 
-A missing site means the container is not running, has no `caddy` label, or is on no network Caddy joins: a new stack behind the login needs a deploy of `caddy` with it. If the names behind the login fail and the others open, see [login.md](./login.md#the-names-behind-the-login-do-not-open).
+If the name is not in it, check that the app is running and has a `caddy` label. For a new app behind the login, deploy `caddy` too, so that Caddy joins its network.
 
 ### No zone found with name example.com
 
-The deploy asks Cloudflare for the zone by the domain's name in `cloudflare_zones`. Check the name's spelling there, and that `vault_cloudflare_api_token` has `Zone:DNS:Edit` on that zone.
+Cloudflare doesn't show this domain to your token. Check the spelling in `cloudflare_zones`, and that `vault_cloudflare_api_token` has `Zone` `DNS` `Edit` on the domain.
 
 ### The deploy fails at "Point each hostname at the tunnel"
 
-The hostname holds a record that is not a CNAME (an A record, say), and Cloudflare refuses a CNAME beside it. Delete that record in the Cloudflare dashboard and deploy again.
+The name already has another kind of DNS record, such as an A record, and Cloudflare doesn't allow both. Delete that record in Cloudflare's dashboard and deploy again.
 
 ### Caddy does not start: port 443 is in use
 
-`tailscale serve` holds the port, and Tailscale keeps that across reboots. Run `sudo tailscale serve reset` on the host and deploy `caddy` again.
+`tailscale serve` is probably using the port. On the server, run `sudo tailscale serve reset`, which removes everything it serves, and deploy `caddy` again.
 
 <details>
-<summary>DNS records, certificates, the two tokens and label syntax</summary>
+<summary>Certificates, and how labels become Caddy's configuration</summary>
 
-- **Certificates:** one wildcard certificate for the private domain, through the DNS challenge (a DNS record proves you own the domain, so no port is opened). Public certificate logs show only `*.pinas.example.com`.
-- **DNS records:** written by [community.general.cloudflare_dns](https://docs.ansible.com/ansible/latest/collections/community/general/cloudflare_dns_module.html). Each carries a comment that starts `managed by simple-nas`, so you can tell them apart in the dashboard; the deploy does not read it.
-- **Tunnel:** its rules live at Cloudflare; the host holds only the tunnel's own token.
-- **Two tokens:** every Cloudflare API call runs on your laptop with `vault_cloudflare_api_token`, which never reaches a host. `vault_caddy_dns_api_token` is on the host, in Caddy's `.env`, for the DNS challenge; its narrow permission is why a stolen host cannot edit other zones or tunnels.
-- **Labels:** Caddy's config comes from [caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy#labels-to-caddyfile-conversion): dots nest directives, and `caddy_0`, `caddy_1` give one container several sites. The sites that follow settings (the 404 for an unknown name, the login snippet, `caddy_sites`) are in `/opt/stacks/caddy/base/Caddyfile`, rendered from `ansible/stacks/caddy/Caddyfile.j2`; Caddy reads a changed one within 30 seconds, with no restart.
+- Caddy gets one certificate for `*.pinas.example.com`. It proves that you own the domain by writing a DNS record, so the server does not have to be reachable from the internet. Public certificate logs show the private domain, but not the names of your apps.
+- [caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy#labels-to-caddyfile-conversion) turns the labels into a Caddyfile. A dot in a label nests one directive in another, and `caddy_0` and `caddy_1` give one container two sites.
+- The rest of the Caddyfile, including `caddy_sites` and the login check, comes from `ansible/stacks/caddy/Caddyfile.j2`. The deploy writes it to `/opt/stacks/caddy/base/Caddyfile`.
 
 </details>
