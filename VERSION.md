@@ -306,6 +306,8 @@ Remove or rename these. `just check` fails with the name of each one left, excep
 
 ## Move the two running hosts, in this order
 
+**Where this stands:** both hosts run this version, and steps 1 to 12 are done on both, except step 11 (lock and unlock). Left: step 11, step 13, and the merge in step 14. Until the merge, deploy from this folder: a deploy from the main folder puts the old version back.
+
 Container names, image versions, data folders and networks are the same as today. Comparing what Compose makes of every stack before and after, on the test host, only these differ: Tinyauth, ntfy, Gitea and Dozzle (environment or mounts), a `files-checksum` label on five stacks, the runner's project, names under a second private domain, and one environment line of the backups page. Every app with a Homepage tile also loses its `homepage.group` label, so its first deploy recreates its container: a short stop, with no change to its data. That includes Crafty, so choose a moment when nobody is playing.
 
 ### On the laptop, once
@@ -443,13 +445,18 @@ One host at a time, the less important one first, and best the one without encry
 - A data folder left out of the settings makes its app start empty on the default folder. The deploy stops for a misnamed `compose.<host>.yml`, but not for a missing one. The old data is untouched, but Immich or ntfy would write in the wrong place until noticed. Steps 3 and 7 are the guard.
 - Tinyauth starts from a new kind of config. If it fails, every name behind the login is closed until it is fixed; `just tunnel`, host ports and SSH still work. Keep an SSH session open.
 
-## Not verified without a host
+## Checked on the two hosts
 
-- No container was started. Tinyauth's file was parsed with Tinyauth 5.2.0's own config loader, and ntfy's was used to run ntfy, built from source, on the laptop: right and wrong passwords, a token, and a closed topic behaved. Logging in through Caddy was not tried.
-- `just tunnel` was printed, not run. The `dump.sh` for an app of your own was run with a stand-in for `docker`; its restore commands were not run.
-- A container recreated for its `files-checksum` label, Tinyauth reading `config.yaml` through a file mount, and Dozzle without its proxy mode, on a real host.
-- Folders on a new host: some that a task created are now left to Docker, which makes them owned by root. Existing hosts already have them.
-- The runner's move between Compose projects: its registration folder is the same, so it should come back under the same name.
-- `just preview` against a host, including the time `docker compose config` adds (under a second per stack on the laptop).
-- The host half: every script and unit is rendered, compared and tested on the laptop, and none has run on a host. That covers systemd's permission for the backup, the unlock, the alerts, and Tailscale's install on a new host.
-- Going back to today's version after the host half is deployed.
+- Every container came back with the same data folders, and every web name answers as before. A wrong password is refused, and the right one opens the apps behind the login.
+- The backup job reads root-only files, the database dumps come from the new containers, and `backup-check` failed on purpose sends an alert that names the reason.
+- ntfy takes alerts from both hosts and refuses anyone without an account.
+- Gitea's runner came back under its old registration, in its own stack.
+
+## Not checked yet
+
+- Locking and unlocking with the new `unlock.sh`, from a terminal and from the unlock page. The page reaches the host and shows the folders' state.
+- A restart of either host.
+- Setting up or removing an encrypted folder on a host (tested in containers, on ext4 and btrfs).
+- Restoring from a backup made by this version. The dumps and the restic repository keep their format.
+- `just tunnel`, Tailscale's install on a new host, and folders Docker creates on a new host, which root then owns.
+- Going back to the old version after this one was deployed.
