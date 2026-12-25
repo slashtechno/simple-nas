@@ -1,22 +1,36 @@
 ---
-# Tinyauth is Dockge's only login: this switches Dockge's own off in its database (README.md).
-# Reading is safe while Dockge runs; writing is not, because the running process checkpoints its WAL over it.
-- name: Read Dockge's disableAuth setting
-  ansible.builtin.script:
-    cmd: "{{ stack_src }}/disable-auth.py {{ dockge_db | quote }} get"
-  register: dockge_disable_auth
+# Tinyauth is Dockge's only login: this switches Dockge's own off, which is the row disableAuth in its database (README.md).
+- name: Install sqlite3 to read and write Dockge's database
+  ansible.builtin.apt:
+    name: sqlite3
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Prints <has an account, 1 or 0>|<own login off, true or false>, and only an error while Dockge has no tables yet.
+# -readonly: without it sqlite3 would create an empty file where there is no database.
+- name: Read whether Dockge has an account, and whether its own login is off
+  ansible.builtin.command:
+    argv:
+      - sqlite3
+      - -readonly
+      - "{{ dockge_db }}"
+      - SELECT (SELECT count(*) > 0 FROM user), coalesce((SELECT value FROM setting WHERE key = 'disableAuth'), 'false')
+  register: dockge_login
   changed_when: false
   check_mode: false
+  failed_when: false
 
 - name: Leave Dockge's own login on until Dockge has an account
   ansible.builtin.debug:
     msg: >-
       Dockge has no account yet, so its own login stays on. Open Dockge once, create the first account, then deploy
       again: from then on Tinyauth is the only login.
-  when: (dockge_disable_auth.stdout | trim) in ['no-db', 'no-user']
+  when: not dockge_login.stdout.startswith('1|')
 
+# Dockge writes its own copy of the database back while it runs, so a change made then would be lost.
 - name: Switch Dockge's own login off
-  when: (dockge_disable_auth.stdout | trim) in ['unset', 'false']
+  when: dockge_login.stdout == '1|false'
   block:
     - name: Stop Dockge to write its database
       community.docker.docker_compose_v2:
@@ -24,8 +38,13 @@
         state: stopped
 
     - name: Write Dockge's disableAuth setting
-      ansible.builtin.script:
-        cmd: "{{ stack_src }}/disable-auth.py {{ dockge_db | quote }} set true"
+      ansible.builtin.command:
+        argv:
+          - sqlite3
+          - "{{ dockge_db }}"
+          - >-
+            INSERT INTO setting (key, value, type) VALUES ('disableAuth', 'true', 'general')
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, type = excluded.type
       changed_when: true
 
     - name: Start Dockge with the setting in place
