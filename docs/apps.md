@@ -13,7 +13,7 @@ Two things in these Compose files may be new to you:
 - **`${DOMAIN}`, `${FAST}` and similar** are filled in on the server, from a `.env` file that the deploy writes. That lets the same Compose file work on every server.
 - **Labels** set up the rest. The `caddy` labels give the app its web address, and the `homepage` labels give it a tile on Homepage.
 
-You don't need to know Ansible for anything on this page. The [guide](./guide.md#add-an-app-of-your-own) has a complete example of an app behind the login, with a secret and a tile.
+You don't need to know Ansible to add or change an app. Only the extra steps in [The files a stack can hold](#the-files-a-stack-can-hold) use it. [Everyday use](./everyday-use.md#add-an-app-of-your-own) has a complete example of an app behind the login, with a secret and a tile.
 
 ## Add a stack
 
@@ -46,6 +46,35 @@ If the app is behind the login, deploy Caddy and Tinyauth with it so they learn 
 
 `config.example/stacks/example` is a small working app to copy from. It is behind the login and has a data folder and a tile.
 
+## Change a shipped stack
+
+An app's port, version, memory limit, data folder, web address and environment variables are all in its Compose file. You can edit that file directly, or put your changes in a second file that Compose merges over it:
+
+| File | Applies to | When you pull a newer version of this repo |
+|---|---|---|
+| `ansible/stacks/<name>/compose.yml` | Every server | Git reports a conflict if both of you changed the same lines |
+| `config/stacks/<name>/compose.override.yml` | Every server | Your changes stay separate |
+| `config/stacks/<name>/compose.<host>.yml` | One server, such as `compose.pinas.yml` | Your changes stay separate |
+
+Editing `compose.yml` is the simplest. The other two hold only the lines you want to change, and also work for your own apps. If you use both, the one for a single server wins. For example:
+
+```yaml
+# config/stacks/gitea/compose.pinas.yml
+services:
+  gitea:
+    environment:
+      GITEA__log__LEVEL: Debug                  # added, or replaces the one of the same name
+    ports: !override ["2222:22", "3300:3000"]   # the whole list
+```
+
+Compose [merges](https://docs.docker.com/reference/compose-file/merge/) most things the way you'd expect: a variable or label replaces the one with the same name, and a volume replaces the one with the same path inside the container. Ports are different. Compose keeps the old ones and adds yours, so write `!override` to replace the list.
+
+To see the result of the merge, run `docker compose config` in the app's folder on the server. It prints the secrets too.
+
+To undo a change, delete the lines and deploy again. Some apps save the value and keep using it; [Gitea](../ansible/stacks/gitea/README.md#change-any-gitea-option) is one.
+
+A few options are not in the Compose file because the deploy has to do something with them, such as call the app's API. Those are settings, and `just settings <name>` lists them.
+
 ## Change the app's own Compose file
 
 What to do with the things you may find in an app's own example:
@@ -62,7 +91,7 @@ What to do with the things you may find in an app's own example:
 | Another file, named under `extends:` or `include:` | Put it beside `compose.yml`. Its name can't start with `compose.`. |
 | A key that the app only shows you after its first start | See if the app lets you choose the key with an environment variable. If not, deploy once, then put the key in the vault. |
 
-If the app has a database, it also needs a script that [dumps it for the backup](./extending.md#dump-a-database).
+If the app has a database, it also needs a script that [dumps it for the backup](#dump-a-database).
 
 ## What a Compose file can use
 
@@ -78,8 +107,8 @@ You can use these names as `${NAME}`. If a file uses any other, the deploy stops
 | `${TZ}` | The time zone | `timezone` |
 | `${COMPOSE_PROJECT_NAME}` | The app's name, which is its folder's name | Compose itself |
 | `${MYAPP_PASSWORD}` | A secret for the app `myapp` | `vault_myapp_password` in the vault |
-| `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_USER}`, `${MYAPP_ALERT_PASSWORD}`, `${MYAPP_ALERT_SHOUTRRR}` | Where the app sends its [alerts](./extending.md#send-alerts-from-it) | `myapp_alert_to` |
-| `${FILES_CHECKSUM}` | A value that changes when a file beside `compose.yml` changes, used to recreate the container | Calculated by the deploy ([example](./extending.md#give-it-a-config-file)) |
+| `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_USER}`, `${MYAPP_ALERT_PASSWORD}`, `${MYAPP_ALERT_SHOUTRRR}` | Where the app sends its [alerts](#send-alerts-from-it) | `myapp_alert_to` |
+| `${FILES_CHECKSUM}` | A value that changes when a file beside `compose.yml` changes, used to recreate the container | Calculated by the deploy ([example](#give-it-a-config-file)) |
 
 Secrets work for any name you like: `vault_myapp_api_key` in the vault becomes `${MYAPP_API_KEY}`. Only `myapp` can use it. If the app's name has a `-`, write `_` in its place, so `my-app` uses `vault_my_app_api_key`.
 
@@ -126,7 +155,7 @@ networks:
     external: true                           # the deploy creates it
 ```
 
-The app gets a network that it shares only with Caddy. Such an app believes the user name that Caddy sends, so another container that could reach it directly could go around the login ([more about the networks](./guide.md#choose-ports-names-and-networks)).
+The app gets a network that it shares only with Caddy. Such an app believes the user name that Caddy sends, so another container that could reach it directly could go around the login ([more about the networks](./everyday-use.md#choose-ports-names-and-networks)).
 
 People listed under `"*"` in the server's `app_users` setting can open every app. To let someone open only this one, add `myapp: [friend]` there ([login.md](./login.md#decide-who-may-open-an-app)).
 
@@ -210,6 +239,75 @@ sudo chown -R 1000:1000 /mnt/fast/appdata/myapp   # -R: also everything inside
 docker restart myapp
 ```
 
+## Dump a database
+
+Copying a database's files while it runs can give you a backup that doesn't work. So an app with a database needs a script named `dump.sh` in its folder, which saves the data to a file. The script runs before every backup, and the backup takes that file. If backups are on, the deploy stops for an app that runs Postgres, MySQL or MariaDB without a `dump.sh`.
+
+For Postgres, copy this and change the four names at the top:
+
+```bash
+#!/bin/bash
+# config/stacks/myapp/dump.sh
+set -euo pipefail
+STACK=myapp           # the app's folder name
+CONTAINER=myapp_db    # the database's container_name in compose.yml
+DB_USER=myapp         # its POSTGRES_USER
+DB_NAME=myapp         # its POSTGRES_DB
+DUMP="$1/$STACK-db-$(date +%Y%m%dT%H%M%S).sql.gz"   # $1 is the folder for dumps
+
+# After an unlock the database may still be starting: wait up to 2 minutes.
+timeout 120 bash -c "until docker exec $CONTAINER pg_isready --quiet --username=$DB_USER; do sleep 2; done"
+# --clean --if-exists: a restore replaces the tables that are there.
+docker exec "$CONTAINER" pg_dump --clean --if-exists --username="$DB_USER" "$DB_NAME" | gzip > "$DUMP.tmp"
+mv "$DUMP.tmp" "$DUMP"   # only a finished dump gets the name that is kept
+```
+
+For another database, replace the `pg_dump` line with that database's own dump command. Many small apps keep their data in SQLite, which is a file in the app's data folder. The deploy can't see that, so it doesn't ask for a `dump.sh`. Use the app's own backup command if it has one, as `ansible/stacks/gitea/dump.sh` does. If it has none, stop the app for the moment it takes to copy its folder:
+
+```bash
+#!/bin/bash
+# config/stacks/myapp/dump.sh
+set -euo pipefail
+STACK=myapp       # the app's folder name
+CONTAINER=myapp   # its container_name
+DATA=/data        # its data folder, inside the container
+DUMP="$1/$STACK-data-$(date +%Y%m%dT%H%M%S).tar.gz"
+
+if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER")" = true ]; then
+  trap 'docker start "$CONTAINER" >/dev/null' EXIT   # start it again, also when the copy fails
+  docker stop "$CONTAINER" >/dev/null
+fi
+docker cp "$CONTAINER:$DATA" - | gzip > "$DUMP.tmp"
+mv "$DUMP.tmp" "$DUMP"
+```
+
+This copies the whole folder and keeps three copies, so it suits an app with little data.
+
+For a database that runs in a container of its own, such as Postgres, tell the backup to skip the database's own files, in `compose.yml`:
+
+```yaml
+  myapp_db:
+    image: postgres:17.6
+    container_name: myapp_db
+    volumes:
+      - ${FAST}/appdata/myapp/postgres:/var/lib/postgresql/data
+    x-not-backed-up:
+      - /var/lib/postgresql/data   # the path inside the container, as in the volume above
+```
+
+Deploy the app and run a backup on the server. Then check that the dump is there and is not almost empty:
+
+```bash
+sudo systemctl start backup-local               # dumps the databases, then backs up; returns when it is done
+ls -lh /mnt/backup/stack-dumps/myapp-db-*       # with only the cloud backup: /var/lib/backup-work/stack-dumps
+```
+
+To get the data back, see [recover.md](./recover.md#an-app-of-your-own).
+
+If you don't mind losing the database, a `dump.sh` with only the line `exit 0` lets the deploy continue. Leave the database's files out as above.
+
+The newest 3 dumps of each app are kept. They are found by the start of the file name, `myapp-`, so don't give another app with a dump a name such as `myapp-two`.
+
 ## Give it a Homepage tile
 
 Add these labels to the app, then deploy the app and `homepage` ([more about Homepage](../ansible/stacks/homepage/README.md)):
@@ -222,34 +320,84 @@ Add these labels to the app, then deploy the app and `homepage` ([more about Hom
       homepage.description: What it does
 ```
 
-## Change a shipped stack
+## Give it a config file
 
-An app's port, version, memory limit, data folder, web address and environment variables are all in its Compose file. You can edit that file directly, or put your changes in a second file that Compose merges over it:
-
-| File | Applies to | When you pull a newer version of this repo |
-|---|---|---|
-| `ansible/stacks/<name>/compose.yml` | Every server | Git reports a conflict if both of you changed the same lines |
-| `config/stacks/<name>/compose.override.yml` | Every server | Your changes stay separate |
-| `config/stacks/<name>/compose.<host>.yml` | One server, such as `compose.pinas.yml` | Your changes stay separate |
-
-Editing `compose.yml` is the simplest. The other two hold only the lines you want to change, and also work for your own apps. If you use both, the one for a single server wins. For example:
+Put the file in the app's folder and mount it. Docker doesn't notice when the content of a mounted file changes, so add the label below. The next deploy after a change then recreates the container.
 
 ```yaml
-# config/stacks/gitea/compose.pinas.yml
-services:
-  gitea:
-    environment:
-      GITEA__log__LEVEL: Debug                  # added, or replaces the one of the same name
-    ports: !override ["2222:22", "3300:3000"]   # the whole list
+    volumes:
+      - ./app.toml:/etc/app.toml:ro
+    labels:
+      files-checksum: ${FILES_CHECKSUM}
 ```
 
-Compose [merges](https://docs.docker.com/reference/compose-file/merge/) most things the way you'd expect: a variable or label replaces the one with the same name, and a volume replaces the one with the same path inside the container. Ports are different. Compose keeps the old ones and adds yours, so write `!override` to replace the list.
+The label only covers files directly in the app's folder, not in a folder inside it.
 
-To see the result of the merge, run `docker compose config` in the app's folder on the server. It prints the secrets too.
+Don't put a secret in the file, because a preview shows its contents. If the app only reads a secret from a config file, make the file a template, as `server.yml.j2` and `before.yml` in `ansible/stacks/ntfy/` do.
 
-To undo a change, delete the lines and deploy again. Some apps save the value and keep using it; [Gitea](../ansible/stacks/gitea/README.md#change-any-gitea-option) is one.
+## Send alerts from it
 
-A few options are not in the Compose file because the deploy has to do something with them, such as call the app's API. Those are settings, and `just settings <name>` lists them.
+If the app can send alerts to ntfy, set `myapp_alert_to` in a `vars.yml` to the name of one of your `ntfy_destinations` ([alerts.md](./alerts.md)). You can then use these in its Compose file:
+
+- `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_USER}` and `${MYAPP_ALERT_PASSWORD}`: the address and the login.
+- `${MYAPP_ALERT_SHOUTRRR}`: all three in one `ntfy://` address, which many apps ask for. `ansible/stacks/scrutiny/compose.yml` uses it.
+
+## Run it on several servers
+
+Add the app's name to `stacks` in the `vars.yml` of each server. They all use the same `compose.yml`, and each server has its own copy of the app with its own data. If something must be different on one of them, write that in [`compose.<host>.yml`](#change-a-shipped-stack).
+
+Some apps, such as monitoring tools, have a main part on one server and a small agent on each of the others. Make those two apps, such as `myapp` and `myapp-agent`, and put each in the `stacks` of the servers that need it.
+
+## Build it from source
+
+If the app has no ready-made image, Compose can build it from a git repository:
+
+```yaml
+    build: https://github.com/you/app.git#<commit>
+```
+
+To update it, change the commit. If you write a branch name instead, such as `#main`, every deploy builds the newest code, and you have no fixed version to go back to.
+
+For a private repository, Compose has no safe way to use a token. Put this in `before.yml` in the app's folder, add `vault_myapp_repo_token` to the vault, and write `build: ./src` in `compose.yml`:
+
+```yaml
+- name: Fetch myapp's code
+  ansible.builtin.git:
+    repo: https://github.com/you/myapp
+    dest: "{{ stack_dest }}/src"
+    version: <commit>
+  environment:   # gives git the token without writing it to a file
+    GIT_CONFIG_COUNT: "1"
+    GIT_CONFIG_KEY_0: http.https://github.com/.extraHeader
+    GIT_CONFIG_VALUE_0: "Authorization: Basic {{ ('x-access-token:' ~ vault_myapp_repo_token) | b64encode }}"
+  no_log: true   # an error could print the token; to see git's message, run the clone by hand
+```
+
+Don't write `${MYAPP_REPO_TOKEN}` in the Compose file, because the deploy would then write the token to a file on the server.
+
+## The files a stack can hold
+
+Only `compose.yml` is required. For steps that Compose can't do, a folder can also have files with [Ansible tasks](./changing-the-code.md#ansibles-vocabulary), such as `before.yml`. `ansible/roles/stacks/tasks/stack.yml` handles them in this order:
+
+| File | What the deploy does with it |
+|---|---|
+| `check.yml` | Runs it first, to check settings. `just check-config` runs it too, on the laptop. |
+| `before.yml` | Runs its tasks before the app starts, for example to create a folder. `stack_dest` is the app's folder on the server, and `stack_src` the one on the laptop. |
+| Other files and folders | Copies them as they are, such as a `Dockerfile` or a config file. It skips `README.md`, `tasks/` and templates (`*.j2`), which `before.yml` can use. |
+| `compose.yml` | Copies it as it is. |
+| `compose.override.yml`, `compose.<host>.yml` | Copies [your changes](#change-a-shipped-stack) from `config/stacks/<name>/`. |
+| `compose.lists.yml.j2` | Fills it in and saves it as `compose.lists.yml`, for an app whose mounts or services follow a list in `vars.yml`. Only `caddy`, `copyparty` and `backups` have one. |
+| `.env` | Writes it, from your settings and the vault. Don't make one yourself: the deploy stops if there is one. |
+| `dump.sh` | Installs it, to run before every backup. |
+| | Starts the app with `docker compose up -d`. |
+| `setup.yml` | Runs its tasks after the start, for example to change settings through the app's API. |
+| `remove.yml` | Runs when you take the app out of `stacks`, to clean up things outside its folder. Keep the folder on the laptop until that deploy is done. |
+
+A file that you delete or rename on the laptop stays in `/opt/stacks/<name>` on the server. Delete it there too. Compose files are the exception: the deploy removes those itself.
+
+Read an app's folder before you use one that somebody else wrote. Its `before.yml`, `setup.yml` and `remove.yml` run as root on your server, and its `*.j2` files can read your vault.
+
+To keep all your apps in a repository of their own, set `stacks_owner_dir` in `config/group_vars/all/vars.yml` to its folder on the laptop.
 
 ## If it breaks
 

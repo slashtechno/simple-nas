@@ -14,7 +14,7 @@ Anyone who can open Dockge can control every container on the server and read it
 - **`<fast drive>/stacks`** has the stacks you make: a folder for each, with its `compose.yaml` and its data. The backup covers it. These stacks are yours. A deploy never changes them, and they keep running when you take `dockge` out of `stacks`.
 - **`<fast drive>/appdata/dockge`** has Dockge's account and settings. The backup covers it.
 
-If you make a stack with a database here, the backup copies the database's files while it runs, and such a copy may not work after a restore. Make an app with a database [a stack in `config/stacks`](../../../docs/apps.md) instead, where a script can [export the database first](../../../docs/extending.md#dump-a-database).
+If you make a stack with a database here, the backup copies the database's files while it runs, and such a copy may not work after a restore. Make an app with a database [a stack in `config/stacks`](../../../docs/apps.md) instead, where a script can [export the database first](../../../docs/apps.md#dump-a-database).
 
 ## Settings worth knowing
 

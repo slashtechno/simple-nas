@@ -4,8 +4,8 @@ Find the message or symptom below, and follow the link to the page that explains
 
 If your message is not here:
 
-- **A deploy failed.** The [guide](guide.md#a-deploy-failed) shows how to read the output. When a check stopped the deploy, the message itself says what to change.
-- **An app doesn't work.** Start with [its status and its log](guide.md#an-app-doesnt-work).
+- **A deploy failed.** [everyday-use.md](everyday-use.md#a-deploy-failed) shows how to read the output. When a check stopped the deploy, the message itself says what to change.
+- **An app doesn't work.** Start with [its status and its log](everyday-use.md#an-app-doesnt-work).
 - **Something else.** Most pages end with a section "If it breaks". [config.md](config.md#the-parts) lists the parts of the system and their pages.
 
 ## An alert, or the same text in `just backups`, `just disks` or the system log
@@ -55,11 +55,11 @@ The title of an alert starts with the server's name. Search for the rest of the 
 | `copyparty_folders needs a "*" entry ...` or `app_users names copyparty ...` | [Copyparty README](../ansible/stacks/copyparty/README.md#folders-and-logins) |
 | `The drive at ... has no fstype` | [drives.md](drives.md#write-the-drives-list) |
 | `<stack> is behind the login, but <service> publishes a port that skips it` | [apps.md](apps.md#stack-is-behind-the-login-but-service-publishes-a-port-that-skips-it) |
-| `These stacks run a database and have no dump.sh` | [extending.md](extending.md#dump-a-database) |
+| `These stacks run a database and have no dump.sh` | [apps.md](apps.md#dump-a-database) |
 | `${...} is a secret: add vault_... to the vault` | [apps.md](apps.md#myapp_-is-a-secret-add-vault_myapp_-to-the-vault) |
 | `${...} is not one of the names a compose file can use` | [apps.md](apps.md#-is-not-one-of-the-names-a-compose-file-can-use) |
 | `${FAST} is the drive with the role fast, and no entry ... has it` (or `${PRIMARY}`) | [drives.md](drives.md#write-the-drives-list) |
-| `... comes from the setting ..._alert_to, which is not set` | [extending.md](extending.md#send-alerts-from-it) |
+| `... comes from the setting ..._alert_to, which is not set` | [apps.md](apps.md#send-alerts-from-it) |
 | `A deploy would ignore these files` | [apps.md](apps.md#a-deploy-would-ignore-these-files) |
 | `<stack>: <service> reads .env with env_file`, or `.../.env would do nothing` | [apps.md](apps.md#stack-service-reads-env-with-env_file) |
 | `<stack> keeps data in /opt/stacks/...` | [apps.md](apps.md#stack-keeps-data-in-optstacks) |
@@ -93,7 +93,7 @@ The title of an alert starts with the server's name. Search for the rest of the 
 | A name does not open, or answers 404 | [web-access.md](web-access.md#a-name-does-not-open-or-answers-404) |
 | Every app behind the login fails | [login.md](login.md#the-names-behind-the-login-do-not-open) |
 | Tinyauth refuses you an app after you signed in, or a new app is closed to everyone | [login.md](login.md#a-signed-in-user-is-refused-an-app) |
-| An app of your own does not start, or its log says `permission denied` | [guide.md](guide.md#an-app-doesnt-work), [apps.md](apps.md#keep-its-data-backed-up) |
+| An app of your own does not start, or its log says `permission denied` | [everyday-use.md](everyday-use.md#an-app-doesnt-work), [apps.md](apps.md#keep-its-data-backed-up) |
 | The host does not answer at all | [network.md](network.md#the-host-is-off-the-network) |
 | A Pi does not boot after a deploy | [host.md](host.md#a-pi-does-not-boot-after-a-deploy-changed-its-command-line) |
 | The unlock page refuses to connect | [encryption.md](encryption.md#the-unlock-page-refuses-to-connect) |

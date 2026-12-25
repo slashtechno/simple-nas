@@ -29,7 +29,7 @@ stack_names: "{{ [stacks_shipped_dir, stacks_owner_dir] | folders_in }}"
 
 # Its compose files in the order Compose merges them, [{name, src}].
 stack_files: "{{ stack_dirs[stack] | compose_files(stacks_owner_dir ~ '/' ~ stack, inventory_hostname) }}"
-# Its other files, which a deploy copies as they are (docs/extending.md#the-files-a-stack-can-hold), [{path, src, ...}].
+# Its other files, which a deploy copies as they are (docs/apps.md#the-files-a-stack-can-hold), [{path, src, ...}].
 stack_own_files: >-
   {{ lookup('community.general.filetree', stack_dirs[stack], wantlist=true) | selectattr('state', 'equalto', 'file')
      | rejectattr('path', 'in', ['before.yml', 'check.yml', 'setup.yml', 'remove.yml', 'dump.sh', 'README.md'])

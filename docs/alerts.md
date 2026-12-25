@@ -47,7 +47,7 @@ Deploy after every change here:
 just deploy base,encryption   # add scrutiny if a server runs it, and any app of your own that sends alerts
 ```
 
-A server that sets its own `ntfy_destinations` doesn't use the shared list, so it must list every topic it needs. Your own apps can [send alerts](./extending.md#send-alerts-from-it) too.
+A server that sets its own `ntfy_destinations` doesn't use the shared list, so it must list every topic it needs. Your own apps can [send alerts](./apps.md#send-alerts-from-it) too.
 
 ## Run your own ntfy server
 

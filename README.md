@@ -7,7 +7,7 @@ You keep the settings in a folder on your laptop, and one command applies them t
 ## Start here
 
 1. **[Set up a server](./docs/setup.md)**, step by step.
-2. **[Read the guide](./docs/guide.md)**, about 20 minutes. It is the only page to read from start to end, and it explains everyday use: changing something, adding apps and people, checking backups, and finding a fault.
+2. **[Read about everyday use](./docs/everyday-use.md)**, about 20 minutes. It is the only page to read from start to end, and it explains the usual tasks: changing something, adding apps and people, checking backups, and finding a fault.
 
 If something is broken, search [troubleshooting.md](./docs/troubleshooting.md) for the message. If you lost data, a drive or a server, go to [recover.md](./docs/recover.md).
 
@@ -17,22 +17,30 @@ These are for looking things up when you need them.
 
 | Page | What it is for |
 |---|---|
+| **Start** | |
+| [setup.md](./docs/setup.md) | From a new clone to a running server, and adding a second server |
+| [everyday-use.md](./docs/everyday-use.md) | The words used here, and the usual tasks |
+| **Settings and deploys** | |
 | [config.md](./docs/config.md) | Settings, secrets, and the switch for every part |
 | [deploy.md](./docs/deploy.md) | Deploying, updating, switching things off |
-| [apps.md](./docs/apps.md) | Adding or changing an app |
+| **Apps** | |
+| [apps.md](./docs/apps.md) | Adding or changing an app, database dumps, extra steps |
 | [The shipped apps](./ansible/stacks/README.md) | What each app needs, with its own notes |
+| **Access** | |
 | [web-access.md](./docs/web-access.md) | Private and public web addresses |
 | [login.md](./docs/login.md) | People, the login page, two-factor codes |
 | [network.md](./docs/network.md) | Tailscale, Wi-Fi, a direct cable |
+| **Server and drives** | |
 | [host.md](./docs/host.md) | SSH keys, logs, memory |
 | [drives.md](./docs/drives.md) | Adding, moving and replacing drives |
 | [drive-health.md](./docs/drive-health.md) | Damaged files and failing drives |
+| [encryption.md](./docs/encryption.md) | Encrypted folders, and unlocking them |
+| **Backups and problems** | |
 | [backups.md](./docs/backups.md) | Local and cloud backups |
 | [recover.md](./docs/recover.md) | Getting data, a drive, a server or a laptop back |
-| [encryption.md](./docs/encryption.md) | Encrypted folders, and unlocking them |
 | [alerts.md](./docs/alerts.md) | Messages on your phone |
 | [troubleshooting.md](./docs/troubleshooting.md) | From an error message to its fix |
-| [extending.md](./docs/extending.md) | Database dumps, extra steps for an app, new roles |
-| [how-it-works.md](./docs/how-it-works.md) | The code: Ansible, the Python files, the folders |
+| **The code** | |
+| [changing-the-code.md](./docs/changing-the-code.md) | Ansible, the Python files, new roles, the checks |
 
 [TODO.md](./TODO.md) lists work that waits for time or hardware. [AGENTS.md](./AGENTS.md) holds rules for AI agents.

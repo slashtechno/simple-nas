@@ -1,6 +1,6 @@
-# How it works
+# Changing the code
 
-This page is for changing the repo's own code: the steps of a deploy, the Python filters and the parts of the server. It explains the Ansible that you meet there. To use the system, or to add and change apps, the [guide](./guide.md) is enough.
+This page is for changing the repo's own code: the steps of a deploy, the Python filters and the parts of the server. It explains the Ansible that you meet there. To use the system, [everyday-use.md](./everyday-use.md) is enough, and [apps.md](./apps.md) covers adding and changing apps.
 
 ## Ansible's vocabulary
 
@@ -60,7 +60,7 @@ python3 -c "from filter_plugins.derived import *; print(zones_of(['example.com']
 
 1. **The checks**, in `check_settings.yml`. They run on the laptop and stop the deploy before the server changes. `read_compose.yml` in the `stacks` role reads all the Compose files here and keeps the result in the variable `stack_compose`, which later steps use. A few checks run later, just before the part they concern. `just check-config` runs all the checks that don't need the server.
 2. **The parts of the server:** `storage`, `base`, `pi`, `zram`, `tailscale`, `encryption`, `connectivity_watchdog` and `backup`. Each is a role with a tag of the same name. If you switched a part off, its files are removed ([exceptions](./deploy.md#switch-a-part-off)).
-3. **The apps**, in the role `stacks`. Its `main.yml` first removes the apps that you took out of `stacks`, unless you deploy a single app by name. Then it runs `stack.yml` once for each app in the list. [The files a stack can hold](./extending.md#the-files-a-stack-can-hold) has the steps in `stack.yml`.
+3. **The apps**, in the role `stacks`. Its `main.yml` first removes the apps that you took out of `stacks`, unless you deploy a single app by name. Then it runs `stack.yml` once for each app in the list. [The files a stack can hold](./apps.md#the-files-a-stack-can-hold) has the steps in `stack.yml`.
 
 ## Trace a value
 
@@ -70,13 +70,13 @@ To see where a value is set and where it is used, search for its name:
 grep -rn stack_secret_env ansible/
 ```
 
-As an example, this is how a secret gets [from the vault into an app's `.env`](./guide.md#follow-a-secret-into-a-container):
+As an example, this is how a secret gets [from the vault into an app's `.env`](./everyday-use.md#follow-a-secret-into-a-container):
 
 1. The task "Write the {{ stack }} .env", in `ansible/roles/stacks/tasks/stack.yml`, fills in the template `env.j2`.
 2. The template prints each entry of the variable `stack_secret_env`, which is defined in `ansible/roles/stacks/vars/main.yml`.
 3. That variable uses the filter `stack_secrets` from `env.py`. For the app `myapp`, it finds the vault entries that start with `vault_myapp_`, removes `vault_` and puts the rest in capitals. The variable then leaves out the names that the app's Compose files never mention.
 
-The [networks of the apps](./guide.md#choose-ports-names-and-networks) work in a similar way. The filter `login_networks` in `compose.py` collects every network whose name starts with `login-`. The variable `caddy_login_networks` holds that list, a task in the `stacks` role creates the networks, and `compose.lists.yml.j2` in `ansible/stacks/caddy/` makes Caddy join them.
+The [networks of the apps](./everyday-use.md#choose-ports-names-and-networks) work in a similar way. The filter `login_networks` in `compose.py` collects every network whose name starts with `login-`. The variable `caddy_login_networks` holds that list, a task in the `stacks` role creates the networks, and `compose.lists.yml.j2` in `ansible/stacks/caddy/` makes Caddy join them.
 
 ## Where the code is
 
@@ -95,4 +95,19 @@ The [networks of the apps](./guide.md#choose-ports-names-and-networks) work in a
 | `tools/` | The scripts behind some `just` commands |
 | `tests/` | What `just check` runs besides the style checks |
 
-To add a part of your own, see [Add an Ansible role](./extending.md#add-an-ansible-role). Before you commit a change to the code, [check it](./extending.md#check-a-change).
+## Add an Ansible role
+
+A role sets up something on the server itself, such as a package or a timer. Copy `ansible/roles/zram/`, which is a small one:
+
+- `defaults/main.yml` has the switch, `<name>_enabled: false`, with a comment that says what it does.
+- `tasks/install.yml` sets the part up.
+- `tasks/remove.yml` removes the files that `install.yml` wrote.
+- `tasks/main.yml` runs the first when the switch is on, and the second when it is off. The second also runs on servers that never had the part, and must change nothing there.
+
+Then add the role to `ansible/site.yml`, with its name as the tag, and its switch to the table in [config.md](./config.md#the-parts).
+
+If the role needs a value calculated from settings, put it in `vars/main.yml` as one `{{ }}` expression. If that takes a loop, write a Python function in `ansible/filter_plugins/derived.py` instead, and use it as a [filter](#ansibles-vocabulary).
+
+## Check a change
+
+After changing the repo's code, run `just check`, which GitHub also runs on every push. It checks the code and the docs, and tests them with example settings. The comments in the `justfile` explain each step. To check your own settings and apps, use [`just check-config`](./deploy.md#preview-a-deploy).

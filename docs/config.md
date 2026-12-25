@@ -96,7 +96,7 @@ just edit vault --host pinas   # secrets for one server
 The file is decrypted while your editor is open and encrypted again when you close it. The comments in `config.example/`'s vault files say what each secret is for.
 
 - **People and their passwords** are all in one entry, `vault_users` ([login.md](./login.md#add-a-user-or-change-a-password)).
-- **An app's secret** is named `vault_<app>_<what>`, such as `vault_myapp_password`. Only that app can use it, as `${MYAPP_PASSWORD}` in its Compose file ([apps.md](./apps.md#what-a-compose-file-can-use)). Write each secret on its own line, not grouped under one `vault_myapp`. If the app doesn't get the right value, [follow the secret](./guide.md#follow-a-secret-into-a-container).
+- **An app's secret** is named `vault_<app>_<what>`, such as `vault_myapp_password`. Only that app can use it, as `${MYAPP_PASSWORD}` in its Compose file ([apps.md](./apps.md#what-a-compose-file-can-use)). Write each secret on its own line, not grouped under one `vault_myapp`. If the app doesn't get the right value, [follow the secret](./everyday-use.md#follow-a-secret-into-a-container).
 - **To share a secret between servers**, move it from the server's vault to the shared one. If it is in both, the server's own value is used.
 
 `just setup <host>` adds random values for secrets that are missing and never changes one you have. A deploy stops while a secret still holds a `change-me-…` example, because anyone can read the examples in this repo.

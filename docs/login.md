@@ -23,7 +23,7 @@ sequenceDiagram
 
 Caddy asks Tinyauth about every request to an app behind the login. Tinyauth checks that you are signed in, and that you [may open that app](#decide-who-may-open-an-app). An app with no rule is closed to everyone.
 
-The app believes the user name that Caddy sends. To keep other containers from sending a false one, each of these apps has a [network that only Caddy shares](./guide.md#choose-ports-names-and-networks). Caddy also removes Tinyauth's cookie before it passes a request on, so an app can't use your session to open the others.
+The app believes the user name that Caddy sends. To keep other containers from sending a false one, each of these apps has a [network that only Caddy shares](./everyday-use.md#choose-ports-names-and-networks). Caddy also removes Tinyauth's cookie before it passes a request on, so an app can't use your session to open the others.
 
 Gitea and Immich have user accounts of their own. They can show a [button that signs you in through Tinyauth](#let-an-app-sign-in-through-tinyauth) instead.
 

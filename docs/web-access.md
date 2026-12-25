@@ -2,7 +2,7 @@
 
 How to open your apps at `https://` addresses: private ones that only your own devices can reach, and public ones on the internet. Private names need the `caddy` stack, a domain on Cloudflare and the server [on your tailnet](./network.md#join-the-tailnet). Public names need the `cloudflared` stack and a domain on Cloudflare. `just settings caddy` and `just settings cloudflare` list the settings.
 
-The guide helps you [choose between a port, a private name and a public name](./guide.md#choose-ports-names-and-networks).
+[everyday-use.md](./everyday-use.md) helps you [choose between a port, a private name and a public name](./everyday-use.md#choose-ports-names-and-networks).
 
 ## How it works
 

@@ -38,7 +38,7 @@
     that: undumped | length == 0
     fail_msg: >-
       These stacks run a database and have no dump.sh, so a backup would copy its live files, which may not restore: {{ undumped }}.
-      Add one (docs/extending.md#dump-a-database). For a database you can lose, a dump.sh holding only `exit 0` says so.
+      Add one (docs/apps.md#dump-a-database). For a database you can lose, a dump.sh holding only `exit 0` says so.
     quiet: true
   vars:
     undumped: "{{ stack_compose | databases_without_dump(stack_dirs) }}"

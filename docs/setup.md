@@ -1,6 +1,6 @@
 # Set up
 
-These steps take you from a fresh clone to a server that runs your apps. For a second server, start at `just setup` in step 3. If a word is new to you, look in [the words used here](./guide.md#the-words-used-here).
+These steps take you from a fresh clone to a server that runs your apps. For a second server, start at `just setup` in step 3. If a word is new to you, look in [the words used here](./everyday-use.md#the-words-used-here).
 
 For [a second laptop](./config.md#set-up-a-second-laptop), or to [rebuild or move a server](./recover.md#4-rebuild-or-move-a-host) that you already have, follow those steps instead.
 
@@ -120,6 +120,6 @@ just deploy '' --limit pinas -e docker_recreate=always     # only on a Raspberry
 4. If you switched backups on, run the first one ([backups.md](./backups.md#switch-backups-on)) and practise [restoring a file](./recover.md#1-restore-files-or-a-folder). `just backups pinas` shows when each backup last worked.
 5. If you set up alerts, [send a test alert](./alerts.md#send-a-test-alert).
 
-The server is ready. Next, read [the guide](./guide.md), which explains how to use and change it.
+The server is ready. Next, read [everyday-use.md](./everyday-use.md), which explains how to use and change it.
 
 If a step fails, look in [deploy.md](./deploy.md#if-it-breaks), then in [troubleshooting.md](./troubleshooting.md).

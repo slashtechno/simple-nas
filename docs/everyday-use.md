@@ -1,4 +1,4 @@
-# Guide
+# Everyday use
 
 This is the one page to read from top to bottom, once your server is [set up](./setup.md). It takes about 20 minutes, and afterwards you can run the server day to day: change settings, add apps and people, check the backups and find out why something failed. You need to know Linux and Docker Compose a little. You don't need to know Ansible.
 
@@ -84,7 +84,7 @@ A deploy has three stages:
 2. **It sets up the server itself**: drives, Docker, Tailscale, encryption and backups. If you switched a part off, the deploy removes the files it had written for it.
 3. **It deploys the apps**, in the order of the `stacks` list. For each app, it copies the folder to the server, writes a file named `.env` with the values the app needs, pulls the images and runs `docker compose up -d`.
 
-Some of the values have to be worked out first. Small Python functions do that on your laptop, during the deploy. Ansible calls such a function a filter. One of them, for example, picks the secrets that belong to an app and turns them into lines for its `.env`. Others read the Compose files, so that you don't have to write the same thing twice: they find out which folders an app writes to, so that the deploy can stop if the backup would miss one, and which apps are behind the login. You never call a filter yourself. If you want to change one, [how-it-works.md](./how-it-works.md) explains the code.
+Some of the values have to be worked out first. Small Python functions do that on your laptop, during the deploy. Ansible calls such a function a filter. One of them, for example, picks the secrets that belong to an app and turns them into lines for its `.env`. Others read the Compose files, so that you don't have to write the same thing twice: they find out which folders an app writes to, so that the deploy can stop if the backup would miss one, and which apps are behind the login. You never call a filter yourself. If you want to change one, [changing-the-code.md](./changing-the-code.md) explains the code.
 
 Because a deploy writes its files again, a change that you make to them on the server is lost at the next deploy. You can try something there first, but then [copy it back to the laptop](./deploy.md#try-a-change-on-the-server).
 
@@ -208,7 +208,7 @@ Four things are different from the app's own example:
 - **The secret is not in the file**, because Compose files are readable in git and in previews.
 - **The app has a network that it shares only with Caddy.** The [next section](#choose-ports-names-and-networks) says why.
 
-You can use only a few names as `${...}`, and [apps.md](./apps.md#what-a-compose-file-can-use) lists them. If you use another one, the deploy stops and says so. If the app has a database such as Postgres or SQLite, it also needs a small script that [exports the database for the backup](./extending.md#dump-a-database).
+You can use only a few names as `${...}`, and [apps.md](./apps.md#what-a-compose-file-can-use) lists them. If you use another one, the deploy stops and says so. If the app has a database such as Postgres or SQLite, it also needs a small script that [exports the database for the backup](./apps.md#dump-a-database).
 
 `config.example/stacks/example` has an app like this one that really runs, if you want to try the steps first.
 
@@ -454,4 +454,4 @@ just settings <word>   # what a setting does, its default and your value
 just facts <app>       # what the deploy knows about an app
 ```
 
-There is one reference page for each part of the system, and the [README](../README.md#docs) lists them. Each shipped app has notes in its own folder, linked from [the list of apps](../ansible/stacks/README.md). When you want to change how the system itself works, start with [how-it-works.md](./how-it-works.md) and [extending.md](./extending.md).
+There is one reference page for each part of the system, and the [README](../README.md#docs) lists them. Each shipped app has notes in its own folder, linked from [the list of apps](../ansible/stacks/README.md). When you want to change how the system itself works, start with [changing-the-code.md](./changing-the-code.md).

@@ -1,10 +1,10 @@
 # Deploy
 
-How to apply your changes to the servers, update apps, and switch things off. The usual steps for a change, and how to undo one, are in [the guide](./guide.md#make-a-change). Settings: `just settings docker_`. Needs: a filled-in [`config/`](./config.md) and SSH to the servers.
+How to apply your changes to the servers, update apps, and switch things off. The usual steps for a change, and how to undo one, are in [everyday-use.md](./everyday-use.md#make-a-change). Settings: `just settings docker_`. Needs: a filled-in [`config/`](./config.md) and SSH to the servers.
 
 ## How it works
 
-You edit files on your laptop, and `just deploy` makes the servers match them. It changes only what is different. [how-it-works.md](./how-it-works.md) follows one deploy step by step.
+You edit files on your laptop, and `just deploy` makes the servers match them. It changes only what is different. [changing-the-code.md](./changing-the-code.md) follows one deploy step by step.
 
 ```mermaid
 flowchart LR
@@ -50,7 +50,14 @@ A preview shows the lines that would change in each file on the server, but chan
 
 If an app is new to the server, the preview shows its files and nothing after that. On a new server, a preview can fail because it needs something that only a real deploy installs.
 
-To look for mistakes in `config/` without connecting to a server, use [`just check-config`](./extending.md#check-a-change).
+To look for mistakes in `config/` and your own apps without connecting to a server:
+
+```bash
+just check-config                 # for every server
+just check-config --limit pinas   # for one
+```
+
+It runs the checks that a deploy makes on the laptop. What only shows on the server itself needs a preview.
 
 ## Try a change on the server
 
@@ -239,7 +246,7 @@ Whoever controls the CI job controls your servers and can read your vault. Use a
 
 ## If it breaks
 
-Find the first line that starts with `[ERROR]:`. [The guide](./guide.md#a-deploy-failed) shows how to read one. When a check stopped the deploy, the message names the setting or file to fix. Fix it and run the same deploy again.
+Find the first line that starts with `[ERROR]:`. [everyday-use.md](./everyday-use.md#a-deploy-failed) shows how to read one. When a check stopped the deploy, the message names the setting or file to fix. Fix it and run the same deploy again.
 
 ### `The deploy reads the stacks with docker compose, which is not installed on this computer`
 
