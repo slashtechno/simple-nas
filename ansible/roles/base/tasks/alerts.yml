@@ -19,7 +19,6 @@
     owner: root
     group: root
     mode: "0755"
-  diff: false   # on a host where alert.sh held the tokens itself, the diff would print them
 
 # The daily disk check (docs/drive-health.md#if-it-breaks): full drives, filesystem and disk errors, and damaged files on btrfs drives, which it
 # restores from the local backup when the backup role wrote its profiles.yaml. Root, to read the kernel log and write
