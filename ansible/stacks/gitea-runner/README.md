@@ -14,4 +14,4 @@ The runner reaches Gitea inside Docker, at `http://gitea:3000`, so it works with
 
 ## Data
 
-`<fast drive>/appdata/gitea/runner` has the runner's registration with Gitea. The backup covers it.
+`<fast drive>/appdata/gitea-runner` has the runner's registration with Gitea. The backup covers it.

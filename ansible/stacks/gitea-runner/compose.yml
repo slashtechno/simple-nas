@@ -12,7 +12,7 @@ services:
       GITEA_RUNNER_EPHEMERAL: "1"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ${FAST}/appdata/gitea/runner:/data   # its registration
+      - ${FAST}/appdata/gitea-runner:/data   # its registration
 
 networks:
   default:
