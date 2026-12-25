@@ -1,2 +1,2 @@
-# The build needs only the files the Dockerfile copies; .env holds settings and stays out of the image context.
-.env
+# The Dockerfile copies no file, and this folder holds passwords on the host.
+*

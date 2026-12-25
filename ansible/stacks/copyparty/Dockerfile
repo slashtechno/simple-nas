@@ -20,4 +20,4 @@ RUN python3 -m pip install --no-cache-dir --break-system-packages \
     pillow-heif==1.9.0 \
     pillow==13.0.0
 
-ENTRYPOINT ["python3", "-m", "copyparty", "-c", "/cfg/copyparty.conf", "-c", "/cfg/extra.conf"]
+ENTRYPOINT ["python3", "-m", "copyparty", "-c", "/etc/copyparty/copyparty.conf", "-c", "/etc/copyparty/extra.conf"]

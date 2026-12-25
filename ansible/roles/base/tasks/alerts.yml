@@ -1,6 +1,6 @@
 ---
 # alert.sh is run by the host's scripts (the backup jobs, the disk check, the connectivity watchdog, and unlock.sh as root),
-# so it lives here: they work with the other parts off. It reads alert.conf, which holds the tokens: root owns both, because
+# so it lives here: they work with the other parts off. It reads alert.conf, which holds passwords: root owns both, because
 # root runs the script though scripts_dir belongs to the Ansible user (docs/encryption.md#what-it-protects), and the conf's group
 # is the Ansible user, who sends the backup alerts. No one else may read it.
 - name: Write where the alerts go
@@ -10,7 +10,7 @@
     owner: root
     group: "{{ ansible_user }}"
     mode: "0640"
-  diff: false   # it holds the tokens
+  diff: false   # it holds passwords
 
 - name: Install the alert script
   ansible.builtin.copy:

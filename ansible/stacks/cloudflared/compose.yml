@@ -10,6 +10,8 @@ services:
     volumes:
       # The tunnel token, which before.yml fetches from Cloudflare on every deploy.
       - ./token:/etc/cloudflared/token:ro
+    x-not-backed-up:
+      - /etc/cloudflared/token   # a deploy fetches it again
     labels:
       files-checksum: ${FILES_CHECKSUM}   # a deploy recreates the container when the token changes
 

@@ -1,4 +1,7 @@
 ---
+# The local repository, on the drive with the `backup` role.
+restic_repo_path: "{{ backup_drive }}/restic-repo"
+
 # Every backup job; each is a systemd service and timer. `enabled`: whether this host runs it; a job that is off is removed.
 # `when`: a systemd calendar time, from the backup_*_when settings.
 # lock: the job runs restic, so it waits for the lock on scripts_dir that unlock.sh --lock and the encrypted-folder
@@ -25,10 +28,15 @@ backup_jobs_off: "{{ backup_all_jobs | rejectattr('enabled') | map(attribute='na
 # The jobs a locked encrypted folder skips, which unlocking runs; none on a host without encrypted folders.
 backup_unlocked_jobs: "{{ backup_jobs | selectattr('unlocked') | map(attribute='name') | list if encrypted_pairs | length > 0 else [] }}"
 resticprofile_command: "/usr/local/bin/resticprofile --no-ansi -c {{ (scripts_dir ~ '/profiles.yaml') | quote }}"
-# What the local profile copies (profiles.yaml.j2): each path of restic_local_paths, then the dumps.
-backup_local_paths: "{{ (restic_local_paths + [stack_dumps_dir]) | unique }}"
-# What the cloud profile copies (profiles.yaml.j2): the dumps, then each path of restic_cloud_paths.
-backup_cloud_paths: "{{ [stack_dumps_dir] + restic_cloud_paths }}"
+# What the local profile copies (profiles.yaml.j2): the primary and fast drives, or the user's home on a host with neither,
+# then restic_local_extra_paths and the dumps.
+# Example: primary on /mnt/big and fast on /mnt/fast give [/mnt/big, /mnt/fast, <stack_dumps_dir>].
+backup_local_paths: >-
+  {{ (([drive_mounts.primary | default(''), drive_mounts.fast | default('')] | select | list or ['/home/' ~ ansible_user])
+      + restic_local_extra_paths + [stack_dumps_dir]) | unique }}
+# What the cloud profile copies (profiles.yaml.j2): the dumps, Copyparty's share links, /opt/stacks and restic_cloud_extra_paths.
+backup_cloud_paths: >-
+  {{ [stack_dumps_dir] + ([copyparty_config_dir] if 'copyparty' in stacks else []) + [stacks_dir] + restic_cloud_extra_paths }}
 # The folders this host's stacks write to, read from what their compose files mount (stack_compose), less the ones under
 # x-not-backed-up there. The backups page mounts whole drives only to restore to them, and keeps no data.
 # Example: the scrutiny stack gives [/mnt/fast/appdata/scrutiny/config].

@@ -9,9 +9,6 @@ stacks: []
 # Where your own stacks, and your compose.override.yml for a shipped stack, live (docs/apps.md).
 stacks_owner_dir: "{{ playbook_dir }}/../config/stacks"
 
-# The shipped stacks, ansible/stacks. Not a setting: the tests, which run from ansible/tests, set it to the same folder.
-stacks_shipped_dir: "{{ playbook_dir }}/stacks"
-
 # When a deploy pulls images: missing, or always for newer ones on every run (docs/deploy.md#update-an-image).
 docker_pull_policy: missing
 

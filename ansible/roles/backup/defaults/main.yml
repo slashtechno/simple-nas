@@ -1,20 +1,10 @@
 ---
-# What the local (daily) backup copies: absolute paths. The database dumps are always added. Default: the primary and fast drives; a
-# host with neither role backs up the user's home. To add to the default instead of replacing it, set restic_local_extra_paths.
-# Example: primary on /mnt/big and fast on /mnt/fast give [/mnt/big, /mnt/fast]; a host with neither gives [/home/<user>].
-restic_local_paths: >-
-  {{ ([drive_mounts.primary | default(''), drive_mounts.fast | default('')] | select | unique | list
-      or ['/home/' ~ ansible_user])
-     + restic_local_extra_paths }}
-# Paths added after the default local ones; most hosts only need this.
+# Folders the daily local backup copies besides the primary and fast drives (or, on a host with neither, the user's home)
+# and the database dumps: absolute paths. restic_extra_excludes leaves something out.
 restic_local_extra_paths: []
-# What the weekly offsite backup copies. Default: this host's base directory (compose files, credentials) and
-# Copyparty's config; the dumps are always added. Immich's photos are not included (they are large): add their folder, such
-# as /mnt/data/appdata/immich/photos, to restic_cloud_extra_paths.
-restic_cloud_paths: >-
-  {{ ([copyparty_config_dir] if 'copyparty' in stacks else [])
-     + [stacks_dir] + restic_cloud_extra_paths }}
-# Paths added after the default cloud ones, e.g. a drive's data on a host with no local backup.
+# Folders the weekly cloud backup copies besides /opt/stacks (compose files, credentials), Copyparty's share links and the
+# database dumps. Immich's photos are large, so they are not included: add their folder, such as
+# /mnt/data/appdata/immich/photos, here.
 restic_cloud_extra_paths: []
 # What both backups leave out, in restic's own syntax: "/path", "**/*.iso", or "!/path" to put back what an earlier
 # line left out. Added after the built-in list (caches, live databases: roles/backup/templates/restic-excludes.txt.j2).
@@ -24,7 +14,8 @@ restic_extra_excludes: []
 # A host without a fast drive keeps it in the user's ~/.cache.
 restic_cache_dir: "{{ drive_mounts.fast ~ '/restic-cache' if 'fast' in drive_mounts else '/home/' ~ ansible_user ~ '/.cache/restic' }}"
 # Where the dump.d scripts write database dumps before each backup; the local backup includes this directory.
-stack_dumps_dir: "{{ backup_work_dir }}/stack-dumps"
+# It is on the backup drive with a local backup, else on the root drive.
+stack_dumps_dir: "{{ drive_mounts.backup if backup_local_enabled | bool else '/var/lib/backup-work' }}/stack-dumps"
 # Where rclone keeps its remote's login. The cloud backup creates it and the backup lists never copy it.
 rclone_config_dir: "/home/{{ ansible_user }}/.config/rclone"
 # The resticprofile release installed from GitHub (https://github.com/creativeprojects/resticprofile/releases).
@@ -46,18 +37,12 @@ backup_check_when: "*-*-15 05:00"
 # The weekly cloud backup.
 backup_cloud_when: "Sun 04:00"
 
-# Local repository; used only when a backup drive is claimed.
-restic_repo_path: "{{ backup_drive }}/restic-repo"
-
 # Cloud repository, set per host (docs/backups.md#set-up-the-cloud-repository). The URL scheme picks the backend:
 # "rclone:gdrive:/path" for Google Drive, "sftp:user@host:/path" for SFTP.
 restic_cloud_repository: ""
 
 # File holding the restic repository password, written from vault_restic_password.
 restic_password_file: "/home/{{ ansible_user }}/.restic-password"
-
-# The folder stack_dumps_dir is in: on the backup drive with a local backup, else on the root drive.
-backup_work_dir: "{{ drive_mounts.backup if backup_local_enabled | bool else '/var/lib/backup-work' }}"
 
 # Which snapshots the local repository keeps after each successful backup: the newest of each of the last 7 days, the
 # newest of each of the last 4 weeks and the newest of each of the last 6 months. A period with no snapshot (the host was

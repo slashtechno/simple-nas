@@ -15,8 +15,7 @@ from pathlib import Path
 ANSIBLE = Path(__file__).resolve().parent.parent
 # A longer literal value is cut off; a long template is labelled computed (read the file for either).
 MAX_VALUE = 70
-# Paths are relative to the repository. A role's vars/main.yml holds computed values, not settings. A vault.yml is never read:
-# only the names of vault entries appear, as in a default of "{{ vault_x }}".
+# Paths are relative to the repository. A role's vars/main.yml holds computed values, not settings. A vault.yml is never read.
 REPO = ANSIBLE.parent
 # A role's defaults are its defaults/main.yml, or the files in defaults/main/ (the stacks role: one per stack).
 DEFAULT_FILES = sorted(str(p.relative_to(REPO)) for p in [*ANSIBLE.glob("roles/*/defaults/main.yml"), *ANSIBLE.glob("roles/*/defaults/main/*.yml")])
@@ -73,9 +72,6 @@ def main():
             continue
         print(f"\n== {path}")
         for name, value, comment in rows:
-            vault = re.fullmatch(r'"?\{\{ (vault_\w+) \}\}"?', value)
-            if vault:
-                value = f"(secret, from the vault entry {vault.group(1)})"
             value = describe(value) or "(empty)"
             print(f"{name} = {value}")
             for where, own in overrides.get(name, []):

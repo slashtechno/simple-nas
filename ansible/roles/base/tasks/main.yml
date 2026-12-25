@@ -75,7 +75,7 @@
 - name: Keep the system log on disk
   ansible.builtin.copy:
     content: "[Journal]\nStorage=persistent\n"
-    dest: "{{ journald_dropin }}"
+    dest: /etc/systemd/journald.conf.d/50-journal-storage.conf
     owner: root
     group: root
     mode: "0644"

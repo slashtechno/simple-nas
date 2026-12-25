@@ -7,11 +7,7 @@ scripts_dir: /opt/stacks/scripts
 # The dump scripts, one per stack with a live database. (The dumps they write go to stack_dumps_dir.)
 stack_dump_scripts_dir: /opt/stacks/scripts/dump.d
 
-# Files this role writes outside our directories.
-journald_dropin: /etc/systemd/journald.conf.d/50-journal-storage.conf
-
-cloud_init_network_dropin: /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg
-
+# Written by wifi_powersave.yml and removed by wifi_powersave_remove.yml.
 wifi_powersave_dropin: /etc/NetworkManager/conf.d/wifi-powersave-off.conf
 
 # Where Docker keeps images, containers and named volumes: data-root in docker_options, or Docker's own default.

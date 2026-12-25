@@ -32,7 +32,7 @@ For AI agents, not humans. Keep it short; detail lives in the linked docs.
 
 ## Common mistakes
 
-- Splitting a login: a user name and its password go together in the vault as `vault_<app>_user` and `vault_<app>_password`, never one in a setting and one in the vault.
+- Giving an app or an alert sender a user name and password setting of its own. A login is one entry in `vault_users`, and a setting names it (`app_users`, `copyparty_folders`, `ntfy_access`, `login` in `ntfy_destinations`). Only an account at an outside service is `vault_<stack>_<what>`, its name and password both in the vault.
 - Assuming the root drive is a microSD. It can be NVMe, USB or SD; say "root drive".
 - Board detection outside `roles/pi`, or a board-model setting. Raspberry Pi-only tweaks (`cmdline.txt`, `config.txt`, EEPROM) are tasks in `roles/pi`, switched by `pi_enabled` (`auto`: applied where `/boot/firmware/cmdline.txt` exists, which is a Pi image; `false`: taken out again). A feature that works on any host (zram) is its own role. Other hardware-only features get their own `<name>_enabled` flag and one assert on the file or tool they touch, like the `/etc/cloud/cloud.cfg.d` check in `roles/base/tasks/network.yml`.
 - Keying behaviour on a group name. Behaviour comes from settings, the `stacks` list and the `drives` list.

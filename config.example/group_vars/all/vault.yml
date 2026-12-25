@@ -22,7 +22,9 @@ vault_rclone_gdrive_token: ""
 # signs in on the login page, which then lets them into the apps that name them; only Tinyauth checks that password,
 # so its two-factor code (totp) always applies. Any other entry is a plain name and password that
 # an app checks itself: Copyparty over WebDAV and its host port, the ntfy app, a program. A login page person may add
-# totp (a base32 two-factor secret, docs/login.md#add-two-factor-codes) and email (the address apps see). A stack or setting reads a secret as vault_users.<name>.password. The
+# totp (a base32 two-factor secret, docs/login.md#add-two-factor-codes) and email (the address apps see). A setting
+# reads a password as vault_users.<name>.password; a compose file gets it through a line in vars.yml
+# (docs/apps.md#what-a-compose-file-can-use). The
 # deploy hashes the passwords where the app allows.
 vault_users:
   # You on the login page.

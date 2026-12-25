@@ -20,9 +20,7 @@
 # copy a deploy keeps when it replaces the password file (.restic-password.<pid>.<date>~).
 {{ restic_password_file }}*
 {{ rclone_config_dir }}
-# The Cloudflare tunnel token: a deploy writes it again from Cloudflare. A line for it stays when cloudflared is not in `stacks`.
-{{ stacks_dir }}/cloudflared/token
-# The alert destinations and their tokens; a deploy writes them again from the vault.
+# The alert destinations and their logins; a deploy writes them again from the vault.
 {{ scripts_dir }}/alert.conf
 {% if 'data-root' in docker_options %}
 # Docker's images and layers: root-owned and rebuilt by pulling.

@@ -14,7 +14,6 @@
     state: absent
   loop:
     - /usr/local/bin/resticprofile
-    - "{{ scripts_dir }}/restore-stacks.sh"
     - "{{ scripts_dir }}/backup-before.sh"
     - "{{ scripts_dir }}/backup-stale.sh"
     - "{{ scripts_dir }}/backup-alert.sh"

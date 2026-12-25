@@ -37,7 +37,6 @@
     - name: Turn on the optional settings that change a template
       ansible.builtin.set_fact:
         private_domain: pi.example.com
-        cloudflare_api_token: render-test-token
         vault_gitea_runner_token: "runner$token"
         vault_garage_admin_token: 'a$b ''c"d\e #f'   # every character .env treats specially
         caddy_sites:

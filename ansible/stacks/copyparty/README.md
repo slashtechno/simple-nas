@@ -20,7 +20,7 @@ To give it a public name, use the tunnel service `http://copyparty:3923`.
 ## Data
 
 - **Your files** are in `<primary drive>/shared/<folder>`, unless you choose another place. The backup covers them.
-- **`<fast drive>/appdata/copyparty/config`** holds the settings and share links. The backup covers it.
+- **`<fast drive>/appdata/copyparty/config`** holds the share links. The backup covers it.
 - **`hist` and `remotes`,** beside `config`, hold thumbnails and other servers' files. The backup leaves them out.
 
 ## Settings worth knowing

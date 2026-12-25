@@ -19,7 +19,7 @@
     content: |
       # Ansible-managed (roles/base). Networking is configured by Ansible, not cloud-init.
       network: {config: disabled}
-    dest: "{{ cloud_init_network_dropin }}"
+    dest: /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg
     owner: root
     group: root
     mode: "0644"

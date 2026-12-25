@@ -12,6 +12,8 @@ stack_shared_values:
   FAST: "{{ drive_mounts.fast | default('') }}"
   PRIMARY: "{{ drive_mounts.primary | default('') }}"
 
+# The shipped stacks, ansible/stacks. The tests, which run from ansible/tests, set it to the same folder.
+stacks_shipped_dir: "{{ playbook_dir }}/stacks"
 # The lines of one stack, `stack`: each vault entry vault_<stack>_<what> as <STACK>_<WHAT>, and with a <stack>_alert_to
 # setting where its alerts go. Only the ones its compose files name.
 stack_secret_env: >-
@@ -86,7 +88,7 @@ dockge_db: "{{ stack_compose.dockge | host_path('dockge', '/app/data/dockge.db')
 
 # --- Copyparty ---
 
-# Where its configuration is on the host: the folder its compose files mount at /cfg.
+# Where Copyparty keeps its share links on the host: the folder its compose files mount at /cfg.
 copyparty_config_dir: "{{ stack_compose.copyparty | host_path('copyparty', '/cfg') }}"
 # The "*" entry of copyparty_folders, {login: permissions}: what each of its logins gets in every folder, on the
 # plugged-in drives and on the remotes (stacks/copyparty/copyparty.conf.j2).

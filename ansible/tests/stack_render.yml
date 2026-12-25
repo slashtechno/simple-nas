@@ -29,13 +29,13 @@
   vars:
     stack_mounted_files: {files: []}   # a deploy finds them on the host
 
-# The compose files are readable and show in a preview's diff; secrets belong in .env. User names are not secrets.
+# The compose files are readable and show in a preview's diff; secrets belong in .env.
 - name: "{{ stack }}'s compose files hold no vault value"
   vars:
     compose_paths: "{{ stack_files | map(attribute='name') | map('regex_replace', '^', stack_out ~ '/') | list }}"
     # A $ in a value is written $$ in a compose file.
     compose_text: "{{ query('ansible.builtin.file', *compose_paths) | join('\n') | replace('$$', '$') }}"
-    vault_names: "{{ query('ansible.builtin.varnames', '^vault_') | reject('search', '_users?$') }}"
+    vault_names: "{{ query('ansible.builtin.varnames', '^vault_') }}"
     login_secrets: "{{ logins | map(attribute='password', default='') | list }}"
     secrets: "{{ (query('ansible.builtin.vars', *vault_names) + login_secrets) | select('string') | select('match', '.{6}') | list }}"
     # The users' emails are not secrets but are personal, and a password hash is made here, not stored in the vault.

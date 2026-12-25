@@ -50,9 +50,11 @@ services:
         exec rclone mount {{ name }}: /remotes/{{ name }} --config /rclone.conf --cache-dir /cache
         --vfs-cache-mode writes --vfs-cache-max-age 5s --attr-timeout 5s --dir-cache-time 5s
     volumes:
-      - ${FAST}/appdata/copyparty/config/rclone.conf:/rclone.conf:ro
+      - ./rclone.conf:/rclone.conf:ro
       - ${FAST}/appdata/copyparty/remotes/cache:/cache
       # shared: the mount made in this container shows on the host, and from there in Copyparty.
       - ${FAST}/appdata/copyparty/remotes/mounts:/remotes:shared
     x-not-backed-up: [/cache, /remotes]
+    labels:
+      files-checksum: ${FILES_CHECKSUM}
 {% endfor %}

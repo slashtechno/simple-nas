@@ -1,10 +1,10 @@
 #!/bin/bash
 # Immich database dump. backup-before.sh runs it with the dump folder as $1, keeps the last 3 files named immich-*, and
-# alerts if this fails. restore-stacks.sh and docs/recover.md depend on the file name immich-db-*.sql.gz.
+# alerts if this fails. restore.sh and docs/recover.md depend on the file name immich-db-*.sql.gz.
 set -euo pipefail
 
 CONTAINER=immich_postgres
-DB_USER=immich   # POSTGRES_USER in compose.yml, also in restore-stacks.sh
+DB_USER=immich   # POSTGRES_USER in compose.yml, also in restore.sh
 DUMP="$1/immich-db-$(date +%Y%m%dT%H%M%S).sql.gz"
 
 docker exec "$CONTAINER" true   # a stopped container fails here, not after the wait below

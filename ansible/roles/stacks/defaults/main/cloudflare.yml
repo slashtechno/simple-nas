@@ -1,12 +1,6 @@
 ---
 # Cloudflare settings shared by the caddy and cloudflared stacks. `just settings cloudflare` prints them with their values.
 
-# API token, from the vault. It needs Zone:DNS:Edit on every zone below; the tunnel also needs Account:Cloudflare Tunnel:Edit.
-cloudflare_api_token: "{{ vault_cloudflare_api_token }}"
-
-# Account ID, from the vault.
-cloudflare_account_id: "{{ vault_cloudflare_account_id }}"
-
 # Your domains on Cloudflare (each a zone there), set in config/group_vars/all/vars.yml, such as [example.com]. private_domain
 # and each name in cloudflared_ingress belong to the one they equal or end with.
 cloudflare_zones: []

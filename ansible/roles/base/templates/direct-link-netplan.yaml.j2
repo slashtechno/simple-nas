@@ -6,5 +6,5 @@ network:
     {{ direct_link_iface }}:
       dhcp4: false
       dhcp6: false
-      addresses: ["{{ direct_link_ip }}/{{ direct_link_prefix }}"]
+      addresses: ["{{ direct_link_ip }}/24"]
       optional: true

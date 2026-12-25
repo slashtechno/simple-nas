@@ -86,7 +86,7 @@ rp local.diff <old-id> <new-id>           # what changed between two snapshots
 |---|---|---|
 | Everything on the `fast` and `primary` drives | Yes | Only the folders you add |
 | Database dumps | Yes | Yes |
-| Copyparty's config | Yes | Yes |
+| Copyparty's share links | Yes | Yes |
 | `/opt/stacks`, with each app's Compose files and `.env` | No, a deploy writes it again | Yes |
 
 A server with no `fast` or `primary` drive backs up the Ansible user's home folder instead.

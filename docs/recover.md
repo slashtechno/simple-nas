@@ -105,7 +105,7 @@ This stops Immich, replaces its database and starts it again.
 
 ```bash
 ls -lh /mnt/backup/stack-dumps/immich-db-*.sql.gz        # choose a dump
-/opt/stacks/scripts/restore-stacks.sh immich /mnt/backup/stack-dumps/immich-db-<timestamp>.sql.gz
+/opt/stacks/immich/restore.sh /mnt/backup/stack-dumps/immich-db-<timestamp>.sql.gz
 ```
 
 ### Gitea
@@ -114,7 +114,7 @@ This replaces Gitea's database, settings and repositories. **Anything pushed sin
 
 ```bash
 ls -lh /mnt/backup/stack-dumps/gitea-dump-*.zip
-/opt/stacks/scripts/restore-stacks.sh gitea /mnt/backup/stack-dumps/gitea-dump-<timestamp>.zip
+/opt/stacks/gitea/restore.sh /mnt/backup/stack-dumps/gitea-dump-<timestamp>.zip
 ```
 
 If either restore fails, the app stays stopped. Fix the error it shows and run the command again.

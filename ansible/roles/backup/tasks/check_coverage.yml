@@ -4,7 +4,7 @@
 - name: Check every enabled stack's data is inside a locally backed-up path
   vars:
     excludes: "{{ lookup('ansible.builtin.template', '../templates/restic-excludes.txt.j2').splitlines() }}"
-    copied: "{{ restic_local_paths | map('regex_replace', '/$', '') | list }}"
+    copied: "{{ backup_local_paths | map('regex_replace', '/$', '') | list }}"
     left_out: "{{ excludes | map('regex_replace', '/$', '') | list }}"
     # Docker's storage is left out of the backup, also when data-root puts it on a data drive.
     outside_docker: "{{ backup_required_dirs | paths_outside([docker_storage_dir]) }}"
@@ -13,7 +13,7 @@
   ansible.builtin.assert:
     that: missing | length == 0
     fail_msg: >-
-      These data directories are outside every path in restic_local_paths, or in Docker's own storage, so the local backup would
+      These data directories are outside every path the local backup copies, or in Docker's own storage, so the local backup would
       skip them: {{ missing }}. Mount a folder on a data drive in place of a named volume; add any other folder (or its drive) to
       restic_local_extra_paths (docs/backups.md).
       To leave one out on purpose, add it to restic_extra_excludes, or name its path in the container under

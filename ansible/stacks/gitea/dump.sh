@@ -1,6 +1,6 @@
 #!/bin/bash
 # Gitea dump. backup-before.sh runs it with the dump folder as $1, keeps the last 3 files named gitea-*, and alerts if
-# this fails. restore-stacks.sh and docs/recover.md depend on the file name gitea-dump-*.zip.
+# this fails. restore.sh and docs/recover.md depend on the file name gitea-dump-*.zip.
 set -euo pipefail
 
 CONTAINER=gitea

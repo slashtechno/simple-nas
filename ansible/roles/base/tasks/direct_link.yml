@@ -31,7 +31,7 @@
         type: ethernet
         conn_name: direct-link
         ifname: "{{ direct_link_iface }}"
-        ip4: "{{ direct_link_ip }}/{{ direct_link_prefix }}"
+        ip4: "{{ direct_link_ip }}/24"
         method4: manual
         autoconnect: true
         # NetworkManager auto-activates the highest-priority profile for a port (the default is 0), so this one

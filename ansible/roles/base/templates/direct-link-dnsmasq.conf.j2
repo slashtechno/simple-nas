@@ -5,7 +5,8 @@ interface={{ direct_link_iface }}
 bind-dynamic
 except-interface=lo
 port=0
-dhcp-range={{ direct_link_dhcp_range }},12h
+{% set network = direct_link_ip.rsplit('.', 1)[0] %}
+dhcp-range={{ network }}.200,{{ network }}.250,12h
 # Without these two, dnsmasq advertises itself as the router and DNS server.
 dhcp-option=3
 dhcp-option=6

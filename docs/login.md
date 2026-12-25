@@ -72,7 +72,7 @@ A new password doesn't sign anyone out of the login page. If somebody else may k
 
 To remove a person, take their name out of the settings in the table and delete their entries from `vault_users`. Then deploy as in step 4, which also ends their session on the login page. If a setting still has a name that is not in the vault, the deploy stops and tells you which. An account in Gitea or Immich is separate: delete it in the app.
 
-An app of your own can use an entry too. For example, `vault_myapp_dav_password: "{{ vault_users.myapp.password }}"` in the vault gives `myapp` the password of the entry `myapp` as `${MYAPP_DAV_PASSWORD}`.
+An app of your own can use an entry too: [give its password the app's name in `vars.yml`](./apps.md#what-a-compose-file-can-use).
 
 ## Add two-factor codes
 
