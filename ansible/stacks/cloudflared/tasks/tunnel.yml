@@ -1,7 +1,7 @@
 ---
 - name: Look up the tunnel by name
   ansible.builtin.uri:
-    url: "{{ cloudflare_api_url }}/accounts/{{ cloudflare_account_id }}/cfd_tunnel?name={{ cloudflared_tunnel_name }}&is_deleted=false"
+    url: "{{ cloudflare_api_url }}/accounts/{{ vault_cloudflare_account_id }}/cfd_tunnel?name={{ cloudflared_tunnel_name }}&is_deleted=false"
   check_mode: false
   changed_when: false
   register: cloudflared_lookup
@@ -31,7 +31,7 @@
 
 - name: Create the tunnel
   ansible.builtin.uri:
-    url: "{{ cloudflare_api_url }}/accounts/{{ cloudflare_account_id }}/cfd_tunnel"
+    url: "{{ cloudflare_api_url }}/accounts/{{ vault_cloudflare_account_id }}/cfd_tunnel"
     method: POST
     body_format: json
     body:

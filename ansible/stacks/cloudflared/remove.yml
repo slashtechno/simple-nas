@@ -11,7 +11,7 @@
 # `value` limits the delete to a CNAME pointing at this tunnel. On your computer, as in tasks/cloudflare.yml.
 - name: Delete the tunnel's DNS records
   community.general.cloudflare_dns:
-    api_token: "{{ cloudflare_api_token }}"
+    api_token: "{{ vault_cloudflare_api_token }}"
     zone: "{{ cloudflare_zones_of_name | first }}"
     record: "{{ item.hostname }}"
     type: CNAME

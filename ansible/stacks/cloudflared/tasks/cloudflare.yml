@@ -7,7 +7,7 @@
   module_defaults:
     ansible.builtin.uri:
       headers:
-        Authorization: "Bearer {{ cloudflare_api_token }}"
+        Authorization: "Bearer {{ vault_cloudflare_api_token }}"
   block:
     - name: Find or create the tunnel
       ansible.builtin.import_tasks: tunnel.yml
@@ -24,7 +24,7 @@
         # fails the deploy. The record of a hostname taken out of cloudflared_ingress stays (docs/web-access.md#limits).
         - name: Point each hostname at the tunnel
           community.general.cloudflare_dns:
-            api_token: "{{ cloudflare_api_token }}"
+            api_token: "{{ vault_cloudflare_api_token }}"
             zone: "{{ cloudflare_zones_of_name | first }}"
             record: "{{ item.hostname }}"
             type: CNAME

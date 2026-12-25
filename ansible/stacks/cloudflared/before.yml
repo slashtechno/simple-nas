@@ -19,9 +19,9 @@
 # can always be rewritten, and it can be revoked in Cloudflare without touching the API token.
 - name: Fetch the tunnel token
   ansible.builtin.uri:
-    url: "{{ cloudflare_api_url }}/accounts/{{ cloudflare_account_id }}/cfd_tunnel/{{ cloudflared_tunnel_id }}/token"
+    url: "{{ cloudflare_api_url }}/accounts/{{ vault_cloudflare_account_id }}/cfd_tunnel/{{ cloudflared_tunnel_id }}/token"
     headers:
-      Authorization: "Bearer {{ cloudflare_api_token }}"
+      Authorization: "Bearer {{ vault_cloudflare_api_token }}"
   delegate_to: localhost
   become: false
   check_mode: false
