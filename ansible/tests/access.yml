@@ -21,7 +21,7 @@
       ansible.builtin.set_fact:
         private_domain: pinas.example.com
         stacks: [tinyauth, garage, dozzle, immich]
-        copyparty_shared_dir: /s   # its default needs a primary drive, which this host does not have
+        primary_drive: /s   # where Copyparty keeps its folders; this host has no such drive
         vault_users:
           alice: {password: a, tinyauth_login: true}
           bob: {password: b, tinyauth_login: true}

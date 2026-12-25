@@ -97,7 +97,7 @@ copyparty_named_logins: "{{ copyparty_everywhere | copyparty_named_logins(copypa
 # these reach this host's copyparty.conf; a tinyauth_login person signs in through Tinyauth (copyparty_sso_enabled).
 copyparty_accounts: "{{ logins | copyparty_accounts(copyparty_named_logins) }}"
 # copyparty_folders with every dir, access and root filled in: {name: {dir, access, root}}. The container mounts each dir.
-copyparty_volumes: "{{ copyparty_folders | copyparty_volumes(copyparty_shared_dir) }}"
+copyparty_volumes: "{{ copyparty_folders | copyparty_volumes(primary_drive ~ '/shared') }}"
 # Parents of nested folder names (myapp for myapp/photos) that are not folders themselves: {parent: [logins]}. Each becomes a
 # read-only volume so the parent address opens and lists its children. The logins are those named in the children's access.
 copyparty_parents: "{{ copyparty_volumes | copyparty_parents }}"

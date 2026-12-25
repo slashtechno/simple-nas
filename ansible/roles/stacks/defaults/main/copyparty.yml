@@ -1,15 +1,12 @@
 ---
 # Settings of the copyparty stack (ansible/stacks/copyparty). `just settings copyparty` prints them with their values.
 
-# Your files in Copyparty: each folder of copyparty_folders that names no dir is inside this directory (primary drive).
-copyparty_shared_dir: "{{ primary_drive }}/shared"
-
 # The folders Copyparty serves, for people and apps alike: {name: {dir, access, root}}, and one "*" entry, {access},
 # whose logins get their permissions in every folder, on the plugged-in drives and on copyparty_remotes (read-only where
 # those are). Each folder is served at /<name>, and / lists the folders a login may open. One folder may have root: true:
 # it is served at / instead. A folder inside it named like another folder, shares or drives is hidden.
-# dir is the folder on the host (created; default: <copyparty_shared_dir>/<name>, so apps/myapp/photos is
-# <copyparty_shared_dir>/apps/myapp/photos). access is {login: permissions}: a login is a vault_users entry with a
+# dir is the folder on the host (created; default: <primary drive>/shared/<name>, so apps/myapp/photos is
+# <primary drive>/shared/apps/myapp/photos). access is {login: permissions}: a login is a vault_users entry with a
 # password or, with copyparty_sso_enabled, a person with `tinyauth_login: true`, or * for everyone and @acct for every
 # login (in a folder only, never in "*"). Permissions are letters: A everything, or r read, w write, m move, d delete (g, G,
 # h and a: see Copyparty's docs). A name is letters, digits, - and _, with / between levels (apps/myapp/photos; the
