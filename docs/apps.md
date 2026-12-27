@@ -358,22 +358,20 @@ If the app has no ready-made image, Compose can build it from a git repository:
 
 To update it, change the commit. If you write a branch name instead, such as `#main`, every deploy builds the newest code, and you have no fixed version to go back to.
 
-For a private repository, Compose has no safe way to use a token. Put this in `before.yml` in the app's folder, add `vault_myapp_repo_token` to the vault, and write `build: ./src` in `compose.yml`:
+For a private repository, use a token that can only read the repositories your apps are built from. On GitHub, that is a fine-grained token with read-only access to "Contents". Add it to the vault as `vault_myapp_repo_token`, put this in `before.yml` in the app's folder, and write `build: ./src` in `compose.yml`:
 
 ```yaml
 - name: Fetch myapp's code
   ansible.builtin.git:
-    repo: https://github.com/you/myapp
+    repo: "https://{{ vault_myapp_repo_token }}@github.com/you/myapp"
     dest: "{{ stack_dest }}/src"
     version: <commit>
-  environment:   # gives git the token without writing it to a file
-    GIT_CONFIG_COUNT: "1"
-    GIT_CONFIG_KEY_0: http.https://github.com/.extraHeader
-    GIT_CONFIG_VALUE_0: "Authorization: Basic {{ ('x-access-token:' ~ vault_myapp_repo_token) | b64encode }}"
   no_log: true   # an error could print the token; to see git's message, run the clone by hand
 ```
 
-Don't write `${MYAPP_REPO_TOKEN}` in the Compose file, because the deploy would then write the token to a file on the server.
+Git saves the token on the server, in `/opt/stacks/myapp/src/.git/config`, where every user of the server can read it. That is why it should only be able to read.
+
+Don't put the token in the address under `build:`, because an error while building could print it.
 
 ## The files a stack can hold
 
