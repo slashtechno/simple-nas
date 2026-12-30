@@ -1,29 +1,20 @@
 # Backups
 
-Copies of your data that a server makes by itself: every day to a second drive, and every week to the cloud. Both are off until you set `backup_local_enabled` or `backup_cloud_enabled`, and you can use either alone. Settings: `just settings backup` and `just settings restic`. To get something back, see [recover.md](./recover.md).
+A server can copy its data every day to a second drive, and every week to the cloud. Both backups are off until you set `backup_local_enabled` or `backup_cloud_enabled`, and you can use either alone. Settings: `just settings backup` and `just settings restic`. To get something back, see [recover.md](./recover.md).
 
 You need `vault_restic_password`, which `just setup` creates. **Keep a copy of it in your password manager.** Without it no backup can be opened, and no backup contains it.
 
 ## How it works
 
-```mermaid
-flowchart LR
-  D["Database dumps"] --> L
-  F["The fast and primary drives"] --> L[("Local backup<br/>on the backup drive<br/>daily, 02:00")]
-  D --> C[("Cloud backup<br/>weekly, Sunday 04:00")]
-  O["/opt/stacks and<br/>Copyparty's config"] --> C
-  L --> K["Monthly check<br/>reads all of it"]
-```
+[restic](https://restic.readthedocs.io/) makes the backups, and [resticprofile](https://creativeprojects.github.io/resticprofile/) runs it with your settings. Each run saves a **snapshot**: your files as they were at that moment. The snapshots are kept in a **repository**, which stores identical data only once. `restic_local_keep` and `restic_cloud_keep` say how long old snapshots stay. Once a month, a check reads the whole local repository to find damage.
 
-[restic](https://restic.readthedocs.io/) makes the backups, and [resticprofile](https://creativeprojects.github.io/resticprofile/) runs it with your settings. Each run saves a **snapshot**: your files as they were at that moment. The snapshots are kept in a **repository**, which stores identical data only once. `restic_local_keep` and `restic_cloud_keep` say how long old snapshots stay.
+Copying a running database's files can give a broken copy, so each app with a database has [a `dump.sh`](./apps.md#dump-a-database) that exports it to a file just before the backup.
 
-A copy of a running database's files can be broken, so each app with a database has a `dump.sh` that exports it to a file just before the backup.
-
-The local backup has the data of all your apps, but a fire or a theft takes it together with the server. The cloud backup survives that. It leaves out your photos and other files until you add them.
+A fire or a theft takes the local backup together with the server. The cloud backup survives that, but it leaves out your photos and other files until you [add them](#choose-what-is-backed-up).
 
 ## Switch backups on
 
-1. Set one or both in `config/host_vars/pinas/vars.yml`. The local backup needs a drive with the role `backup` ([drives.md](./drives.md)). Give every server its own cloud path, because two servers that share one can block each other's backups.
+1. Set one or both in `config/host_vars/pinas/vars.yml`. The local backup needs a drive with the role `backup` ([drives.md](./drives.md)). Give every server its own cloud path, because servers that share one can block each other's backups.
 
    ```yaml
    backup_local_enabled: true
@@ -59,7 +50,7 @@ just backups pinas   # when each job last worked, this week's alerts, and when e
 |---|---|
 | `ok` | The last run worked. |
 | `FAILED` | The last run failed. See [If it breaks](#if-it-breaks). |
-| `SKIPPED` | An [encrypted folder](./encryption.md) was locked or its drive was missing, so the backup did not run. It runs when you unlock the folder. |
+| `SKIPPED` | An [encrypted folder](./encryption.md) was locked or its drive was missing. The backup runs when you unlock the folder. |
 | `LATE` | It has not worked for [too long](#no-run-within-its-limit). |
 
 On the server, you can read a job's log or run it now:
@@ -71,7 +62,7 @@ sudo systemctl start backup-local
 
 ## Inspect a snapshot
 
-These commands run on the server and use the short name `rp`, which you [set once per session](./recover.md#before-you-start). For the cloud backup, write `cloud` in place of `local`. The [backups page](#add-the-backups-page) shows the same in a browser.
+Run these on the server, with the [short name `rp`](./recover.md#before-you-start). For the cloud backup, write `cloud` in place of `local`. The [backups page](#add-the-backups-page) shows the same in a browser.
 
 ```bash
 rp local.snapshots                        # every snapshot and its ID
@@ -105,15 +96,15 @@ restic_extra_excludes:                     # left out of both backups; quote eac
 
 The excludes use [restic's own syntax](https://restic.readthedocs.io/en/stable/040_backup.html#excluding-files). A `!` line can't bring back a file from a folder that is left out as a whole.
 
-To leave out a folder of one app, list it in the app's Compose file under [`x-not-backed-up`](./apps.md#keep-its-data-backed-up). The apps that come with this repo already do this for caches and live databases.
+To leave out a folder of one app, list it in the app's Compose file under [`x-not-backed-up`](./apps.md#keep-its-data-backed-up). The apps that come with this repo already do this.
 
-If the local backup would miss a folder that an app writes to, the deploy stops and names it. Move the data to a drive that is backed up, add the folder to `restic_local_extra_paths`, or leave it out in one of the two ways above. In `restic_extra_excludes`, write exactly the folder that the message names.
+If the local backup would miss a folder that an app writes to, the deploy stops, names it and says what to do. In `restic_extra_excludes`, write exactly the folder that the message names.
 
 To see the final lists on the server, look at `profiles.yaml` and `restic-excludes.txt` in `/opt/stacks/scripts`.
 
 ### Root-only files
 
-Some apps have files that only root can read. The backup jobs run as the Ansible user, and systemd gives them permission to read every file. A backup that you start with `resticprofile` does not have that permission and misses those files, so start the job instead: `sudo systemctl start backup-local`.
+The backup jobs can read every file, including those that only root can read. A backup that you start by hand with `resticprofile` misses root's files, so start the job instead: `sudo systemctl start backup-local`.
 
 ## Set up the cloud repository
 
@@ -127,7 +118,7 @@ just deploy backup --limit pinas
 
 For **another server over SSH**, use `sftp:<user>@<server>:/<path>`. The Ansible user needs an SSH key without a passphrase for that server, and must have connected to it once, so that its host key is known.
 
-Nothing checks the cloud repository for damage by itself, because that means downloading it. Check part of it now and then, on the server:
+The monthly check doesn't read the cloud repository, because that means downloading it. Check part of it now and then, on the server:
 
 ```bash
 rp cloud.check --read-data-subset=5%      # its structure, and a random 5% of the data
@@ -135,7 +126,7 @@ rp cloud.check --read-data-subset=5%      # its structure, and a random 5% of th
 
 ## Add the backups page
 
-[Backrest](https://garethgeorge.github.io/backrest/) is a web page where you can look through the snapshots, search them, and download or restore files. It needs the local backup, `caddy` and `tinyauth`. Add `backups` to the server's `stacks`, then deploy:
+[Backrest](https://garethgeorge.github.io/backrest/) is a web page where you can browse and search the snapshots, and download or restore files. It needs the local backup, `caddy` and `tinyauth`. Add `backups` to the server's `stacks`, then deploy:
 
 ```bash
 just deploy caddy,tinyauth,backups --limit pinas
@@ -147,7 +138,7 @@ Backrest restores only into a new folder. Choose one beside the original, such a
 
 ## Keep an offline copy
 
-You can copy the snapshots to a drive that you unplug and keep somewhere else. [Prepare the drive](./drives.md#prepare-a-drive), but don't add it to `drives`. Do the rest on the server. Each time you plug it in, mount it:
+You can copy the snapshots to a drive that you unplug and keep somewhere else. [Prepare the drive](./drives.md#prepare-a-drive), but don't add it to `drives`. Then, on the server, mount it each time you plug it in:
 
 ```bash
 sudo mkdir -p /mnt/offline
@@ -179,13 +170,13 @@ To get data back from it, see [recover.md](./recover.md#5-restore-from-the-cloud
 
 ## Limits
 
-- The local backup is one copy on one drive. If part of it is damaged, the monthly check finds out, which can be a month later.
+- The local backup is one copy on one drive, and damage to it can go unnoticed until the next monthly check.
 - A run that was missed because the server was off starts at the next boot.
 - A job that is still running after 23 hours is stopped and counts as failed.
 
 ## If it breaks
 
-When a job fails, the alert "backup failed" quotes its first errors. The full log is `journalctl -u backup-local`, or the name of the job in the alert.
+The alert "backup failed" quotes the first errors of the job. The full log is `journalctl -u backup-local`, or the name of the job in the alert.
 
 If the log says a drive `is not a mounted filesystem`, the drive is missing ([drives.md](./drives.md#if-it-breaks)). If it adds `it is locked`, unlock the encrypted folders with `just unlock pinas`.
 
@@ -195,7 +186,7 @@ The database of that app was not exported, usually because its container is stop
 
 ### `the drive holding <repository> is <N>% full`
 
-The local backup stops when its drive is 95% full, because restic needs free space to delete old snapshots. Free some space on the drive. To need less from then on, lower the numbers in `restic_local_keep`.
+The local backup doesn't run when its drive is 95% full, because restic needs free space to delete old snapshots. Free some space on the drive. To need less from then on, lower the numbers in `restic_local_keep`.
 
 ### A job ends with exit 3
 
@@ -209,7 +200,7 @@ restic could not read some files. It saved everything else, and did not delete a
 
 If the log says `The repository contains damaged pack files`, part of the local repository is damaged. A pack is one of the files that restic stores your data in. The backup drive may be failing, so first [check it](./drive-health.md#read-a-drives-smart-counters), and replace it if it is.
 
-Otherwise remove the damaged part. The next backup saves those files again if they are still on the data drive. That backup ends once with exit 3. Older versions and deleted files that were only in the damaged part are lost. On the server, with the short name [`rp`](./recover.md#before-you-start):
+Otherwise remove the damaged part. The next backup saves those files again if they are still on the data drive, and ends once with exit 3. Older versions and deleted files that were only in the damaged part are lost. On the server, with the short name [`rp`](./recover.md#before-you-start):
 
 ```bash
 journalctl -u backup-check                     # shows the ID of the damaged pack
@@ -240,7 +231,7 @@ The Google token has expired. This happens after 6 months without use, or after 
 
 ### Every backup fails after `vault_restic_password` changed
 
-A repository opens only with the password it was created with. The deploy kept the old password on the server, in a file named `~/.restic-password.<number>.<date>~`. Put it back on the server, and then put the same password back in the vault, or the next deploy replaces it again:
+A repository opens only with the password it was created with. The deploy kept that one on the server, in a file named `~/.restic-password.<number>.<date>~`. Put it back there, and then in the vault, or the next deploy replaces it again:
 
 ```bash
 ls -la ~/.restic-password*                                 # the kept copy is the one with a date in its name

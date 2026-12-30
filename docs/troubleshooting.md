@@ -1,16 +1,16 @@
 # Troubleshooting
 
-Find the message or symptom below, and follow the link to the page that explains it. It is quickest to search this page for a few words of the message. `<mount>`, `<name>` and `...` stand for the parts that differ each time.
+Search this page for a few words of your message, and follow the link. `<mount>`, `<name>` and `...` stand for the parts that differ each time.
 
 If your message is not here:
 
-- **A deploy failed.** [everyday-use.md](everyday-use.md#a-deploy-failed) shows how to read the output. When a check stopped the deploy, the message itself says what to change.
-- **An app doesn't work.** Start with [its status and its log](everyday-use.md#an-app-doesnt-work).
-- **Something else.** Most pages end with a section "If it breaks". [config.md](config.md#the-parts) lists the parts of the system and their pages.
+- **A deploy failed:** [read its output](everyday-use.md#a-deploy-failed).
+- **An app doesn't work:** look at [its status and its log](everyday-use.md#an-app-doesnt-work).
+- **Something else:** most pages end with a section "If it breaks". [config.md](config.md#the-parts) lists the parts of the system and their pages.
 
 ## An alert, or the same text in `just backups`, `just disks` or the system log
 
-The title of an alert starts with the server's name. Search for the rest of the title, or for the text below it.
+The title of an alert starts with the server's name. Search for the rest of the title, or for the text.
 
 | The alert says | Go to |
 |---|---|
@@ -109,6 +109,7 @@ The title of an alert starts with the server's name. Search for the rest of the 
 | Paths on a drive hang, then `No such device` | [drives.md](drives.md#paths-on-a-drive-hang-for-30-seconds-then-fail-with-no-such-device) |
 | Every access to a drive is an I/O error | [drives.md](drives.md#every-access-to-a-drive-returns-an-io-error) |
 | A drive drops out, or `timing out command` then read-only | [drives.md](drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) |
+| `No space left on device`, but `df` shows free space | [drives.md](drives.md#no-space-left-on-device-while-df-shows-free-space) |
 | The backup drive `is not a mounted filesystem` | [drives.md](drives.md#a-backup-jobs-log-says-the-backup-drive-is-not-a-mounted-filesystem) |
 | An app's folder is empty, or a stack fails on a locked folder | [encryption.md](encryption.md#unlock-after-a-boot) |
 | The host is slow or apps are killed | [host.md](host.md#memory-is-running-out) |

@@ -21,11 +21,7 @@ sequenceDiagram
   C->>A: the request, with alice's name in a header
 ```
 
-Caddy asks Tinyauth about every request to an app behind the login. Tinyauth checks that you are signed in, and that you [may open that app](#decide-who-may-open-an-app). An app with no rule is closed to everyone.
-
-The app believes the user name that Caddy sends. To keep other containers from sending a false one, each of these apps has a [network that only Caddy shares](./everyday-use.md#choose-ports-names-and-networks). Caddy also removes Tinyauth's cookie before it passes a request on, so an app can't use your session to open the others.
-
-Gitea and Immich have user accounts of their own. They can show a [button that signs you in through Tinyauth](#let-an-app-sign-in-through-tinyauth) instead.
+An app with no rule in [`app_users`](#decide-who-may-open-an-app) is closed to everyone. Each app behind the login has a [network that only Caddy shares](./everyday-use.md#choose-ports-names-and-networks), and Caddy removes Tinyauth's cookie before it passes a request on, so an app can't use your session to open the others.
 
 Each server runs its own Tinyauth, so you sign in once per server.
 
@@ -39,7 +35,7 @@ All logins for Tinyauth, Copyparty and ntfy are in one list, `vault_users`, in t
 | Copyparty itself: a WebDAV client, or its port | Only a password | [`copyparty_folders`](../ansible/stacks/copyparty/README.md#folders-and-logins) |
 | ntfy itself: the phone app | Only a password | [`ntfy_access`](./alerts.md#run-your-own-ntfy-server) |
 
-One person may need several entries, because a WebDAV client and the ntfy app can't show the login page or ask for a two-factor code. `just setup` therefore creates `you` for the login page, `you-dav` for Copyparty and `you-phone` for ntfy. The endings are only a habit. It also creates `ntfy_alerts`, which the servers and apps use to send alerts.
+A WebDAV client and the ntfy app can't show the login page, so each needs an entry of its own. `just setup` creates `you`, `you-dav` and `you-phone`, and `ntfy_alerts` for sending alerts.
 
 1. Open the shared vault:
 
@@ -72,7 +68,7 @@ A new password doesn't sign anyone out of the login page. If somebody else may k
 
 To remove a person, take their name out of the settings in the table and delete their entries from `vault_users`. Then deploy as in step 4, which also ends their session on the login page. If a setting still has a name that is not in the vault, the deploy stops and tells you which. An account in Gitea or Immich is separate: delete it in the app.
 
-An app of your own can use an entry too: [give its password the app's name in `vars.yml`](./apps.md#what-a-compose-file-can-use).
+An app of your own can [use an entry's password](./apps.md#what-a-compose-file-can-use) too.
 
 ## Add two-factor codes
 
@@ -91,6 +87,12 @@ There are no recovery codes. If a phone is lost, replace the secret in the vault
 
 People can also sign in to the login page with a GitHub or Google account.
 
+Before you use this, know that:
+
+- **The two-factor code in `vault_users` is not asked for.** The provider's own applies instead.
+- **Apps may see another user name.** They get the GitHub user name, or for Google the email with `_` for `@`. Gitea and Immich then see a new person until you link the accounts. If someone's GitHub name equals the name of another entry in `vault_users`, that person would be taken for the other one in every app, so don't give them an `email`.
+- **The provider must check email addresses.** With one that lets people register any address, anyone could get in.
+
 1. Make an OAuth app at the provider. Its callback URL is `https://auth.pinas.example.com/api/oauth/callback/github`, or the same ending in `google`.
 2. Put the client secret in the vault as `vault_tinyauth_github_secret`, and the rest in the server's `vars.yml`:
 
@@ -106,12 +108,6 @@ People can also sign in to the login page with a GitHub or Google account.
 
 3. In `vault_users`, give each person who may sign in this way the `email` of their account at the provider. The deploy lets in only these addresses, and stops if there are none.
 4. Deploy `tinyauth`.
-
-Before you use this, know that:
-
-- **The two-factor code in `vault_users` is not asked for.** The provider's own applies instead.
-- **Apps may see another user name.** They get the GitHub user name, or for Google the email with `_` for `@`. Gitea and Immich then see a new person until you link the accounts. If someone's GitHub name equals the name of another entry in `vault_users`, that person would be taken for the other one in every app, so don't give them an `email`.
-- **The provider must check email addresses.** With one that lets people register any address, anyone could get in.
 
 Other providers, such as Pocket ID or Authentik, work too: see [Tinyauth's guide](https://tinyauth.app/docs/guides/other-oauth/).
 
@@ -144,23 +140,28 @@ app_users:
 
 Then deploy `tinyauth`. The people are entries in `vault_users` with `tinyauth_login: true`, and `"*"` must name at least one. Someone you name nowhere can sign in, but can't open anything.
 
-The person's device must also be able to reach the app. Private names open only on your tailnet, so a friend needs [one more step](./web-access.md#reach-an-app-from-a-device-off-the-tailnet).
+A friend's device also needs [a way to reach the app](./web-access.md#reach-an-app-from-a-device-off-the-tailnet).
 
-On the left is usually the name of a stack. It can also be an address from [`caddy_sites`](./web-access.md#add-a-name-of-your-own), written the same way as there. Any other name is taken for an app you [run in Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile) or by hand, so a misspelt name gives no error. `just facts dozzle` shows who may open an app.
+On the left, write the stack's name, or an address exactly as it stands in [`caddy_sites`](./web-access.md#add-a-name-of-your-own). Check the spelling: a wrong name gives no error, because it could be an app you [run in Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile) or by hand. `just facts dozzle` shows who may open an app.
 
-Some apps decide this themselves:
-
-- **Copyparty:** its [folders](../ansible/stacks/copyparty/README.md#folders-and-logins) name the people. Don't list it in `app_users`.
-- **Gitea and Immich:** whoever has an account there gets in. Don't list them either. A friend who only uses Immich needs just an Immich account. To let them use the "Sign in with Tinyauth" button, also add them to `vault_users` with `tinyauth_login: true`.
-- **An app of your own with a "Sign in with Tinyauth" button:** Tinyauth signs in every user, and the app's settings decide who gets an account.
-
-If the deploy stops with `Who may open what`, the message says which name is wrong.
+Don't list Copyparty, Gitea, Immich or an app with a "Sign in with Tinyauth" button here. Copyparty's [folders](../ansible/stacks/copyparty/README.md#folders-and-logins) name its people, and the others let in whoever has an account in the app. To use the button, the person also needs an entry in `vault_users` with `tinyauth_login: true`.
 
 ## Put the login in front of a public name
 
-By default the login works for private names only, such as `dozzle.pinas.example.com`. To put it in front of an app that you publish on the internet, move the login page to a public name as well.
+To put the login in front of an app that you publish on the internet, move the login page to a public name as well. A browser sends Tinyauth's cookie only to names that share the login page's parent. A public name on a free Cloudflare plan has to be directly under your domain, such as `myapp.example.com`, so the login page has to be there too, at `auth-pinas.example.com`. Private names keep working.
 
-This is because a browser sends Tinyauth's cookie only to names that share the login page's parent. For `auth.pinas.example.com` that is everything under `pinas.example.com`. A public name on a free Cloudflare plan has to be directly under your domain, such as `myapp.example.com`. With the login page at `auth-pinas.example.com`, the cookie covers all of `example.com`, private names included.
+Before you do this, know that:
+
+- **Anyone on the internet can then try passwords.** Tinyauth locks a name for 5 minutes after 3 wrong ones. Give every user a long random password or a [two-factor code](#add-two-factor-codes).
+- **Every public name under the domain must go through Caddy**, as `myapp` does in the steps below. If the tunnel leads straight to an app, that app receives your Tinyauth session. An app with its own login that is already public needs the same change, but without the login. For Immich, set its `service` to `http://caddy:80` and add this to `caddy_sites`, where Caddy removes the session:
+
+  ```yaml
+  http://photos.example.com: {reverse_proxy: "immich_server:2283"}
+  ```
+
+  The same goes for any other web server under the domain, so use a domain that is only yours.
+- **Cloudflare can see the passwords and codes typed on the page.** New sign-ins also need Cloudflare to be up, even for private names. Devices that are signed in already are not affected, and neither is `just unlock`.
+- **Users without an `email` get a new made-up one**, such as `alice@example.com`. Immich finds people by email, so set `email` in `vault_users` to the address Immich has.
 
 1. Change the login page's address. If you have several servers, give each its own:
 
@@ -193,27 +194,14 @@ This is because a browser sends Tinyauth's cookie only to names that share the l
    just deploy caddy,tinyauth,cloudflared --limit pinas
    ```
 
-4. If you use a [provider login](#add-a-provider-login), change its callback URL to the new address.
-
-Before you do this, know that:
-
-- **Anyone on the internet can now try passwords.** Tinyauth locks a name for 5 minutes after 3 wrong ones. Give every user a long random password or a [two-factor code](#add-two-factor-codes).
-- **Every public name under the domain must go through Caddy**, as `myapp` does above. If the tunnel leads straight to an app, that app receives your Tinyauth session. An app with its own login that is already public needs the same change, but without the login. For Immich, set its `service` to `http://caddy:80` and add this to `caddy_sites`, where Caddy removes the session:
-
-  ```yaml
-  http://photos.example.com: {reverse_proxy: "immich_server:2283"}
-  ```
-
-  The same goes for any other web server under the domain, so use a domain that is only yours.
-- **Cloudflare can see the passwords and codes typed on the page.** New sign-ins also need Cloudflare to be up, even for private names. Devices that are signed in already are not affected, and neither is `just unlock`.
-- **Users without an `email` get a new made-up one**, such as `alice@example.com`. Immich finds people by email, so set `email` in `vault_users` to the address Immich has.
+4. If you use a [provider login](#add-a-provider-login), change its callback URL to the new address. In your own apps with a "Sign in with Tinyauth" button, change the provider's address to `https://auth-pinas.example.com` and deploy them.
 
 To go back to a private login page:
 
 1. Delete the file from step 1, or only those lines if you keep other changes in it.
 2. From the lines in step 2, delete the ones for `auth-pinas.example.com` and `myapp.example.com`. Keep `"*"` in `app_users`, because the deploy stops without it.
 3. Deploy the same apps as in step 3. The deploy also stops if a public name is still behind the login.
-4. If you changed the callback URL of a provider, change it back.
+4. If you changed a provider's callback URL, or the provider's address in your own apps, change it back.
 
 The two public names then answer 404. [Delete their DNS records](./web-access.md#limits) in Cloudflare's dashboard.
 
@@ -259,7 +247,7 @@ docker logs tinyauth                   # on the server: why not?
 just deploy tinyauth --limit pinas     # on the laptop
 ```
 
-Until it works again, you can reach an app [through an SSH tunnel](./web-access.md#reach-an-app-without-caddy-or-the-login) with `just tunnel pinas dozzle 8080`. Apps with a port still open at `http://pinas:<port>`, and `just unlock pinas` does the unlock page's job.
+Until then, use [an SSH tunnel](./web-access.md#reach-an-app-without-caddy-or-the-login), the app's port if it has one, or `just unlock pinas` for encrypted folders.
 
 ### A signed-in user is refused an app
 

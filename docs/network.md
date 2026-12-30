@@ -1,29 +1,22 @@
 # Network
 
-How your laptop reaches a server: over the home network, over Tailscale, or through a cable. Tailscale is on by default (`tailscale_enabled`) and needs a Tailscale account. The other parts of this page are optional. `just settings tailscale`, `just settings direct_link` and `just settings connectivity` list the settings.
+How your laptop reaches a server: over the home network, over Tailscale, or through a cable. Tailscale is on by default (`tailscale_enabled`) and needs an account. The rest of this page is optional. Settings: `just settings tailscale`, `just settings direct_link`, `just settings connectivity`.
 
 ## How it works
 
-```mermaid
-flowchart LR
-  laptop[Laptop] -->|"Tailscale: pinas.your-tailnet.ts.net, from anywhere"| server[Server]
-  laptop -->|"home network: its LAN address"| server
-  laptop -->|"direct cable: pinas.local"| server
-```
+Every `just` command that talks to a server uses SSH, and takes the address from `ansible_host` in `config/inventory.yml`. A new server starts with its LAN address there. Once it is on your private Tailscale network, called a tailnet, you replace that with its tailnet name, which works from anywhere.
 
-Every deploy, and every `just` command that talks to a server, uses SSH. The address comes from `ansible_host` in `config/inventory.yml`.
-
-A new server starts with its LAN address there. Once it has joined your Tailscale network, called a tailnet, you replace that with its tailnet name, which works from any network.
+If you don't want Tailscale, set `tailscale_enabled: false` and keep the LAN address in `ansible_host`. Deploys then work only from your home network, and the apps open only at their ports, because [private names](./web-access.md#give-the-host-a-private-domain) need the tailnet.
 
 ## Join the tailnet
 
-1. Install Tailscale on the server, while `ansible_host` is still the LAN address. On a new server, [setup.md](./setup.md#5-prepare-the-host) does this together with other parts:
+1. Install Tailscale on the server, while `ansible_host` is still the LAN address ([setup.md](./setup.md#5-prepare-the-host) does this on a new server):
 
    ```bash
    just deploy tailscale --limit pinas -K   # -K: ask for the sudo password, needed until the base role has run once
    ```
 
-2. Log the server in, and open the link this prints:
+2. Log the server in, and open the link this prints. `<user>` on this page is the server's `ansible_user` from `config/inventory.yml`.
 
    ```bash
    ssh <user>@<LAN address> sudo tailscale up
@@ -32,13 +25,9 @@ A new server starts with its LAN address there. Once it has joined your Tailscal
 3. In `config/inventory.yml`, set `ansible_host` to the tailnet name, `pinas.<tailnet>.ts.net`.
 4. In the Tailscale admin console, turn off key expiry for the server. Otherwise it drops off the tailnet after 180 days, until you log it in again.
 
-`<user>` on this page is the server's `ansible_user` from `config/inventory.yml`.
-
-If you don't want Tailscale, set `tailscale_enabled: false` and keep the LAN address in `ansible_host`. Deploys then work only from your home network, and the apps open only at their ports, because [private names](./web-access.md#give-the-host-a-private-domain) need the tailnet.
-
 ## Set Tailscale's options
 
-`tailscale_set_args` holds options for the command `tailscale set`. For example, this makes the server an exit node, which your other devices can send all their traffic through, and gives them access to the rest of your home network:
+`tailscale_set_args` holds options for the command `tailscale set`. This example makes the server an exit node, which your other devices can send all their traffic through, and gives them access to the rest of your home network:
 
 ```yaml
 tailscale_set_args: [--advertise-exit-node, --advertise-routes=192.168.1.0/24]
@@ -50,22 +39,22 @@ Removing an option from the list does not undo it. Deploy its opposite once, suc
 
 ## Set up a direct Ethernet link
 
-You can connect a laptop to the server's unused Ethernet port for faster copies, and as a way in when Wi-Fi is down. The laptop gets its address from the server. A cable or switch between several servers works too.
+Connect a laptop to the server's unused Ethernet port for faster copies, and as a way in when Wi-Fi is down. A cable or switch between several servers works too.
 
-1. Set `direct_link_enabled: true` in the server's `vars.yml`. If the server is not a Raspberry Pi, also set `direct_link_iface` to the name of the port, which `ip link` on the server shows. The port can't be the one that connects the server to your network, and the deploy stops if it is.
+1. Set `direct_link_enabled: true` in the server's `vars.yml`. If the server is not a Raspberry Pi, also set `direct_link_iface` to the name of the port, which `ip link` on the server shows. The port can't be the one that connects the server to your network.
 2. Deploy:
 
    ```bash
    just deploy base --limit pinas
    ```
 
-3. Plug in the cable and connect:
+3. Plug in the cable and connect. The laptop gets its address from the server.
 
    ```bash
    ssh <user>@pinas.local   # the server's own hostname, with .local
    ```
 
-Two servers that are both on the tailnet find the cable by themselves. Anything that uses their tailnet names, such as a [Copyparty remote](../ansible/stacks/copyparty/README.md#show-another-servers-folders), then goes over the cable, and back over Wi-Fi when you unplug it. To check, run this on one of them:
+Two servers on the tailnet use the cable by themselves. Anything that uses their tailnet names, such as a [Copyparty remote](../ansible/stacks/copyparty/README.md#show-another-servers-folders), goes over it while it is plugged in. To check, run this on one of them:
 
 ```bash
 tailscale ping <other server>   # "via 10.10.20.x" means it uses the cable
@@ -75,25 +64,23 @@ If you change a link setting later, unplug the cable and plug it in again after 
 
 ## Turn off Wi-Fi power saving
 
-Wi-Fi power saving can make a busy server stall. To turn it off, set `wifi_powersave_off_enabled: true` and deploy `base`. The server needs to use NetworkManager. The change takes effect the next time Wi-Fi connects, such as after a reboot.
+If a server on Wi-Fi stalls when it is busy, set `wifi_powersave_off_enabled: true` and deploy `base`. The server needs to use NetworkManager. The change takes effect the next time Wi-Fi connects, such as after a reboot.
 
 ## Turn on the connectivity watchdog
 
-Sometimes a server keeps its Wi-Fi address and answers ping, while every real connection fails. The watchdog notices this and reconnects the network. It needs NetworkManager to do that.
-
-Set `connectivity_watchdog_enabled: true` and deploy:
+If a server sometimes answers ping while every real connection fails, the watchdog can notice that and reconnect the network. It needs NetworkManager. Set `connectivity_watchdog_enabled: true` and deploy:
 
 ```bash
 just deploy connectivity_watchdog --limit pinas
 ```
 
-It tests the internet connection every 2 minutes and reconnects after several failures in a row. It can't tell a fault on the server from an internet outage, so it stops trying after a few reconnects. It never reboots the server. When the connection is back, it sends an [alert](./alerts.md).
+It tests the internet connection every 2 minutes and reconnects after several failures in a row. If a few reconnects don't help, it stops trying until the connection is back. It never reboots the server. When the connection is back, it sends an [alert](./alerts.md).
 
-The number of attempts and the time between them are at the top of `ansible/roles/connectivity_watchdog/files/connectivity-watchdog.sh`. To see what it did, run `journalctl -t connectivity` on the server.
+Its numbers are at the top of `ansible/roles/connectivity_watchdog/files/connectivity-watchdog.sh`. To see what it did, run `journalctl -t connectivity` on the server.
 
 ## Limits
 
-A deploy can break the connection it runs over, and then only a monitor and keyboard will get you in. Before you change the direct link or a Wi-Fi setting, check that you have a second way in, and run `just preview base --limit pinas`.
+A deploy can break the connection it runs over, and then only a monitor and keyboard will get you in. Before you change the direct link or a Wi-Fi setting, run `just preview base --limit pinas` and check that you have a second way in.
 
 ## If it breaks
 
@@ -128,7 +115,7 @@ ip -4 addr show eth0            # eth0: the port in direct_link_iface
 systemctl status avahi-daemon
 ```
 
-If the port shows an address, use that in place of the name. If it is not the one you set in `direct_link_ip`, or the laptop's own address starts with `169.254`, unplug the cable and plug it in again.
+If the port shows an address, use that instead of the name. If it is not the one you set in `direct_link_ip`, or the laptop's own address starts with `169.254`, unplug the cable and plug it in again.
 
 ### SSH says the host's key changed
 

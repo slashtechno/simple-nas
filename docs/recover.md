@@ -1,6 +1,6 @@
 # Recover
 
-How to get lost data back from the [backups](./backups.md). Find your case in the table, read [Before you start](#before-you-start), and then follow that one section from its first step.
+How to get lost data back from the [backups](./backups.md). Find your case, read [Before you start](#before-you-start), then follow that one section from its first step.
 
 | What was lost | Go to |
 |---|---|
@@ -22,7 +22,7 @@ alias rp='resticprofile -c /opt/stacks/scripts/profiles.yaml'
 
 `rp local.<command>` then runs a restic command on the local backup, and `rp cloud.<command>` on the cloud one.
 
-Each run of the backup saved a snapshot, which is all the files as they were at that moment. A restore writes the files of one snapshot back. It replaces files that are there under the same name, and leaves files that the snapshot doesn't have. At the end it prints a summary. If that says `Restored 0 files/dirs`, the path you gave is not in that snapshot, so check how it is written.
+Each run of the backup saved a snapshot: all the files as they were at that moment. A restore writes the files of one snapshot back. It replaces files that have the same name, and leaves other files alone. If it ends with `Restored 0 files/dirs`, the path you gave is not in that snapshot, so check how it is written.
 
 If you use encrypted folders, run `just unlock pinas` on your laptop first. Nothing can be written to a locked folder.
 
@@ -30,7 +30,7 @@ The examples use `/mnt/fast`, `/mnt/primary` and `/mnt/backup`. Yours are the `m
 
 ### Restore files that belong to root
 
-Files that you restore with `rp` belong to you afterwards, and `rp` can't write into a folder that belongs to root, such as Immich's photos. `rp local.ls -l latest <path>` shows who owns the files. If that is root or anyone else than you, use `sudo` with the full command, which also gives the files back to their owner:
+Files that you restore with `rp` belong to you afterwards, and `rp` can't write into a folder that belongs to root, such as Immich's photos. `rp local.ls -l latest <path>` shows who owns the files. If that is anyone else than you, use `sudo` with the full command, which also gives the files back to their owner:
 
 ```bash
 # --no-cache: keep root's files out of your restic cache
@@ -40,7 +40,7 @@ sudo resticprofile -c /opt/stacks/scripts/profiles.yaml local.restore <snapshot-
 
 ### Restore many gigabytes
 
-This can take hours. Let systemd run it, so that it goes on if your connection drops. For example:
+This can take hours. Let systemd run it, so that it goes on if your connection drops:
 
 ```bash
 # --unit: a name for it; --collect: forget it when it ends, also after an error
@@ -49,17 +49,6 @@ journalctl -fu restore   # follow it; Ctrl-C stops following, not the restore
 ```
 
 It is done when the log says `restore.service: Deactivated successfully`. If it says `Failed with result`, the lines above that name the files it could not restore. You can run the same command again.
-
-### Restore a path with spaces or special characters
-
-With a space, `[`, `]`, `*` or `?` in the path, `resticprofile` can restore nothing or the wrong file. Run `restic` itself, put the path in single quotes, and write a `\` before each `[`, `]`, `*` and `?`:
-
-```bash
-grep -E 'repository|password-file' /opt/stacks/scripts/profiles.yaml   # the two values to fill in below
-sudo restic -r <repository> --password-file <password-file> restore <snapshot-id> --no-cache --include '/mnt/primary/My Files \[2024\]/a.txt' --target /   # My Files [2024]/a.txt
-```
-
-For a cloud backup on Google Drive, `restic` also needs the login. Write `sudo RCLONE_CONFIG="$HOME/.config/rclone/rclone.conf" restic` in place of `sudo restic`.
 
 ## 1. Restore files or a folder
 
@@ -84,7 +73,7 @@ For a cloud backup on Google Drive, `restic` also needs the login. Write `sudo R
    rp local.restore latest --include /mnt/primary/shared/files --target /
    ```
 
-   If the files belong to root, or the path has special characters, use the commands [above](#restore-files-that-belong-to-root).
+   If the files [belong to root](#restore-files-that-belong-to-root), or the path has [special characters](#restore-a-path-with-spaces-or-special-characters), use those commands instead.
 
 To get files onto another computer, download them from the [backups page](./backups.md#add-the-backups-page). Without that page, run this on the other computer:
 
@@ -93,11 +82,22 @@ To get files onto another computer, download them from the [backups page](./back
 ssh <user>@<server's address> 'resticprofile -c /opt/stacks/scripts/profiles.yaml local.dump latest /mnt/primary/shared/files' > files.tar
 ```
 
+### Restore a path with spaces or special characters
+
+With a space, `[`, `]`, `*` or `?` in the path, `resticprofile` can restore nothing or the wrong file. Run `restic` itself, put the path in single quotes, and write a `\` before each `[`, `]`, `*` and `?`:
+
+```bash
+grep -E 'repository|password-file' /opt/stacks/scripts/profiles.yaml   # the two values to fill in below
+sudo restic -r <repository> --password-file <password-file> restore <snapshot-id> --no-cache --include '/mnt/primary/My Files \[2024\]/a.txt' --target /   # My Files [2024]/a.txt
+```
+
+For a cloud backup on Google Drive, `restic` also needs the login. Write `sudo RCLONE_CONFIG="$HOME/.config/rclone/rclone.conf" restic` in place of `sudo restic`.
+
 ## 2. Restore an app's database
 
-The last three dumps of each app are in `/mnt/backup/stack-dumps`, or in `/var/lib/backup-work/stack-dumps` if the server has only the cloud backup. For an older dump, restore that folder from an older snapshot into a separate folder, as in section 1. Don't put an old dump back in `stack-dumps`, because the next backup deletes all but the newest three there.
+The last three dumps of each app are in `/mnt/backup/stack-dumps`, or in `/var/lib/backup-work/stack-dumps` if the server has only the cloud backup. The app must have been deployed, because the restore uses its containers. Its database may be new and empty.
 
-The app must have been deployed, because the restore uses its containers. It also works when its database is new and empty.
+For an older dump, restore that folder from an older snapshot into a separate folder, as in section 1. Don't put an old dump back in `stack-dumps`, because the next backup deletes all but the newest three there.
 
 ### Immich
 
@@ -121,7 +121,7 @@ If either restore fails, the app stays stopped. Fix the error it shows and run t
 
 ### Garage
 
-Garage has data blocks, which are ordinary files that you restore as in section 1, and metadata, which says what the blocks belong to. The metadata is in the dump `garage-meta-*.tar.gz`, together with Garage's private key, so don't share that file.
+Garage has data blocks, which are ordinary files that you restore as in section 1, and metadata, which says what the blocks belong to. The metadata is in the dump `garage-meta-*.tar.gz`. That file also has Garage's private key, so don't share it.
 
 On a new drive the metadata folder is empty, and a deploy of Garage stops until you have done this. In that case leave out the lines with `docker` and `mv`, and deploy Garage at the end.
 
@@ -141,7 +141,9 @@ When you can see your buckets and keys in Garage's web page, delete `db.lmdb.old
 
 ### An app of your own
 
-This is for a Postgres database with [the `dump.sh` from apps.md](./apps.md#dump-a-database). `--username` and the last word of the `psql` line are `DB_USER` and `DB_NAME` from that file.
+These are for an app with one of [the two `dump.sh` scripts from apps.md](./apps.md#dump-a-database).
+
+**A Postgres database.** `--username` and the last word of the `psql` line are `DB_USER` and `DB_NAME` from that file.
 
 ```bash
 ls -lh /mnt/backup/stack-dumps/myapp-db-*.sql.gz   # choose a dump
@@ -155,9 +157,25 @@ docker start myapp                                 # when the line above has end
 
 If `psql` can't connect, the database is still starting. Wait a few seconds and run that line again.
 
+**A copy of the app's data folder**, `myapp-data-*.tar.gz`. This replaces the whole folder:
+
+```bash
+ls -lh /mnt/backup/stack-dumps/myapp-data-*.tar.gz   # choose a dump
+DATA=/mnt/fast/appdata/myapp                         # the folder on the server, from the app's compose.yml
+docker stop myapp
+sudo mv $DATA $DATA.old                              # keep the current one until you know the restore worked
+sudo mkdir $DATA
+sudo chown --reference=$DATA.old $DATA               # the same owner as before
+# -x: unpack; -z: gzip; -f: this file; -C: into this folder; --strip-components=1: without the top folder in the dump
+sudo tar -xzf /mnt/backup/stack-dumps/myapp-data-<timestamp>.tar.gz -C $DATA --strip-components=1
+docker start myapp
+```
+
+When the app has its data again, delete `/mnt/fast/appdata/myapp.old`.
+
 ## 3. Replace a lost drive
 
-If you lost the **backup drive**, [detach it](./drives.md#detach-a-drive) (steps 1 to 3), [prepare a new one](./drives.md#prepare-a-drive), put its `uuid` in `drives`, deploy everything, and [run the first backup](./backups.md#switch-backups-on). The old snapshots are gone, so the history starts again.
+If you lost the **backup drive**, [detach it](./drives.md#detach-a-drive) (steps 1 to 3), [prepare a new one](./drives.md#prepare-a-drive), put its `uuid` in `drives`, deploy everything, and [run the first backup](./backups.md#switch-backups-on). The old snapshots are gone.
 
 If you lost a **data drive**, follow these steps. The example is `/mnt/primary`. If the local backup is lost too, or you never had one, do steps 1 to 4 and then go on with [section 5](#5-restore-from-the-cloud-or-an-offline-copy).
 
@@ -168,7 +186,7 @@ If you lost a **data drive**, follow these steps. The example is `/mnt/primary`.
    sudo rm -f /opt/stacks/scripts/after-unlock.d/50-backups.sh                    # it starts a backup after an unlock
    ```
 
-   The deploy in step 6 puts both back.
+   The deploy in step 6 puts both back. If the server restarts before the deploy that starts the apps, stop them again: a missed backup starts at boot.
 
 2. [Detach the old drive](./drives.md#detach-a-drive) (steps 1 to 3), which also stops the apps that use it.
 3. [Prepare the new drive](./drives.md#prepare-a-drive). Replace the `uuid` in the old drive's entry in `drives`, and the `fstype` if you chose another one. Keep the same `mount`. Then mount it:
@@ -185,11 +203,11 @@ If you lost a **data drive**, follow these steps. The example is `/mnt/primary`.
    sudo cp /mnt/primary/.<name>.gocryptfs/gocryptfs.conf /root/<name>.gocryptfs.conf
    ```
 
-   Save the new master key in your password manager. The last line sets the new `gocryptfs.conf` aside. The restore in the next step replaces that file with the old one, which can't open files written with the new key.
+   Use the passphrase of your other folders, and save the new master key in your password manager. The last line sets the new `gocryptfs.conf` aside, because the restore in the next step replaces it with the old one, which can't open files written with the new key.
 
    If you had [moved the backup logins](./encryption.md#lock-the-dumps-and-backup-logins) into a folder on this drive, run `just deploy backup --limit pinas` now to write them again, and then repeat step 1.
 
-5. Restore the drive. `rp local.snapshots` lists the snapshots. Take the newest one from before the drive was lost. A large drive takes hours, so systemd runs the restore, and it goes on if your connection drops.
+5. Restore the drive. `rp local.snapshots` lists the snapshots. Take the newest one from before the drive was lost. This can take hours, and goes on if your connection drops.
 
    ```bash
    sudo systemd-run --unit=restore --collect resticprofile -c /opt/stacks/scripts/profiles.yaml local.restore <snapshot-id> --no-cache --include /mnt/primary --target /
@@ -210,21 +228,21 @@ If you lost a **data drive**, follow these steps. The example is `/mnt/primary`.
 
    If the deploy stops at Immich because `system-config answered 401`, its database is still empty and doesn't know the deploy's key. Restore that database (step 7) and run the deploy again.
 
-7. Restore the other databases that were on the drive, as in [section 2](#2-restore-an-apps-database). Do this on the same day. Until then the apps run with empty databases, each backup adds a dump of those, and only the newest three dumps are kept.
+7. Restore the other databases that were on the drive, as in [section 2](#2-restore-an-apps-database). **Do this on the same day.** Until then each backup adds a dump of the empty databases, and only the newest three dumps are kept.
 8. If stacks that you made in Dockge were on the drive, start them again on Dockge's page. The deploy doesn't do that.
-9. Reboot the server once, and run `just unlock pinas` if you use encrypted folders. Only after a reboot are apps kept from writing to the root drive when the new drive is missing.
+9. Reboot the server once, and run `just unlock pinas` if you use encrypted folders. Until that reboot, apps can write to the root drive when the new drive is missing.
 
 ## 4. Rebuild or move a host
 
 You need `config/` and the vault password. If you lost those, start with [section 6](#6-replace-a-lost-laptop-or-vault-password).
 
-If you need some files before the server works again and its drives survived, connect a drive to another Linux computer and copy them. For files in an encrypted folder, [open the folder there](./encryption.md#open-a-folder-on-another-computer).
+If you need some files before the server works again and its drives survived, connect a drive to another Linux computer and copy them. For an encrypted folder, [open it there](./encryption.md#open-a-folder-on-another-computer).
 
-If you **rebuild** a server, for example because its root drive failed, it keeps its name and its files in `config/`. Go on with [the steps](#rebuild-the-server) below.
+If you **rebuild** a server, for example because its root drive failed, or move to new hardware when the old server no longer works, keep the server's name and its files in `config/`, and go straight to [Rebuild the server](#rebuild-the-server).
 
 ### Before you move to a new server
 
-If the old server still works, do this first. Its apps are down from step 4 until the new server is ready. If it doesn't work any more, keep its name for the new hardware and go straight to [the steps](#rebuild-the-server).
+If the old server still works, do this first. Its apps are down from step 4 until the new server is ready.
 
 1. Make a last backup on the old server, which also exports the databases.
 
@@ -233,15 +251,15 @@ If the old server still works, do this first. Its apps are down from step 4 unti
    sudo systemctl start backup-cloud   # only if you use the cloud backup
    ```
 
-2. Add the new server to `config/inventory.yml` under a new name, and copy the old one's settings and secrets. Don't run `just setup` for it, because the new database passwords would not match your data.
+2. Add the new server to `config/inventory.yml` under a new name, and copy the old one's settings and secrets. Don't run `just setup` for it, because its new database passwords would not match your data.
 
    ```bash
    cp -r config/host_vars/pinas config/host_vars/newnas   # -r: the whole folder, vault.yml included
    grep -rn pinas config --include='*.yml'                # other places that name the old server; it can't look inside the vaults
    ```
 
-3. If an app has a file `config/stacks/<app>/compose.pinas.yml`, copy it to `compose.newnas.yml`. Otherwise the new server doesn't get those changes, and an app could look for its data in the wrong folder.
-4. In the old server's `vars.yml`, set `stacks: []` and `backup_cloud_enabled: false`, and deploy it. This stops its apps and takes its web names down, so that the new server can have them. The data stays on the drives.
+3. Copy each file `config/stacks/<app>/compose.pinas.yml`, if you have any, to `compose.newnas.yml`. Without it, an app could look for its data in the wrong folder.
+4. In the old server's `vars.yml`, set `stacks: []` and `backup_cloud_enabled: false`, and deploy it. This stops its apps and frees its web names for the new server. The data stays on the drives.
 
    ```bash
    just deploy '' --limit pinas
@@ -284,6 +302,8 @@ Now follow the steps below for the new server, with its name in place of `pinas`
    sudo systemctl stop backup-local.timer backup-cloud.timer backup-check.timer   # on the server; "not loaded" is fine
    ```
 
+   If the server restarts before the deploy that starts the apps, stop them again: a missed backup starts at boot.
+
 6. Restore what was on the drives you lost. If every data drive survived, skip this.
    - **If you have the backup drive,** do step 5 of [section 3](#3-replace-a-lost-drive) for each new data drive.
    - **If you don't,** do steps 2 and 3 of [section 5](#5-restore-from-the-cloud-or-an-offline-copy).
@@ -296,7 +316,7 @@ Now follow the steps below for the new server, with its name in place of `pinas`
 
    If the deploy stops at Immich because `system-config answered 401`, restore Immich's database (step 8) and run the deploy again.
 
-8. Restore the databases that were on a drive you lost, as in [section 2](#2-restore-an-apps-database). Do this on the same day, because each backup adds a dump of the empty databases and only the newest three are kept.
+8. Restore the databases that were on a drive you lost, as in [section 2](#2-restore-an-apps-database). **Do this on the same day,** because each backup adds a dump of the empty databases and only the newest three are kept.
 9. Start the stacks that you made in Dockge, on its page. Compose projects that you made yourself in `/opt/stacks` were on the root drive, so only the cloud backup has them. If you didn't follow section 5, get them back like this:
 
    ```bash
@@ -318,7 +338,7 @@ If you moved, and everything works, take the old server out: remove it from `con
 
 ## 5. Restore from the cloud or an offline copy
 
-Use this when the local backup is lost too. The cloud backup has the database dumps, `/opt/stacks`, Copyparty's settings, and [the folders you added](./backups.md#choose-what-is-backed-up). Everything else can only come from an [offline copy](./backups.md#keep-an-offline-copy), if you made one.
+Use this when the local backup is lost too. The cloud backup has the database dumps, `/opt/stacks`, Copyparty's settings, and [the folders you added](./backups.md#choose-what-is-backed-up). Everything else can only come from an [offline copy](./backups.md#keep-an-offline-copy).
 
 The new drives must be mounted and the backup part installed. On a new server, do steps 1 to 5 of [Rebuild the server](#rebuild-the-server) first. If only drives were lost, do steps 1 to 4 of [section 3](#3-replace-a-lost-drive), also for the backup drive.
 
@@ -327,6 +347,8 @@ The new drives must be mounted and the backup part installed. On a new server, d
    ```bash
    sudo systemctl stop backup-local.timer backup-cloud.timer backup-check.timer   # a timer that is "not loaded" is fine
    ```
+
+   If the server restarts before the deploy that starts the apps, stop them again: a missed backup starts at boot.
 
 2. If you have an offline copy, restore it first, because the cloud backup may be newer. Plug the drive in and [mount it](./backups.md#keep-an-offline-copy) at `/mnt/offline`.
 
@@ -341,7 +363,7 @@ The new drives must be mounted and the backup part installed. On a new server, d
    ```bash
    sudo systemd-run --unit=restore-cloud --collect resticprofile -c /opt/stacks/scripts/profiles.yaml cloud.restore latest --no-cache --target /
    journalctl -fu restore-cloud   # wait for "Deactivated successfully"
-   sudo chown "$USER:" ~/.config/rclone/rclone.conf   # Google Drive only: rclone may have saved it as root, and the weekly backup runs as you
+   sudo chown "$USER:" ~/.config/rclone/rclone.conf   # Google Drive only: rclone may have saved it as root, and then `rp cloud` can't use it
    ```
 
    If Google refuses the login, [create a new token](./backups.md#set-up-the-cloud-repository) and put it in the vault. Delete `~/.config/rclone/rclone.conf` on the server, run `just deploy backup --limit pinas`, and start again at step 1.
@@ -356,7 +378,7 @@ The dumps come back to the folder they were in when the backup was made. If you 
 
 ### If you lost the laptop
 
-The servers keep running without it. You need a new laptop with your files on it, and a new SSH key that the servers accept.
+The servers keep running without it. You need your files on a new laptop, and an SSH key that the servers accept.
 
 1. Follow steps 1 and 2 of [Set up a second laptop](./config.md#set-up-a-second-laptop). They get `config/` from its [git repository](./config.md#keep-config-in-git), and the vault password from your password manager.
 2. Install Tailscale on the laptop and sign in, if your servers use it.
@@ -367,12 +389,9 @@ The servers keep running without it. You need a new laptop with your files on it
    cat ~/.ssh/id_ed25519.pub       # the public key, one line
    ```
 
-4. Add that line to `~/.ssh/authorized_keys` on each server. Any of these works:
-   - Log in from another device that still has a key.
-   - Run `ssh-copy-id <user>@<server's address>`, if the server accepts your password over SSH.
-   - Connect a keyboard and a screen to the server, and log in with your password.
+4. Add that line to `~/.ssh/authorized_keys` on each server. To get in, use another device that still has a key, or connect a keyboard and a screen and log in with your password. If the server accepts passwords over SSH, `ssh-copy-id <user>@<server's address>` adds the line for you.
 
-   If none of them works, reinstall the OS as in [section 4](#4-rebuild-or-move-a-host). Your data drives keep their data.
+   If you can't get in at all, reinstall the OS as in [section 4](#4-rebuild-or-move-a-host). Your data drives keep their data.
 5. In `config/inventory.yml`, check that `ansible_ssh_private_key_file` names the new key. Put the public key in `ssh_authorized_keys` in `config/group_vars/all/vars.yml`, take the old one out, and run `just deploy base`.
 
 **If the laptop was stolen**, someone may have its SSH key and the vault password. Remove the laptop in the Tailscale admin console, and delete its key from `~/.ssh/authorized_keys` on every server, because a deploy never removes one. Take away its access to your private git repository. Then change the vault password, in the `ansible/` folder:
@@ -389,7 +408,7 @@ The thief can still open the old vault files with the old password, so change wh
 
 ### If you lost the vault password
 
-First look for it in `config/.vault-pass` on any laptop that you deployed from. If it is gone, the vault files can't be opened again, but a running server still has most of the secrets in plain files. **Don't deploy before step 4 is done**, or the server gets passwords that don't match your data.
+First look for it in `config/.vault-pass` on any laptop that you deployed from. If it is gone, the vault files can't be opened again, but a running server still has most of the secrets in plain files. **Don't deploy before step 5**, or the server gets passwords that don't match your data.
 
 1. Copy the restic password from `~/.restic-password` on the server to your password manager. You need it for every restore.
 2. Collect the other secrets on the server:

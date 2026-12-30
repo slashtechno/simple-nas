@@ -7,7 +7,7 @@ You keep the settings in a folder on your laptop, and one command applies them t
 ## Start here
 
 1. **[Set up a server](./docs/setup.md)**, step by step.
-2. **[Read about everyday use](./docs/everyday-use.md)**, about 20 minutes. It is the only page to read from start to end, and it explains the usual tasks: changing something, adding apps and people, checking backups, and finding a fault.
+2. **[Read about everyday use](./docs/everyday-use.md)**, about 15 minutes. It is the only page to read from start to end, and it explains the usual tasks: changing something, adding apps and people, checking backups, and finding a fault.
 
 If something is broken, search [troubleshooting.md](./docs/troubleshooting.md) for the message. If you lost data, a drive or a server, go to [recover.md](./docs/recover.md).
 

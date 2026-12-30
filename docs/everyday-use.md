@@ -1,8 +1,8 @@
 # Everyday use
 
-This is the one page to read from top to bottom, once your server is [set up](./setup.md). It takes about 20 minutes, and afterwards you can run the server day to day: change settings, add apps and people, check the backups and find out why something failed. You need to know Linux and Docker Compose a little. You don't need to know Ansible.
+This is the one page to read from top to bottom, once your server is [set up](./setup.md). It takes about 15 minutes. You need to know Linux and Docker Compose a little, but not Ansible. The other pages are for looking things up.
 
-The other pages are for looking things up when you need them. The examples use a server called `pinas` and the domain `example.com`.
+The examples use a server called `pinas` and the domain `example.com`.
 
 ## What the system is
 
@@ -24,16 +24,14 @@ flowchart LR
   laptop -- "just deploy, over SSH" --> server
 ```
 
-**On the laptop** there are two things. The repo has the code and a set of apps that are ready to use. The folder `config/` inside it has everything that is yours, and the repo's git ignores that folder. Keep `config/` in [a private git repository of its own](./config.md#keep-config-in-git), so that you have a copy outside the laptop and can go back to an earlier version.
+**On the laptop**, the repo has the code and the apps that are ready to use. The folder `config/` inside it has everything that is yours. The repo's git ignores that folder, so keep it in [a private git repository of its own](./config.md#keep-config-in-git).
 
-**On the server** the result is ordinary Linux. Each app is a Compose project in `/opt/stacks/<app>`, where you can run `docker compose` yourself. The apps keep their data on your data drives. The server doesn't need the laptop to keep running: apps, backups and alerts work while the laptop is off.
+**On the server**, each app is an ordinary Compose project in `/opt/stacks/<app>`, with its data on your data drives. Apps, backups and alerts work while the laptop is off.
 
 ## The words used here
 
 - **Stack**: an app, as a folder with a `compose.yml` in it. A server runs the stacks named in its `stacks` setting. These pages often just say "app".
 - **Host**: a server that you manage from the laptop. Its name in `config/`, such as `pinas`, is a nickname that you chose during setup.
-- **Setting**: a named value in a `vars.yml` file, such as `timezone`.
-- **Vault**: an encrypted file that holds your passwords and tokens.
 - **Part**, or role: the code that sets up one thing on the server itself, such as the backups. Most parts have a switch.
 - **Drive role**: what a drive is used for. `fast` is for databases and small files, `primary` is for large files, and `backup` is for the local backup. One drive can have several roles.
 - **Tailnet**: your private Tailscale network. Your own devices are on it, wherever they are.
@@ -50,7 +48,7 @@ Settings are in two files. A value in the second one applies to that server only
 
 If a setting is a list and you write it in both files, the server gets only its own list. The two are not added together.
 
-Every setting has a default, except for a few that you must fill in, so your files only need what you want to be different. This command shows what there is:
+Your files only need what you want to be different from the defaults. This command shows what there is:
 
 ```bash
 just settings backup   # every setting with "backup" in its name: what it does, its default and your value
@@ -63,7 +61,7 @@ just edit vars --host pinas   # settings of one server
 just edit vars --all          # settings of every server
 ```
 
-Passwords and tokens go in the vault. There is a `vault.yml` beside each `vars.yml`, and the same rule applies: the one for a single server wins. The files are encrypted, so open them with `just edit`, which encrypts them again when you close the editor:
+Passwords and tokens go in the vault, an encrypted `vault.yml` beside each `vars.yml`. The same rule applies: the one for a single server wins. `just edit` opens it, and encrypts it again when you close the editor:
 
 ```bash
 just edit vault --all          # secrets that every server may use
@@ -72,19 +70,17 @@ just edit vault --host pinas   # secrets of one server
 
 The password that opens the vault is in `config/.vault-pass`. It is never stored in git, so keep a copy in your password manager. You can't open the vault without it.
 
-Most settings switch a part on or off, or adjust it. [config.md](./config.md#the-parts) lists every part and its switch. The port, version and web address of an app are not settings: they are in the app's Compose file.
+[config.md](./config.md#the-parts) lists every part and its switch. The port, version and web address of an app are in the app's Compose file.
 
 ## What a deploy does
 
-`just deploy` starts Ansible, a program that goes through a list of steps. Most steps say how something should be, such as "this file has this content" or "this package is installed". Ansible looks at the server and changes only what is different. You can therefore deploy as often as you like, and run a deploy again after it failed.
+`just deploy` starts Ansible, which goes through a list of steps such as "this file has this content" and changes only what is different. You can deploy as often as you like, and again after a deploy failed.
 
 A deploy has three stages:
 
 1. **It checks your files on the laptop.** It reads the Compose file of every app and looks for mistakes, such as a secret that is missing from the vault. Most mistakes stop the deploy here, before anything on the server has changed.
 2. **It sets up the server itself**: drives, Docker, Tailscale, encryption and backups. If you switched a part off, the deploy removes the files it had written for it.
 3. **It deploys the apps**, in the order of the `stacks` list. For each app, it copies the folder to the server, writes a file named `.env` with the values the app needs, pulls the images and runs `docker compose up -d`.
-
-Some of the values have to be worked out first. Small Python functions do that on your laptop, during the deploy. Ansible calls such a function a filter. One of them, for example, picks the secrets that belong to an app and turns them into lines for its `.env`. Others read the Compose files, so that you don't have to write the same thing twice: they find out which folders an app writes to, so that the deploy can stop if the backup would miss one, and which apps are behind the login. You never call a filter yourself. If you want to change one, [changing-the-code.md](./changing-the-code.md) explains the code.
 
 Because a deploy writes its files again, a change that you make to them on the server is lost at the next deploy. You can try something there first, but then [copy it back to the laptop](./deploy.md#try-a-change-on-the-server).
 
@@ -107,7 +103,7 @@ just deploy '' --limit pinas        # everything on one server
 just deploy                         # everything on every server
 ```
 
-Naming one app is quicker, but only that app is updated. If you aren't sure which parts a setting affects, deploy everything. That is always correct, and what already matches stays as it is.
+If you aren't sure which parts a setting affects, deploy everything. That is always correct, only slower.
 
 When it works, commit the change in `config/`. If you changed the repo's own files, commit those in the repo.
 
@@ -136,9 +132,7 @@ This stops the app and deletes its folder in `/opt/stacks`. Its data stays on th
 
 ## Add an app of your own
 
-An app of your own is a folder in `config/stacks/`, with the Compose file from the app's documentation in it. You change a few lines so that it fits this system. This example is complete: an app without a login of its own, which you put behind the server's login page.
-
-Say the app's documentation gives this:
+An app of your own is a folder in `config/stacks/`, with the Compose file from the app's documentation in it and a few lines changed. This example is an app without a login of its own, which you put behind the server's login page. Its documentation gives this:
 
 ```yaml
 services:
@@ -191,7 +185,7 @@ Then:
    stacks: [caddy, tinyauth, dozzle, myapp, homepage]
    ```
 
-3. Check, preview and deploy. The first time, Caddy and Tinyauth are deployed too, because both have to learn about the new address. Homepage reads its tiles during its own deploy, so add it if you use it.
+3. Check, preview and deploy. Caddy, Tinyauth and Homepage have to learn about the new app, so deploy them too:
 
    ```bash
    just check-config
@@ -199,47 +193,17 @@ Then:
    just deploy caddy,tinyauth,myapp,homepage --limit pinas   # leave out homepage if you don't run it
    ```
 
-After that, `just deploy myapp --limit pinas` is enough for most changes. Deploy all of them again when you change the address, who may open the app, or the tile.
+After that, `just deploy myapp --limit pinas` is enough, unless you change the address, who may open the app, or the tile.
 
-Four things are different from the app's own example:
+There is no `ports:`, because anyone at home could use the port to go around the login. The deploy stops if you leave it in. For large files such as photos or videos, write `${PRIMARY}` instead of `${FAST}`.
 
-- **The data is in `${FAST}/appdata/myapp`.** For large files such as photos or videos, use `${PRIMARY}` instead. The deploy fills in where that drive is mounted.
-- **There is no `ports:`.** Anyone at home could use the port to go around the login, so the deploy stops if you leave it in.
-- **The secret is not in the file**, because Compose files are readable in git and in previews.
-- **The app has a network that it shares only with Caddy.** The [next section](#choose-ports-names-and-networks) says why.
+A value that is not secret works the same way: `myapp_port: 8080` in `vars.yml` becomes `${MYAPP_PORT}` ([all the names you can use](./apps.md#what-a-compose-file-can-use)).
 
-A value that is not secret works the same way: `myapp_port: 8080` in `vars.yml` becomes `${MYAPP_PORT}` ([all the names you can use](./apps.md#what-a-compose-file-can-use)). If the app has a database such as Postgres or SQLite, it also needs a small script that [exports the database for the backup](./apps.md#dump-a-database).
+**If the app has a database**, such as Postgres or SQLite, it also needs a small script that [exports the database for the backup](./apps.md#dump-a-database).
 
 `config.example/stacks/example` has an app like this one that really runs, if you want to try the steps first.
 
-### If the app has its own login
-
-The app checks passwords itself, so Tinyauth is not needed. Change two things in the example above. Use `strip_login_cookie` in place of `tinyauth_forwarder`, which keeps your Tinyauth session from being passed on to the app, and use the network `stacks`:
-
-```yaml
-services:
-  myapp:
-    # the lines above labels stay the same
-    labels:
-      caddy: myapp.${DOMAIN}
-      caddy.import: strip_login_cookie
-      caddy.reverse_proxy: myapp:80
-
-networks:
-  default:
-    name: stacks
-    external: true
-```
-
-If the app has more services, such as a database, put the app's name in the name of each one: `myapp_db`, not `db`. All apps on `stacks` find each other by these names, so if two apps both have a service called `db`, either of them can end up in the other's database.
-
-Deploy only `myapp`, and `homepage` if it has a tile. This kind of app may keep its `ports:`. If the port is all you need, leave out the `caddy` labels and the `networks:` block, and the app works without Caddy.
-
-### If the app can use "Sign in with Tinyauth"
-
-Some apps have their own accounts but let you sign in through another service. Their documentation calls this OpenID Connect, OIDC, OAuth or SSO. Tinyauth can be that service, and then the app shows a "Sign in with Tinyauth" button.
-
-Set the app up as one with its own login, as above. Then give the app and Tinyauth a shared secret, and tell Tinyauth the app's address ([steps](./apps.md#2-a-sign-in-with-tinyauth-button)). Everyone who can sign in to Tinyauth can use the button, whatever `app_users` says, and the app's own settings decide who gets an account. For Gitea and Immich this is already prepared, and [a setting switches it on](./login.md#let-an-app-sign-in-through-tinyauth).
+**If the app has its own login**, it doesn't need Tinyauth. Use [these labels and this network](./apps.md#3-the-apps-own-login) in place of the ones above, or only `ports:`. Then deploy only `myapp`, and `homepage` for a tile. With only a port, you don't need Caddy either. Some of these apps can also show a ["Sign in with Tinyauth" button](./apps.md#2-a-sign-in-with-tinyauth-button).
 
 ## Choose ports, names and networks
 
@@ -251,7 +215,7 @@ There are three ways to reach an app, and an app can use more than one:
 | A private name | `https://myapp.pinas.example.com` | Your tailnet | The `caddy` labels, and a private domain |
 | A public name | `https://myapp.example.com` | Anyone on the internet | The `cloudflared` stack, and an entry in `cloudflared_ingress` |
 
-**A private name is the best choice for most apps.** The connection is encrypted, and it works at home and away on every device that has Tailscale. It is also the only one of the three that has the login page without more work.
+**A private name is the best choice for most apps.** It is encrypted, works at home and away on every device that has Tailscale, and can have the login page.
 
 **Use a port** for things that are not web pages, such as SSH or a game server, or when a device can't run Tailscale. The server has no firewall, so everyone on your home network can open a port, and what they send over plain `http://` is not encrypted.
 
@@ -259,10 +223,10 @@ There are three ways to reach an app, and an app can use more than one:
 
 The Docker network depends on who checks the password:
 
-- **An app behind the login gets a network to itself**, named `login-<app>`, which only Caddy joins. Such an app believes whatever user name it is told. If another container could reach it directly, that container could go around the login page.
-- **Apps with their own login share the network `stacks`.** They can reach each other there, by container name and by the port inside the container, such as `http://ntfy:80`. The Cloudflare tunnel is on this network too, so it can reach these apps.
+- **An app behind the login gets a network to itself**, named `login-<app>`, which only Caddy joins. Such an app believes whatever user name it is told, so another container that could reach it could go around the login page.
+- **Apps with their own login share the network `stacks`.** They reach each other there by container name and the port inside the container, such as `http://ntfy:80`. The Cloudflare tunnel is on it too.
 
-The deploy creates both kinds of network. To see the result for an app, run this on the laptop:
+To see the result for an app, run this on the laptop:
 
 ```bash
 just facts myapp   # its addresses and who may open them, its open ports, networks and data folders
@@ -279,15 +243,11 @@ It helps to know this path when an app says that its password is wrong. The API 
 | `compose.yml`, where Compose fills in the value | `API_KEY: ${MYAPP_API_KEY}` |
 | Inside the container | `API_KEY=abc123` |
 
-The deploy removes `vault_` from the name and puts the rest in capitals. If the app's name has a `-`, write `_` in its place in the vault. Only secrets that the app's Compose files mention are written to the server.
-
 If the value in `.env` is wrong, look in the vault, and check that you deployed after the change. If it is right there, the cause is in `compose.yml` or in the app. Many apps read a password only the first time they start and keep it in their database after that. A new value in the vault then changes nothing, and you have to change the password in the app as well.
 
 ## Change an app that comes with the repo
 
-The apps that come with the repo are in `ansible/stacks/`, and [their list](../ansible/stacks/README.md) says what each one needs. They work like your own apps, and everything about them is in their `compose.yml`.
-
-You can edit that file. Often it is better to write only your change in a second file in `config/`, because your change then stays separate when you pull a newer version of the repo. For example, this limits the memory that Dozzle may use on `pinas`:
+The apps that come with the repo are in `ansible/stacks/`, and [their list](../ansible/stacks/README.md) says what each one needs. To change one, write only your change in a second file in `config/`, which stays separate when you pull a newer version of the repo. For example, this limits the memory that Dozzle may use on `pinas`:
 
 ```yaml
 # config/stacks/dozzle/compose.pinas.yml
@@ -296,7 +256,7 @@ services:
     mem_limit: 256m
 ```
 
-Compose merges it over the original. Name the file `compose.override.yml` instead if the change is for every server. A variable, label or volume replaces the one it matches, but ports are added to the ones that are there. [apps.md](./apps.md#change-a-shipped-stack) shows how to replace them.
+Name the file `compose.override.yml` instead if the change is for every server. Ports are added to the old ones, not replaced: [apps.md](./apps.md#change-a-shipped-stack) shows how to replace them.
 
 To update an app, change the version after `image:` and deploy it. Read the app's release notes first. Nothing updates by itself, and nothing tells you about new versions ([more about updates](./deploy.md#update-an-image)).
 
@@ -332,11 +292,9 @@ Everybody who uses the login page has an entry in the shared vault. The entry by
    just deploy tinyauth --limit pinas
    ```
 
-4. Private names open only on your tailnet, so the person also needs Tailscale. Invite them to your tailnet or share the server with them, in Tailscale's admin console. Sharing one server gives less access than an invitation to the whole tailnet. Either way, `app_users` only limits the apps behind the login: the person's device can also reach the server's open ports, such as Gitea's or Immich's, unless you limit it in Tailscale's access rules.
+4. Private names open only on your tailnet, so the person also needs Tailscale. Invite them to your tailnet or share the server with them, in Tailscale's admin console. Sharing one server gives less access. Either way, their device can also reach the server's open ports, such as Gitea's or Immich's, unless you limit it in Tailscale's access rules.
 
-To change a password, edit it in the vault and deploy the same way. To take access away, remove the name from `app_users` and deploy.
-
-Some apps decide for themselves who may use them. Create an account in Gitea or Immich for a person who needs those. Copyparty has [a list of people for each folder](../ansible/stacks/copyparty/README.md#folders-and-logins). Programs that can't show the login page, such as a WebDAV client or the ntfy phone app, need [an entry of their own](./login.md#add-a-user-or-change-a-password) in `vault_users`.
+To take access away, remove the name from `app_users` and deploy. To remove a person completely, and to change a password, see [login.md](./login.md#add-a-user-or-change-a-password). Gitea and Immich have accounts of their own. Copyparty, WebDAV clients and the ntfy phone app need [an entry of their own](./login.md#add-a-user-or-change-a-password).
 
 ## Check your backups
 
@@ -412,7 +370,7 @@ fatal: [pinas]: FAILED! =>
         in its place, ...'
 ```
 
-The first line is the step that failed, `pinas` is the server, and the reason comes after `msg:`. A step that goes through a list, such as your apps, says `failed: [pinas] (item=myapp)` in place of `fatal:`. A secret that is missing from the vault looks like that. A check like this one tells you what to write. The steps before it are done, and the ones after it did not run on that server. Fix the cause and run the same deploy again.
+The first line names the step, `pinas` is the server, and the reason follows `msg:`. For a step that repeats for each app, the line starts with `failed:` and names the app. The later steps did not run on that server. Fix the cause and run the same deploy again.
 
 If the message says that a container could not start, look at the app itself.
 
@@ -428,7 +386,11 @@ docker compose logs --tail 50     # its last 50 lines
 
 If the log says `permission denied` for the app's data folder, the app runs as a user that doesn't own the folder. [Create the folder with the right owner](./apps.md#keep-its-data-backed-up). If you run Dozzle, it shows the same logs in a browser.
 
-If the app runs but its address doesn't open, check that your device is connected to Tailscale. If only a new app doesn't open, run `just facts myapp`. Its network must be `login-myapp`, or `stacks` for an app with its own login. If it is `myapp_default`, the `networks:` block is missing from its Compose file. If the addresses of other apps don't open either, the problem is probably Caddy or Tinyauth. Until that is fixed, you can reach an app without them:
+If the app runs but its address doesn't open:
+
+- **No address opens on this device:** check that it is connected to Tailscale.
+- **Only a new app doesn't open:** run `just facts myapp`. Its network must be `login-myapp`, or `stacks` for an app with its own login. If it is `myapp_default`, the `networks:` block is missing from its Compose file.
+- **No app opens on any device:** the problem is probably Caddy or Tinyauth. Until that is fixed, you can reach an app without them:
 
 ```bash
 just tunnel pinas dozzle 8080   # on the laptop: the server, the container, and the port inside it
@@ -446,12 +408,4 @@ Alerts are messages on your phone, sent through [ntfy](https://ntfy.sh). They co
 
 ## Where to look for the rest
 
-Three commands answer many questions without a page:
-
-```bash
-just                   # every command
-just settings <word>   # what a setting does, its default and your value
-just facts <app>       # what the deploy knows about an app
-```
-
-There is one reference page for each part of the system, and the [README](../README.md#docs) lists them. Each shipped app has notes in its own folder, linked from [the list of apps](../ansible/stacks/README.md). When you want to change how the system itself works, start with [changing-the-code.md](./changing-the-code.md).
+`just` lists every command. There is one reference page for each part of the system, and the [README](../README.md#docs) lists them. Each shipped app has notes in its own folder, linked from [the list of apps](../ansible/stacks/README.md). When you want to change how the system itself works, start with [changing-the-code.md](./changing-the-code.md).

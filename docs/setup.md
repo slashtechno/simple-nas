@@ -1,8 +1,9 @@
 # Set up
 
-These steps take you from a fresh clone to a server that runs your apps. For a second server, start at `just setup` in step 3. If a word is new to you, look in [the words used here](./everyday-use.md#the-words-used-here).
+These steps take you from a fresh clone to a server that runs your apps. [Everyday use](./everyday-use.md#the-words-used-here) explains words that are new to you.
 
-For [a second laptop](./config.md#set-up-a-second-laptop), or to [rebuild or move a server](./recover.md#4-rebuild-or-move-a-host) that you already have, follow those steps instead.
+- For a second server, do step 2, then start at `just setup` in step 3. Add it to the inventory beside the first one. You have done the vault password and the git repository already.
+- For [a second laptop](./config.md#set-up-a-second-laptop), or to [rebuild or move a server](./recover.md#4-rebuild-or-move-a-host), follow those steps instead.
 
 ## 1. Install the tools on the laptop
 
@@ -21,7 +22,7 @@ On Linux, install `just`, `uv`, Python 3 and Docker's command line with Compose 
 uv tool install ansible --with-executables-from ansible-core --with passlib --with bcrypt
 ```
 
-Check that `docker compose version` prints a version, because every deploy uses it to read your apps' Compose files. If it doesn't work with Homebrew's Docker, `brew info docker-compose` shows a line to add to `~/.docker/config.json`.
+Check that `docker compose version` prints a version, because every deploy needs it. If it doesn't work with Homebrew's Docker, `brew info docker-compose` shows a line to add to `~/.docker/config.json`.
 
 You also need:
 
@@ -42,11 +43,11 @@ just deps            # install the Ansible collections and roles
 just setup pinas     # pinas is a nickname for the server; choose your own
 ```
 
-`just setup` creates the folder `config/`, with settings to fill in and random passwords in the encrypted vaults. It doesn't touch the server, and running it again only adds what is missing.
+`just setup` creates `config/`, with settings to fill in and random passwords in the encrypted vaults. It doesn't touch the server, and running it again only adds what is missing.
 
 1. Copy `config/.vault-pass` into your password manager. Without it you can't open the vaults or the backups.
 2. In `config/inventory.yml`, replace the example `pi` with your server. Use the nickname you gave `just setup`, and set `ansible_host` to the server's address on your home network and `ansible_user` to the user you log in as. Set `ansible_ssh_private_key_file` to your SSH key, such as `~/.ssh/id_ed25519`.
-3. [Put `config/` in a private git repository](./config.md#keep-config-in-git), so that you have a copy of your settings outside this laptop.
+3. [Put `config/` in a private git repository](./config.md#keep-config-in-git), so that you have a copy outside this laptop.
 
 ## 4. Fill in your values
 
@@ -59,13 +60,8 @@ just setup pinas     # pinas is a nickname for the server; choose your own
    private_domain: pinas.example.com
    ```
 
-   [The apps that come with the repo](../ansible/stacks/README.md) are listed with what each needs. Backups and encryption are off until you [switch them on](./config.md#the-parts).
-4. Add the secrets that only you can supply, such as the Cloudflare tokens. `just setup` listed them at its end, and the comments in `config.example/`'s vault files explain each one.
-
-   ```bash
-   just edit vault --all          # secrets for every server
-   just edit vault --host pinas   # secrets for this server
-   ```
+   [This list](../ansible/stacks/README.md) says what each app needs. Backups and encryption are off until you [switch them on](./config.md#the-parts).
+4. Add the secrets that only you can supply, such as the Cloudflare tokens. `just setup` listed them, and the comments in `config.example/`'s vault files explain each one. Open the vaults with `just edit vault --all` (every server) and `just edit vault --host pinas` (this one).
 
 Your logins and their passwords are in the shared vault, under `vault_users`: `you` for the login page, `you-dav` for Copyparty and `you-phone` for the ntfy app. If you rename one, change it in the server's `vars.yml` too.
 
@@ -76,9 +72,9 @@ just deploy storage,base,tailscale --limit pinas -K   # -K: ask for the sudo pas
 ssh <user>@<LAN address> sudo tailscale up            # open the link it prints, to add the server to your tailnet
 ```
 
-Then set `ansible_host` in `config/inventory.yml` to the server's tailnet name, such as `pinas.<tailnet>.ts.net`. In the Tailscale admin console, turn off key expiry for the server, or it [drops off the tailnet](./network.md#join-the-tailnet) after some months.
+Then do [steps 3 and 4 of Join the tailnet](./network.md#join-the-tailnet): set `ansible_host` to the server's tailnet name, and turn off key expiry.
 
-If you don't use Tailscale, set `tailscale_enabled: false` in the server's `vars.yml`, leave `tailscale` out of the first command and skip the rest.
+If you don't use Tailscale, set `tailscale_enabled: false` in the server's `vars.yml`, leave `tailscale` out of the first command and skip the rest. Also leave out `private_domain`, `caddy`, `tinyauth` and every app that [needs them](../ansible/stacks/README.md), because private names need the tailnet.
 
 ## 6. Create the encrypted folders
 
@@ -98,7 +94,7 @@ just preview '' --limit pinas   # '' means everything; shows what would change
 just deploy '' --limit pinas
 ```
 
-On a new server, [a preview can't show everything](./deploy.md#preview-a-deploy). If the deploy stops at Caddy because of the Tailscale address, the server hasn't joined the tailnet yet (step 5).
+On a new server, [the preview can stop with an error](./deploy.md#preview-a-deploy) that the deploy doesn't have. If the deploy stops at Caddy because of the Tailscale address, the server hasn't joined the tailnet yet (step 5).
 
 When it has worked, commit and push `config/`.
 
@@ -120,6 +116,6 @@ just deploy '' --limit pinas -e docker_recreate=always     # only on a Raspberry
 4. If you switched backups on, run the first one ([backups.md](./backups.md#switch-backups-on)) and practise [restoring a file](./recover.md#1-restore-files-or-a-folder). `just backups pinas` shows when each backup last worked.
 5. If you set up alerts, [send a test alert](./alerts.md#send-a-test-alert).
 
-The server is ready. Next, read [everyday-use.md](./everyday-use.md), which explains how to use and change it.
+Next, read [everyday-use.md](./everyday-use.md), which explains how to use and change the server.
 
 If a step fails, look in [deploy.md](./deploy.md#if-it-breaks), then in [troubleshooting.md](./troubleshooting.md).

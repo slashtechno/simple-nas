@@ -4,31 +4,15 @@ Keep chosen folders encrypted on their drive, with [gocryptfs](https://nuetzlich
 
 ## How it works
 
-An encrypted folder is really two folders on the same drive. `/mnt/data/.appdata.gocryptfs` is hidden and holds the encrypted files. `/mnt/data/appdata` shows the same files decrypted, but only while the folder is unlocked. Apps and backups use the second path, so none of your other settings change.
+An encrypted folder is two folders on the same drive. `/mnt/data/.appdata.gocryptfs` is hidden and holds the encrypted files. `/mnt/data/appdata` shows them decrypted while the folder is unlocked, and is the path that apps and backups use.
 
-```mermaid
-flowchart LR
-  pass["Your passphrase"] -- opens --> conf["gocryptfs.conf<br/>holds the master key, locked"]
-  conf --> key["Master key<br/>in memory while unlocked"]
-  files["/mnt/data/.appdata.gocryptfs<br/>encrypted files"] --> view["/mnt/data/appdata<br/>decrypted files"]
-  key -- decrypts --> view
-```
+The files are encrypted with a random master key. It is stored in `gocryptfs.conf` in the hidden folder, locked with your passphrase. An unlock keeps the key in memory, so a restart of the server locks every folder again.
 
-Your passphrase opens a random master key, which decrypts the files. A reboot clears that key from memory, so every folder is locked after a boot.
-
-While a folder is locked, it looks empty and nothing can be written to it. Apps that keep their data in it don't start, and backups are skipped. When you unlock it, the apps start and a skipped backup runs. Backups copy the decrypted files, and restic encrypts them with its own password.
+While a folder is locked, it looks empty and nothing can be written to it. The apps that keep data in it stay down, a deploy can't start them, and backups are skipped. When you unlock it, the apps start and a skipped backup runs. The backup copies the decrypted files and encrypts them with its own password.
 
 ## Unlock after a boot
 
-Every restart of the server locks the folders. Until you unlock them, the apps that keep data in them stay down, a deploy can't start those apps, and backups are skipped.
-
-**In a browser**, if you [added the unlock page](#add-the-unlock-page):
-
-1. Open `https://unlock-page.pinas.example.com` (your own private domain) on a phone or computer that is connected to your tailnet, and sign in on the login page.
-2. Type the passphrase and press **Unlock**. The answer comes after the apps have been restarted, so it can take a while.
-3. The page says `ok` or `failed`, with the server's messages. Under Status, each folder should say `unlocked`.
-
-The **Lock** button stops the apps that use the folders and locks them again.
+Every restart of the server locks the folders. Unlock them in one of these three ways.
 
 **From your laptop:**
 
@@ -46,11 +30,16 @@ sudo /opt/stacks/scripts/unlock.sh --status   # show which folders are locked
 sudo /opt/stacks/scripts/unlock.sh --lock     # lock
 ```
 
-All three ways do the same. If a folder can't be unlocked, for example because its drive is missing, you get a message about it and the others are still unlocked. A wrong passphrase stops the unlock.
+**In a browser**, if you [added the unlock page](#add-the-unlock-page):
 
-An unlock starts the containers that were waiting, and restarts those that ran but saw an empty folder. Containers that you stopped yourself stay stopped.
+1. Open `https://unlock-page.pinas.example.com` (your own private domain) on a device that is connected to your tailnet, and sign in.
+2. Type the passphrase and press **Unlock**. The answer comes after the apps have restarted, so it can take a while. Under Status, each folder should then say `unlocked`.
 
-To be told after a boot that a folder is waiting, set `unlock_alert_to` to one of your `ntfy_destinations` ([alerts.md](./alerts.md#choose-where-alerts-go)). The alert comes two minutes after the boot, and has the address of the unlock page if you use it.
+The **Lock** button stops the apps that use the folders and locks them again.
+
+If one folder can't be unlocked, for example because its drive is missing, the others still are. A wrong passphrase stops the whole unlock. Containers that use a folder and ran while it was locked are restarted, and containers that you stopped yourself stay stopped.
+
+To get an alert when a folder is still locked two minutes after a boot, set `unlock_alert_to` to one of your `ntfy_destinations` ([alerts.md](./alerts.md#choose-where-alerts-go)).
 
 To start other software after an unlock, put a script whose name ends in `.sh` in `/opt/stacks/scripts/after-unlock.d`. It runs as root.
 
@@ -58,14 +47,14 @@ To start other software after an unlock, put a script whose name ends in `.sh` i
 
 ### What it protects
 
-Encryption protects a data drive that is lost, stolen, sold or sent for repair without the rest of the server. Whoever has the drive can't read the files or their names. They can still see the number, sizes and dates of the files.
+Encryption protects a data drive that is lost, stolen, sold or sent for repair without the rest of the server. Whoever has the drive can't read the files or their names, but can see their number, sizes and dates.
 
 It does not protect these:
 
 - **A server that is running and unlocked.**
 - **The backups, if the whole server is stolen.** The restic password is on the root drive, which is not encrypted, unless you [move it into an encrypted folder](#lock-the-dumps-and-backup-logins). Changing `vault_restic_password` after the theft doesn't help.
-- **The Tailscale and Cloudflare logins**, which are on the root drive too. After a theft, remove the server in the Tailscale admin console and revoke the Cloudflare API and tunnel tokens ([web-access.md](./web-access.md)).
-- **Database dumps and backup logs.** The dumps can be moved in the same way as the password.
+- **The Tailscale and Cloudflare logins**, which are also on the root drive. After a theft, remove the server in the Tailscale admin console and revoke the Cloudflare API and tunnel tokens ([web-access.md](./web-access.md)).
+- **Database dumps and backup logs.** You can move the dumps together with the password.
 
 ### Which folders to list
 
@@ -82,7 +71,7 @@ With a `fast` and a `primary` drive, list `appdata` on both. Don't list a folder
 
 ### Keep an app up while locked
 
-Listing `appdata` also locks the data of three apps you may need before you unlock. To keep one running, mount a folder that isn't encrypted in its place:
+Listing `appdata` also locks the data of three apps that you may need before you unlock. To keep one running, mount a folder that isn't encrypted in its place:
 
 | App | While it is locked | The mount that keeps it running |
 |---|---|---|
@@ -90,7 +79,7 @@ Listing `appdata` also locks the data of three apps you may need before you unlo
 | `caddy` | No app opens at its `https://` name | `/mnt/data/plain/caddy:/data` |
 | `tinyauth` | Nobody can sign in through Tinyauth | `/mnt/data/plain/tinyauth:/data` |
 
-The mount goes in a file for this server. Before you deploy it, stop the app and copy its data to the new folder ([drives.md](./drives.md#move-an-apps-data)).
+The mount goes in a file for this server. Before you deploy it, stop the app and [copy its data](./drives.md#move-an-apps-data) to the new folder.
 
 ```yaml
 # config/stacks/ntfy/compose.pinas.yml
@@ -101,7 +90,7 @@ services:
 
 ## Set up a folder
 
-If the folder already holds data, run a backup first. The drive needs free space for a second copy of the folder, plus 2%. On a new server, do this before you deploy any apps ([setup.md](./setup.md)).
+If the folder already holds data, run a backup first. The drive needs free space for a second copy of the folder, plus 2%. On a new server, do this before you deploy any apps.
 
 1. Add the path to `encrypted_folders` and deploy. This installs the scripts, but encrypts nothing yet. **Backups are skipped from now until the folder is set up,** so do all the steps in one sitting.
 
@@ -110,7 +99,7 @@ If the folder already holds data, run a backup first. The drive needs free space
    ```
 
 2. On the server, make sure the folder exists. The deploy creates `appdata`; create any other yourself with `sudo mkdir -p <folder>`.
-3. Stop the containers that use the folder, with `docker stop <name>`, and note their names for step 6. If you miss one, the script in the next step names it and stops.
+3. Stop the containers that use the folder, with `docker stop <name>`, and note their names for step 6. If you missed one, the script in the next step names it and ends without changing anything.
 4. Run the setup script. It asks for a passphrase, copies the existing files in, compares the two copies and then deletes the originals. If the connection drops, run the same command again.
 
    ```bash
@@ -137,7 +126,7 @@ The old files are deleted but not wiped, so parts of them may still be readable.
 
 ## Add the unlock page
 
-This is a web page, at `https://unlock-page.<private domain>`, where you can [unlock and lock the folders](#unlock-after-a-boot) from a phone or any browser. It needs `caddy`, `tinyauth` and a [private domain](./web-access.md#give-the-host-a-private-domain). It is behind Tinyauth and doesn't store the passphrase. Anyone that `app_users` lets into `unlock-page`, or into every app with `"*"`, can also lock the folders, which stops the apps ([login.md](./login.md#decide-who-may-open-an-app)).
+A web page at `https://unlock-page.<private domain>`, where you can [unlock and lock the folders](#unlock-after-a-boot) from any browser. It needs `caddy`, `tinyauth` and a [private domain](./web-access.md#give-the-host-a-private-domain), and doesn't store the passphrase. Anyone that `app_users` lets into `unlock-page`, or into every app with `"*"`, can also lock the folders, which stops the apps ([login.md](./login.md#decide-who-may-open-an-app)).
 
 1. Move [Caddy's and Tinyauth's data](#keep-an-app-up-while-locked) out of the encrypted folders. The page needs both, so the deploy stops if you skip this.
 2. Add `unlock-page` to the server's `stacks` and deploy it with the parts it relies on:
@@ -146,19 +135,13 @@ This is a web page, at `https://unlock-page.<private domain>`, where you can [un
    just deploy encryption,caddy,tinyauth,unlock-page --limit pinas
    ```
 
-3. On the server, check that the page can reach the unlock script:
+The page's name leads to the server's tailnet address. If you publish it on the internet ([web-access.md](./web-access.md)), give every user a two-factor code first ([login.md](./login.md#add-two-factor-codes)). Cloudflare can then read the passphrase you type, because the tunnel's encryption ends there.
 
-   ```bash
-   docker exec unlock-page python3 app.py check   # prints the status of the folders
-   ```
-
-The page opens on your tailnet. If you publish it on the internet ([web-access.md](./web-access.md)), give every user a two-factor code first ([login.md](./login.md#add-two-factor-codes)). Cloudflare can then read the passphrase you type, because the tunnel's encryption ends there.
-
-To remove the page, take it out of `stacks` and deploy everything. You can still unlock from the laptop.
+To remove the page, take it out of `stacks` and deploy everything.
 
 ## Lock the dumps and backup logins
 
-Three things that the backup uses are outside your encrypted folders: the database dumps, the restic password and the Google Drive login. To encrypt them too, move them into a listed folder.
+The database dumps, the restic password and the Google Drive login are outside your encrypted folders. To encrypt them too, move them into a listed folder.
 
 1. Set the new paths:
 
@@ -185,9 +168,9 @@ Three things that the backup uses are outside your encrypted folders: the databa
 
 4. When `/mnt/data/appdata/backup-secrets/stack-dumps` has the new dumps, delete the old `stack-dumps` folder. It is on the backup drive, or in `/var/lib/backup-work` if you have only the cloud backup.
 
-From now on you can't use the backup while the folder is locked, because its password is inside. The same password is in the vault as `vault_restic_password`. Keep a copy in your password manager.
+From now on you can't use the backup while the folder is locked, because its password is inside. Keep a copy of `vault_restic_password` in your password manager.
 
-The monthly check of the backup needs the password too. If it is due while the folder is locked, it fails and sends an alert. Unlock, then run `sudo systemctl start backup-check`.
+If the monthly check of the backup is due while the folder is locked, it fails and sends an alert. Unlock, then run `sudo systemctl start backup-check`.
 
 To undo this, unlock the folder and move the files back:
 
@@ -200,7 +183,7 @@ Then remove the three settings, deploy `backup`, and run a backup. Delete `backu
 
 ## Change the passphrase
 
-This takes seconds, because the master key stays the same. You need the current passphrase. If you forgot it, see [Recover a lost gocryptfs.conf](#recover-a-lost-gocryptfsconf). If someone may have both the old passphrase and a copy of `gocryptfs.conf`, [make a new master key](#make-a-new-master-key) instead.
+This takes seconds, because the master key stays the same. If you forgot the current passphrase, see [Recover a lost gocryptfs.conf](#recover-a-lost-gocryptfsconf). If someone may have both the old passphrase and a copy of `gocryptfs.conf`, [make a new master key](#make-a-new-master-key) instead.
 
 1. On the server, for each folder, set the same new passphrase:
 
@@ -208,12 +191,12 @@ This takes seconds, because the master key stays the same. You need the current 
    sudo gocryptfs -passwd /mnt/data/.appdata.gocryptfs   # asks for the old, then the new passphrase
    ```
 
-2. Run `just unlock pinas`, even if the folders are unlocked. It makes the changed `gocryptfs.conf` readable for the backup again. Then run a backup.
+2. Run `just unlock pinas`, even if the folders are unlocked. It makes the changed `gocryptfs.conf` readable for your user again, so that you can copy it. Then run a backup.
 3. Update your password manager and your copy of `gocryptfs.conf`. Older backups contain the old file, which still opens with the old passphrase.
 
 ## Make a new master key
 
-Do this if someone may have the master key. A folder's key can't be changed, so you decrypt the folder and encrypt it again, which takes hours if it is large.
+Do this if someone may have the master key. A folder's key can't be changed, so you decrypt the folder and encrypt it again. This takes hours if it is large.
 
 1. Run a backup with `sudo systemctl start backup-local` on the server, then stop the containers that use the folder.
 2. Copy the files out of the encrypted folder, on the server. The path must still be in `encrypted_folders`, so don't change that setting.
@@ -233,20 +216,18 @@ Do this if someone may have the master key. A folder's key can't be changed, so 
 
 ## Recover a lost gocryptfs.conf
 
-The file `gocryptfs.conf` in the hidden folder holds the master key, locked with your passphrase. You can't unlock the folder if the file is gone, or if you forgot the passphrase. What to do depends on what you still have. The examples are for `/mnt/data/appdata`, whose hidden folder is `/mnt/data/.appdata.gocryptfs`.
+You can't unlock a folder if the `gocryptfs.conf` in its hidden folder is gone, or if you forgot the passphrase. What to do depends on what you still have. The examples are for `/mnt/data/appdata`, whose hidden folder is `/mnt/data/.appdata.gocryptfs`.
 
 | What you still have | Go to |
 |---|---|
-| The folder is still unlocked, and its files open | [The folder is still unlocked](#the-folder-is-still-unlocked) |
+| The folder is still unlocked (`sudo /opt/stacks/scripts/unlock.sh --status` on the server), and its files open | [The folder is still unlocked](#the-folder-is-still-unlocked) |
 | The passphrase, and a copy of the file or a backup | [Put back a copy of the file](#put-back-a-copy-of-the-file) |
 | The master key | [Make the file again from the master key](#make-the-file-again-from-the-master-key) |
 | None of these, or the whole hidden folder is gone | [Start again from a backup](#start-again-from-a-backup) |
 
-To see whether it is unlocked, run `sudo /opt/stacks/scripts/unlock.sh --status` on the server.
-
 ### The folder is still unlocked
 
-**Don't lock it and don't restart the server.** The key is still in memory, so the files can be read until then. Follow [Make a new master key](#make-a-new-master-key) now. While the folder is unlocked, that needs neither the file nor the old passphrase.
+**Don't lock it and don't restart the server.** The key is still in memory, so the files can be read until then. Follow [Make a new master key](#make-a-new-master-key) now. That needs neither the file nor the old passphrase while the folder is unlocked.
 
 ### Put back a copy of the file
 
@@ -309,9 +290,9 @@ Then [unlock](#unlock-after-a-boot). An older copy opens with the passphrase tha
 
 ### Start again from a backup
 
-Without the hidden folder, or without both the passphrase and the master key, nobody can open the encrypted files. The files in a backup don't depend on them, because restic encrypts them with its own password.
+Nobody can open the encrypted files any more, but a backup doesn't depend on them, because restic encrypts it with its own password.
 
-1. On the server, check that the backup has your files, and note the snapshot's ID. These commands are for the local backup. For the cloud one, write `cloud` in place of `local`. If the backup's password is in the locked folder, use `sudo restic -r /mnt/backup/restic-repo --no-cache` in place of `rp local.`, as in [Put back a copy of the file](#put-back-a-copy-of-the-file).
+1. On the server, check that the backup has your files, and note the snapshot's ID. For the cloud backup, write `cloud` in place of `local`. If the backup's password is in the locked folder, write `sudo restic -r /mnt/backup/restic-repo --no-cache` in place of `rp local.`; it asks for `vault_restic_password`.
 
    ```bash
    alias rp='resticprofile -c /opt/stacks/scripts/profiles.yaml'
@@ -319,7 +300,7 @@ Without the hidden folder, or without both the passphrase and the master key, no
    rp local.ls <snapshot-id> /mnt/data/appdata
    ```
 
-2. Stop the backup timers, so that no backup saves the empty folder. An unlock also starts a backup that was skipped, so remove the script that does that. The deploy in step 6 puts both back.
+2. Stop everything that starts a backup, so that none saves the empty folder. The deploy in step 6 puts it all back.
 
    ```bash
    sudo systemctl stop backup-local.timer backup-cloud.timer backup-check.timer   # leave out the ones you don't have
@@ -332,7 +313,7 @@ Without the hidden folder, or without both the passphrase and the master key, no
    sudo mv /mnt/data/.appdata.gocryptfs /mnt/data/appdata-unreadable
    ```
 
-4. [Set up the folder](#set-up-a-folder) again from step 2, and save the new master key. Don't start the containers yet. The setup may have started some, so stop every container that uses the folder again.
+4. Do steps 2 to 5 of [Set up a folder](#set-up-a-folder) again and save the new master key. **Don't start the containers yet,** or they write new files where the restore puts the old ones. The setup may start some, so stop every container that uses the folder again.
 5. Restore the files with the ID from step 1. `latest` could be a backup that ran after the folder became empty. Include only the folder itself and not the whole drive, because that would also bring back the old `gocryptfs.conf`.
 
    ```bash
@@ -347,16 +328,16 @@ Without the hidden folder, or without both the passphrase and the master key, no
 
    For the cloud backup, run `just deploy backup --limit pinas` on your laptop instead. It writes the password and the Google login from the vault into the new folder. That deploy also starts the backup timers again, so repeat step 2 after it. Then use the first command of this step, with `cloud`. If Google refuses the login, [create a new token](./backups.md#set-up-the-cloud-repository).
 
-6. Follow steps 6 and 7 of [Replace a lost drive](./recover.md#3-replace-a-lost-drive). They start the apps and restore the databases, which the files alone don't bring back.
+6. Follow steps 6 and 7 of [Replace a lost drive](./recover.md#3-replace-a-lost-drive), which start the apps and restore the databases.
 
 ## Open a folder on another computer
 
-If the server is broken but its drive still works, you can read the files on any Linux computer. You need the passphrase, and the hidden folder with the `gocryptfs.conf` in it.
+If the server is broken but its drive still works, you can read the files on any Linux computer. You need the passphrase, and the hidden folder with the `gocryptfs.conf` in it. If that file is missing, first [make it again from the master key](#make-the-file-again-from-the-master-key).
 
-Install gocryptfs there, with `sudo apt install gocryptfs` on Debian or Ubuntu. If the settings you saved with the master key say XChaCha20Poly1305, it must be version 2.2 or later. A Raspberry Pi 4 uses that cipher. Then connect the drive and run:
+Install gocryptfs there, with `sudo apt install gocryptfs` on Debian or Ubuntu. It must be version 2.2 or later if the settings you saved with the master key say XChaCha20Poly1305, which a Raspberry Pi 4 uses. Then connect the drive and run:
 
 ```bash
-gocryptfs -version                                    # 2.2 or later for XChaCha20Poly1305
+gocryptfs -version
 sudo mkdir -p /mnt/olddrive /mnt/unlocked
 sudo mount -o ro /dev/sdX1 /mnt/olddrive              # ro: read-only; lsblk shows the drive's name
 sudo gocryptfs -ro /mnt/olddrive/.appdata.gocryptfs /mnt/unlocked   # asks for the passphrase
@@ -364,11 +345,9 @@ sudo ls /mnt/unlocked                                 # your files
 sudo umount /mnt/unlocked /mnt/olddrive               # when you have copied what you need
 ```
 
-If `gocryptfs.conf` is missing, first [make it again from the master key](#make-the-file-again-from-the-master-key).
-
 ## Turn it off
 
-This makes a folder plain again. Do it before you remove the folder from `encrypted_folders`, because the script only works on a folder in that list, and a deploy with an empty list removes the script. The drive needs free space for a second copy of the folder, plus 2%.
+This makes a folder plain again. Do it **before** you remove the folder from `encrypted_folders`, because the script only works on a folder in that list. The drive needs free space for a second copy of the folder, plus 2%.
 
 1. Run a backup, then stop the containers that use the folder.
 2. Run the script on the server. It copies the files out and compares the two copies. If the connection drops, run the same command again.
@@ -379,7 +358,7 @@ This makes a folder plain again. Do it before you remove the folder from `encryp
    ```
 
 3. Remove the path from `encrypted_folders`, run `just deploy encryption,backup --limit pinas`, and start the containers.
-4. When everything works, delete the hidden folder. It still has the whole encrypted copy, which takes up space and is included in backups until you delete it.
+4. When everything works, delete the hidden folder. Until then it takes up space and is included in backups.
 
    ```bash
    sudo rm -r /mnt/data/.appdata.gocryptfs   # -r: with everything inside
@@ -388,7 +367,6 @@ This makes a folder plain again. Do it before you remove the folder from `encryp
 ## Limits
 
 - On a Raspberry Pi 4, writing to an encrypted folder is several times slower than writing to a plain one. Try your apps before you rely on it.
-- The deploy refuses to encrypt a folder that the server needs to start or to let you log in, such as `/home/<user>`, `/etc` or Docker's storage.
 - To change the owner of an encrypted folder, unlock it first. A change made while it is locked is lost.
 - Only ext4, xfs and btrfs can block writes to a locked folder. On another filesystem the unlock prints a warning, and an app that starts too early can write plain files there.
 
@@ -404,11 +382,11 @@ Something wrote files there while the folder was locked. Move them somewhere els
 
 ### The lock, setup or remove script says `A backup is running`, or the lock cannot unmount a folder
 
-If a backup is running, wait until it finishes and run the command again. If the folder can't be unmounted, the lock lists what still uses it. Stop that program, or run `cd ~` in any shell that is inside the folder, then lock again. The containers that the lock already stopped stay down until you unlock.
+If a backup is running, wait until it finishes and run the command again. If the folder can't be unmounted, the lock lists what still uses it. Stop that program, or run `cd ~` in any shell that is inside the folder, then lock again. The containers that the lock stopped stay down until you unlock.
 
 ### The setup or remove script says that files differ
 
-The copy doesn't match the original for the files it names. Nothing was deleted: the setup script keeps the originals in `<folder>.plain`, and the remove script keeps them in the encrypted folder. Run the script again, which copies those files once more. If it names the same files again, check the drive ([drive-health.md](./drive-health.md)) before you go on.
+The copy doesn't match the original for the files it names. Nothing was deleted: the setup script keeps the originals in `<folder>.plain`, and the remove script keeps them in the encrypted folder. Run the script again, which copies those files once more. If it names the same files again, [check the drive](./drive-health.md) before you go on.
 
 ### The unlock page refuses to connect
 
