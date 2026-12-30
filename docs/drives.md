@@ -228,6 +228,7 @@ If you have a new drive to use instead, format that one as btrfs and [move the d
 
 5. Set `fstype: btrfs` in its `drives` entry and mount it with `just deploy storage --limit pinas`.
 6. Copy everything back. Unlock the encrypted folders, if you have any, with `just unlock pinas`. Then start the apps with `just deploy '' --limit pinas -e docker_recreate=always`.
+7. Reboot the server once, and run `just unlock pinas` if you use encrypted folders. Until then, apps can write to the root drive if this drive is missing.
 
 If no other drive has enough space, use the local backup as the copy, and follow [Replace a lost drive](./recover.md#3-replace-a-lost-drive).
 
@@ -237,7 +238,7 @@ Don't use `btrfs-convert`, because deleted files can [keep using space](#free-sp
 
 To free space on the root drive, you can keep Docker's images on another drive. A deploy downloads them again. Docker then won't start while that drive is missing.
 
-**Named volumes stay behind.** The apps that come with this repo have only caches in them, but your own apps or Dockge stacks may keep data there. `docker volume ls` lists them. Copy that data into a folder on a data drive before you start.
+**Named volumes stay behind.** The apps that come with this repo have only caches in them, but your own apps or Dockge stacks may keep data there. `docker volume ls` lists them. Before you start, stop those apps, copy the data into a folder on a data drive, and mount that folder in the app's Compose file in place of the volume. Otherwise the app starts with an empty volume.
 
 1. Add the drive to `drives` and run `just deploy storage --limit pinas`.
 2. Set `docker_options` in the server's `vars.yml`. Your value replaces the whole default, so keep the other lines (`just settings docker_options` shows them):
@@ -270,7 +271,7 @@ To free space on the root drive, you can keep Docker's images on another drive. 
 
 To go back to the root drive:
 
-1. If your own apps keep data in named volumes (`docker volume ls`), copy it into a folder on a data drive. The volumes made since the move are lost in step 4.
+1. If your own apps keep data in named volumes (`docker volume ls`), stop those apps, copy the data into a folder on a data drive, and mount that folder in the app's Compose file in place of the volume. Otherwise the app starts in step 3 with an empty or an old volume, and **step 4 deletes the data**.
 2. Stop Docker on the server, and remove the line that you added for containerd:
 
    ```bash
@@ -302,7 +303,8 @@ Before you unplug a writable drive, stop its mount, or files on it can be damage
 ```bash
 systemctl list-units 'run-media-*'                     # find the name of its mount
 sudo systemctl stop 'run-media-system-<label>.mount'
-sudo udisksctl power-off -b /dev/sdX                   # needs the package udisks2; -b: the whole drive, not a partition; lsblk shows its name
+sudo apt install udisks2                               # needed once, for the last command
+sudo udisksctl power-off -b /dev/sdX                   # -b: the whole drive, not a partition; lsblk shows its name
 ```
 
 ## Free space on a drive converted with btrfs-convert

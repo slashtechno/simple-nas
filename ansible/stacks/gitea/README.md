@@ -51,6 +51,10 @@ Edit the user under **Site Administration → User Accounts**. Set **Maximum Num
 The user can still fork, and a fork of a public repository is public. To stop that, set this [option](#change-any-gitea-option):
 
 ```yaml
+# config/stacks/gitea/compose.override.yml
+services:
+  gitea:
+    environment:
       GITEA__repository__ALLOW_FORK_WITHOUT_MAXIMUM_LIMIT: "false"
 ```
 

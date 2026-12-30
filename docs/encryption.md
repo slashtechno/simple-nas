@@ -298,7 +298,7 @@ Then [unlock](#unlock-after-a-boot). An older copy opens with the passphrase tha
 
 Nobody can open the encrypted files any more, but a backup doesn't depend on them, because restic encrypts it with its own password.
 
-1. On the server, check that the backup has your files, and note the snapshot's ID. For the cloud backup, write `cloud` in place of `local`. If the backup's password is in the locked folder, write `sudo restic -r /mnt/backup/restic-repo --no-cache` in place of `rp local.`; it asks for `vault_restic_password`.
+1. On the server, check that the backup has your files, and note the snapshot's ID. For the cloud backup, write `cloud` in place of `local`. If the backup's password is in the locked folder, write `sudo restic -r /mnt/backup/restic-repo --no-cache` in place of `rp local.`; it asks for `vault_restic_password`. If you have only the cloud backup and its password is in the locked folder, skip this step, because you can't open the backup yet. Step 5 shows how to find the ID.
 
    ```bash
    alias rp='resticprofile -c /opt/stacks/scripts/profiles.yaml'
@@ -332,9 +332,10 @@ Nobody can open the encrypted files any more, but a backup doesn't depend on the
    sudo restic -r /mnt/backup/restic-repo --no-cache restore <snapshot-id> --include /mnt/data/appdata --target /
    ```
 
-   For the cloud backup, run `just deploy backup --limit pinas` on your laptop instead. It writes the password and the Google login from the vault into the new folder. That deploy also starts the backup timers again, so run the two commands of step 2 again after it. Then restore:
+   For the cloud backup, run `just deploy backup --limit pinas` on your laptop instead. It writes the password and the Google login from the vault into the new folder. That deploy also starts the backup timers again, so run the two commands of step 2 again after it. If you skipped step 1, find the snapshot's ID now, and take one from before the folder was lost. Then restore:
 
    ```bash
+   resticprofile -c /opt/stacks/scripts/profiles.yaml cloud.snapshots   # every snapshot and its ID
    sudo resticprofile -c /opt/stacks/scripts/profiles.yaml cloud.restore <snapshot-id> --no-cache --include /mnt/data/appdata --target /
    ```
 

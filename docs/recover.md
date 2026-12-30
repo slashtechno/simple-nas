@@ -217,7 +217,7 @@ If you lost a **data drive**, follow these steps. The example is `/mnt/primary`.
    Then, for each encrypted folder, put the new `gocryptfs.conf` back. **If you skip this, the folder can't be opened after the next reboot.**
 
    ```bash
-   sudo cp /root/primary-<name>.gocryptfs.conf /mnt/primary/.<name>.gocryptfs/gocryptfs.conf
+   sudo cp /root/primary-<name>.gocryptfs.conf /mnt/primary/.<name>.gocryptfs/gocryptfs.conf   # for each folder; change primary, in both places, for one on another drive
    ```
 
 6. If the server runs Garage and its metadata was on this drive, [restore Garage's metadata](#garage) now. Then start everything:
@@ -273,7 +273,7 @@ If the old server still works, do this first. Its apps are down from step 4 unti
 
 5. Shut the old server down, and move the drives that you want to keep using, with the backup drive. Leave the rest as it is until the new server works.
 
-If something goes wrong and you want the old server back, shut the new one down and take it out of `config/inventory.yml`. Put the drives back in the old one, put back the old values of `stacks` and `backup_cloud_enabled` in its `vars.yml`, and deploy it.
+If something goes wrong and you want the old server back, shut the new one down and take it out of `config/inventory.yml`. Delete the `config/stacks/<app>/compose.newnas.yml` files that you made in step 3, or the deploy stops. Put the drives back in the old one, put back the old values of `stacks` and `backup_cloud_enabled` in its `vars.yml`, and deploy it.
 
 Now follow the steps below for the new server, with its name in place of `pinas`.
 
@@ -377,7 +377,7 @@ The new drives must be mounted and the backup part installed. On a new server, d
    If you created encrypted folders again, put each new `gocryptfs.conf` back now. **If you skip this, the folder can't be opened after the next reboot.**
 
    ```bash
-   sudo cp /root/primary-<name>.gocryptfs.conf /mnt/primary/.<name>.gocryptfs/gocryptfs.conf   # for each folder; change primary for one on another drive
+   sudo cp /root/primary-<name>.gocryptfs.conf /mnt/primary/.<name>.gocryptfs/gocryptfs.conf   # for each folder; change primary, in both places, for one on another drive
    ```
 
 4. On a new server, go on with step 7 of [Rebuild the server](#rebuild-the-server). Otherwise go on with step 6 of [section 3](#3-replace-a-lost-drive). Both deploy everything, so that the files in `/opt/stacks` match `config/` again, and then restore the databases from the dumps.

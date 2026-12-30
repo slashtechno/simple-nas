@@ -118,7 +118,14 @@ sudo systemctl start mnt-<name>.automount   # for a drive at /mnt/<name>
 ls <mount>
 ```
 
-If that fails, see [A drive will not mount](#a-drive-will-not-mount).
+If `ls` shows your files, unlock the encrypted folders and start the apps that stopped, on your laptop:
+
+```bash
+just unlock pinas              # only if the drive has encrypted folders
+just deploy '' --limit pinas
+```
+
+If `ls` fails, see [A drive will not mount](#a-drive-will-not-mount).
 
 ### `<mount> is <N>% full`
 

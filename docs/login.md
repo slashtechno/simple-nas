@@ -124,6 +124,8 @@ Before you use this, know that:
        autoRedirect: github   # optional: skip the login page and go straight to GitHub
    ```
 
+   For Google, write `google` in place of `github` everywhere here, also in the secret's name: `vault_tinyauth_google_secret`.
+
 3. In `vault_users`, give each person who may sign in this way the `email` of their account at the provider. The deploy lets in only these addresses, and stops if there are none.
 4. Deploy `tinyauth`.
 
