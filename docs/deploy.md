@@ -114,13 +114,15 @@ After a kernel or firmware upgrade, reboot the server and unlock its encrypted f
 - **`pi_enabled` and `zram_enabled`** take effect after a reboot.
 - **`storage_enabled`** leaves every drive mounted.
 
-**An app:** take it out of the server's `stacks` list and deploy all the apps. A deploy of a single app removes nothing.
+**An app, for a while or for good:** take it out of the server's `stacks` list and deploy all the apps. A deploy of a single app removes nothing.
 
 ```bash
 just deploy stacks --limit pinas   # removes apps that left the list, deploys the others
 ```
 
-The app's data and database dumps stay. Its data folders are under `volumes:` in its `compose.yml`; delete them once you are sure. Compose projects that you made yourself, in Dockge or in `/opt/stacks`, are never removed.
+The app's data and database dumps stay, so if you add the app to the list again and deploy it, it continues where it was. If you don't want it back, delete its data folders once you are sure. They are under `volumes:` in its `compose.yml`. Until then the backup keeps copying them, also the ones that `x-not-backed-up` left out.
+
+To stop an app only until its next deploy, run `docker compose stop` in its folder under `/opt/stacks`. Compose projects that you made yourself, in Dockge or in `/opt/stacks`, are never removed.
 
 Some apps need care:
 

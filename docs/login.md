@@ -142,7 +142,14 @@ This adds a "Sign in with Tinyauth" button to Gitea or Immich. Their password lo
    immich_sso_enabled: true
    ```
 
-2. Check that the vault has `vault_gitea_oidc_secret` or `vault_immich_oidc_secret`. `just setup pinas` adds a missing one. Immich also needs [`vault_immich_api_key`](../ansible/stacks/immich/README.md#settings-worth-knowing).
+2. Check that the vault has `vault_gitea_oidc_secret` or `vault_immich_oidc_secret`. `just setup pinas` adds a missing one.
+
+   Immich needs one more secret, an API key that you make by hand. The deploy sets up the button from inside the app: Gitea has a command for that, but Immich accepts these settings only from an admin with a key. As an admin in Immich, create a key that has only the permissions `systemConfig.read` and `systemConfig.update`, and put it in the server's vault:
+
+   ```yaml
+   vault_immich_api_key: "the key that Immich shows"
+   ```
+
 3. Deploy Tinyauth and the app together:
 
    ```bash
@@ -152,6 +159,11 @@ This adds a "Sign in with Tinyauth" button to Gitea or Immich. Their password lo
 4. Create an account in the app for each person, because the button only signs in to an account that exists:
    - Immich finds the account by its email address. That is the person's `email` in `vault_users`, or `alice@pinas.example.com` if there is none.
    - Gitea asks for the Gitea name and password the first time, and links the two accounts.
+
+**To remove the button**, set the app's `_sso_enabled` setting to `false` and deploy `tinyauth` and the app. Tinyauth then refuses these sign-ins, but the button stays, because both apps keep it in their own database. Switch it off there too:
+
+- **Gitea:** under **Site Administration → Identity & Access → Authentication Sources**, open `tinyauth` and untick **This Authentication Source is Activated**. If you want the button back later, tick it again.
+- **Immich:** turn OAuth off under **Administration → Settings → Authentication**.
 
 ## Decide who may open an app
 

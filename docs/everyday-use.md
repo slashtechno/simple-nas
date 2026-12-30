@@ -94,7 +94,8 @@ This brings back files and settings, but not an app's data. A new version of an 
 |---|---|
 | Add an app of your own | [apps.md](./apps.md#add-a-stack) |
 | Turn on an app that comes with the repo | [The list of apps](../ansible/stacks/README.md#turn-a-stack-on) |
-| Update an app, or remove one | [deploy.md](./deploy.md#update-an-image), [deploy.md](./deploy.md#switch-a-part-off) |
+| Update an app | [deploy.md](./deploy.md#update-an-image) |
+| Pause or remove an app | [deploy.md](./deploy.md#switch-a-part-off) |
 | Give an app a private or public address | [web-access.md](./web-access.md#choose-how-to-expose-an-app) |
 | Add a person, or change a password | [login.md](./login.md#add-a-user-or-change-a-password) |
 | Switch backups on, or see if they work | [backups.md](./backups.md) |

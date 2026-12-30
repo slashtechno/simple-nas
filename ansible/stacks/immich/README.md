@@ -8,7 +8,7 @@
 
 You can then add:
 
-- **[A "Sign in with Tinyauth" button](../../../docs/login.md#let-an-app-sign-in-through-tinyauth).** If you switch it off later, also turn OAuth off in Immich, under **Administration → Settings → Authentication**, because the deploy leaves it there.
+- **[A "Sign in with Tinyauth" button](../../../docs/login.md#let-an-app-sign-in-through-tinyauth).** It needs an API key that you make in Immich.
 - **[A public name](../../../docs/web-access.md#publish-a-public-hostname).** The `service` is `http://immich_server:2283`. If you use the button, add the address to `immich_extra_origins`, such as `["https://photos.example.com"]`, or Tinyauth refuses sign-ins from it.
 
 When you [update Immich](../../../docs/deploy.md#update-an-image), change the images of Postgres and Valkey only if the [release notes](https://github.com/immich-app/immich/releases) say so.
@@ -26,7 +26,7 @@ If you [move the photos](../../../docs/drives.md#move-an-apps-data), copy the wh
 
 You can change Immich's options on its page **Administration → Settings**. To have some of them in git, write those in `vars.yml` as `immich_settings`. Each deploy of Immich then sets them again, also when you changed them in Immich, and leaves the others alone.
 
-This needs an API key, and so does the "Sign in with Tinyauth" button. As an admin in Immich, create a key that has only the permissions `systemConfig.read` and `systemConfig.update`. Put it in the server's vault as `vault_immich_api_key`. The deploy uses Immich's port 2283 for this, so keep it under `ports:`.
+This needs an API key, the same one as the "Sign in with Tinyauth" button. If you don't have it yet: as an admin in Immich, create a key that has only the permissions `systemConfig.read` and `systemConfig.update`. Put it in the server's vault as `vault_immich_api_key`. The deploy uses Immich's port 2283 for this, so keep it under `ports:`.
 
 The names are the same as in the file you get from **Export as JSON** on Immich's settings page. This example makes Immich lighter for a small server:
 
