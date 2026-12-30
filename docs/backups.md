@@ -8,7 +8,7 @@ You need `vault_restic_password`, which `just setup` creates. **Keep a copy of i
 
 [restic](https://restic.readthedocs.io/) makes the backups, and [resticprofile](https://creativeprojects.github.io/resticprofile/) runs it with your settings. Each run saves a **snapshot**: your files as they were at that moment. The snapshots are kept in a **repository**, which stores identical data only once. `restic_local_keep` and `restic_cloud_keep` say how long old snapshots stay. Once a month, a check reads the whole local repository to find damage.
 
-Copying a running database's files can give a broken copy, so each app with a database has [a `dump.sh`](./apps.md#dump-a-database) that exports it to a file just before the backup.
+Copying a running database's files can give a broken copy, so each app with a database has [a `dump.sh`](./apps-advanced.md#dump-a-database) that exports it to a file just before the backup.
 
 A fire or a theft takes the local backup together with the server. The cloud backup survives that, but it leaves out your photos and other files until you [add them](#choose-what-is-backed-up).
 

@@ -107,7 +107,7 @@ rp local.diff <older-id> <newer-id> | grep '^M?'   # M?: the content changed, an
 
 ## If it breaks
 
-The alert "drive problems" contains one or more of these messages. Most come back every morning until the cause is gone.
+The alert "drive problems" contains one or more of these messages. Most come back every morning until the cause is gone. Where a message tells you to check a drive's cable, power and SMART, see [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) and [SMART counters](#read-a-drives-smart-counters). The messages that are not below need nothing else.
 
 ### `<mount> is not mounted`
 
@@ -133,10 +133,6 @@ Linux had trouble reading or writing a drive, so the drive, its cable or its pow
 lsblk -o NAME,MODEL,SERIAL,MOUNTPOINT   # the names can change after a reboot
 ```
 
-### `Repaired <N> damaged files from the backup`
-
-Nothing was lost, and there is nothing to do. If this happens again with the same drive, it is failing. Read its [SMART counters](#read-a-drives-smart-counters) and plan to replace it.
-
 ### `<N> damaged files are not in the local backup, or changed since it, and need you`
 
 `just disks pinas` lists all of these files. For each one, stop the app that uses it, and then [restore it](./recover.md#1-restore-files-or-a-folder) from an older snapshot, replace it with another copy, or delete it. The file disappears from the list at the next check.
@@ -149,18 +145,6 @@ A path with `.<name>.gocryptfs` in it is in an encrypted folder that was locked.
 # the path after .<name>.gocryptfs/, then the unlocked folder's path
 echo '<encrypted path>' | sudo gocryptfs-xray -decrypt-paths /run/gocryptfs<unlocked folder>.sock
 ```
-
-### `btrfs on <mount> has recorded errors ... and the kernel log names no damaged file, so a scrub started`
-
-You don't need to do anything. The scrub finds out which files are damaged, and the next check repairs them. If the message tells you to run a scrub instead, it could not start, so [run it yourself](#run-a-scrub-now).
-
-### `btrfs on <mount> had recorded errors ...; a scrub read every block and found no damage`
-
-No file is damaged. This usually happens when a USB drive was disconnected while it was writing. If it comes back, check the drive's [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) and [SMART counters](#read-a-drives-smart-counters).
-
-### `btrfs on <mount> has recorded errors again ... since a scrub found it clean`
-
-Reads or writes keep failing, without damage to a file so far, usually because of a loose cable or weak power. Check the drive's [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) and [SMART counters](#read-a-drives-smart-counters).
 
 ### `btrfs on <mount> has recorded errors ..., and a scrub found <N> it could not fix in no file the kernel log names`
 

@@ -43,9 +43,4 @@ A server runs the apps named in its `stacks` setting. This list says what each o
 
 ## Change, share or remove one
 
-- **Its version, port, address, memory limit and data folders** are in the `compose.yml` in its folder here. [apps.md](../../docs/apps.md#change-a-shipped-stack) shows how to change them.
-- **A few apps also have settings in `vars.yml`**, for example for people or shared folders. `just settings <name>` shows them.
-- **Who may open it:** see [login.md](../../docs/login.md#decide-who-may-open-an-app).
-- **A public address:** see [web-access.md](../../docs/web-access.md#publish-a-public-hostname). Not every app is safe to publish.
-- **Get its data back:** see [recover.md](../../docs/recover.md).
-- **Remove it:** take it out of `stacks` and run `just deploy stacks --limit pinas`. Its data stays. [Some apps need care](../../docs/deploy.md#switch-a-part-off).
+[Change it](../../docs/apps.md#change-a-shipped-stack), [choose who may open it](../../docs/login.md#decide-who-may-open-an-app), [give it an address](../../docs/web-access.md#choose-how-to-expose-an-app), [get its data back](../../docs/recover.md), or [remove it](../../docs/deploy.md#switch-a-part-off). `just settings <name>` shows whether it has settings of its own.

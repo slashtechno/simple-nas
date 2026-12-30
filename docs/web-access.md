@@ -1,6 +1,6 @@
 # Web access
 
-How to open your apps at `https://` addresses: private ones that only your own devices can reach, and public ones on the internet. Private names need the `caddy` stack, a domain on Cloudflare and the server [on your tailnet](./network.md#join-the-tailnet). Public names need the `cloudflared` stack and a domain on Cloudflare. `just settings caddy` and `just settings cloudflare` list the settings. The guide helps you [choose between a port, a private name and a public name](./everyday-use.md#choose-ports-names-and-networks).
+How to open your apps at `https://` addresses: private ones that only your own devices can reach, and public ones on the internet. Private names need the `caddy` stack, a domain on Cloudflare and the server [on your tailnet](./network.md#join-the-tailnet). Public names need the `cloudflared` stack and a domain on Cloudflare. `just settings caddy` and `just settings cloudflare` list the settings.
 
 ## How it works
 
@@ -17,7 +17,34 @@ flowchart LR
 
 - **Private names** lead to the server's Tailscale address, which only devices on your tailnet can reach. There, Caddy passes each request to the right app. It learns the names from the `caddy` labels in the apps' Compose files.
 - **Public names** go to Cloudflare, which passes requests on through a tunnel. The `cloudflared` container opens the tunnel from the inside, so you don't open a port on your router.
-- **Ports** skip both. A port that an app publishes is open to your home network as well as the tailnet.
+
+## Choose how to expose an app
+
+There are three ways to reach an app, and an app can use more than one:
+
+| | Example | Who can reach it | What it needs |
+|---|---|---|---|
+| A port | `http://pinas:8080` | Your home network and your tailnet | `ports:` in the Compose file |
+| A private name | `https://myapp.pinas.example.com` | Your tailnet | The `caddy` labels, and a private domain |
+| A public name | `https://myapp.example.com` | Anyone on the internet | The `cloudflared` stack, and an entry in `cloudflared_ingress` |
+
+**A private name is the best choice for most apps.** It is encrypted, works at home and away on every device that has Tailscale, and can have the login page.
+
+**Use a port** for things that are not web pages, such as SSH or a game server, or when a device can't run Tailscale. The server has no firewall, so everyone on your home network can open a port, and what they send over plain `http://` is not encrypted.
+
+**Use a public name** only when people without Tailscale need the app, and only for an app with a good login of its own. The steps are [below](#publish-a-public-hostname). An app that relies on Tinyauth [needs more than that](./login.md#put-the-login-in-front-of-a-public-name) before you publish it.
+
+What the apps that come with the repo support:
+
+| App | At a port | At a private name | At a public name |
+|---|---|---|---|
+| Immich, Gitea, ntfy | Yes | Yes | Yes |
+| Copyparty | Yes | Yes, behind the login if you [choose so](../ansible/stacks/copyparty/README.md#sign-in-with-tinyauth) | Yes |
+| Homebridge | Yes | No | No |
+| Garage's S3 API | Yes | No | Yes |
+| Every other app with a web page | No | Behind the login | Only [through Caddy and the login](./login.md#put-the-login-in-front-of-a-public-name) |
+
+To keep an app off the home network, remove its port in its [Compose file](./apps.md#change-a-shipped-stack) and use its private name. Keep Immich's port if you use [its settings in `vars.yml`](../ansible/stacks/immich/README.md#keep-immichs-settings-in-varsyml) or the "Sign in with Tinyauth" button, because the deploy sets those through that port.
 
 ## Give the host a private domain
 
@@ -94,18 +121,6 @@ If a name already has a CNAME record at Cloudflare, the deploy changes it to poi
 
 To take a name down, delete its entry and deploy again. The name then answers 404. Its DNS record stays until you [delete it](#limits).
 
-## Choose how to expose an app
-
-| App | At a port | At a private name | At a public name |
-|---|---|---|---|
-| Immich, Gitea, ntfy | Yes | Yes | Yes |
-| Copyparty | Yes | Yes, behind the login if you [choose so](../ansible/stacks/copyparty/README.md#sign-in-with-tinyauth) | Yes |
-| Homebridge | Yes | No | No |
-| Garage's S3 API | Yes | No | Yes |
-| Every other app with a web page | No | Behind the login | Only [through Caddy and the login](./login.md#put-the-login-in-front-of-a-public-name) |
-
-On your home network, passwords and files sent to a port travel as plain text. To keep an app off the home network, remove its port in its [Compose file](./apps.md#change-a-shipped-stack) and use its private name. Keep Immich's port if you use [its settings in `vars.yml`](../ansible/stacks/immich/README.md#keep-immichs-settings-in-varsyml) or the "Sign in with Tinyauth" button, because the deploy sets those through that port.
-
 ## Reach an app without Caddy or the login
 
 When Caddy or Tinyauth is down, you can open an app through SSH:
@@ -120,7 +135,7 @@ Then open `http://localhost:8080`, and press Ctrl-C when you are done. Crafty ne
 
 Private names don't open on such a device. You have three options, the safest first:
 
-1. **Install Tailscale on the device** and sign in. For someone else's device, first invite them to your tailnet, or share the server with them, in the Tailscale admin console. Nothing changes on the server.
+1. **Install Tailscale on the device** and sign in. For someone else's device, first invite them to your tailnet, or share the server with them, in the Tailscale admin console. Sharing one server gives less access. Either way, their device can also reach the server's open ports, such as Gitea's or Immich's, unless you limit it in Tailscale's access rules.
 2. **[Publish the app](#publish-a-public-hostname)**, if it has a login of its own. A "Sign in with Tinyauth" button won't work there unless the login page is public too, but the app's password login will.
 3. **[Publish it behind the login](./login.md#put-the-login-in-front-of-a-public-name)**, which makes the login page public.
 
@@ -149,10 +164,6 @@ docker exec caddy cat /config/caddy/Caddyfile.autosave
 ```
 
 If the name is not in it, check that the app is running and has a `caddy` label. For a new app behind the login, deploy `caddy` too, so that Caddy joins its network.
-
-### `tailscale ip -4` did not print one address
-
-The private domain has to point at the server's Tailscale address, and the server has none yet. [Join it to the tailnet](./network.md#join-the-tailnet) and deploy again. Without Tailscale, private names don't work: leave `private_domain` empty and open the apps at their ports.
 
 ### No zone found with name example.com
 

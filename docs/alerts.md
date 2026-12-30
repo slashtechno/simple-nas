@@ -14,7 +14,7 @@ Messages are sent to a topic, and your phone subscribes to that topic. You list 
 | `unlock_alert_to` | An encrypted folder is still locked two minutes after a reboot | [encryption.md](./encryption.md#unlock-after-a-boot) |
 | `scrutiny_alert_to` | A drive's own health counters (SMART) report a problem | [Scrutiny](../ansible/stacks/scrutiny/README.md) |
 
-The `system_alert_to` messages are also written to the server's system log, even when the setting is empty. Your own apps can [send alerts](./apps.md#send-alerts-from-it) too.
+The `system_alert_to` messages are also written to the server's system log, even when the setting is empty. Your own apps can [send alerts](./apps-advanced.md#send-alerts-from-it) too.
 
 ## Choose where alerts go
 

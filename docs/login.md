@@ -21,7 +21,7 @@ sequenceDiagram
   C->>A: the request, with alice's name in a header
 ```
 
-An app with no rule in [`app_users`](#decide-who-may-open-an-app) is closed to everyone. Each app behind the login has a [network that only Caddy shares](./everyday-use.md#choose-ports-names-and-networks), and Caddy removes Tinyauth's cookie before it passes a request on, so an app can't use your session to open the others.
+An app with no rule in [`app_users`](#decide-who-may-open-an-app) is closed to everyone. Each app behind the login has a [network that only Caddy shares](./apps.md#1-tinyauth-in-front), and Caddy removes Tinyauth's cookie before it passes a request on, so an app can't use your session to open the others.
 
 Each server runs its own Tinyauth, so you sign in once per server.
 
@@ -55,12 +55,14 @@ A WebDAV client and the ntfy app can't show the login page, so each needs an ent
        password: "a second long random password"
    ```
 
-3. Name a new entry in the settings from the table above.
+3. Name a new entry in the settings from the table above. For the login page, that is [`app_users`](#decide-who-may-open-an-app), such as `myapp: [alice]`.
 4. Deploy the apps that use the entry, on each server that runs them:
 
    ```bash
    just deploy tinyauth,copyparty,ntfy --limit pinas   # leave out an app this server does not run
    ```
+
+5. Give the person's device [a way to reach the apps](./web-access.md#reach-an-app-from-a-device-off-the-tailnet), usually Tailscale.
 
 If you write a name twice, commands that read the vault stop with `Found duplicate mapping key`. Merge the two entries.
 
@@ -140,7 +142,7 @@ app_users:
 
 Then deploy `tinyauth`. The people are entries in `vault_users` with `tinyauth_login: true`, and `"*"` must name at least one. Someone you name nowhere can sign in, but can't open anything.
 
-A friend's device also needs [a way to reach the app](./web-access.md#reach-an-app-from-a-device-off-the-tailnet).
+Be careful with `"*"`. It includes apps such as Dockge, which can control everything on the server.
 
 On the left, write the stack's name, or an address exactly as it stands in [`caddy_sites`](./web-access.md#add-a-name-of-your-own). Check the spelling: a wrong name gives no error, because it could be an app you [run in Dockge](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile) or by hand. `just facts dozzle` shows who may open an app.
 

@@ -7,7 +7,7 @@ You keep the settings in a folder on your laptop, and one command applies them t
 ## Start here
 
 1. **[Set up a server](./docs/setup.md)**, step by step.
-2. **[Read about everyday use](./docs/everyday-use.md)**, about 15 minutes. It is the only page to read from start to end, and it explains the usual tasks: changing something, adding apps and people, checking backups, and finding a fault.
+2. **[Read about everyday use](./docs/everyday-use.md)**, about 10 minutes. It is the only page to read from start to end. It explains how the system works, how to change something and what to do when it breaks, and it links to every other task.
 
 If something is broken, search [troubleshooting.md](./docs/troubleshooting.md) for the message. If you lost data, a drive or a server, go to [recover.md](./docs/recover.md).
 
@@ -19,12 +19,13 @@ These are for looking things up when you need them.
 |---|---|
 | **Start** | |
 | [setup.md](./docs/setup.md) | From a new clone to a running server, and adding a second server |
-| [everyday-use.md](./docs/everyday-use.md) | The words used here, and the usual tasks |
+| [everyday-use.md](./docs/everyday-use.md) | How it works, changing something, finding a fault, and where each task is |
 | **Settings and deploys** | |
 | [config.md](./docs/config.md) | Settings, secrets, and the switch for every part |
 | [deploy.md](./docs/deploy.md) | Deploying, updating, switching things off |
 | **Apps** | |
-| [apps.md](./docs/apps.md) | Adding or changing an app, database dumps, extra steps |
+| [apps.md](./docs/apps.md) | Adding or changing an app |
+| [apps-advanced.md](./docs/apps-advanced.md) | Database dumps, config files, building from source, extra steps in a deploy |
 | [The shipped apps](./ansible/stacks/README.md) | What each app needs, with its own notes |
 | **Access** | |
 | [web-access.md](./docs/web-access.md) | Private and public web addresses |

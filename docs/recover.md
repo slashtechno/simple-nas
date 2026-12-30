@@ -141,7 +141,7 @@ When you can see your buckets and keys in Garage's web page, delete `db.lmdb.old
 
 ### An app of your own
 
-These are for an app with one of [the two `dump.sh` scripts from apps.md](./apps.md#dump-a-database).
+These are for an app with one of [the two `dump.sh` scripts from apps.md](./apps-advanced.md#dump-a-database).
 
 **A Postgres database.** `--username` and the last word of the `psql` line are `DB_USER` and `DB_NAME` from that file.
 

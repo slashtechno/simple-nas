@@ -6,9 +6,10 @@
   ansible.builtin.assert:
     that: misplaced | length == 0
     fail_msg: >-
-      A deploy would ignore these files: {{ misplaced | join(', ') }}. In config/stacks/<name>/ it reads compose.override.yml and
-      compose.<host>.yml, with a host of the inventory ({{ groups['all'] | join(', ') }}), and compose.yml for a stack of your own
-      (docs/apps.md#a-deploy-would-ignore-these-files).
+      A deploy would ignore these files: {{ misplaced | join(', ') }}. In config/stacks/<name>/ it reads compose.yml (not .yaml) for a stack of your
+      own, and compose.override.yml and compose.<host>.yml for any stack, with a host of the inventory ({{ groups['all'] | join(', ') }}).
+      In ansible/stacks it reads only compose.yml. To change a stack that comes with the repo, name your file compose.override.yml. A stack
+      of your own needs another name than those, and a compose.yml.
     quiet: true
   vars:
     misplaced: "{{ stacks_shipped_dir | misplaced_compose_files(stacks_owner_dir, groups['all']) }}"

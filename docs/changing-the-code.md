@@ -51,11 +51,11 @@ python3 -c "from filter_plugins.derived import *; print(zones_of(['example.com']
 
 1. **The checks**, in `check_settings.yml`. They run on the laptop and stop the deploy before the server changes. Here, `read_compose.yml` in the `stacks` role reads all the Compose files into the variable `stack_compose`, which later steps use. A few checks run later, just before the part they concern. `just check-config` runs all the checks that don't need the server.
 2. **The parts of the server**, such as `storage` and `backup`. Each is a role with a tag of the same name. The role of a part that is switched off [removes its files](./deploy.md#switch-a-part-off).
-3. **The apps**, in the role `stacks`. Its `main.yml` first removes the apps that you took out of `stacks`, unless you deploy a single app by name. Then it runs `stack.yml` once for each app in the list ([its steps](./apps.md#the-files-a-stack-can-hold)).
+3. **The apps**, in the role `stacks`. Its `main.yml` first removes the apps that you took out of `stacks`, unless you deploy a single app by name. Then it runs `stack.yml` once for each app in the list ([its steps](./apps-advanced.md#the-files-a-stack-can-hold)).
 
 ## Trace a value
 
-To see where a value is set and used, search for its name, such as `grep -rn stack_secret_env ansible/`. As an example, this is how a secret gets [from the vault into an app's `.env`](./everyday-use.md#follow-a-secret-into-a-container):
+To see where a value is set and used, search for its name, such as `grep -rn stack_secret_env ansible/`. As an example, this is how a secret gets [from the vault into an app's `.env`](./apps.md#follow-a-secret-into-a-container):
 
 1. The task "Write the {{ stack }} .env", in `ansible/roles/stacks/tasks/stack.yml`, fills in the template `env.j2`.
 2. The template prints each entry of the variable `stack_secret_env`, which is defined in `ansible/roles/stacks/vars/main.yml`.

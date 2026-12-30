@@ -206,14 +206,6 @@ Whoever controls the CI job controls your servers and can read your vault. Use a
 
 Find the first line that starts with `[ERROR]:`. [everyday-use.md](./everyday-use.md#a-deploy-failed) shows how to read it. Fix the cause and run the same deploy again.
 
-### `The deploy reads the stacks with docker compose, which is not installed on this computer`
-
-Install Docker's command line with its Compose plugin on the laptop ([setup.md](./setup.md#1-install-the-tools-on-the-laptop)). It is only used to read files there.
-
-### `No tag '<name>' in site.yml`
-
-No part of the server has that name, and no server has it in `stacks`. The message lists the names you can use.
-
 ### `argument -t/--tags: expected one argument`
 
 A flag stands where the app names go. Write `''` first: `just deploy '' --limit pinas`.

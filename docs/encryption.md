@@ -372,21 +372,13 @@ This makes a folder plain again. Do it **before** you remove the folder from `en
 
 ## If it breaks
 
-### The status shows `no files`
-
-The hidden folder isn't there. Either you never set the folder up, or its drive is not mounted ([drives.md](./drives.md#if-it-breaks)).
-
 ### The unlock says a folder `is not empty`
 
 Something wrote files there while the folder was locked. Move them somewhere else, then unlock again.
 
-### The lock, setup or remove script says `A backup is running`, or the lock cannot unmount a folder
+### The lock cannot unmount a folder
 
-If a backup is running, wait until it finishes and run the command again. If the folder can't be unmounted, the lock lists what still uses it. Stop that program, or run `cd ~` in any shell that is inside the folder, then lock again. The containers that the lock stopped stay down until you unlock.
-
-### The setup or remove script says that files differ
-
-The copy doesn't match the original for the files it names. Nothing was deleted: the setup script keeps the originals in `<folder>.plain`, and the remove script keeps them in the encrypted folder. Run the script again, which copies those files once more. If it names the same files again, [check the drive](./drive-health.md) before you go on.
+The lock lists what still uses the folder. Stop that program, or run `cd ~` in any shell that is inside the folder, then lock again. The containers that the lock stopped stay down until you unlock.
 
 ### The unlock page refuses to connect
 

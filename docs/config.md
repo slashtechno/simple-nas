@@ -88,7 +88,7 @@ just edit vault --host pinas   # secrets for one server
 The file is decrypted while your editor is open and encrypted again when you close it. The password for this is in `config/.vault-pass`. Keep a copy of it in your password manager, never in git. If you lose it, follow [these steps](./recover.md#if-you-lost-the-vault-password).
 
 - **People and their passwords** are all in one entry, `vault_users` ([login.md](./login.md#add-a-user-or-change-a-password)).
-- **An app's secret** is named `vault_<app>_<what>`, such as `vault_myapp_password`, which that app's Compose file uses as `${MYAPP_PASSWORD}` ([apps.md](./apps.md#what-a-compose-file-can-use)). Write each secret on its own line, not grouped under one `vault_myapp`. If the app gets the wrong value, [follow the secret](./everyday-use.md#follow-a-secret-into-a-container).
+- **An app's secret** is named `vault_<app>_<what>`, such as `vault_myapp_password`, which that app's Compose file uses as `${MYAPP_PASSWORD}` ([apps.md](./apps.md#what-a-compose-file-can-use)). Write each secret on its own line, not grouped under one `vault_myapp`. If the app gets the wrong value, [follow the secret](./apps.md#follow-a-secret-into-a-container).
 - **The other secrets** are explained in the comments of `config.example/`'s vault files.
 
 `just setup <host>` adds random values for secrets that are missing and never changes one you have. A deploy stops while a secret still holds a `change-me-…` example, because anyone can read the examples in this repo.
