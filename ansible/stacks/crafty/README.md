@@ -5,16 +5,18 @@
 ## Turn it on
 
 1. [Turn the stack on](../README.md#turn-a-stack-on).
-2. Read the first admin password on the server, and sign in to the panel with it:
+2. Read the first admin password on the server, and sign in to Crafty with it:
 
    ```bash
    sudo cat /mnt/primary/appdata/crafty/config/default-creds.txt   # /mnt/primary: your drive with the role primary
    ```
 
-3. Change the password in the panel, then delete that file.
-4. Create a Minecraft server in the panel. Give it a port from 25565 to 25575, because only those are open.
+3. Change the password in Crafty, then delete that file.
+4. Create a Minecraft server. Give it a port from 25565 to 25575, because only those are open.
 
 Players join at `<server's address>:<port>`, from your home network or over Tailscale. To let others in from the internet, forward the game's port on your router.
+
+All the Minecraft servers together can use only as much memory as `mem_limit` in `compose.yml` allows. If one stops under load, give each server less memory in Crafty, or raise the limit.
 
 ### Run a Bedrock server
 
@@ -32,14 +34,4 @@ services:
 
 The servers, worlds and Crafty's settings are in `<primary drive>/appdata/crafty`, and the backup covers them. A world is copied while its server runs.
 
-The folder `backups/` in there is left out. It holds the archives that Crafty makes itself, and those would make the backup grow quickly. To back them up anyway, delete the `x-not-backed-up` lines in `compose.yml`.
-
-## If it breaks
-
-### Players cannot connect to a server
-
-Check that the server's port is between 25565 and 25575. For a Bedrock server, check that you [opened its UDP port](#run-a-bedrock-server).
-
-### A server stops or restarts under load
-
-All the Minecraft servers together may use only as much memory as `mem_limit` in `compose.yml` allows. Give each server less memory in the panel, so that the sum fits, or raise the limit.
+The backup leaves out the archives that Crafty makes itself, in the folder `backups/`, because they would make it grow quickly.

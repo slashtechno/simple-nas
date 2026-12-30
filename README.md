@@ -25,7 +25,6 @@ These are for looking things up when you need them.
 | [deploy.md](./docs/deploy.md) | Deploying, updating, switching things off |
 | **Apps** | |
 | [apps.md](./docs/apps.md) | Adding or changing an app |
-| [apps-advanced.md](./docs/apps-advanced.md) | Database dumps, config files, building from source, extra steps in a deploy |
 | [The shipped apps](./ansible/stacks/README.md) | What each app needs, with its own notes |
 | **Access** | |
 | [web-access.md](./docs/web-access.md) | Private and public web addresses |
@@ -37,11 +36,11 @@ These are for looking things up when you need them.
 | [drive-health.md](./docs/drive-health.md) | Damaged files and failing drives |
 | [encryption.md](./docs/encryption.md) | Encrypted folders, and unlocking them |
 | **Backups and problems** | |
-| [backups.md](./docs/backups.md) | Local and cloud backups |
+| [backups.md](./docs/backups.md) | Local and cloud backups, database dumps |
 | [recover.md](./docs/recover.md) | Getting data, a drive, a server or a laptop back |
 | [alerts.md](./docs/alerts.md) | Messages on your phone |
 | [troubleshooting.md](./docs/troubleshooting.md) | From an error message to its fix |
 | **The code** | |
-| [changing-the-code.md](./docs/changing-the-code.md) | Ansible, the Python files, new roles, the checks |
+| [changing-the-code.md](./docs/changing-the-code.md) | Ansible, extra steps for an app, the Python files, new roles, the checks |
 
 [TODO.md](./TODO.md) lists work that waits for time or hardware. [AGENTS.md](./AGENTS.md) holds rules for AI agents.

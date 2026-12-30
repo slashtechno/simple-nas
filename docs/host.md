@@ -48,12 +48,7 @@ A Raspberry Pi starts with memory limits turned off, and Docker then ignores the
    just deploy pi --limit pinas
    ```
 
-2. Recreate the containers, because those made before the reboot have no limit ([why](./deploy.md#recreate-containers)):
-
-   ```bash
-   just deploy '' --limit pinas -e docker_recreate=always
-   ```
-
+2. [Recreate the containers](./deploy.md#recreate-containers), because those made before the reboot have no limit.
 3. Check it on the server:
 
    ```bash

@@ -1,6 +1,6 @@
 # Apps
 
-How to add or change an app. Database exports, config files, building from source and other rarer steps are in [apps-advanced.md](./apps-advanced.md).
+How to add or change an app. If an app needs steps that Compose can't do, see [changing-the-code.md](./changing-the-code.md#the-files-a-stack-can-hold).
 
 An app is a folder with a `compose.yml` in it, also called a stack. Yours go in `config/stacks/<name>/`, and the ones that come with the repo are in `ansible/stacks/<name>/` ([list](../ansible/stacks/README.md)). A server runs the apps named in its `stacks` setting. The deploy copies each folder to `/opt/stacks/<name>` on the server.
 
@@ -75,14 +75,12 @@ Other things you may find in an app's example:
 
 | The app's example has | What to do |
 |---|---|
-| `image: app:latest` | Write a version, such as `app:1.2.3`, so the app only updates when you choose. |
 | `./data:/data`, or a named volume that holds data | Use `${FAST}/appdata/myapp:/data`, or `${PRIMARY}/appdata/myapp:/data` for large files. |
 | `ports:` | Keep it if the app has its own login. Remove it if the app goes [behind the login](#choose-how-people-sign-in). |
-| A password or token | Write `${MYAPP_PASSWORD}`, and put the value in the vault as `vault_myapp_password`. |
 | A `.env` file, or `env_file: .env` | Move each variable to `environment:`, and the secrets to the vault. |
 | `network_mode: host` | Keep it, and leave out the `networks:` block. |
 | Another file, named under `extends:` or `include:` | Put it beside `compose.yml`. Its name can't start with `compose.`. |
-| A database | Add a script that [dumps it for the backup](./apps-advanced.md#dump-a-database). |
+| A database | Add a script that [dumps it for the backup](./backups.md#dump-a-database). |
 | A key that the app only shows you after its first start | See if an environment variable can set it. If not, deploy once, then put the key in the vault. |
 
 ## Change a shipped stack
@@ -131,8 +129,8 @@ The deploy fills in these names for you:
 | `${ADDRESS}` | The address Ansible uses to reach the server | `ansible_host` in `config/inventory.yml` |
 | `${TZ}` | The time zone | `timezone` |
 | `${COMPOSE_PROJECT_NAME}` | The app's name, which is its folder's name | Compose itself |
-| `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_USER}`, `${MYAPP_ALERT_PASSWORD}`, `${MYAPP_ALERT_SHOUTRRR}` | Where the app sends its [alerts](./apps-advanced.md#send-alerts-from-it) | `myapp_alert_to` |
-| `${FILES_CHECKSUM}` | A value that changes when a file beside `compose.yml` changes, used to recreate the container | Calculated by the deploy ([example](./apps-advanced.md#give-it-a-config-file)) |
+| `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_USER}`, `${MYAPP_ALERT_PASSWORD}`, `${MYAPP_ALERT_SHOUTRRR}` | Where the app sends its [alerts](./alerts.md#send-alerts-from-an-app-of-your-own) | `myapp_alert_to` |
+| `${FILES_CHECKSUM}` | A value that changes when a file beside `compose.yml` changes, used to recreate the container | Calculated by the deploy ([example](#give-it-a-config-file)) |
 
 To use another setting or a person's password from `vault_users`, point to it. Keep `vault_` in the name of a secret, so that the deploy treats it as one:
 
@@ -169,22 +167,7 @@ An app with its own login can also go behind Tinyauth for extra protection, as C
 
 ### 1. Tinyauth in front
 
-Remove `ports:`, then add these labels and this network, as in [the example](#add-a-stack):
-
-```yaml
-services:
-  myapp:
-    labels:
-      caddy: myapp.${DOMAIN}                 # the app's address
-      caddy.import: tinyauth_forwarder       # ask Tinyauth first
-      caddy.reverse_proxy: myapp:8080        # the service's name, and the port it listens on inside the container
-networks:
-  default:
-    name: login-${COMPOSE_PROJECT_NAME}      # paste as it is: it becomes login-myapp
-    external: true                           # the deploy creates it
-```
-
-Then deploy `myapp,caddy,tinyauth`. [`app_users`](./login.md#decide-who-may-open-an-app) says who may open the app. It shares this network only with Caddy, because it believes whatever user name it is told: another container that could reach it could go around the login page.
+Remove `ports:`, and use the labels and the `networks:` block of [the example](#add-a-stack). The deploy creates that network, `login-myapp`. Then deploy `myapp,caddy,tinyauth`. [`app_users`](./login.md#decide-who-may-open-an-app) says who may open the app. It shares this network only with Caddy, because it believes whatever user name it is told: another container that could reach it could go around the login page.
 
 Anyone at home could use a published port to go around the login, so the deploy stops if there is one. If a port is meant to be open, such as SSH or a game server, list it in the same service:
 
@@ -219,6 +202,8 @@ Then deploy `myapp,tinyauth`. Every Tinyauth user can sign in this way, whatever
 
 ### 3. The app's own login
 
+This needs `caddy` in `stacks` and a [private domain](./web-access.md#give-the-host-a-private-domain). Deploy only `myapp` afterwards.
+
 ```yaml
 services:
   myapp:
@@ -242,7 +227,7 @@ Keep the app's data in `${FAST}/appdata/<app>` or `${PRIMARY}/appdata/<app>` ([w
 
 The deploy stops for data in the app's own folder (`./data`), which is deleted when you remove the app. If data is already there, stop the app and [copy it](./drives.md#copy-a-folder-between-drives) to the new folder before you deploy. If the local backup is on, it also stops for data that the backup would miss, such as a named volume.
 
-**If the app has a database**, such as Postgres or SQLite, it also needs a script that [exports it for the backup](./apps-advanced.md#dump-a-database).
+**If the app has a database**, such as Postgres or SQLite, it also needs a script that [exports it for the backup](./backups.md#dump-a-database).
 
 If the app can make or download some data again, leave it out of the backup. Use the path inside the container:
 
@@ -261,7 +246,7 @@ If the app's log says `permission denied`, it runs as a user that doesn't own it
 sudo install -d -o 1000 -g 1000 /mnt/fast/appdata/myapp   # -d: a folder; -o, -g: its owner and group
 ```
 
-If the folder is already there:
+If the folder is already there, change its owner. If a database has its files in a folder inside it, change only the app's own subfolder, because the database runs as another user:
 
 ```bash
 sudo chown -R 1000:1000 /mnt/fast/appdata/myapp   # -R: also everything inside
@@ -279,3 +264,32 @@ Add these labels to the app, then deploy the app and `homepage` ([more about Hom
       homepage.href: https://myapp.${DOMAIN}
       homepage.description: What it does
 ```
+
+## Give it a config file
+
+Put the file in the app's folder and mount it. The label recreates the container when a deploy brings a changed file, which Docker doesn't notice by itself. It covers only files directly in the app's folder.
+
+```yaml
+    volumes:
+      - ./app.toml:/etc/app.toml:ro
+    labels:
+      files-checksum: ${FILES_CHECKSUM}
+```
+
+Don't put a secret in the file, because a preview shows its contents. If the app only reads a secret from a config file, make the file a template, as `server.yml.j2` and `before.yml` in `ansible/stacks/ntfy/` do.
+
+## Run it on several servers
+
+Add the app to `stacks` of each server. Each gets its own copy with its own data. For a value that differs, use a [setting](#what-a-compose-file-can-use) in each server's `vars.yml`, and for other differences [`compose.<host>.yml`](#change-a-shipped-stack).
+
+If an app has a main part on one server and an agent on the others, make those two apps, such as `myapp` and `myapp-agent`.
+
+## Build it from source
+
+If the app has no ready-made image, Compose can build it from a git repository:
+
+```yaml
+    build: https://github.com/you/app.git#<commit>
+```
+
+To update it, change the commit. With a branch name such as `#main`, every deploy builds the newest code, and you have no fixed version to go back to. A private repository needs [an extra step](./changing-the-code.md#build-from-a-private-repository).

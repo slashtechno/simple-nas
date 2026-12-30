@@ -69,10 +69,9 @@ Your logins and their passwords are in the shared vault, under `vault_users`: `y
 
 ```bash
 just deploy storage,base,tailscale --limit pinas -K   # -K: ask for the sudo password, on this first run only
-ssh <user>@<LAN address> sudo tailscale up            # open the link it prints, to add the server to your tailnet
 ```
 
-Then do [steps 3 and 4 of Join the tailnet](./network.md#join-the-tailnet): set `ansible_host` to the server's tailnet name, and turn off key expiry.
+Then do [steps 2 to 4 of Join the tailnet](./network.md#join-the-tailnet).
 
 If you don't use Tailscale, set `tailscale_enabled: false` in the server's `vars.yml`, leave `tailscale` out of the first command and skip the rest. Also leave out `private_domain`, `caddy`, `tinyauth` and every app that [needs them](../ansible/stacks/README.md), because private names need the tailnet.
 

@@ -15,7 +15,7 @@ The first argument says what to deploy, separated by commas: an app's folder nam
 The flags after it go to Ansible as they are:
 
 - `--limit pinas` deploys to one server, and `--limit pinas,otherhost` to two.
-- `-K` asks for your sudo password, which only a server's first deploy needs.
+- `-K` asks for your sudo password, which only a server's first deploy needs. That deploy sets up sudo without a password.
 - `-e name=value` changes a setting for this run only.
 
 `just deploy immich` runs `ansible-playbook site.yml --tags immich` in the `ansible/` folder. `just preview` adds `--check --diff`.
@@ -150,20 +150,7 @@ The data on the server's drives is not touched. To move it to a new server first
 
 You can keep an app running but manage it on the server with `docker compose`, without deploys. For example, `dozzle`:
 
-1. **If the app is behind the login** (its `compose.yml` has `caddy.import: tinyauth_forwarder`), change two lines first. Otherwise the next deploy disconnects Caddy from the app, and drops the rule that says who may open it. On the server, in `/opt/stacks/dozzle/compose.yml`:
-
-   ```yaml
-       labels:
-         tinyauth.apps.dozzle.users.allow: you   # add: who may open it (you,friend for two); dozzle is the first part of its web name
-   networks:
-     default:
-       name: tinyauth-apps                       # was login-${COMPOSE_PROJECT_NAME}
-   ```
-
-   ```bash
-   cd /opt/stacks/dozzle && docker compose up -d   # apply it, then check that the web name still opens
-   ```
-
+1. **If the app is behind the login** (its `compose.yml` has `caddy.import: tinyauth_forwarder`), change two lines first. Otherwise the next deploy disconnects Caddy from the app, and drops the rule that says who may open it. In `/opt/stacks/dozzle/compose.yml` on the server, add the label `tinyauth.apps.dozzle.users.allow: you` and change the network's name to `tinyauth-apps` ([what they do](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)). Run `docker compose up -d` there, and check that the web name still opens.
 2. On the server, delete the file that marks the folder as Ansible's. A deploy only removes folders that have it.
 
    ```bash
@@ -205,14 +192,6 @@ Whoever controls the CI job controls your servers and can read your vault. Use a
 ## If it breaks
 
 Find the first line that starts with `[ERROR]:`. [everyday-use.md](./everyday-use.md#a-deploy-failed) shows how to read it. Fix the cause and run the same deploy again.
-
-### `argument -t/--tags: expected one argument`
-
-A flag stands where the app names go. Write `''` first: `just deploy '' --limit pinas`.
-
-### `Missing sudo password`
-
-The server's first deploy needs your sudo password, so add `-K`. That deploy sets up sudo without a password for the later ones.
 
 ### A task fails on `password_hash`
 

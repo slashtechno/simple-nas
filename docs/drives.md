@@ -201,13 +201,7 @@ This example moves Immich's photos on one server.
 
 If you have a new drive to use instead, format that one as btrfs and [move the data to it](#add-or-replace-a-drive). To keep using the same drive, you copy its files elsewhere and back:
 
-1. Stop the backup timers on the server, so that none of them saves the drive while it is empty or half filled. The deploy in step 6 puts back what you stop here.
-
-   ```bash
-   sudo systemctl stop backup-local.timer backup-cloud.timer backup-check.timer   # leave out the ones you don't have
-   sudo rm -f /opt/stacks/scripts/after-unlock.d/50-backups.sh                    # with encrypted folders: starts a skipped backup after an unlock
-   ```
-
+1. Stop the backups with the commands in step 1 of [Replace a lost drive](./recover.md#3-replace-a-lost-drive), so that none saves the drive while it is empty or half filled. The deploy in step 6 puts them back.
 2. Stop the apps that use it, then [copy everything](#copy-a-folder-between-drives) to a drive with enough space, hidden folders included. If the drive has an [encrypted folder](./encryption.md), lock it with `just lock pinas` before you copy. The copy of its hidden `.gocryptfs` folder then has the files. **[Check the copy](#copy-a-folder-between-drives) now,** while the old drive is still mounted: later the check finds an empty folder and reports nothing.
 3. Unmount the drive ([detach it](#detach-a-drive), steps 1 to 3).
 4. Format the drive with its old UUID. **This erases the drive.**
@@ -310,15 +304,6 @@ just deploy '' --limit pinas -e docker_recreate=always   # on the laptop
 ```
 
 If the error comes back, the drive may be failing. See [drive-health.md](./drive-health.md#check-a-hosts-drives).
-
-### A backup job's log says the backup drive `is not a mounted filesystem`
-
-The backup drive is missing, so no backup is made. Plug it in, and the next backup mounts it. To test it now:
-
-```bash
-mountpoint /mnt/backup/.                # the /. at the end opens the drive, which mounts it
-systemctl status mnt-backup.automount   # "active (waiting)" is normal until something opens the drive
-```
 
 ### A drive drops out, or its writes time out and it turns read-only
 

@@ -71,14 +71,7 @@ just deploy dozzle --limit pinas    # do it
 
 In a preview, lines with `-` would be removed and lines with `+` would be added. It never shows the contents of an app's `.env`, because that file holds secrets.
 
-The word after `deploy` says what to deploy. It can be the name of an app, or of a part such as `backup`. You can give several, separated by commas. Write `''` to deploy everything:
-
-```bash
-just deploy '' --limit pinas        # everything on one server
-just deploy                         # everything on every server
-```
-
-If you aren't sure which parts a setting affects, deploy everything. That is always correct, only slower.
+The word after `deploy` names an app or a part of the server, and `''` means everything ([all forms](./deploy.md#deploy-part-of-the-system)). If you aren't sure which parts a setting affects, deploy everything. That is always correct, only slower.
 
 When it works, commit the change in `config/`. If you changed the repo's own files, commit those in the repo.
 
@@ -159,14 +152,4 @@ docker compose logs --tail 50     # its last 50 lines
 
 If the log says `permission denied` for the app's data folder, the app runs as a user that doesn't own the folder. [Create the folder with the right owner](./apps.md#keep-its-data-backed-up). If the app says that a password is wrong, [follow the secret](./apps.md#follow-a-secret-into-a-container). If you run Dozzle, it shows the same logs in a browser.
 
-If the app runs but its address doesn't open:
-
-- **No address opens on this device:** check that it is connected to Tailscale.
-- **Only a new app doesn't open:** run `just facts myapp`. Its network must be `login-myapp`, or `stacks` for an app with its own login. If it is `myapp_default`, the `networks:` block is missing from its Compose file.
-- **No app opens on any device:** the problem is probably Caddy or Tinyauth. Until that is fixed, you can reach an app without them:
-
-```bash
-just tunnel pinas dozzle 8080   # on the laptop: the server, the container, and the port inside it
-```
-
-It is then at `http://localhost:8080` until you press Ctrl-C.
+If the app runs but its address doesn't open, see [A name does not open](./web-access.md#a-name-does-not-open-or-answers-404). Until that is fixed, you can [open the app through SSH](./web-access.md#reach-an-app-without-caddy-or-the-login).

@@ -1,27 +1,17 @@
 # Homepage
 
-[Homepage](https://gethomepage.dev) is a start page with a tile for each web app, on all your servers. A dot on each tile shows whether the app answers. It is at `https://homepage.<private domain>`, behind the Tinyauth login.
+[Homepage](https://gethomepage.dev) is a start page with a tile for each web app on all your servers, at `https://homepage.<private domain>`. Run it on one server.
 
-## Turn it on
+The tiles are made while Homepage is deployed, from the [`homepage.*` labels](../../../docs/apps.md#give-it-a-homepage-tile) of the containers that are running at that moment. This includes apps you made in Dockge. If an app has no tile, check that it is running and has the label `homepage.name`, then deploy `homepage` again. The apps of a server that was off during the deploy are missing until the next one.
 
-[Turn the stack on](../README.md#turn-a-stack-on) on one server, and keep `homepage` last in its `stacks`.
+The tile of an app on a server without a private domain links to a name that doesn't open. Point it at the app's port:
 
-The tiles are made while Homepage is deployed. The deploy looks at the running containers on every server and makes a tile for each one that has [`homepage.*` labels](../../../docs/apps.md#give-it-a-homepage-tile), including those of stacks you made in Dockge. After you add an app or change a label, deploy the app and then Homepage:
-
-```bash
-just deploy homepage --limit pinas
+```yaml
+# config/stacks/immich/compose.pinas.yml
+services:
+  immich_server:
+    labels:
+      homepage.href: http://pinas:2283
 ```
 
-## Data
-
-None that needs a backup. The deploy writes all of Homepage's files, so don't edit them on the server. The page's look is set in `settings.yaml.j2` in this folder.
-
-## If it breaks
-
-### Host validation failed
-
-Homepage answers only at the addresses in `HOMEPAGE_ALLOWED_HOSTS`, in its [Compose file](../../../docs/apps.md#change-a-shipped-stack). Add the address that you open it at, such as a name you made in `caddy_sites`.
-
-### An app has no tile
-
-Check that the app is running and that its container has the label `homepage.name`. Then deploy `homepage` again. Apps on another server are missing if that server was off during the last deploy of Homepage.
+Don't edit Homepage's files on the server, because every deploy writes them again. Its look is set in `settings.yaml.j2` in this folder. It has no data that needs a backup.

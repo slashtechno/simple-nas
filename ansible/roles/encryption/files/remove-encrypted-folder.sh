@@ -55,7 +55,7 @@ echo "Comparing the two copies (this reads every file)"
 # -c: by content; -n: change nothing, only name what differs.
 DIFFERENT=$(rsync -aHcn --out-format=%n "$FOLDER/" "$PLAIN/")
 if [ -n "$DIFFERENT" ]; then
-  echo "ERROR: these differ between $FOLDER (the originals) and $PLAIN. Nothing is deleted. Run this again." >&2
+  echo "ERROR: these differ between $FOLDER (the originals) and $PLAIN. Nothing is deleted. Run this again. If it names the same files again, check the drive (docs/drive-health.md), delete those files from $PLAIN only, and run it once more." >&2
   echo "$DIFFERENT" >&2
   exit 1
 fi

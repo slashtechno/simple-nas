@@ -14,7 +14,7 @@ Messages are sent to a topic, and your phone subscribes to that topic. You list 
 | `unlock_alert_to` | An encrypted folder is still locked two minutes after a reboot | [encryption.md](./encryption.md#unlock-after-a-boot) |
 | `scrutiny_alert_to` | A drive's own health counters (SMART) report a problem | [Scrutiny](../ansible/stacks/scrutiny/README.md) |
 
-The `system_alert_to` messages are also written to the server's system log, even when the setting is empty. Your own apps can [send alerts](./apps-advanced.md#send-alerts-from-it) too.
+The `system_alert_to` messages are also written to the server's system log, even when the setting is empty. Your own apps can [send alerts](#send-alerts-from-an-app-of-your-own) too.
 
 ## Choose where alerts go
 
@@ -86,6 +86,13 @@ On the server:
 ```
 
 Use `unlock` in place of `system` to test `unlock_alert_to`. For Scrutiny, see [its README](../ansible/stacks/scrutiny/README.md).
+
+## Send alerts from an app of your own
+
+If your app can send alerts to ntfy, set `myapp_alert_to` in a `vars.yml` to the name of one of your `ntfy_destinations` ([above](#choose-where-alerts-go)). You can then use these in its Compose file:
+
+- `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_USER}` and `${MYAPP_ALERT_PASSWORD}`: the address and the login.
+- `${MYAPP_ALERT_SHOUTRRR}`: all three in one `ntfy://` address, which many apps ask for. `ansible/stacks/scrutiny/compose.yml` uses it.
 
 ## Limits
 

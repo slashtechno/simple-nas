@@ -372,14 +372,6 @@ This makes a folder plain again. Do it **before** you remove the folder from `en
 
 ## If it breaks
 
-### The unlock says a folder `is not empty`
-
-Something wrote files there while the folder was locked. Move them somewhere else, then unlock again.
-
-### The lock cannot unmount a folder
-
-The lock lists what still uses the folder. Stop that program, or run `cd ~` in any shell that is inside the folder, then lock again. The containers that the lock stopped stay down until you unlock.
-
 ### The unlock page refuses to connect
 
 Caddy isn't running. You can unlock over SSH meanwhile:

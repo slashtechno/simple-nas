@@ -23,7 +23,6 @@ The title of an alert starts with the server's name. Search for the rest of the 
 | `btrfs on <mount> has recorded errors ..., and a scrub found <N> it could not fix` | [drive-health.md](drive-health.md#btrfs-on-mount-has-recorded-errors--and-a-scrub-found-n-it-could-not-fix-in-no-file-the-kernel-log-names) |
 | `<partition> has recorded <N> filesystem errors` | [drive-health.md](drive-health.md#partition-has-recorded-n-filesystem-errors) |
 | `backup stale`: `No run within its limit` | [backups.md](backups.md#no-run-within-its-limit) |
-| `the drive holding <repository> is <N>% full` | [backups.md](backups.md#the-drive-holding-repository-is-n-full) |
 | `backup failed` | [backups.md](backups.md#if-it-breaks) |
 | `backup-check failed` | [backups.md](backups.md#backup-check-failed) |
 | `backup failed`, and the job's log ends with exit 3 | [backups.md](backups.md#a-job-ends-with-exit-3) |
@@ -32,26 +31,24 @@ The title of an alert starts with the server's name. Search for the rest of the 
 | `encrypted folders need attention` | [encryption.md](encryption.md#unlock-after-a-boot) |
 | `Scrutiny SMART error (ScrutinyFailure) detected on device` | [drive-health.md](drive-health.md#read-a-drives-smart-counters) |
 | Scrutiny shows a failed drive but `smartctl -H` says PASSED | [scrutiny README](../ansible/stacks/scrutiny/README.md#scrutiny-shows-a-failed-drive-but-smartctl--h-says-passed) |
-| The same Scrutiny alert every few hours | [scrutiny README](../ansible/stacks/scrutiny/README.md#the-same-alert-arrives-at-every-reading) |
+| The same Scrutiny alert every few hours | [scrutiny README](../ansible/stacks/scrutiny/README.md#turn-it-on) |
 | An alert you expected never came | [alerts.md](alerts.md#an-alert-did-not-arrive) |
 
 ## A command stops with a message
 
 | The message | Go to |
 |---|---|
-| `argument -t/--tags: expected one argument` | [deploy.md](deploy.md#argument--t--tags-expected-one-argument) |
-| `Missing sudo password` | [deploy.md](deploy.md#missing-sudo-password) |
+| `argument -t/--tags: expected one argument` | [deploy.md](deploy.md#deploy-part-of-the-system) |
+| `Missing sudo password` | [deploy.md](deploy.md#deploy-part-of-the-system) |
 | A task fails on `password_hash` | [deploy.md](deploy.md#a-task-fails-on-password_hash) |
 | `Found duplicate mapping key ...` | [login.md](login.md#add-a-user-or-change-a-password) |
 | SSH: the host's key changed | [network.md](network.md#ssh-says-the-hosts-key-changed) |
-| The encryption scripts: `is not empty`, or a folder that can't be unmounted | [encryption.md](encryption.md#if-it-breaks) |
 | `No zone found with name ...` | [web-access.md](web-access.md#no-zone-found-with-name-examplecom) |
 | The deploy fails at `Point each hostname at the tunnel` | [web-access.md](web-access.md#the-deploy-fails-at-point-each-hostname-at-the-tunnel) |
 | Caddy does not start: port 443 is in use | [web-access.md](web-access.md#caddy-does-not-start-port-443-is-in-use) |
 | `403 RATE_LIMIT_EXCEEDED` from Google Drive | [backups.md](backups.md#403-rate_limit_exceeded-from-google-drive) |
 | The cloud backup fails with an auth error | [backups.md](backups.md#the-cloud-backup-fails-with-an-auth-error) |
 | Every backup fails after `vault_restic_password` changed | [backups.md](backups.md#every-backup-fails-after-vault_restic_password-changed) |
-| `.../system-config answered 401, not 200` | [Immich README](../ansible/stacks/immich/README.md#system-config-answered-401-not-200) |
 
 ## Something does not open
 
@@ -77,7 +74,6 @@ The title of an alert starts with the server's name. Search for the rest of the 
 | Every access to a drive is an I/O error | [drives.md](drives.md#every-access-to-a-drive-returns-an-io-error) |
 | A drive drops out, or `timing out command` then read-only | [drives.md](drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) |
 | `No space left on device`, but `df` shows free space | [drives.md](drives.md#no-space-left-on-device-while-df-shows-free-space) |
-| The backup drive `is not a mounted filesystem` | [drives.md](drives.md#a-backup-jobs-log-says-the-backup-drive-is-not-a-mounted-filesystem) |
 | An app's folder is empty, or a stack fails on a locked folder | [encryption.md](encryption.md#unlock-after-a-boot) |
 | The host is slow or apps are killed | [host.md](host.md#memory-is-running-out) |
 | A file, a database, a drive or a host is lost | [recover.md](recover.md) |

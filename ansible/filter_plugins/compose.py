@@ -66,7 +66,7 @@ def compose_config(files, stack, folder, shared, secrets, docker_root, lists):
     where = os.path.abspath(os.path.dirname(files[0]["src"]))
     if os.path.exists(f"{where}/.env"):
         raise AnsibleFilterError(f"{where}/.env would do nothing: the deploy writes the .env itself. Write plain "
-                                 "values in compose.yml and secrets in the vault (docs/apps.md#what-a-compose-file-can-use).")
+                                 "values in compose.yml and secrets in the vault (docs/apps.md#what-a-compose-file-can-use), then delete that file.")
     # Not your shell's environment, which Compose would let win over .env; Docker needs these three to find its plugins.
     env = {name: os.environ[name] for name in ("PATH", "HOME", "DOCKER_CONFIG") if name in os.environ}
     env.update({name: str(value) for name, value in shared.items()})

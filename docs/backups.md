@@ -8,7 +8,7 @@ You need `vault_restic_password`, which `just setup` creates. **Keep a copy of i
 
 [restic](https://restic.readthedocs.io/) makes the backups, and [resticprofile](https://creativeprojects.github.io/resticprofile/) runs it with your settings. Each run saves a **snapshot**: your files as they were at that moment. The snapshots are kept in a **repository**, which stores identical data only once. `restic_local_keep` and `restic_cloud_keep` say how long old snapshots stay. Once a month, a check reads the whole local repository to find damage.
 
-Copying a running database's files can give a broken copy, so each app with a database has [a `dump.sh`](./apps-advanced.md#dump-a-database) that exports it to a file just before the backup.
+Copying a running database's files can give a broken copy, so each app with a database has [a `dump.sh`](#dump-a-database) that exports it to a file just before the backup.
 
 A fire or a theft takes the local backup together with the server. The cloud backup survives that, but it leaves out your photos and other files until you [add them](#choose-what-is-backed-up).
 
@@ -106,6 +106,77 @@ To see the final lists on the server, look at `profiles.yaml` and `restic-exclud
 
 The backup jobs can read every file, including those that only root can read. A backup that you start by hand with `resticprofile` misses root's files, so start the job instead: `sudo systemctl start backup-local`.
 
+## Dump a database
+
+A copy of a running database's files may not work. So an app with a database needs a `dump.sh` in its folder, which runs before every backup and saves the data to a file. If backups are on, the deploy stops for an app with Postgres, MySQL or MariaDB that has none. **It can't see SQLite**, which many small apps use, so check that yourself.
+
+For Postgres, change the four names at the top:
+
+```bash
+#!/bin/bash
+# config/stacks/myapp/dump.sh
+set -euo pipefail
+STACK=myapp           # the app's folder name
+CONTAINER=myapp_db    # the database's container_name in compose.yml
+DB_USER=myapp         # its POSTGRES_USER
+DB_NAME=myapp         # its POSTGRES_DB
+DUMP="$1/$STACK-db-$(date +%Y%m%dT%H%M%S).sql.gz"   # $1 is the folder for dumps
+
+# After an unlock the database may still be starting: wait up to 2 minutes.
+timeout 120 bash -c "until docker exec $CONTAINER pg_isready --quiet --username=$DB_USER; do sleep 2; done"
+# --clean --if-exists: a restore replaces the tables that are there.
+docker exec "$CONTAINER" pg_dump --clean --if-exists --username="$DB_USER" "$DB_NAME" | gzip > "$DUMP.tmp"
+mv "$DUMP.tmp" "$DUMP"   # only a finished dump gets the name that is kept
+```
+
+For a database in a container of its own, leave its files out of the backup, in `compose.yml`:
+
+```yaml
+  myapp_db:
+    image: postgres:17.6
+    container_name: myapp_db
+    volumes:
+      - ${FAST}/appdata/myapp/postgres:/var/lib/postgresql/data
+    x-not-backed-up:
+      - /var/lib/postgresql/data   # the path inside the container, as in the volume above
+```
+
+For another database server, replace the `pg_isready` and `pg_dump` lines with its own commands.
+
+For SQLite, use the app's own backup command if it has one, as `ansible/stacks/gitea/dump.sh` does. If not, stop the app while you copy its folder:
+
+```bash
+#!/bin/bash
+# config/stacks/myapp/dump.sh
+set -euo pipefail
+STACK=myapp       # the app's folder name
+CONTAINER=myapp   # its container_name
+DATA=/data        # its data folder, inside the container
+DUMP="$1/$STACK-data-$(date +%Y%m%dT%H%M%S).tar.gz"
+
+if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER")" = true ]; then
+  trap 'docker start "$CONTAINER" >/dev/null' EXIT   # start it again, also when the copy fails
+  docker stop "$CONTAINER" >/dev/null
+fi
+docker cp "$CONTAINER:$DATA" - | gzip > "$DUMP.tmp"
+mv "$DUMP.tmp" "$DUMP"
+```
+
+The newest 3 dumps of each app are kept, and this one has the whole folder, so it suits an app with little data.
+
+Deploy the app, run a backup on the server, and check that the dump is not almost empty:
+
+```bash
+sudo systemctl start backup-local               # dumps the databases, then backs up; returns when it is done
+ls -lh /mnt/backup/stack-dumps/myapp-*          # with only the cloud backup: /var/lib/backup-work/stack-dumps
+```
+
+To get the data back, see [recover.md](./recover.md#an-app-of-your-own).
+
+If you don't mind losing the database, write only `exit 0` in `dump.sh`, and leave the files out as above.
+
+Old dumps are found by the start of their name, `myapp-`, and deleted. So don't call another app with a dump `myapp-two`.
+
 ## Set up the cloud repository
 
 For **Google Drive**, set `restic_cloud_repository` to `rclone:gdrive:/<folder>`. The server signs in with a token, which you create on your laptop because it needs a browser:
@@ -170,6 +241,7 @@ To get data back from it, see [recover.md](./recover.md#5-restore-from-the-cloud
 
 ## Limits
 
+- The local backup doesn't run while its drive is 95% full.
 - The local backup is one copy on one drive, and damage to it can go unnoticed until the next monthly check.
 - A run that was missed because the server was off starts at the next boot.
 - A job that is still running after 23 hours is stopped and counts as failed.
@@ -178,15 +250,9 @@ To get data back from it, see [recover.md](./recover.md#5-restore-from-the-cloud
 
 The alert "backup failed" quotes the first errors of the job. The full log is `journalctl -u backup-local`, or the name of the job in the alert.
 
-If the log says a drive `is not a mounted filesystem`, the drive is missing ([drives.md](./drives.md#if-it-breaks)). If it adds `it is locked`, unlock the encrypted folders with `just unlock pinas`.
-
 ### `ERROR: dump script <name> failed`
 
 The database of that app was not exported, usually because its container is stopped. Everything else was backed up, along with the app's older dumps. Start the app again, or take it out of `stacks` if you no longer use it.
-
-### `the drive holding <repository> is <N>% full`
-
-The local backup doesn't run when its drive is 95% full, because restic needs free space to delete old snapshots. Free some space on the drive. To need less from then on, lower the numbers in `restic_local_keep`.
 
 ### A job ends with exit 3
 

@@ -1,6 +1,6 @@
 # Changing the code
 
-How the repo's own code works, for when you want to change it. You don't need this page to use the system ([everyday-use.md](./everyday-use.md)) or to add and change apps ([apps.md](./apps.md)).
+How the repo's own code works, for when you want to change it. You don't need this page to use the system ([everyday-use.md](./everyday-use.md)) or to add and change apps ([apps.md](./apps.md)), unless an app needs [steps that Compose can't do](#the-files-a-stack-can-hold).
 
 ## Where the code is
 
@@ -37,7 +37,7 @@ Our filters are in `ansible/filter_plugins/` and run on the laptop, during the d
 - **`compose.py`** runs `docker compose config` on each app's Compose files and reads the result, so that nothing in them has to be written a second time in a setting. The volumes show which folders the backup must cover or leave out. The labels and networks show which addresses are behind the login, which gives Tinyauth's rules and the networks Caddy joins.
 - **`derived.py`** reshapes lists from your settings, such as the drives and the users.
 
-`just facts myapp` prints what they find for one app: its web names and who may open them, its networks, ports and data folders, and the names in its `.env`. It connects to no server and shows no secret.
+`just facts myapp` prints what they find for one app. It connects to no server and shows no secret.
 
 You can try a function without a deploy. Run this in the `ansible/` folder:
 
@@ -47,11 +47,63 @@ python3 -c "from filter_plugins.derived import *; print(zones_of(['example.com']
 
 ## What a deploy does
 
-`ansible/site.yml` runs these in order, on every server:
+The [three stages](./everyday-use.md#what-a-deploy-does) of a deploy are in `ansible/site.yml`:
 
-1. **The checks**, in `check_settings.yml`. They run on the laptop and stop the deploy before the server changes. Here, `read_compose.yml` in the `stacks` role reads all the Compose files into the variable `stack_compose`, which later steps use. A few checks run later, just before the part they concern. `just check-config` runs all the checks that don't need the server.
+1. **The checks**, in `check_settings.yml`. Here, `read_compose.yml` in the `stacks` role reads all the Compose files into the variable `stack_compose`, which later steps use. A few checks run later, just before the part they concern. `just check-config` runs all the checks that don't need the server.
 2. **The parts of the server**, such as `storage` and `backup`. Each is a role with a tag of the same name. The role of a part that is switched off [removes its files](./deploy.md#switch-a-part-off).
-3. **The apps**, in the role `stacks`. Its `main.yml` first removes the apps that you took out of `stacks`, unless you deploy a single app by name. Then it runs `stack.yml` once for each app in the list ([its steps](./apps-advanced.md#the-files-a-stack-can-hold)).
+3. **The apps**, in the role `stacks`. Its `main.yml` first removes the apps that you took out of `stacks`, unless you deploy a single app by name. Then it runs `stack.yml` once for each app in the list ([its steps](#the-files-a-stack-can-hold)).
+
+## The files a stack can hold
+
+Only `compose.yml` is required. For steps that Compose can't do, a folder can also have files with [Ansible tasks](#ansibles-vocabulary), such as `before.yml`. `ansible/roles/stacks/tasks/stack.yml` handles them in this order:
+
+| File | What the deploy does with it |
+|---|---|
+| `check.yml` | Runs it first, to check settings. `just check-config` runs it too, on the laptop. |
+| `before.yml` | Runs its tasks before the app starts, for example to create a folder. `stack_dest` is the app's folder on the server, and `stack_src` the one on the laptop. |
+| Other files and folders | Copies them as they are, such as a `Dockerfile` or a config file. It skips `README.md`, `tasks/` and templates (`*.j2`), which `before.yml` can use. |
+| `compose.lists.yml.j2` | [Adds a line for each item of a list](#repeat-lines-for-a-list) to `compose.yml`. |
+| `.env` | Writes it, from your settings and the vault. Don't make one yourself: the deploy stops if there is one. |
+| `dump.sh` | Installs it, to run before every backup. |
+| | Starts the app with `docker compose up -d`. |
+| `setup.yml` | Runs its tasks after the start, for example to change settings through the app's API. |
+| `remove.yml` | Runs when you take the app out of `stacks`, to clean up things outside its folder. Keep the folder on the laptop until that deploy is done. |
+
+A file that you delete or rename on the laptop stays in `/opt/stacks/<name>` on the server. Delete it there too. Compose files are the exception: the deploy removes those itself.
+
+Read an app's folder before you use one that somebody else wrote. Its `before.yml`, `setup.yml` and `remove.yml` run as root on your server, and its `*.j2` files can read your vault.
+
+To keep all your apps in a repository of their own, set `stacks_owner_dir` in `config/group_vars/all/vars.yml` to its folder on the laptop.
+
+### Repeat lines for a list
+
+Compose can fill in a value, but it can't repeat a line for each item of a list in `vars.yml`. For that, put a `compose.lists.yml.j2` beside `compose.yml`. With `myapp_folders: [photos, music]` in `vars.yml`, this adds two volumes:
+
+```yaml
+services:
+  myapp:
+    volumes:
+{% for name in myapp_folders %}
+      - ${FAST}/{{ name }}:/data/{{ name }}
+{% endfor %}
+```
+
+It adds to `compose.yml` and doesn't replace it. The deploy writes the result to `compose.lists.yml` on the server, and Compose merges the files in this order, where a later one wins: `compose.yml`, `compose.lists.yml`, `compose.override.yml`, `compose.<host>.yml`. Write secrets as `${MYAPP_PASSWORD}` here too, never as `{{ vault_... }}`, because everyone on the server can read this file.
+
+### Build from a private repository
+
+Use a token that can only read the repositories your apps are built from. On GitHub, that is a fine-grained token with read-only access to "Contents". Add it to the vault as `vault_myapp_repo_token`, put this in `before.yml` in the app's folder, and write `build: ./src` in `compose.yml`:
+
+```yaml
+- name: Fetch myapp's code
+  ansible.builtin.git:
+    repo: "https://{{ vault_myapp_repo_token }}@github.com/you/myapp"
+    dest: "{{ stack_dest }}/src"
+    version: <commit>
+  no_log: true   # an error could print the token; to see git's message, run the clone by hand
+```
+
+Git saves the token in `/opt/stacks/myapp/src/.git/config`, where every user of the server can read it. Don't put the token in the address under `build:`, because an error while building could print it.
 
 ## Trace a value
 

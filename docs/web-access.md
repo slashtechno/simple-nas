@@ -165,6 +165,8 @@ docker exec caddy cat /config/caddy/Caddyfile.autosave
 
 If the name is not in it, check that the app is running and has a `caddy` label. For a new app behind the login, deploy `caddy` too, so that Caddy joins its network.
 
+For a new app, also run `just facts myapp` on the laptop. Its network must be `login-myapp`, or `stacks` for an app with its own login. If it is `myapp_default`, the `networks:` block is missing from its Compose file.
+
 ### No zone found with name example.com
 
 Cloudflare doesn't show this domain to your token. Check the spelling in `cloudflare_zones`, and that `vault_cloudflare_api_token` has `Zone` `DNS` `Edit` on the domain.

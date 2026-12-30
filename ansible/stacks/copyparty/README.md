@@ -1,6 +1,6 @@
 # Copyparty
 
-[Copyparty](https://github.com/9001/copyparty) shares the files on your server in the browser, over WebDAV and in apps. It has its own logins and opens at `http://pinas:3923`. With `caddy` and a private domain, it also opens at `https://copyparty.<private domain>`.
+[Copyparty](https://github.com/9001/copyparty) shares the files on your server in the browser, over WebDAV and in apps. It has its own logins. It opens at `http://pinas:3923`, and at `https://copyparty.<private domain>` if the server has a private domain.
 
 ## Turn it on
 
@@ -15,13 +15,11 @@
    `you-dav` is a login that `just setup` made. Its password is in [`vault_users`](../../../docs/login.md#add-a-user-or-change-a-password).
 2. [Turn the stack on](../README.md#turn-a-stack-on).
 
-To give it a public name, use the tunnel service `http://copyparty:3923`.
+For a [public name](../../../docs/web-access.md#publish-a-public-hostname), the `service` is `http://copyparty:3923`.
 
 ## Data
 
-- **Your files** are in `<primary drive>/shared/<folder>`, unless you choose another place. The backup covers them.
-- **`<fast drive>/appdata/copyparty/config`** holds the share links. The backup covers it.
-- **`hist` and `remotes`,** beside `config`, hold thumbnails and other servers' files. The backup leaves them out.
+Your files are in `<primary drive>/shared/<folder>`, unless you choose another place. The share links are in `<fast drive>/appdata/copyparty/config`. The backup covers both. It leaves out the thumbnails, and the [files of other servers](#show-another-servers-folders).
 
 ## Settings worth knowing
 
@@ -41,11 +39,9 @@ copyparty_folders:
 The letters are `r` read, `w` write, `m` move, `d` delete and `A` everything. The setting's comment has the rest: `just settings copyparty_folders`.
 
 - **The `"*"` entry is required** and must name at least one login. These logins also get the [plugged-in drives](../../../docs/drives.md#mount-plugged-in-usb-drives) at `/drives` and [other servers' folders](#show-another-servers-folders).
-- **A login** is an entry in `vault_users`. Only the ones you name here can sign in.
 - **`"*"` inside a folder's `access` means everyone,** including strangers if Copyparty has a public name. Never give it `w`, `m`, `d` or `A`, or they can add, change or delete files. `"@acct"` means everyone who is signed in.
-- **`dir`** shares a folder from anywhere on the server. Without it, the folder is `<primary drive>/shared/<name>`. A symbolic link to a place outside the shared folder does not work, but you can [show another folder there for a while](#show-another-folder-without-a-deploy).
-- **A name can have several levels,** such as `apps/myapp/photos`. Copyparty then also shows read-only pages for `/apps` and `/apps/myapp`, so you can click your way down.
-- **To let an app use a folder,** add an entry for it to `vault_users`, name it in the folder's `access` and give the app the address `/<name>`. Its Compose file can [read the password from the entry](../../../docs/login.md#add-a-user-or-change-a-password). Without `d`, the app can't overwrite files either.
+- **`dir`** shares a folder from anywhere on the server. A symbolic link to a place outside the shared folder does not work.
+- **To let an app use a folder,** add an entry for it to `vault_users`, name it in the folder's `access` and give the app the address `/<name>`. Without `d`, the app can't overwrite files either.
 - **A folder inside a locked [encrypted folder](../../../docs/encryption.md)** looks empty until you unlock it.
 
 ### Sign in with Tinyauth
@@ -67,12 +63,11 @@ Then deploy `tinyauth,copyparty`. Which login you use depends on the address:
 | The same address, from WebDAV or a script | The name and password of `you`. This doesn't work if `you` has a two-factor code. |
 | `http://pinas:3923`, or a public name | Copyparty's own login, as `you-dav` |
 
-- The people under `"*"` in `app_users` get past the login page too, but see only the folders that name them or are open to everyone. Don't list `copyparty` itself in `app_users`.
-- A share link made on the private name asks for the Tinyauth login. To share with others, make the link at the port or the public name.
+A share link made on the private name asks for the Tinyauth login. To share with others, make the link at the port or the public name.
 
 ### Show another server's folders
 
-`copyparty_remotes` shows files from somewhere else at `/<name>`, for the logins under `"*"`. It uses rclone, so it works with [anything rclone supports](https://rclone.org/overview/). For the Copyparty on another server:
+`copyparty_remotes` shows files from somewhere else at `/<name>`, for the logins under `"*"`. It works with [anything rclone supports](https://rclone.org/overview/). For the Copyparty on another server:
 
 1. Add a login for this server to the shared `vault_users`, such as `otherhost`, with only a password.
 2. In the `vars.yml` of the server that has the files, say what this login may open:
@@ -101,7 +96,7 @@ Then deploy `tinyauth,copyparty`. Which login you use depends on the address:
 
 Set `writable: true` only if the login may write on the other server. Otherwise uploads seem to work here, and are refused in the background.
 
-Uploads are kept in the `remotes` folder and sent a few seconds later. While the other server is off they wait there, so the fast drive needs room for them. You can't search in these folders.
+Uploads wait on the fast drive until the other server has them, so it needs room for them while that server is off. You can't search in these folders.
 
 ### Add an SFTP listener or a mounted folder
 
@@ -133,7 +128,7 @@ Mount only the folder you need. A whole drive can include `appdata`, with your a
 
 ### Show another folder without a deploy
 
-To share one more folder for a short time, make it appear inside a folder that Copyparty already shows. Linux calls this a bind mount. On the server:
+To share one more folder until the next restart, make it appear inside a folder that Copyparty already shows (a bind mount). On the server:
 
 ```bash
 sudo mkdir /mnt/primary/shared/files/trip                                  # an empty folder inside a shared one
@@ -141,7 +136,7 @@ sudo mount --bind -o ro /mnt/primary/trip /mnt/primary/shared/files/trip   # the
 docker restart copyparty                                                   # it sees the new mount only after a restart
 ```
 
-This lasts until the server restarts. If the shared folder is in an [encrypted folder](../../../docs/encryption.md), undo it before you lock that one, or the lock fails. To undo it:
+If the shared folder is in an [encrypted folder](../../../docs/encryption.md), undo it before you lock that one, or the lock fails. To undo it:
 
 ```bash
 sudo umount /mnt/primary/shared/files/trip
@@ -149,38 +144,19 @@ sudo rmdir /mnt/primary/shared/files/trip   # rmdir deletes only an empty folder
 docker restart copyparty                     # until then, Copyparty still has the folder
 ```
 
-Never use `rm -r` on such a folder. If you left out `ro`, that deletes the real files. For a folder that you always want to share, use `dir` above.
-
-### Fix the tile without Caddy
-
-Without Caddy, the Homepage tile links to an address that does not open. Point it at the port, in `config/stacks/copyparty/compose.<host>.yml`:
-
-```yaml
-services:
-  copyparty:
-    labels:
-      homepage.href: http://pinas:3923
-```
+Never use `rm -r` on such a folder. If you left out `ro`, that deletes the real files.
 
 ## If it breaks
 
-### Copyparty keeps restarting after a deploy
-
-Copyparty found a mistake in its settings, such as a permission letter it doesn't know, or a remote with the same name as a folder. Its log names the line:
-
-```bash
-docker logs --tail 30 copyparty   # --tail 30: the last 30 lines
-```
-
 ### A remote's folder is empty or does not open
 
-Each remote has a container of its own. Its log says whether it can't reach the other server or can't sign in:
+Each remote has a container of its own, and its log says why:
 
 ```bash
 docker logs --tail 30 copyparty-remote-<name>
 ```
 
-If the log says the folder is not empty, files were written on this server while the other one was not connected. rclone won't cover them up, so move them away. Stop the container first, or you may move the other server's files instead. With `/mnt/fast` and `/mnt/primary` as the drives with the roles `fast` and `primary`:
+If the log says the folder is not empty, files were written on this server while the other one was not connected. Move them away. Stop the container first, or you may move the other server's files instead:
 
 ```bash
 docker stop copyparty-remote-<name>

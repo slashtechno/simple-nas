@@ -24,7 +24,7 @@
         that: ansible_run_tags | difference(['all'] + role_tags + stack_tags) | length == 0
         fail_msg: >-
           No tag '{{ ansible_run_tags | difference(['all'] + role_tags + stack_tags) | join(', ') }}' in site.yml.
-          Tags: {{ (role_tags + stack_tags) | join(' ') }}
+          An app has a tag when it is in a server's `stacks` (config/host_vars/<host>/vars.yml). Tags: {{ (role_tags + stack_tags) | join(' ') }}
         quiet: true
       tags: [always]
 

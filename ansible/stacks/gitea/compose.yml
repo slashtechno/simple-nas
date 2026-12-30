@@ -17,7 +17,7 @@ services:
       USER_UID: 1000
       USER_GID: 1000
       # The one address Gitea puts in links and clone URLs, the name in it, which passkeys are tied to, and the name in SSH clone
-      # URLs. For a public name, change all three and the caddy label below (README.md: Settings worth knowing).
+      # URLs. For a public name, change all three (README.md: Settings worth knowing).
       GITEA__server__ROOT_URL: https://git.${DOMAIN}/
       GITEA__server__DOMAIN: git.${DOMAIN}
       GITEA__server__SSH_DOMAIN: git.${DOMAIN}
