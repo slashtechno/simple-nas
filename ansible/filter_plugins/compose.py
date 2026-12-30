@@ -58,7 +58,7 @@ def misplaced_compose_files(shipped_dir, owner_dir, hosts):
 def compose_config(files, stack, folder, shared, secrets, docker_root, lists):
     """What Compose makes of one stack's `files` (compose_files): its configuration as a dict.
 
-    `folder` is the stack's folder on the host, which ./ paths are in; `shared` and `secrets` are the two halves of its .env.
+    `folder` is the stack's folder on the host, which ./ paths are in; `shared` (with the stack's settings) and `secrets` make up its .env.
     Compose gets the word "secret" for each secret, so none is in the result. `lists` is the text of compose.lists.yml.
     The `source` of every volume in the result is a folder on the host; a named volume's is inside `docker_root`.
     A variable nothing sets, or a file Compose does not accept, stops the deploy with the reason.
@@ -111,10 +111,10 @@ def _why_unset(name, stack):
     if name.startswith(f"{prefix}_ALERT_"):
         return f"${{{name}}} comes from the setting {prefix.lower()}_alert_to, which is not set (docs/alerts.md)."
     if name.startswith(f"{prefix}_"):
-        return f"${{{name}}} is a secret: add vault_{name.lower()} to the vault (just edit vault), with a value."
+        return f"${{{name}}} has no value: set {name.lower()} in vars.yml, or vault_{name.lower()} in the vault if it is a secret."
     return (f"${{{name}}} is not one of the names a compose file can use (docs/apps.md#what-a-compose-file-can-use). Write a "
-            f"plain value in its place, put a secret in the vault as vault_{prefix.lower()}_<what> and write "
-            f"${{{prefix}_<WHAT>}}, or write $$ for a real dollar sign.")
+            f"plain value in its place, or ${{{prefix}_<WHAT>}} with {prefix.lower()}_<what> in vars.yml (a secret: "
+            f"vault_{prefix.lower()}_<what> in the vault), or $$ for a real dollar sign.")
 
 
 def _inside(path, folder):

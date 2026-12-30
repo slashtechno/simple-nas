@@ -208,7 +208,7 @@ Four things are different from the app's own example:
 - **The secret is not in the file**, because Compose files are readable in git and in previews.
 - **The app has a network that it shares only with Caddy.** The [next section](#choose-ports-names-and-networks) says why.
 
-You can use only a few names as `${...}`, and [apps.md](./apps.md#what-a-compose-file-can-use) lists them. If you use another one, the deploy stops and says so. If the app has a database such as Postgres or SQLite, it also needs a small script that [exports the database for the backup](./apps.md#dump-a-database).
+A value that is not secret works the same way: `myapp_port: 8080` in `vars.yml` becomes `${MYAPP_PORT}` ([all the names you can use](./apps.md#what-a-compose-file-can-use)). If the app has a database such as Postgres or SQLite, it also needs a small script that [exports the database for the backup](./apps.md#dump-a-database).
 
 `config.example/stacks/example` has an app like this one that really runs, if you want to try the steps first.
 

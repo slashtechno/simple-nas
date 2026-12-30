@@ -20,6 +20,12 @@ stack_secret_env: >-
   {{ dict(stack_vault_names | zip(query('ansible.builtin.vars', *stack_vault_names))) | stack_secrets(stack, stack_names)
      | combine(alert_targets[stack | replace('-', '_')] | default({}) | alert_env(stack))
      | dict2items | selectattr('key', 'in', stack_names_used) | items2dict }}
+# Its settings: <stack>_<what> in vars.yml as <STACK>_<WHAT>. Only the ones its compose files name are looked up.
+stack_setting_env: >-
+  {{ dict(stack_setting_names | zip(query('ansible.builtin.vars', *stack_setting_names))) | stack_settings(stack, stack_names) }}
+stack_setting_names: >-
+  {{ query('ansible.builtin.varnames', '^' ~ stack | replace('-', '_') ~ '_')
+     | select('in', stack_names_used | map('lower') | list) | list }}
 stack_names_used: "{{ stack_files | names_used(stack_dirs[stack]) }}"
 stack_vault_names: "{{ query('ansible.builtin.varnames', '^vault_' ~ stack | replace('-', '_') ~ '_') }}"
 # Every stack there is a folder for, on this host or not: vault_gitea_runner_token is gitea-runner's, also where only gitea runs.

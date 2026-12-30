@@ -95,7 +95,16 @@ If the app has a database, it also needs a script that [dumps it for the backup]
 
 ## What a Compose file can use
 
-You can use these names as `${NAME}`. If a file uses any other, the deploy stops and tells you which.
+Values of your own go in `vars.yml`, or in the vault if they are secret. Start the name with the app's name, and write it in capitals in the Compose file:
+
+| You write | The Compose file uses |
+|---|---|
+| `myapp_port: 8080` in `vars.yml` | `${MYAPP_PORT}` |
+| `vault_myapp_password: "..."` in the vault | `${MYAPP_PASSWORD}` |
+
+Only `myapp` can use them. If the app's name has a `-`, write `_` in its place: `my-app` uses `my_app_port`. A value that is the same on every server can stand in the Compose file itself.
+
+The deploy fills in these names for you:
 
 | Name | What it is | Where it comes from |
 |---|---|---|
@@ -106,13 +115,10 @@ You can use these names as `${NAME}`. If a file uses any other, the deploy stops
 | `${ADDRESS}` | The address Ansible uses to reach the server | `ansible_host` in `config/inventory.yml` |
 | `${TZ}` | The time zone | `timezone` |
 | `${COMPOSE_PROJECT_NAME}` | The app's name, which is its folder's name | Compose itself |
-| `${MYAPP_PASSWORD}` | A secret for the app `myapp` | `vault_myapp_password` in the vault |
 | `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_USER}`, `${MYAPP_ALERT_PASSWORD}`, `${MYAPP_ALERT_SHOUTRRR}` | Where the app sends its [alerts](#send-alerts-from-it) | `myapp_alert_to` |
 | `${FILES_CHECKSUM}` | A value that changes when a file beside `compose.yml` changes, used to recreate the container | Calculated by the deploy ([example](#give-it-a-config-file)) |
 
-Secrets work for any name you like: `vault_myapp_api_key` in the vault becomes `${MYAPP_API_KEY}`. Only `myapp` can use it. If the app's name has a `-`, write `_` in its place, so `my-app` uses `vault_my_app_api_key`.
-
-If the secret is already in the vault under another name, such as a person's password in `vault_users`, you don't have to store it twice. Give it the app's name in the server's `vars.yml`:
+To use another setting or a person's password from `vault_users`, point to it. Keep `vault_` in the name of a secret, so that the deploy treats it as one:
 
 ```yaml
 vault_myapp_files_password: "{{ vault_users.myapp.password }}"   # becomes ${MYAPP_FILES_PASSWORD}
@@ -399,9 +405,9 @@ To keep all your apps in a repository of their own, set `stacks_owner_dir` in `c
 
 ## If it breaks
 
-### `${MYAPP_...} is a secret: add vault_myapp_... to the vault`
+### `${MYAPP_...} has no value`
 
-The Compose file uses a secret that isn't in the vault. Add it with `just edit vault`, or check the spelling.
+The Compose file uses a value that you haven't set. Add `myapp_...` to `vars.yml`, or `vault_myapp_...` to the vault if it is secret, or check the spelling.
 
 ### `${...} is not one of the names a compose file can use`
 

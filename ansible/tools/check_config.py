@@ -28,6 +28,11 @@ for folder in (ANSIBLE / "roles", ANSIBLE / "stacks", CONFIG / "stacks"):
 # Read by its ending, not by name: <stack>_alert_to of any stack (alert_targets in roles/base/vars/main.yml).
 stack_folders = [*(ANSIBLE / "stacks").iterdir(), *(CONFIG / "stacks").glob("*")]
 words_used |= {folder.name.replace("-", "_") + "_alert_to" for folder in stack_folders}
+# Read as ${MYAPP_PORT} in myapp's compose files: the setting myapp_port.
+for folder in stack_folders:
+    for path in folder.glob("*.yml"):
+        names = re.findall(r"\$\{?([A-Z][A-Z0-9_]*)", path.read_text())
+        words_used |= {name.lower() for name in names if name.lower().startswith(folder.name.replace("-", "_") + "_")}
 derived = {name for path in ANSIBLE.glob("roles/*/vars/main.yml") for name in top_level_keys(path)}
 
 problems = []

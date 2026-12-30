@@ -56,7 +56,7 @@ The title of an alert starts with the server's name. Search for the rest of the 
 | `The drive at ... has no fstype` | [drives.md](drives.md#write-the-drives-list) |
 | `<stack> is behind the login, but <service> publishes a port that skips it` | [apps.md](apps.md#stack-is-behind-the-login-but-service-publishes-a-port-that-skips-it) |
 | `These stacks run a database and have no dump.sh` | [apps.md](apps.md#dump-a-database) |
-| `${...} is a secret: add vault_... to the vault` | [apps.md](apps.md#myapp_-is-a-secret-add-vault_myapp_-to-the-vault) |
+| `${...} has no value` | [apps.md](apps.md#myapp_-has-no-value) |
 | `${...} is not one of the names a compose file can use` | [apps.md](apps.md#-is-not-one-of-the-names-a-compose-file-can-use) |
 | `${FAST} is the drive with the role fast, and no entry ... has it` (or `${PRIMARY}`) | [drives.md](drives.md#write-the-drives-list) |
 | `... comes from the setting ..._alert_to, which is not set` | [apps.md](apps.md#send-alerts-from-it) |

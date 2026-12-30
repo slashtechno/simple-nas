@@ -8,6 +8,8 @@ import os
 import re
 from urllib.parse import quote
 
+from ansible.errors import AnsibleFilterError
+
 
 def folders_in(parents):
     """The names of the folders in each of `parents`, a parent that does not exist left out: every stack there is a folder for."""
@@ -30,6 +32,23 @@ def stack_secrets(vault, stack, stack_names):
             continue
         secrets[name[len("vault_"):].upper()] = str(value)
     return secrets
+
+
+def stack_settings(settings, stack, stack_names):
+    """The .env lines a stack gets from vars.yml, {NAME: value}: myapp_port is MYAPP_PORT.
+
+    `settings` is {setting name: value}. As with secrets, a name belongs to the stack with the longest matching name.
+    """
+    lines = {}
+    for name, value in settings.items():
+        owners = [other for other in stack_names if name.startswith(other.replace("-", "_") + "_")]
+        if not owners or max(owners, key=len) != stack or value in ("", None):
+            continue
+        if isinstance(value, (list, dict)):
+            raise AnsibleFilterError(f"{stack}: ${{{name.upper()}}} can't be filled in, because the setting {name} is a list or "
+                                     "has entries of its own. A compose file can use only text, a number or true/false.")
+        lines[name.upper()] = str(value).lower() if isinstance(value, bool) else str(value)
+    return lines
 
 
 def names_used(files, stack_dir):
@@ -76,6 +95,7 @@ class FilterModule:
         return {
             "folders_in": folders_in,
             "stack_secrets": stack_secrets,
+            "stack_settings": stack_settings,
             "names_used": names_used,
             "alert_env": alert_env,
             "env_value": env_value,
