@@ -102,7 +102,7 @@ sudo nmcli con up "<home network>"   # switch to that one; an SSH session over t
 journalctl -t connectivity           # what the watchdog saw, if it is on
 ```
 
-A server that moved to another saved network, such as your phone's hotspot, stays there when the home network returns. The third command switches it back.
+A server that moved to another saved network, such as your phone's hotspot, stays there when the home network returns. `sudo nmcli con up "<home network>"` switches it back.
 
 If you need `just deploy` or `just unlock` before the tailnet name works again, set `ansible_host` in `config/inventory.yml` to the address that does work. Put the tailnet name back afterwards.
 
@@ -115,7 +115,7 @@ ip -4 addr show eth0            # eth0: the port in direct_link_iface
 systemctl status avahi-daemon
 ```
 
-If the port shows an address, use that instead of the name. If it is not the one you set in `direct_link_ip`, or the laptop's own address starts with `169.254`, unplug the cable and plug it in again.
+If the port shows an address, use that instead of the name. If the port's address is not the one in `direct_link_ip`, or the laptop's own address starts with `169.254`, unplug the cable and plug it in again.
 
 ### SSH says the host's key changed
 

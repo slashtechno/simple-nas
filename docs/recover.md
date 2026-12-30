@@ -73,7 +73,7 @@ It is done when the log says `restore.service: Deactivated successfully`. If it 
    rp local.restore latest --include /mnt/primary/shared/files --target /
    ```
 
-   If the files [belong to root](#restore-files-that-belong-to-root), or the path has [special characters](#restore-a-path-with-spaces-or-special-characters), use those commands instead.
+   If the files [belong to root](#restore-files-that-belong-to-root), or the path has [special characters](#restore-a-path-with-spaces-or-special-characters), this command doesn't work. Follow the link that fits.
 
 To get files onto another computer, download them from the [backups page](./backups.md#add-the-backups-page). Without that page, run this on the other computer:
 
@@ -97,7 +97,7 @@ For a cloud backup on Google Drive, `restic` also needs the login. Write `sudo R
 
 The last three dumps of each app are in `/mnt/backup/stack-dumps`, or in `/var/lib/backup-work/stack-dumps` if the server has only the cloud backup. The app must have been deployed, because the restore uses its containers. Its database may be new and empty.
 
-For an older dump, restore that folder from an older snapshot into a separate folder, as in section 1. Don't put an old dump back in `stack-dumps`, because the next backup deletes all but the newest three there.
+If you need an older dump, get it from an older snapshot: [restore the `stack-dumps` folder into a separate folder](#1-restore-files-or-a-folder). Don't put an old dump back in `stack-dumps`, because the next backup deletes all but the newest three there.
 
 ### Immich
 
@@ -121,9 +121,9 @@ If either restore fails, the app stays stopped. Fix the error it shows and run t
 
 ### Garage
 
-Garage has data blocks, which are ordinary files that you restore as in section 1, and metadata, which says what the blocks belong to. The metadata is in the dump `garage-meta-*.tar.gz`. That file also has Garage's private key, so don't share it.
+Garage keeps two things. The data blocks are ordinary files, in `/mnt/primary/appdata/garage/data`, so [restore that folder](#1-restore-files-or-a-folder) if it is lost. The metadata says which file each block belongs to, and is in the dump `garage-meta-*.tar.gz`. That file also has Garage's private key, so don't share it.
 
-On a new drive the metadata folder is empty, and a deploy of Garage stops until you have done this. In that case leave out the lines with `docker` and `mv`, and deploy Garage at the end.
+On a new drive the metadata folder is empty, and a deploy of Garage stops until you have restored it. There is no container to stop and no old metadata to keep then, so skip the two `docker` commands and the `mv` command below, and deploy Garage at the end.
 
 ```bash
 docker stop garage
@@ -155,7 +155,7 @@ gunzip -c /mnt/backup/stack-dumps/myapp-db-<timestamp>.sql.gz | docker exec -i m
 docker start myapp                                 # when the line above has ended without an error
 ```
 
-If `psql` can't connect, the database is still starting. Wait a few seconds and run that line again.
+If `psql` can't connect, the database is still starting. Wait a few seconds and run the `gunzip` command again.
 
 **A copy of the app's data folder**, `myapp-data-*.tar.gz`. This replaces the whole folder:
 
@@ -186,7 +186,7 @@ If you lost a **data drive**, follow these steps. The example is `/mnt/primary`.
    sudo rm -f /opt/stacks/scripts/after-unlock.d/50-backups.sh                    # it starts a backup after an unlock
    ```
 
-   The deploy in step 6 puts both back. If the server restarts before the deploy that starts the apps, stop them again: a missed backup starts at boot.
+   When you deploy everything in step 6, the timers start again and the deleted script is put back. If the server restarts before the deploy that starts the apps, stop them again: a missed backup starts at boot.
 
 2. [Detach the old drive](./drives.md#detach-a-drive) (steps 1 to 3), which also stops the apps that use it.
 3. [Prepare the new drive](./drives.md#prepare-a-drive). Replace the `uuid` in the old drive's entry in `drives`, and the `fstype` if you chose another one. Keep the same `mount`. Then mount it:
@@ -200,10 +200,10 @@ If you lost a **data drive**, follow these steps. The example is `/mnt/primary`.
    ```bash
    sudo mkdir -p /mnt/primary/<name>
    sudo /opt/stacks/scripts/setup-encrypted-folder.sh /mnt/primary/<name>   # asks for a passphrase and prints a new master key
-   sudo cp /mnt/primary/.<name>.gocryptfs/gocryptfs.conf /root/<name>.gocryptfs.conf
+   sudo cp /mnt/primary/.<name>.gocryptfs/gocryptfs.conf /root/primary-<name>.gocryptfs.conf
    ```
 
-   Use the passphrase of your other folders, and save the new master key in your password manager. The last line sets the new `gocryptfs.conf` aside, because the restore in the next step replaces it with the old one, which can't open files written with the new key.
+   Use the passphrase of your other folders, and save the new master key in your password manager. The last line saves the new `gocryptfs.conf` in `/root`. Its name starts with the drive's name, because folders on two drives can have the same name. **For a folder on another drive, change `primary` everywhere in these commands,** or one file replaces the other. You need the copy because the restore in the next step replaces the new file with the old one, which can't open files written with the new key.
 
    If you had [moved the backup logins](./encryption.md#lock-the-dumps-and-backup-logins) into a folder on this drive, run `just deploy backup --limit pinas` now to write them again, and then repeat step 1.
 
@@ -217,10 +217,10 @@ If you lost a **data drive**, follow these steps. The example is `/mnt/primary`.
    Then, for each encrypted folder, put the new `gocryptfs.conf` back. **If you skip this, the folder can't be opened after the next reboot.**
 
    ```bash
-   sudo cp /root/<name>.gocryptfs.conf /mnt/primary/.<name>.gocryptfs/gocryptfs.conf
+   sudo cp /root/primary-<name>.gocryptfs.conf /mnt/primary/.<name>.gocryptfs/gocryptfs.conf
    ```
 
-6. If the server runs Garage and its metadata was on this drive, [restore that](#garage) now. Then start everything:
+6. If the server runs Garage and its metadata was on this drive, [restore Garage's metadata](#garage) now. Then start everything:
 
    ```bash
    just deploy '' --limit pinas -e docker_recreate=always   # also recreate containers whose settings did not change
@@ -228,7 +228,7 @@ If you lost a **data drive**, follow these steps. The example is `/mnt/primary`.
 
    If the deploy stops at Immich because `system-config answered 401`, its database is still empty and doesn't know the deploy's key. Restore that database (step 7) and run the deploy again.
 
-7. Restore the other databases that were on the drive, as in [section 2](#2-restore-an-apps-database). **Do this on the same day.** Until then each backup adds a dump of the empty databases, and only the newest three dumps are kept.
+7. Restore the other databases that were on the drive. [Section 2](#2-restore-an-apps-database) has the commands for each app. **Do this on the same day.** Until then each backup adds a dump of the empty databases, and only the newest three dumps are kept.
 8. If stacks that you made in Dockge were on the drive, start them again on Dockge's page. The deploy doesn't do that.
 9. Reboot the server once, and run `just unlock pinas` if you use encrypted folders. Until that reboot, apps can write to the root drive when the new drive is missing.
 
@@ -259,7 +259,13 @@ If the old server still works, do this first. Its apps are down from step 4 unti
    ```
 
 3. Copy each file `config/stacks/<app>/compose.pinas.yml`, if you have any, to `compose.newnas.yml`. Without it, an app could look for its data in the wrong folder.
-4. In the old server's `vars.yml`, set `stacks: []` and `backup_cloud_enabled: false`, and deploy it. This stops its apps and frees its web names for the new server. The data stays on the drives.
+4. Stop the old server's apps, which also frees its web names for the new server. The data stays on the drives. Change these two settings, then deploy it:
+
+   ```yaml
+   # config/host_vars/pinas/vars.yml
+   stacks: []
+   backup_cloud_enabled: false
+   ```
 
    ```bash
    just deploy '' --limit pinas
@@ -267,7 +273,7 @@ If the old server still works, do this first. Its apps are down from step 4 unti
 
 5. Shut the old server down, and move the drives that you want to keep using, with the backup drive. Leave the rest as it is until the new server works.
 
-If something goes wrong and you want the old server back, shut the new one down and take it out of `config/inventory.yml`. Put the drives back in the old one, undo the change of step 4 in its `vars.yml`, and deploy it.
+If something goes wrong and you want the old server back, shut the new one down and take it out of `config/inventory.yml`. Put the drives back in the old one, put back the old values of `stacks` and `backup_cloud_enabled` in its `vars.yml`, and deploy it.
 
 Now follow the steps below for the new server, with its name in place of `pinas`.
 
@@ -275,7 +281,7 @@ Now follow the steps below for the new server, with its name in place of `pinas`
 
 1. Install the OS, with SSH and your key ([setup.md](./setup.md#2-install-the-os-on-the-host)). Use the same user name as before. In `config/inventory.yml`, set `ansible_host` to the server's address on your home network. If SSH says that the host's key changed, run `ssh-keygen -R <that address>` on the laptop.
 2. Plug in the drives that survived, one at a time so you can tell them apart. [Prepare](./drives.md#prepare-a-drive) new drives for the rest, and put their `uuid` values in `drives`. If you have no drive for the local backup yet, set `backup_local_enabled: false` for now, and take `backups` out of `stacks`.
-3. Install the basics and join the tailnet. If you rebuild a server that was on Tailscale, first remove its old entry in the admin console, or it gets another name, such as `pinas-1`. If you don't use Tailscale, leave out `tailscale` and the second command.
+3. Install the basics and join the tailnet. If you rebuild a server that was on Tailscale, first remove its old entry in the admin console, or it gets another name, such as `pinas-1`. If you don't use Tailscale, run only `just deploy storage,base --limit pinas -K`, and go on with step 4.
 
    ```bash
    just deploy storage,base,tailscale --limit pinas -K   # -K: ask for the sudo password, on this first run only
@@ -308,7 +314,7 @@ Now follow the steps below for the new server, with its name in place of `pinas`
    - **If you have the backup drive,** do step 5 of [section 3](#3-replace-a-lost-drive) for each new data drive.
    - **If you don't,** do steps 2 and 3 of [section 5](#5-restore-from-the-cloud-or-an-offline-copy).
 
-7. If you use Garage and its metadata was on a drive you lost, [restore that](#garage). Then deploy everything, which starts the apps and the backup timers:
+7. If you use Garage and its metadata was on a drive you lost, [restore Garage's metadata](#garage). Then deploy everything, which starts the apps and the backup timers:
 
    ```bash
    just deploy '' --limit pinas
@@ -316,7 +322,7 @@ Now follow the steps below for the new server, with its name in place of `pinas`
 
    If the deploy stops at Immich because `system-config answered 401`, restore Immich's database (step 8) and run the deploy again.
 
-8. Restore the databases that were on a drive you lost, as in [section 2](#2-restore-an-apps-database). **Do this on the same day,** because each backup adds a dump of the empty databases and only the newest three are kept.
+8. Restore the databases that were on a drive you lost. [Section 2](#2-restore-an-apps-database) has the commands for each app. **Do this on the same day,** because each backup adds a dump of the empty databases and only the newest three are kept.
 9. Start the stacks that you made in Dockge, on its page. Compose projects that you made yourself in `/opt/stacks` were on the root drive, so only the cloud backup has them. If you didn't follow section 5, get them back like this:
 
    ```bash
@@ -324,7 +330,7 @@ Now follow the steps below for the new server, with its name in place of `pinas`
    cd /opt/stacks/<name> && docker compose up -d
    ```
 
-10. Reboot the server. On a Raspberry Pi, the last command makes the apps' memory limits work.
+10. Reboot the server. On a Raspberry Pi, deploy once more after that, so that the apps' memory limits work.
 
     ```bash
     ssh <user>@<server's address> sudo reboot
@@ -368,7 +374,11 @@ The new drives must be mounted and the backup part installed. On a new server, d
 
    If Google refuses the login, [create a new token](./backups.md#set-up-the-cloud-repository) and put it in the vault. Delete `~/.config/rclone/rclone.conf` on the server, run `just deploy backup --limit pinas`, and start again at step 1.
 
-   If you created encrypted folders again, put each new `gocryptfs.conf` back now, with the last command in step 5 of [section 3](#3-replace-a-lost-drive).
+   If you created encrypted folders again, put each new `gocryptfs.conf` back now. **If you skip this, the folder can't be opened after the next reboot.**
+
+   ```bash
+   sudo cp /root/primary-<name>.gocryptfs.conf /mnt/primary/.<name>.gocryptfs/gocryptfs.conf   # for each folder; change primary for one on another drive
+   ```
 
 4. On a new server, go on with step 7 of [Rebuild the server](#rebuild-the-server). Otherwise go on with step 6 of [section 3](#3-replace-a-lost-drive). Both deploy everything, so that the files in `/opt/stacks` match `config/` again, and then restore the databases from the dumps.
 
@@ -391,7 +401,7 @@ The servers keep running without it. You need your files on a new laptop, and an
 
 4. Add that line to `~/.ssh/authorized_keys` on each server. To get in, use another device that still has a key, or connect a keyboard and a screen and log in with your password. If the server accepts passwords over SSH, `ssh-copy-id <user>@<server's address>` adds the line for you.
 
-   If you can't get in at all, reinstall the OS as in [section 4](#4-rebuild-or-move-a-host). Your data drives keep their data.
+   If you can't get in at all, reinstall the OS and follow [Rebuild the server](#rebuild-the-server). Your data drives keep their data.
 5. In `config/inventory.yml`, check that `ansible_ssh_private_key_file` names the new key. Put the public key in `ssh_authorized_keys` in `config/group_vars/all/vars.yml`, take the old one out, and run `just deploy base`.
 
 **If the laptop was stolen**, someone may have its SSH key and the vault password. Remove the laptop in the Tailscale admin console, and delete its key from `~/.ssh/authorized_keys` on every server, because a deploy never removes one. Take away its access to your private git repository. Then change the vault password, in the `ansible/` folder:

@@ -1,6 +1,6 @@
 # Config
 
-`config/` is the folder on your laptop that holds everything about your servers: their addresses, your settings, your secrets and your own apps. `just setup <host>` creates it. The repo's git ignores it, so [keep it in its own](#keep-config-in-git).
+`config/` is the folder on your laptop that holds everything about your servers: their addresses, your settings, your secrets and your own apps. `just setup <host>` creates it. This repo's git ignores the folder, so [give it a git repository of its own](#keep-config-in-git).
 
 ## Find or change a setting
 
@@ -22,7 +22,7 @@ just edit vars --host pinas   # open the settings of one server
 | `config/host_vars/<host>/vault.yml` | Secrets for one server |
 | `config/stacks/<name>/` | Your own apps, and your changes to those that come with the repo ([apps.md](./apps.md)) |
 
-If a setting is in both `vars.yml` files, the server's own value replaces the shared one completely, also when it is a list. The same goes for a secret in both vaults.
+If a setting is in both `vars.yml` files, the server's own value replaces the shared one completely, also when it is a list. If a secret is in both vaults, the server's own value is used.
 
 An app's port, version, memory limit and web name are not settings. They are in its [Compose file](./apps.md#change-a-shipped-stack). For an app of your own, that file can [use values from `vars.yml`](./apps.md#what-a-compose-file-can-use).
 
@@ -88,7 +88,7 @@ just edit vault --host pinas   # secrets for one server
 The file is decrypted while your editor is open and encrypted again when you close it. The password for this is in `config/.vault-pass`. Keep a copy of it in your password manager, never in git. If you lose it, follow [these steps](./recover.md#if-you-lost-the-vault-password).
 
 - **People and their passwords** are all in one entry, `vault_users` ([login.md](./login.md#add-a-user-or-change-a-password)).
-- **An app's secret** is named `vault_<app>_<what>`, such as `vault_myapp_password`, which that app's Compose file uses as `${MYAPP_PASSWORD}` ([apps.md](./apps.md#what-a-compose-file-can-use)). Write each secret on its own line, not grouped under one `vault_myapp`. If the app gets the wrong value, [follow the secret](./apps.md#follow-a-secret-into-a-container).
+- **An app's secret** is named `vault_<app>_<what>`, such as `vault_myapp_password`. The app's Compose file then [uses it](./apps.md#what-a-compose-file-can-use) as `${MYAPP_PASSWORD}`. Write each secret on its own line, not grouped under one `vault_myapp`. If the app gets the wrong value, [follow the secret](./apps.md#follow-a-secret-into-a-container).
 - **The other secrets** are explained in the comments of `config.example/`'s vault files.
 
 `just setup <host>` adds random values for secrets that are missing and never changes one you have. A deploy stops while a secret still holds a `change-me-…` example, because anyone can read the examples in this repo.

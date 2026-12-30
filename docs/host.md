@@ -60,7 +60,14 @@ To undo it, set `pi_enabled: false`, deploy and reboot. On any other machine the
 
 ## Cap an app's memory
 
-Write `mem_limit` under a service in the app's `compose.yml`, such as `mem_limit: 3g`. To set it on one server only, use `compose.<host>.yml` ([apps.md](./apps.md#change-a-shipped-stack)). On a small server, Immich's `immich_machine_learning` is the one to limit first.
+Set `mem_limit` for a container, in the app's `compose.yml` or in [a file with your own changes](./apps.md#change-a-shipped-stack). On a small server, limit Immich's machine learning first:
+
+```yaml
+# config/stacks/immich/compose.pinas.yml
+services:
+  immich_machine_learning:
+    mem_limit: 3g
+```
 
 The app is killed when it reaches the limit, so choose one above the most it ever uses.
 

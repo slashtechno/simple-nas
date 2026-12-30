@@ -43,4 +43,8 @@ A server runs the apps named in its `stacks` setting. This list says what each o
 
 ## Change, share or remove one
 
-[Change it](../../docs/apps.md#change-a-shipped-stack), [choose who may open it](../../docs/login.md#decide-who-may-open-an-app), [give it an address](../../docs/web-access.md#choose-how-to-expose-an-app), [get its data back](../../docs/recover.md), or [remove it](../../docs/deploy.md#switch-a-part-off). `just settings <name>` shows whether it has settings of its own.
+- [Change its port, version or other options](../../docs/apps.md#change-a-shipped-stack). `just settings <name>` shows whether it also has settings in `vars.yml`.
+- [Choose who may open it](../../docs/login.md#decide-who-may-open-an-app)
+- [Give it a private or public address](../../docs/web-access.md#choose-how-to-expose-an-app)
+- [Get its data back](../../docs/recover.md)
+- [Remove it](../../docs/deploy.md#switch-a-part-off)

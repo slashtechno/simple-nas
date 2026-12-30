@@ -107,11 +107,18 @@ rp local.diff <older-id> <newer-id> | grep '^M?'   # M?: the content changed, an
 
 ## If it breaks
 
-The alert "drive problems" contains one or more of these messages. Most come back every morning until the cause is gone. Where a message tells you to check a drive's cable, power and SMART, see [power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) and [SMART counters](#read-a-drives-smart-counters). The messages that are not below need nothing else.
+The alert "drive problems" contains one or more of these messages. Most come back every morning until the cause is gone. If a message is not listed below, do what it says. These two sections help when it tells you to check a drive: [its power](./drives.md#a-drive-drops-out-or-its-writes-time-out-and-it-turns-read-only) and [its SMART counters](#read-a-drives-smart-counters).
 
 ### `<mount> is not mounted`
 
-The drive is missing or can't be mounted. See [Paths on a drive hang](./drives.md#paths-on-a-drive-hang-for-30-seconds-then-fail-with-no-such-device), and if the drive is plugged in, [A drive will not mount](#a-drive-will-not-mount).
+If the drive is not plugged in, [plug it in and start the apps again](./drives.md#paths-on-a-drive-hang-for-30-seconds-then-fail-with-no-such-device). If it is plugged in, try to mount it on the server:
+
+```bash
+sudo systemctl start mnt-<name>.automount   # for a drive at /mnt/<name>
+ls <mount>
+```
+
+If that fails, see [A drive will not mount](#a-drive-will-not-mount).
 
 ### `<mount> is <N>% full`
 
@@ -196,7 +203,7 @@ If apps wrote to the root drive in the meantime, those files are hidden under th
 
 On a **btrfs** drive, the log may show `parent transid verify failed`, usually after a power cut. The filesystem can't be repaired, but you can often still copy files from it:
 
-1. Stop the apps that use the drive, as above.
+1. Stop the apps that use the drive, with `docker compose down` in their folders under `/opt/stacks`.
 2. Mount it read-only, and copy anything newer than the last backup to another drive. These copies may be damaged, because the checksums are not checked.
 
    ```bash
@@ -213,4 +220,4 @@ On a **btrfs** drive, the log may show `parent transid verify failed`, usually a
    sudo mkfs.btrfs -L <label> -U <uuid> /dev/sdX1   # -U: the UUID the drive has in `drives`
    ```
 
-5. For a data drive, go on with `just deploy storage --limit pinas` in step 3 of [Replace a lost drive](./recover.md#3-replace-a-lost-drive). There is nothing to prepare or to change in `drives`. Then do the steps after it, which restore the files. For the backup drive, deploy everything and [run the first backup](./backups.md#switch-backups-on).
+5. If it is a data drive, run `just deploy storage --limit pinas` to mount it. Then restore the files with steps 4 to 9 of [Replace a lost drive](./recover.md#3-replace-a-lost-drive). If it is the backup drive, deploy everything and [run the first backup](./backups.md#switch-backups-on).

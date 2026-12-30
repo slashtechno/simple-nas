@@ -2,7 +2,7 @@
 
 These steps take you from a fresh clone to a server that runs your apps. [Everyday use](./everyday-use.md#the-words-used-here) explains words that are new to you.
 
-- For a second server, do step 2, then start at `just setup` in step 3. Add it to the inventory beside the first one. You have done the vault password and the git repository already.
+- To add a second server, install its OS (step 2), run `just setup <name>` and add it to `config/inventory.yml` beside the first one. Then go on with step 4.
 - For [a second laptop](./config.md#set-up-a-second-laptop), or to [rebuild or move a server](./recover.md#4-rebuild-or-move-a-host), follow those steps instead.
 
 ## 1. Install the tools on the laptop
@@ -73,7 +73,7 @@ just deploy storage,base,tailscale --limit pinas -K   # -K: ask for the sudo pas
 
 Then do [steps 2 to 4 of Join the tailnet](./network.md#join-the-tailnet).
 
-If you don't use Tailscale, set `tailscale_enabled: false` in the server's `vars.yml`, leave `tailscale` out of the first command and skip the rest. Also leave out `private_domain`, `caddy`, `tinyauth` and every app that [needs them](../ansible/stacks/README.md), because private names need the tailnet.
+If you don't use Tailscale, set `tailscale_enabled: false` in the server's `vars.yml`, run `just deploy storage,base --limit pinas -K` instead, and don't join the tailnet. Also leave out `private_domain`, `caddy`, `tinyauth` and every app that [needs them](../ansible/stacks/README.md), because private names need the tailnet.
 
 ## 6. Create the encrypted folders
 

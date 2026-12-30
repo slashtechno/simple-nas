@@ -71,7 +71,7 @@ With a `fast` and a `primary` drive, list `appdata` on both. Don't list a folder
 
 ### Keep an app up while locked
 
-Listing `appdata` also locks the data of three apps that you may need before you unlock. To keep one running, mount a folder that isn't encrypted in its place:
+Listing `appdata` also locks the data of three apps that you may need before you unlock. To keep one of them running, store its data in a folder that isn't encrypted:
 
 | App | While it is locked | The mount that keeps it running |
 |---|---|---|
@@ -79,12 +79,12 @@ Listing `appdata` also locks the data of three apps that you may need before you
 | `caddy` | No app opens at its `https://` name | `/mnt/data/plain/caddy:/data` |
 | `tinyauth` | Nobody can sign in through Tinyauth | `/mnt/data/plain/tinyauth:/data` |
 
-The mount goes in a file for this server. Before you deploy it, stop the app and [copy its data](./drives.md#move-an-apps-data) to the new folder.
+Write the mount in a Compose file for this server, as below for `ntfy`. Before you deploy it, stop the app and [copy its data](./drives.md#move-an-apps-data) to the new folder.
 
 ```yaml
 # config/stacks/ntfy/compose.pinas.yml
 services:
-  ntfy:   # the app's name, as in the table
+  ntfy:   # for caddy or tinyauth, change this and take the mount from the table
     volumes: ["/mnt/data/plain/ntfy:/var/lib/ntfy"]
 ```
 
@@ -99,7 +99,7 @@ If the folder already holds data, run a backup first. The drive needs free space
    ```
 
 2. On the server, make sure the folder exists. The deploy creates `appdata`; create any other yourself with `sudo mkdir -p <folder>`.
-3. Stop the containers that use the folder, with `docker stop <name>`, and note their names for step 6. If you missed one, the script in the next step names it and ends without changing anything.
+3. Stop the containers that use the folder, with `docker stop <name>`, and note their names, so that you can start them again at the end. If you missed one, the script in the next step names it and ends without changing anything.
 4. Run the setup script. It asks for a passphrase, copies the existing files in, compares the two copies and then deletes the originals. If the connection drops, run the same command again.
 
    ```bash
@@ -114,7 +114,7 @@ If the folder already holds data, run a backup first. The drive needs free space
    sudo gocryptfs-xray -dumpmasterkey /mnt/data/.appdata.gocryptfs/gocryptfs.conf   # asks for the passphrase
    ```
 
-   Also copy `gocryptfs.conf` from the hidden folder to another machine, one copy per folder. If that file is ever lost, you need the copy or the master key.
+   Also copy `gocryptfs.conf` from the hidden folder to another machine, one copy per folder. If this file is lost, only a copy of it or the master key can open the folder.
 
    ```bash
    scp <user>@<server's address>:/mnt/data/.appdata.gocryptfs/gocryptfs.conf appdata.gocryptfs.conf   # on your laptop
@@ -211,7 +211,13 @@ Do this if someone may have the master key. A folder's key can't be changed, so 
    sudo rm -r /mnt/data/.appdata.gocryptfs   # -r: with everything inside
    ```
 
-4. [Set up the folder](#set-up-a-folder) again from step 4, and save the new key. Do this right away, because the files are not encrypted now and backups are skipped.
+4. Encrypt the folder again. Do this right away, because the files are not encrypted now and backups are skipped.
+
+   ```bash
+   sudo /opt/stacks/scripts/setup-encrypted-folder.sh /mnt/data/appdata
+   ```
+
+   Save the new master key and [a copy of the new `gocryptfs.conf`](#set-up-a-folder), then start the containers with `docker start <name>`.
 5. Run a backup. Keep the old passphrase and key until the older backups have expired.
 
 ## Recover a lost gocryptfs.conf
@@ -278,7 +284,7 @@ Then [unlock](#unlock-after-a-boot). An older copy opens with the passphrase tha
    sudo rmdir /mnt/gocryptfs-test
    ```
 
-   If the files give an input/output error, the cipher was the wrong one. Make the file again in another empty folder, with the other command.
+   If the files give an input/output error, the cipher was the wrong one. Make the file again in another empty folder. Add `-xchacha` if you left it out before, or leave it out if you used it.
 3. If there is an old `gocryptfs.conf`, whose passphrase you forgot, keep it somewhere else. Then copy the new one into the hidden folder:
 
    ```bash
@@ -326,7 +332,13 @@ Nobody can open the encrypted files any more, but a backup doesn't depend on the
    sudo restic -r /mnt/backup/restic-repo --no-cache restore <snapshot-id> --include /mnt/data/appdata --target /
    ```
 
-   For the cloud backup, run `just deploy backup --limit pinas` on your laptop instead. It writes the password and the Google login from the vault into the new folder. That deploy also starts the backup timers again, so repeat step 2 after it. Then use the first command of this step, with `cloud`. If Google refuses the login, [create a new token](./backups.md#set-up-the-cloud-repository).
+   For the cloud backup, run `just deploy backup --limit pinas` on your laptop instead. It writes the password and the Google login from the vault into the new folder. That deploy also starts the backup timers again, so run the two commands of step 2 again after it. Then restore:
+
+   ```bash
+   sudo resticprofile -c /opt/stacks/scripts/profiles.yaml cloud.restore <snapshot-id> --no-cache --include /mnt/data/appdata --target /
+   ```
+
+   If Google refuses the login, [create a new token](./backups.md#set-up-the-cloud-repository).
 
 6. Follow steps 6 and 7 of [Replace a lost drive](./recover.md#3-replace-a-lost-drive), which start the apps and restore the databases.
 

@@ -4,7 +4,7 @@
 
 ## Turn it on
 
-1. [Turn the stack on](../README.md#turn-a-stack-on). Its secrets are `vault_garage_rpc_secret` and `vault_garage_admin_token`.
+1. [Turn the stack on](../README.md#turn-a-stack-on). It needs two random secrets in the vault, `vault_garage_rpc_secret` and `vault_garage_admin_token`. `just setup pinas` makes them if they are missing.
 2. Tell Garage how much space it may use. You do this once, on the server:
 
    ```bash

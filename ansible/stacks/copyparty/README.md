@@ -60,7 +60,7 @@ Then deploy `tinyauth,copyparty`. Which login you use depends on the address:
 | Address | Login |
 |---|---|
 | `https://copyparty.<private domain>`, in a browser | The Tinyauth login page, as `you` |
-| The same address, from WebDAV or a script | The name and password of `you`. This doesn't work if `you` has a two-factor code. |
+| `https://copyparty.<private domain>`, from WebDAV or a script | The name and password of `you`. This doesn't work if `you` has a two-factor code. |
 | `http://pinas:3923`, or a public name | Copyparty's own login, as `you-dav` |
 
 A share link made on the private name asks for the Tinyauth login. To share with others, make the link at the port or the public name.
@@ -136,7 +136,7 @@ sudo mount --bind -o ro /mnt/primary/trip /mnt/primary/shared/files/trip   # the
 docker restart copyparty                                                   # it sees the new mount only after a restart
 ```
 
-If the shared folder is in an [encrypted folder](../../../docs/encryption.md), undo it before you lock that one, or the lock fails. To undo it:
+If the shared folder is in an [encrypted folder](../../../docs/encryption.md), remove this mount before you lock the encrypted folder, or the lock fails. To remove it:
 
 ```bash
 sudo umount /mnt/primary/shared/files/trip

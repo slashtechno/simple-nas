@@ -55,7 +55,14 @@ A WebDAV client and the ntfy app can't show the login page, so each needs an ent
        password: "a second long random password"
    ```
 
-3. Name a new entry in the settings from the table above. For the login page, that is [`app_users`](#decide-who-may-open-an-app), such as `myapp: [alice]`.
+3. If the entry is new, say what it may open. Name it in `app_users` for the login page, in `copyparty_folders` for Copyparty, or in `ntfy_access` for ntfy. For example:
+
+   ```yaml
+   app_users:
+     "*": [you]
+     myapp: [alice]   # alice may open myapp
+   ```
+
 4. Deploy the apps that use the entry, on each server that runs them:
 
    ```bash
@@ -68,7 +75,7 @@ If you write a name twice, commands that read the vault stop with `Found duplica
 
 A new password doesn't sign anyone out of the login page. If somebody else may know the old one, [log everyone out](#log-everyone-out) as well.
 
-To remove a person, take their name out of the settings in the table and delete their entries from `vault_users`. Then deploy as in step 4, which also ends their session on the login page. If a setting still has a name that is not in the vault, the deploy stops and tells you which. An account in Gitea or Immich is separate: delete it in the app.
+To remove a person, take their name out of `app_users`, `copyparty_folders`, `copyparty_drives_access` and `ntfy_access` in every `vars.yml`, and delete their entries from `vault_users`. Then deploy `tinyauth`, `copyparty` and `ntfy` **on every server that runs them**. The person keeps access to a server that you leave out. The deploy also ends their session on the login page. If a setting still has a name that is not in the vault, the deploy stops and tells you which. An account in Gitea or Immich is separate: delete it in the app.
 
 An app of your own can [use an entry's password](./apps.md#what-a-compose-file-can-use) too.
 
@@ -80,7 +87,16 @@ An app of your own can [use an entry's password](./apps.md#what-a-compose-file-c
    python3 -c "import base64, os; print(base64.b32encode(os.urandom(20)).decode())"   # 32 random base32 letters
    ```
 
-2. Add it to the person's `tinyauth_login` entry in `vault_users` as `totp: "THE32LETTERSECRET"`, and deploy `tinyauth`.
+2. Add it to the person's entry in `vault_users`, and deploy `tinyauth`:
+
+   ```yaml
+   vault_users:
+     alice:
+       password: "a long random password"
+       tinyauth_login: true
+       totp: "THE32LETTERSECRET"
+   ```
+
 3. In an authenticator app, choose "enter a setup key" and paste the secret. Leave the app's other options as they are.
 
 There are no recovery codes. If a phone is lost, replace the secret in the vault, deploy, and add the new one to the new phone. Keep the vault password somewhere other than that phone.
@@ -95,15 +111,15 @@ Before you use this, know that:
 - **Apps may see another user name.** They get the GitHub user name, or for Google the email with `_` for `@`. Gitea and Immich then see a new person until you link the accounts. If someone's GitHub name equals the name of another entry in `vault_users`, that person would be taken for the other one in every app, so don't give them an `email`.
 - **The provider must check email addresses.** With one that lets people register any address, anyone could get in.
 
-1. Make an OAuth app at the provider. Its callback URL is `https://auth.pinas.example.com/api/oauth/callback/github`, or the same ending in `google`.
-2. Put the client secret in the vault as `vault_tinyauth_github_secret`, and the rest in the server's `vars.yml`:
+1. Make an OAuth app at the provider. Its callback URL is `https://auth.pinas.example.com/api/oauth/callback/github` for GitHub, and `https://auth.pinas.example.com/api/oauth/callback/google` for Google.
+2. The provider then shows a client ID and a client secret. Put the secret in the vault as `vault_tinyauth_github_secret`, and the ID in the server's `vars.yml`:
 
    ```yaml
    tinyauth_config:
      oauth:
        providers:
          github:
-           clientId: "the client id"
+           clientId: "the client ID"
            clientSecret: "{{ vault_tinyauth_github_secret }}"
        autoRedirect: github   # optional: skip the login page and go straight to GitHub
    ```
@@ -117,7 +133,13 @@ Other providers, such as Pocket ID or Authentik, work too: see [Tinyauth's guide
 
 This adds a "Sign in with Tinyauth" button to Gitea or Immich. Their password login stays, so you can still get in when Tinyauth is down. For an app of your own, see [apps.md](./apps.md#2-a-sign-in-with-tinyauth-button).
 
-1. Set `gitea_sso_enabled: true` or `immich_sso_enabled: true` in the server's `vars.yml`.
+1. Turn it on in the server's `vars.yml`, for the apps you want:
+
+   ```yaml
+   gitea_sso_enabled: true
+   immich_sso_enabled: true
+   ```
+
 2. Check that the vault has `vault_gitea_oidc_secret` or `vault_immich_oidc_secret`. `just setup pinas` adds a missing one. Immich also needs [`vault_immich_api_key`](../ansible/stacks/immich/README.md#settings-worth-knowing).
 3. Deploy Tinyauth and the app together:
 
@@ -155,13 +177,13 @@ To put the login in front of an app that you publish on the internet, move the l
 Before you do this, know that:
 
 - **Anyone on the internet can then try passwords.** Tinyauth locks a name for 5 minutes after 3 wrong ones. Give every user a long random password or a [two-factor code](#add-two-factor-codes).
-- **Every public name under the domain must go through Caddy**, as `myapp` does in the steps below. If the tunnel leads straight to an app, that app receives your Tinyauth session. An app with its own login that is already public needs the same change, but without the login. For Immich, set its `service` to `http://caddy:80` and add this to `caddy_sites`, where Caddy removes the session:
+- **Every public name under the domain must go through Caddy.** The browser sends your Tinyauth session to every name under the domain, and Caddy removes it before the request reaches an app. If the tunnel leads straight to an app, that app receives your session. So if an app with its own login is already public, change it too. For Immich, change its `service` in `cloudflared_ingress` to `http://caddy:80`, and add this to `caddy_sites`:
 
   ```yaml
   http://photos.example.com: {reverse_proxy: "immich_server:2283"}
   ```
 
-  The same goes for any other web server under the domain, so use a domain that is only yours.
+  A web server that somebody else runs under the domain would also receive the session, so use a domain that is only yours.
 - **Cloudflare can see the passwords and codes typed on the page.** New sign-ins also need Cloudflare to be up, even for private names. Devices that are signed in already are not affected, and neither is `just unlock`.
 - **Users without an `email` get a new made-up one**, such as `alice@example.com`. Immich finds people by email, so set `email` in `vault_users` to the address Immich has.
 
@@ -200,9 +222,9 @@ Before you do this, know that:
 
 To go back to a private login page:
 
-1. Delete the file from step 1, or only those lines if you keep other changes in it.
-2. From the lines in step 2, delete the ones for `auth-pinas.example.com` and `myapp.example.com`. Keep `"*"` in `app_users`, because the deploy stops without it.
-3. Deploy the same apps as in step 3. The deploy also stops if a public name is still behind the login.
+1. Delete `config/stacks/tinyauth/compose.pinas.yml`. If it also has other changes of yours, delete only the two labels.
+2. In the server's `vars.yml`, delete the lines for `auth-pinas.example.com` and `myapp.example.com`. If `cloudflared_ingress` or `caddy_sites` has no entries left, delete that line too. Keep `"*"` in `app_users`, because the deploy stops without it.
+3. Deploy `caddy,tinyauth,cloudflared`, with `gitea`, `immich` and `homepage` if you run them. The deploy stops if a public name is still behind the login.
 4. If you changed a provider's callback URL, or the provider's address in your own apps, change it back.
 
 The two public names then answer 404. [Delete their DNS records](./web-access.md#limits) in Cloudflare's dashboard.

@@ -4,7 +4,7 @@
 
 ## Turn it on
 
-[Turn the stack on](../README.md#turn-a-stack-on), then open Immich and create the admin account. Its secret is `vault_immich_db_password`.
+[Turn the stack on](../README.md#turn-a-stack-on), then open Immich and create the admin account. It needs a random password for its database in the vault, `vault_immich_db_password`. `just setup pinas` makes it if it is missing.
 
 You can then add:
 

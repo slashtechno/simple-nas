@@ -19,9 +19,22 @@ The backup copies a database in these stacks while it runs, and such a copy may 
 
 This works for every Compose project that you run by hand on the server. Caddy reads the labels from the running container, so the address needs no deploy. Write addresses in full, because `${DOMAIN}` is only filled in for apps that a deploy manages.
 
-**An app with its own login** needs the network and labels from [The app's own login](../../../docs/apps.md#3-the-apps-own-login).
+**If the app has its own login**, these lines give it an address:
 
-**An app behind the login** joins the network `tinyauth-apps`, and a label says who may open it:
+```yaml
+services:
+  myapp:
+    labels:
+      caddy: myapp.pinas.example.com                 # must be under the server's private domain
+      caddy.import: strip_login_cookie               # don't pass your Tinyauth session on to the app
+      caddy.reverse_proxy: myapp:8080                # the service's name, and the port inside the container
+networks:
+  default:
+    name: stacks
+    external: true
+```
+
+**If the app should be behind the login page**, add these labels and this network:
 
 ```yaml
 services:
@@ -37,7 +50,7 @@ networks:
     external: true
 ```
 
-- Without the last label, the app is closed to everyone. You can name the people in `app_users` instead, as `myapp: [alice, bob]`, and deploy `tinyauth`. If you do both, the label is ignored.
+- Without the last label, the app is closed to everyone. In its place you can name the people in [`app_users`](../../../docs/login.md#decide-who-may-open-an-app) and deploy `tinyauth`. If you do both, the label is ignored.
 - Don't publish a port for the app. It would let people skip the login page, and no deploy checks these stacks for it.
 - All apps in `tinyauth-apps` can reach each other without the login. If that is a problem for an app, make it a stack in `config/stacks`, which gets a network of its own.
 - People who sign in to Tinyauth with GitHub or Google need [another label](https://tinyauth.app/docs/guides/access-controls/).

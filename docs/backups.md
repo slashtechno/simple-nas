@@ -141,7 +141,7 @@ For a database in a container of its own, leave its files out of the backup, in 
       - /var/lib/postgresql/data   # the path inside the container, as in the volume above
 ```
 
-For another database server, replace the `pg_isready` and `pg_dump` lines with its own commands.
+For another database, such as MariaDB, replace `pg_isready` and `pg_dump` with that database's commands for waiting and exporting.
 
 For SQLite, use the app's own backup command if it has one, as `ansible/stacks/gitea/dump.sh` does. If not, stop the app while you copy its folder:
 
@@ -162,7 +162,7 @@ docker cp "$CONTAINER:$DATA" - | gzip > "$DUMP.tmp"
 mv "$DUMP.tmp" "$DUMP"
 ```
 
-The newest 3 dumps of each app are kept, and this one has the whole folder, so it suits an app with little data.
+This dump is a copy of the app's whole folder, and the newest 3 dumps of each app are kept. Use it only for an app with little data.
 
 Deploy the app, run a backup on the server, and check that the dump is not almost empty:
 
@@ -173,9 +173,9 @@ ls -lh /mnt/backup/stack-dumps/myapp-*          # with only the cloud backup: /v
 
 To get the data back, see [recover.md](./recover.md#an-app-of-your-own).
 
-If you don't mind losing the database, write only `exit 0` in `dump.sh`, and leave the files out as above.
+If you don't mind losing the database, write only `exit 0` in `dump.sh`, and list the database's folder under `x-not-backed-up`.
 
-Old dumps are found by the start of their name, `myapp-`, and deleted. So don't call another app with a dump `myapp-two`.
+Don't name two apps with dumps `myapp` and `myapp-two`. The backup deletes the old dumps of `myapp` by looking for files that start with `myapp-`, so it would delete those of `myapp-two` as well.
 
 ## Set up the cloud repository
 
@@ -264,7 +264,7 @@ restic could not read some files. It saved everything else, and did not delete a
 
 ### `backup-check failed`
 
-If the log says `The repository contains damaged pack files`, part of the local repository is damaged. A pack is one of the files that restic stores your data in. The backup drive may be failing, so first [check it](./drive-health.md#read-a-drives-smart-counters), and replace it if it is.
+If the log says `The repository contains damaged pack files`, part of the local repository is damaged. A pack is one of the files that restic stores your data in. The backup drive may be failing, so first [check the drive](./drive-health.md#read-a-drives-smart-counters), and replace it if it is failing.
 
 Otherwise remove the damaged part. The next backup saves those files again if they are still on the data drive, and ends once with exit 3. Older versions and deleted files that were only in the damaged part are lost. On the server, with the short name [`rp`](./recover.md#before-you-start):
 
@@ -297,7 +297,7 @@ The Google token has expired. This happens after 6 months without use, or after 
 
 ### Every backup fails after `vault_restic_password` changed
 
-A repository opens only with the password it was created with. The deploy kept that one on the server, in a file named `~/.restic-password.<number>.<date>~`. Put it back there, and then in the vault, or the next deploy replaces it again:
+A repository opens only with the password it was created with. The deploy kept the old password on the server, in a file named `~/.restic-password.<number>.<date>~`. Copy that file back to `~/.restic-password`. Then put the old password in the vault too, or the next deploy replaces it again:
 
 ```bash
 ls -la ~/.restic-password*                                 # the kept copy is the one with a date in its name

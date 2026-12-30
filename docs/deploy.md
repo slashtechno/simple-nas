@@ -10,7 +10,7 @@ just deploy immich,dozzle --limit pinas   # two apps, on one server
 just deploy '' --limit pinas              # everything, on one server
 ```
 
-The first argument says what to deploy, separated by commas: an app's folder name, `stacks` for all the apps, or a part of the server (`storage`, `base`, `pi`, `zram`, `tailscale`, `encryption`, `connectivity_watchdog` or `backup`). To deploy everything with a flag, write `''` first, as in the last line.
+The first argument says what to deploy, separated by commas: an app's folder name, `stacks` for all the apps, or a part of the server (`storage`, `base`, `pi`, `zram`, `tailscale`, `encryption`, `connectivity_watchdog` or `backup`). To deploy everything on one server, write `''` in its place, because `just` would take `--limit` for the first argument.
 
 The flags after it go to Ansible as they are:
 
@@ -150,26 +150,38 @@ The data on the server's drives is not touched. To move it to a new server first
 
 You can keep an app running but manage it on the server with `docker compose`, without deploys. For example, `dozzle`:
 
-1. **If the app is behind the login** (its `compose.yml` has `caddy.import: tinyauth_forwarder`), change two lines first. Otherwise the next deploy disconnects Caddy from the app, and drops the rule that says who may open it. In `/opt/stacks/dozzle/compose.yml` on the server, add the label `tinyauth.apps.dozzle.users.allow: you` and change the network's name to `tinyauth-apps` ([what they do](../ansible/stacks/dockge/README.md#give-a-stack-made-in-dockge-a-name-or-a-tile)). Run `docker compose up -d` there, and check that the web name still opens.
+1. **If the app is behind the login** (its `compose.yml` has `caddy.import: tinyauth_forwarder`), change two lines in `/opt/stacks/dozzle/compose.yml` on the server first. Otherwise the next deploy disconnects Caddy from the app, and removes the rule that says who may open it.
+
+   ```yaml
+   services:
+     dozzle:
+       labels:
+         tinyauth.apps.dozzle.users.allow: you   # add this: who may open the app
+   networks:
+     default:
+       name: tinyauth-apps                       # was login-${COMPOSE_PROJECT_NAME}; Caddy always stays on this network
+   ```
+
+   Leave the other lines as they are. In Garage's file, the network to change is called `login:`, not `default:`. Run `docker compose up -d` in that folder, and check that the app's `https://` name still opens.
 2. On the server, delete the file that marks the folder as Ansible's. A deploy only removes folders that have it.
 
    ```bash
    rm /opt/stacks/dozzle/.deployed-by-ansible
    ```
 
-3. On the laptop, take `dozzle` out of the server's `stacks`. If `app_users` has a line for it, that line still decides who may open the app, and the label above is ignored.
+3. On the laptop, take `dozzle` out of the server's `stacks`. If `app_users` has a line for it, that line still decides who may open the app, and the label `tinyauth.apps.dozzle.users.allow` is ignored.
 4. Run `just deploy '' --limit pinas`.
 
 The folder, its `.env`, the containers and the web name stay. From then on:
 
 - **Its database is not dumped before a backup**, and `x-not-backed-up` doesn't apply. Its data is still copied, as part of the drive.
 - **A change in the vault doesn't reach it.** Edit its `.env` instead.
-- **"Sign in with Tinyauth" stops working** for Gitea and Immich, but their own passwords still work. To keep the button, add the app to `tinyauth_config` yourself ([the form](./apps.md#2-a-sign-in-with-tinyauth-button)).
+- **"Sign in with Tinyauth" stops working** for Gitea and Immich, but their own passwords still work. To keep the button, [add the app to `tinyauth_config`](./apps.md#2-a-sign-in-with-tinyauth-button) yourself.
 
 To hand the app back:
 
 1. [Copy its `compose.yml` to the laptop](#try-a-change-on-the-server), because the deploy overwrites the one on the server. It overwrites `.env` too, so if you changed a secret there, put the new value in the vault.
-2. If you changed the two lines for the login, change them back in the copy. Apps on the network `tinyauth-apps` can reach each other without the login.
+2. If you changed the label and the network for the login, change both back in the copy. On `tinyauth-apps`, other apps could reach this one without the login.
 3. Check that the file still names the right data folder. With a different one, the app starts empty.
 4. Add the app to `stacks`, check that `app_users` names who may open it, and deploy it. For an app behind the login, include `caddy` and `tinyauth`:
 
@@ -184,7 +196,7 @@ A CI service, such as GitHub Actions, can run `just deps` and `just deploy` inst
 - **The tools** for Linux from [setup.md](./setup.md#1-install-the-tools-on-the-laptop), including Docker's command line with Compose.
 - **`config/`**, cloned from [its git repository](./config.md#keep-config-in-git) into this repo's folder.
 - **The vault password**, written to `config/.vault-pass` from a secret of the CI service.
-- **An SSH key** that the servers accept, also from a secret, at the path that `ansible_ssh_private_key_file` in `config/inventory.yml` names.
+- **An SSH key** that the servers accept, stored as a secret of the CI service. The job must write it to the path in `ansible_ssh_private_key_file` in `config/inventory.yml`.
 - **A way to reach the servers.** Tailscale has a GitHub Action that joins your tailnet with an OAuth client.
 
 Whoever controls the CI job controls your servers and can read your vault. Use an SSH key and a Tailscale client that are only for this job, so that you can revoke them on their own.

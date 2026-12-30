@@ -31,7 +31,7 @@ services:
     volumes:
       - ${FAST}/appdata/myapp:/data        # on the data drive, where the backup finds it
     environment:
-      API_KEY: ${MYAPP_API_KEY}            # from the vault
+      API_KEY: ${MYAPP_API_KEY}            # from the vault: vault_myapp_api_key, which you add in step 1 below
     labels:
       caddy: myapp.${DOMAIN}               # its address: https://myapp.pinas.example.com
       caddy.import: tinyauth_forwarder     # ask for the login first
@@ -47,13 +47,13 @@ networks:
 
 Then:
 
-1. Put the secret in the vault with `just edit vault --host pinas`. The name has to start with `vault_myapp_`.
+1. Put the secret in the vault with `just edit vault --host pinas`. The Compose file above uses it as `${MYAPP_API_KEY}`, so in the vault it is called `vault_myapp_api_key`: `vault_`, and then the same name in small letters.
 
    ```yaml
-   vault_myapp_api_key: "abc123"   # the real key
+   vault_myapp_api_key: "abc123"   # the key you got from the service, or a password you make up (openssl rand -hex 32)
    ```
 
-2. Add `myapp` to the `stacks` list in `config/host_vars/pinas/vars.yml`. An app behind the login needs `caddy` and `tinyauth` in the list, and a [private domain](./web-access.md#give-the-host-a-private-domain). If you use `homepage`, keep it last.
+2. Add `myapp` to the `stacks` list in `config/host_vars/pinas/vars.yml`. This app uses the login page, so `caddy` and `tinyauth` must be in the list too, and the server needs a [private domain](./web-access.md#give-the-host-a-private-domain). If you use `homepage`, keep it last.
 
    ```yaml
    stacks: [caddy, tinyauth, dozzle, myapp, homepage]
@@ -69,7 +69,21 @@ Then:
 
 After that, `just deploy myapp --limit pinas` is enough, unless you change the address, who may open the app, or the tile. `config.example/stacks/example` is a small app like this one that really runs.
 
-**If the app has its own login,** you can keep `ports:` and leave out the labels and the `networks:` block. It then opens at `http://pinas:8080`, and needs neither Caddy nor Tinyauth. Deploy only `myapp`, and anyone on your home network can open it. To give it an `https://` address too, see [The app's own login](#3-the-apps-own-login).
+**If the app has its own login,** it can be simpler, because it needs neither Caddy nor Tinyauth:
+
+```yaml
+services:
+  myapp:
+    image: example/myapp:1.2.3
+    container_name: myapp
+    restart: unless-stopped
+    ports:
+      - "8080:80"                          # http://pinas:8080
+    volumes:
+      - ${FAST}/appdata/myapp:/data
+```
+
+Deploy only `myapp`. Anyone on your home network can then open it. To give it an `https://` address too, see [The app's own login](#3-the-apps-own-login).
 
 Other things you may find in an app's example:
 
@@ -90,7 +104,7 @@ Port, version, memory limit, data folder, address and environment variables are 
 | File | Applies to |
 |---|---|
 | `config/stacks/<name>/compose.override.yml` | Every server |
-| `config/stacks/<name>/compose.<host>.yml` | One server, such as `compose.pinas.yml`. It wins over the other. |
+| `config/stacks/<name>/compose.<host>.yml` | One server, such as `compose.pinas.yml`. If both files set the same thing, this one is used. |
 
 ```yaml
 # config/stacks/gitea/compose.pinas.yml
@@ -101,7 +115,7 @@ services:
     ports: !override ["2222:22", "3300:3000"]   # replaces the whole list
 ```
 
-Variables and labels replace the ones of the same name, and a volume the one with the same path in the container. Ports are added to the old ones unless you write `!override` ([Compose's rules](https://docs.docker.com/reference/compose-file/merge/)). To see the result, run `docker compose config` in the app's folder on the server. It prints secrets too.
+A variable or label in your file replaces the one with the same name. A volume replaces the one that is mounted at the same path in the container. Ports are different: yours are added to the old ones, unless you write `!override` ([Compose's rules](https://docs.docker.com/reference/compose-file/merge/)). To see the result, run `docker compose config` in the app's folder on the server. It prints secrets too.
 
 To undo a change, delete the lines and deploy again. Some apps save the value and keep using it, such as [Gitea](../ansible/stacks/gitea/README.md#change-any-gitea-option).
 
@@ -132,7 +146,7 @@ The deploy fills in these names for you:
 | `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_USER}`, `${MYAPP_ALERT_PASSWORD}`, `${MYAPP_ALERT_SHOUTRRR}` | Where the app sends its [alerts](./alerts.md#send-alerts-from-an-app-of-your-own) | `myapp_alert_to` |
 | `${FILES_CHECKSUM}` | A value that changes when a file beside `compose.yml` changes, used to recreate the container | Calculated by the deploy ([example](#give-it-a-config-file)) |
 
-To use another setting or a person's password from `vault_users`, point to it. Keep `vault_` in the name of a secret, so that the deploy treats it as one:
+The app can also use a value that is already somewhere else, such as a password from `vault_users`. Add an entry that refers to it. If the value is secret, start the entry's name with `vault_`, as for any other secret:
 
 ```yaml
 vault_myapp_files_password: "{{ vault_users.myapp.password }}"   # becomes ${MYAPP_FILES_PASSWORD}
@@ -175,7 +189,22 @@ An app with its own login can also go behind Tinyauth for extra protection, as C
 
 ### 1. Tinyauth in front
 
-Remove `ports:`, and use the labels and the `networks:` block of [the example](#add-a-stack). [`app_users`](./login.md#decide-who-may-open-an-app) says who may open the app.
+Remove `ports:` from the app's Compose file and add this:
+
+```yaml
+services:
+  myapp:
+    labels:
+      caddy: myapp.${DOMAIN}
+      caddy.import: tinyauth_forwarder       # ask for the login first
+      caddy.reverse_proxy: myapp:80          # the service above, and the port it listens on inside the container
+networks:
+  default:
+    name: login-${COMPOSE_PROJECT_NAME}
+    external: true
+```
+
+Then deploy `myapp,caddy,tinyauth`. [`app_users`](./login.md#decide-who-may-open-an-app) says who may open the app.
 
 Anyone at home could use a published port to go around the login, so the deploy stops if there is one. If a port is meant to be open, such as SSH or a game server, list it in the same service:
 
@@ -189,10 +218,43 @@ Some apps can sign you in from a header. Tinyauth sends `Remote-User`, `Remote-N
 
 ### 2. A "Sign in with Tinyauth" button
 
-The app joins `stacks`, with the labels and `networks:` block of [an app with its own login](#3-the-apps-own-login). On that network it can also reach Tinyauth, which it asks who you are. Then connect the two sides:
+The app sends you to Tinyauth to sign in, and then asks Tinyauth who you are. For that, the app and Tinyauth need to know each other's address and share a secret.
 
-1. In the app's OpenID Connect settings, use `https://auth.${DOMAIN}` as the provider's address, `myapp` as the client ID and `${MYAPP_OIDC_SECRET}` as the client secret.
-2. Put a long random secret in the vault as `vault_myapp_oidc_secret`.
+1. Make up the secret that the two share. Nobody gives it to you. This prints a random one:
+
+   ```bash
+   openssl rand -hex 32   # 32 random bytes, as 64 letters and digits
+   ```
+
+   Put it in the vault with `just edit vault --host pinas`:
+
+   ```yaml
+   vault_myapp_oidc_secret: "the text it printed"
+   ```
+
+   The deploy gives it to the app's Compose file as `${MYAPP_OIDC_SECRET}`: the same name without `vault_`, in capitals.
+
+2. Write this in the app's Compose file. The app's documentation says what its own three options are called:
+
+   ```yaml
+   services:
+     myapp:
+       environment:
+         OIDC_ISSUER_URL: https://auth.${DOMAIN}      # where Tinyauth is
+         OIDC_CLIENT_ID: myapp                        # the app's name at Tinyauth
+         OIDC_CLIENT_SECRET: ${MYAPP_OIDC_SECRET}     # the secret from step 1
+       labels:
+         caddy: myapp.${DOMAIN}                       # the app's own address
+         caddy.import: strip_login_cookie             # don't pass your Tinyauth session on to the app
+         caddy.reverse_proxy: myapp:8080              # the service above, and the port it listens on inside the container
+   networks:
+     default:
+       name: stacks                                   # the network where the app can reach Tinyauth
+       external: true
+   ```
+
+   Some apps have these options on a settings page instead. Enter the same three values there, with the real domain and secret.
+
 3. Tell Tinyauth about the app, in the server's `vars.yml`:
 
    ```yaml
@@ -201,16 +263,18 @@ The app joins `stacks`, with the labels and `networks:` block of [an app with it
        clients:
          myapp:
            clientId: myapp
-           clientSecret: "{{ vault_myapp_oidc_secret }}"
+           clientSecret: "{{ vault_myapp_oidc_secret }}"   # the same secret; vars.yml uses its name in the vault
            name: My App
            trustedRedirectUris: ["https://myapp.pinas.example.com/oauth/callback"]   # the app's docs give this address; it must match exactly
    ```
 
-Then deploy `myapp,tinyauth`. Every Tinyauth user can sign in this way, whatever `app_users` says. The app's own settings decide who gets an account.
+4. Deploy `myapp,tinyauth`.
+
+Every Tinyauth user can sign in this way, whatever `app_users` says. The app's own settings decide who gets an account.
 
 ### 3. The app's own login
 
-This needs `caddy` in `stacks` and a [private domain](./web-access.md#give-the-host-a-private-domain).
+This needs `caddy` in `stacks` and a [private domain](./web-access.md#give-the-host-a-private-domain). Add this to the app's Compose file, then deploy `myapp`:
 
 ```yaml
 services:
@@ -227,7 +291,7 @@ networks:
 
 ### An app with several containers
 
-The `networks:` block at the end of the file applies to every container in it, so an app and its database find each other without more lines. Only the container that people open gets the `caddy` labels.
+The `networks:` block at the end of the file applies to every container in it, so an app can already reach its database. Only the container that people open gets the `caddy` labels.
 
 Give each service a name that no other app uses, such as `myapp_db` and not `db`. Containers find each other by these names, and Caddy is on the networks of all the apps. With two services of the same name, a request can end up at the wrong one.
 
@@ -240,7 +304,7 @@ services:
   myapp_db:                       # no networks: line, so it is only on the app's own network
     image: postgres:17.6
 networks:
-  shared:                         # in place of the default: block above
+  shared:                         # write this instead of `default:`
     name: stacks
     external: true
 ```
@@ -300,11 +364,11 @@ Put the file in the app's folder and mount it. The label recreates the container
       files-checksum: ${FILES_CHECKSUM}
 ```
 
-Don't put a secret in the file, because a preview shows its contents. If the app only reads a secret from a config file, make the file a template, as `server.yml.j2` and `before.yml` in `ansible/stacks/ntfy/` do.
+Don't put a secret in the file, because a preview shows its contents. If the app can only read a secret from a config file, the deploy has to fill the secret in. `ansible/stacks/ntfy/` shows how: `server.yml.j2` is the file with a gap for the secret, and `before.yml` writes the finished file on the server.
 
 ## Run it on several servers
 
-Add the app to `stacks` of each server. Each gets its own copy with its own data. For a value that differs, use a [setting](#what-a-compose-file-can-use) in each server's `vars.yml`, and for other differences [`compose.<host>.yml`](#change-a-shipped-stack).
+Add the app to `stacks` of each server. Each gets its own copy with its own data. If only a value is different, such as a port, put it in each server's `vars.yml` and [use it in the Compose file](#what-a-compose-file-can-use). If more is different, write the changes for one server in [`compose.<host>.yml`](#change-a-shipped-stack).
 
 If an app has a main part on one server and an agent on the others, make those two apps, such as `myapp` and `myapp-agent`.
 

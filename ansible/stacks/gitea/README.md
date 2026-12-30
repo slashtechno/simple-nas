@@ -32,7 +32,15 @@ If you use the button, deploy `tinyauth` and `gitea` together after this, so tha
 
 ## Change any Gitea option
 
-Take an option from [Gitea's list](https://docs.gitea.com/administration/config-cheat-sheet) and write it as `GITEA__<section>__<KEY>` under `environment:` in the Compose file, such as `GITEA__repository__FORCE_PRIVATE: "true"`. Then deploy `gitea`.
+Take an option from [Gitea's list](https://docs.gitea.com/administration/config-cheat-sheet) and write it as `GITEA__<section>__<KEY>`. Then deploy `gitea`.
+
+```yaml
+# config/stacks/gitea/compose.override.yml
+services:
+  gitea:
+    environment:
+      GITEA__repository__FORCE_PRIVATE: "true"   # new repositories are private
+```
 
 Gitea saves each option in its own `app.ini`, so it stays set after you delete the line. To undo an option, first set it to Gitea's default and deploy. Then delete the line.
 
@@ -40,7 +48,11 @@ Gitea saves each option in its own `app.ini`, so it stays set after you delete t
 
 Edit the user under **Site Administration → User Accounts**. Set **Maximum Number of Repositories** to `0`, and untick **May Create Organizations**, because an organization has a limit of its own.
 
-The user can still fork, and a fork of a public repository is public. To stop that, set the option `GITEA__repository__ALLOW_FORK_WITHOUT_MAXIMUM_LIMIT: "false"`.
+The user can still fork, and a fork of a public repository is public. To stop that, set this [option](#change-any-gitea-option):
+
+```yaml
+      GITEA__repository__ALLOW_FORK_WITHOUT_MAXIMUM_LIMIT: "false"
+```
 
 ## Data
 

@@ -77,7 +77,7 @@ When it works, commit the change in `config/`. If you changed the repo's own fil
 
 ### Undo a change
 
-Put the old text back and deploy the same thing again. If the change is not committed yet, git can do the first part. Run this in the `config/` folder:
+Put the old text back and deploy the same thing again. If the change is not committed yet, git can put the old text back. Run this in the `config/` folder:
 
 ```bash
 git diff                              # what you changed

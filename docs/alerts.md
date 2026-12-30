@@ -29,7 +29,12 @@ unlock_alert_to: home
 scrutiny_alert_to: home
 ```
 
-- **A free topic on ntfy.sh** has no password: anyone who knows its name can read it. Choose a name nobody can guess. Keep the address in the shared vault (`just edit vault --all`), as `vault_ntfy_public_url: "https://ntfy.sh/<topic>"`.
+- **A free topic on ntfy.sh** has no password: anyone who knows its name can read it. Choose a name nobody can guess, and keep the address in the shared vault (`just edit vault --all`):
+
+  ```yaml
+  vault_ntfy_public_url: "https://ntfy.sh/<topic>"
+  ```
+
 - **Your own server** is the [`ntfy` stack](#run-your-own-ntfy-server), which one of your servers runs for all of them. The address above is a private name, so a server must be on the tailnet to send to it. `login` is the entry in [`vault_users`](./login.md#add-a-user-or-change-a-password) to sign in with, and `just setup` made `ntfy_alerts` for this.
 - **Any other ntfy server,** or a paid ntfy.sh account, needs its address, and as `login` an entry in `vault_users` with your name and password there. The password is sent with every message, so use `https://` or a tailnet address such as `http://pinas:8090/alerts`.
 
@@ -89,7 +94,7 @@ Use `unlock` in place of `system` to test `unlock_alert_to`. For Scrutiny, see [
 
 ## Send alerts from an app of your own
 
-If your app can send alerts to ntfy, set `myapp_alert_to` in a `vars.yml` to the name of one of your `ntfy_destinations` ([above](#choose-where-alerts-go)). You can then use these in its Compose file:
+If your app can send alerts to ntfy, set `myapp_alert_to` in `vars.yml` to the name of one of your [`ntfy_destinations`](#choose-where-alerts-go), such as `home`. The app's Compose file can then use:
 
 - `${MYAPP_ALERT_URL}`, `${MYAPP_ALERT_USER}` and `${MYAPP_ALERT_PASSWORD}`: the address and the login.
 - `${MYAPP_ALERT_SHOUTRRR}`: all three in one `ntfy://` address, which many apps ask for. `ansible/stacks/scrutiny/compose.yml` uses it.

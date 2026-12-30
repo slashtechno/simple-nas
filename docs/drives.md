@@ -52,7 +52,14 @@ drives:
 
 A single drive can have all three roles. If it fails you lose both the data and the backup, so turn on the [cloud backup](./backups.md) as well.
 
-Without an extra drive, use a folder on the root drive: `{ mount: /srv/data, roles: [fast, primary] }`. It can't have the role `backup`. Avoid this if your root drive is an SD card, because databases wear it out.
+Without an extra drive, use a folder on the root drive:
+
+```yaml
+drives:
+  - { mount: /srv/data, roles: [fast, primary] }
+```
+
+It can't have the role `backup`. Avoid this if your root drive is an SD card, because databases wear it out.
 
 ## Prepare a drive
 
@@ -105,8 +112,8 @@ These steps move data to a new drive. If the old one no longer works, [replace a
 
 3. Stop the apps that use the data, with `docker compose down` in their folders under `/opt/stacks`, and stop your Dockge stacks on Dockge's page. A database that is copied while it runs is damaged.
 
-   If you move the local backup, also run `sudo systemctl stop backup-local.timer backup-check.timer`. The deploy in step 5 starts them again.
-4. [Copy the data](#copy-a-folder-between-drives). If it is in an encrypted folder, first [set up an encrypted folder](./encryption.md#set-up-a-folder) on the new drive, or the copy is not encrypted.
+   If you move the local backup, also run `sudo systemctl stop backup-local.timer backup-check.timer`. They start again when you deploy everything in step 5.
+4. If the data is in an encrypted folder, first [set up an encrypted folder](./encryption.md#set-up-a-folder) on the new drive, or the copy is not encrypted. Then [copy the data](#copy-a-folder-between-drives).
 5. Move the role to the new drive in `drives`, and change any other path in `config/` that names the old mount point. Then deploy, and recreate every container so that it uses the new place.
 
    ```bash
@@ -118,7 +125,7 @@ These steps move data to a new drive. If the old one no longer works, [replace a
 
 ## Retire a drive
 
-1. [Move its data and roles](#add-or-replace-a-drive) to another drive. **If that drive is already in `drives`, start at step 3 there,** because preparing it erases it.
+1. [Move its data and roles](#add-or-replace-a-drive) to another drive. **If the other drive is already in `drives`, skip steps 1 and 2 of that section,** because step 1 erases the drive.
 2. Remove its entry from `drives` and deploy.
 3. A deploy never removes a mount, so on the server [detach the drive](#detach-a-drive), delete its line from `/etc/fstab` and run `sudo systemctl daemon-reload`.
 
@@ -156,6 +163,7 @@ Do this before you unplug or format a drive. The example is `/mnt/backup`, whose
 4. To unplug the drive, switch it off first.
 
    ```bash
+   sudo apt install udisks2               # needed once, for the last command
    sync                                   # write out what is still in memory
    sudo udisksctl power-off -b /dev/sdX   # -b: the whole drive, not a partition
    ```
@@ -201,7 +209,13 @@ This example moves Immich's photos on one server.
 
 If you have a new drive to use instead, format that one as btrfs and [move the data to it](#add-or-replace-a-drive). To keep using the same drive, you copy its files elsewhere and back:
 
-1. Stop the backups with the commands in step 1 of [Replace a lost drive](./recover.md#3-replace-a-lost-drive), so that none saves the drive while it is empty or half filled. The deploy in step 6 puts them back.
+1. Stop the backups, so that none saves the drive while it is empty or half filled. The deploy in step 6 starts them again.
+
+   ```bash
+   sudo systemctl stop backup-local.timer backup-cloud.timer backup-check.timer   # a timer that is "not loaded" is fine
+   sudo rm -f /opt/stacks/scripts/after-unlock.d/50-backups.sh                    # it starts a backup after an unlock
+   ```
+
 2. Stop the apps that use it, then [copy everything](#copy-a-folder-between-drives) to a drive with enough space, hidden folders included. If the drive has an [encrypted folder](./encryption.md), lock it with `just lock pinas` before you copy. The copy of its hidden `.gocryptfs` folder then has the files. **[Check the copy](#copy-a-folder-between-drives) now,** while the old drive is still mounted: later the check finds an empty folder and reports nothing.
 3. Unmount the drive ([detach it](#detach-a-drive), steps 1 to 3).
 4. Format the drive with its old UUID. **This erases the drive.**
@@ -254,7 +268,25 @@ To free space on the root drive, you can keep Docker's images on another drive. 
 
 5. Start your Dockge stacks and the projects you run by hand, because the deploy doesn't. When everything works, delete what is inside `/var/lib/docker` and `/var/lib/containerd`.
 
-To go back, remove `docker_options` from `vars.yml` and the `root =` line from `config.toml`, and repeat steps 3 and 4 without the `sed` line. When all apps work, delete `/mnt/data/docker-root`, or the backup will include it. This time, don't delete anything in `/var/lib/docker` or `/var/lib/containerd`, because Docker uses them again.
+To go back to the root drive:
+
+1. If your own apps keep data in named volumes (`docker volume ls`), copy it into a folder on a data drive. The volumes made since the move are lost in step 4.
+2. Stop Docker on the server, and remove the line that you added for containerd:
+
+   ```bash
+   sudo systemctl stop docker.service docker.socket containerd.service
+   sudo sed -i '/^root = "\/mnt\/data\/docker-root/d' /etc/containerd/config.toml   # /.../d: delete the line that starts with this
+   ```
+
+3. Remove `docker_options` from the server's `vars.yml`, then start Docker with the old settings and deploy everything:
+
+   ```bash
+   just deploy base --limit pinas                           # on your laptop
+   sudo systemctl start containerd.service docker.service   # on the server
+   just deploy '' --limit pinas                             # on your laptop
+   ```
+
+4. Start your Dockge stacks and the projects you run by hand. When all apps work, delete `/mnt/data/docker-root`, or the backup will include it. **Don't delete anything in `/var/lib/docker` or `/var/lib/containerd` this time,** because Docker uses them again.
 
 ## Mount plugged-in USB drives
 
@@ -265,11 +297,12 @@ Set `usb_automount_enabled: true` and run `just deploy storage,copyparty`. The s
 - Drives listed in `drives` are left out. If one appears under `/drives` anyway, its `uuid` in `drives` is wrong.
 - Leave this off on a server with a desktop, which already mounts USB drives by itself.
 
-Before you unplug a writable drive, stop its mount, or files on it can be damaged. Then switch it off as in step 4 of [Detach a drive](#detach-a-drive).
+Before you unplug a writable drive, stop its mount, or files on it can be damaged. Then switch it off:
 
 ```bash
-systemctl list-units 'run-media-*'                     # find its name
+systemctl list-units 'run-media-*'                     # find the name of its mount
 sudo systemctl stop 'run-media-system-<label>.mount'
+sudo udisksctl power-off -b /dev/sdX                   # needs the package udisks2; -b: the whole drive, not a partition; lsblk shows its name
 ```
 
 ## Free space on a drive converted with btrfs-convert
@@ -313,7 +346,7 @@ This is common on a Raspberry Pi. On a Pi 5, also use a 5 A power supply, becaus
 
 ### `No space left on device` while `df` shows free space
 
-On an ext4 drive that you didn't [prepare as above](#prepare-a-drive), 5% is kept for root. Lower that once, on the server:
+An ext4 drive normally keeps 5% of its space for root. The steps in [Prepare a drive](#prepare-a-drive) turn that off, but a drive that you formatted in another way still has it. Lower it once, on the server:
 
 ```bash
 sudo tune2fs -m 1 /dev/disk/by-uuid/<uuid>   # -m 1: keep 1% for root

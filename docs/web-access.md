@@ -32,7 +32,7 @@ There are three ways to reach an app, and an app can use more than one:
 
 **Use a port** for things that are not web pages, such as SSH or a game server, or when a device can't run Tailscale. The server has no firewall, so everyone on your home network can open a port, and what they send over plain `http://` is not encrypted.
 
-**Use a public name** only when people without Tailscale need the app, and only for an app with a good login of its own. The steps are [below](#publish-a-public-hostname). An app that relies on Tinyauth [needs more than that](./login.md#put-the-login-in-front-of-a-public-name) before you publish it.
+**Use a public name** only when people without Tailscale need the app, and only for an app with a good login of its own ([how to publish it](#publish-a-public-hostname)). An app that relies on Tinyauth is only safe on the internet if you [make the login page public first](./login.md#put-the-login-in-front-of-a-public-name).
 
 What the apps that come with the repo support:
 
@@ -57,7 +57,12 @@ Every app with a `caddy` label then gets an address such as `https://dozzle.pina
    private_domain: pinas.example.com
    ```
 
-2. In `config/group_vars/all/vars.yml`, list the domain you have at Cloudflare: `cloudflare_zones: [example.com]`.
+2. In `config/group_vars/all/vars.yml`, list the domain you have at Cloudflare:
+
+   ```yaml
+   cloudflare_zones: [example.com]
+   ```
+
 3. In Cloudflare's dashboard, under My Profile → API Tokens, create two tokens with "Create Custom Token". Put them in the shared vault with `just edit vault --all`:
 
    | Name in the vault | Permissions | Where it is used |
@@ -73,9 +78,9 @@ Every app with a `caddy` label then gets an address such as `https://dozzle.pina
    just deploy stacks --limit pinas
    ```
 
-Do the same if you change `private_domain` later.
+If you change `private_domain` later, deploy `stacks` again.
 
-Most apps are named after their stack. Two are not: Gitea is at `git`, and the login page is at `auth`. The bare domain, `https://pinas.example.com`, shows nothing until you [give it an app](#add-a-name-of-your-own). The short name `http://pinas` leads there too.
+Most apps are named after their stack. Two are not: Gitea is at `git`, and the login page is at `auth`. The bare domain, `https://pinas.example.com`, shows nothing until you [choose an app for it](#add-a-name-of-your-own). On your tailnet, `http://pinas` opens the same app.
 
 ## Add a name of your own
 
@@ -87,7 +92,7 @@ caddy_sites:
   gh.pinas.example.com: {redir: "https://github.com{uri}"}                          # gh.pinas.example.com/owner/repo opens GitHub
 ```
 
-Each entry is an address, followed by [Caddyfile directives](https://caddyserver.com/docs/caddyfile/directives) and their arguments. `import: tinyauth_forwarder` puts the address behind the login, so it needs the `tinyauth` stack. Deploy both when you use it:
+Each entry is an address, followed by [Caddyfile directives](https://caddyserver.com/docs/caddyfile/directives) and their arguments. `import: tinyauth_forwarder` puts the address behind the login, so the server must run `tinyauth`. After a change, deploy Caddy and Tinyauth:
 
 ```bash
 just deploy caddy,tinyauth --limit pinas
@@ -110,7 +115,7 @@ Only do this for an app with its own login, because anyone on the internet can o
    ```
 
    The README of each [shipped app](../ansible/stacks/README.md) gives its `service`, and ntfy's is `http://ntfy:80`. An app of your own must be on the `stacks` network.
-2. Check that `cloudflare_zones` has the domain, and that the shared vault (`just edit vault --all`) has `vault_cloudflare_account_id` and the first token from [the table above](#give-the-host-a-private-domain). Cloudflare's dashboard shows the account ID on the domain's Overview page.
+2. Check that `cloudflare_zones` has the domain, and that the shared vault (`just edit vault --all`) has `vault_cloudflare_account_id` and `vault_cloudflare_api_token` ([how to create the token](#give-the-host-a-private-domain)). Cloudflare's dashboard shows the account ID on the domain's Overview page.
 3. Deploy. This creates the tunnel, its rules and the DNS records:
 
    ```bash
@@ -136,7 +141,7 @@ Then open `http://localhost:8080`, and press Ctrl-C when you are done. Crafty ne
 Private names don't open on such a device. You have three options, the safest first:
 
 1. **Install Tailscale on the device** and sign in. For someone else's device, first invite them to your tailnet, or share the server with them, in the Tailscale admin console. Sharing one server gives less access. Either way, their device can also reach the server's open ports, such as Gitea's or Immich's, unless you limit it in Tailscale's access rules.
-2. **[Publish the app](#publish-a-public-hostname)**, if it has a login of its own. A "Sign in with Tinyauth" button won't work there unless the login page is public too, but the app's password login will.
+2. **[Publish the app](#publish-a-public-hostname)**, if it has a login of its own. People sign in with their password in the app. A "Sign in with Tinyauth" button doesn't work for them, because they can't open the login page.
 3. **[Publish it behind the login](./login.md#put-the-login-in-front-of-a-public-name)**, which makes the login page public.
 
 ## Change or replace a tunnel

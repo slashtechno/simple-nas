@@ -77,9 +77,15 @@ To keep all your apps in a repository of their own, set `stacks_owner_dir` in `c
 
 ### Repeat lines for a list
 
-Compose can fill in a value, but it can't repeat a line for each item of a list in `vars.yml`. For that, put a `compose.lists.yml.j2` beside `compose.yml`. With `myapp_folders: [photos, music]` in `vars.yml`, this adds two volumes:
+Compose can fill in a value, but it can't repeat a line for each item of a list in `vars.yml`. For that, put a `compose.lists.yml.j2` beside `compose.yml`. This example adds a volume for each folder in a list:
 
 ```yaml
+# the server's vars.yml
+myapp_folders: [photos, music]
+```
+
+```yaml
+# config/stacks/myapp/compose.lists.yml.j2
 services:
   myapp:
     volumes:
@@ -92,15 +98,23 @@ It adds to `compose.yml` and doesn't replace it. The deploy writes the result to
 
 ### Build from a private repository
 
-Use a token that can only read the repositories your apps are built from. On GitHub, that is a fine-grained token with read-only access to "Contents". Add it to the vault as `vault_myapp_repo_token`, put this in `before.yml` in the app's folder, and write `build: ./src` in `compose.yml`:
+Use a token that can only read the repositories your apps are built from. On GitHub, that is a fine-grained token with read-only access to "Contents". Add it to the vault as `vault_myapp_repo_token`, and use it in two files in the app's folder:
 
 ```yaml
+# before.yml: fetch the code
 - name: Fetch myapp's code
   ansible.builtin.git:
     repo: "https://{{ vault_myapp_repo_token }}@github.com/you/myapp"
     dest: "{{ stack_dest }}/src"
     version: <commit>
   no_log: true   # an error could print the token; to see git's message, run the clone by hand
+```
+
+```yaml
+# compose.yml: build the image from it
+services:
+  myapp:
+    build: ./src
 ```
 
 Git saves the token in `/opt/stacks/myapp/src/.git/config`, where every user of the server can read it. Don't put the token in the address under `build:`, because an error while building could print it.
