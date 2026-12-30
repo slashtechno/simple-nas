@@ -157,17 +157,25 @@ If the value in `.env` is wrong, look in the vault, and check that you deployed 
 
 ## Choose how people sign in
 
-| | How it works | Good for |
-|---|---|---|
-| **1. Tinyauth in front** | Caddy shows the server's login page before anyone reaches the app. | Apps with no login, or one you can switch off |
-| **2. A "Sign in with Tinyauth" button** | The app has its own accounts, and you sign in to them with your Tinyauth login. | Apps that support OpenID Connect (OIDC), often called "SSO" or "OAuth" |
-| **3. The app's own login** | Tinyauth is not involved. | Everything else |
+How people sign in decides which Docker network the app joins, and whether it may have a port:
+
+| | Good for | `networks:` | `ports:` | Deploy |
+|---|---|---|---|---|
+| **1. Tinyauth in front:** Caddy shows the server's login page before anyone reaches the app | Apps with no login, or one you can switch off | `login-${COMPOSE_PROJECT_NAME}` | Remove it | `myapp,caddy,tinyauth` |
+| **2. A "Sign in with Tinyauth" button:** the app has its own accounts, and you sign in to them with your Tinyauth login | Apps that support OpenID Connect (OIDC), often called "SSO" or "OAuth" | `stacks` | Optional | `myapp,tinyauth` |
+| **3. The app's own login,** at an `https://` name | Everything else | `stacks` | Optional | `myapp` |
+| **The app's own login,** only at a port | Apps that need no name | No `networks:` block | Keep it | `myapp` |
+
+- **`login-myapp`** is a network for this app and Caddy alone. The deploy creates it, and Compose fills in the app's name.
+- **`stacks`** is shared by Caddy, the Cloudflare tunnel, Tinyauth and all the apps with a login of their own. They can reach each other there, at addresses such as `http://ntfy:80`.
+
+Never put an app that relies on Tinyauth on `stacks`. The other apps there could open it directly, without the login page.
 
 An app with its own login can also go behind Tinyauth for extra protection, as Crafty does. People then sign in twice. For Gitea and Immich, [a setting](./login.md#let-an-app-sign-in-through-tinyauth) adds the button.
 
 ### 1. Tinyauth in front
 
-Remove `ports:`, and use the labels and the `networks:` block of [the example](#add-a-stack). The deploy creates that network, `login-myapp`. Then deploy `myapp,caddy,tinyauth`. [`app_users`](./login.md#decide-who-may-open-an-app) says who may open the app. It shares this network only with Caddy, because it believes whatever user name it is told: another container that could reach it could go around the login page.
+Remove `ports:`, and use the labels and the `networks:` block of [the example](#add-a-stack). [`app_users`](./login.md#decide-who-may-open-an-app) says who may open the app.
 
 Anyone at home could use a published port to go around the login, so the deploy stops if there is one. If a port is meant to be open, such as SSH or a game server, list it in the same service:
 
@@ -181,7 +189,7 @@ Some apps can sign you in from a header. Tinyauth sends `Remote-User`, `Remote-N
 
 ### 2. A "Sign in with Tinyauth" button
 
-Give the app the labels and network of [an app with its own login](#3-the-apps-own-login). Then connect the two sides:
+The app joins `stacks`, with the labels and `networks:` block of [an app with its own login](#3-the-apps-own-login). On that network it can also reach Tinyauth, which it asks who you are. Then connect the two sides:
 
 1. In the app's OpenID Connect settings, use `https://auth.${DOMAIN}` as the provider's address, `myapp` as the client ID and `${MYAPP_OIDC_SECRET}` as the client secret.
 2. Put a long random secret in the vault as `vault_myapp_oidc_secret`.
@@ -202,7 +210,7 @@ Then deploy `myapp,tinyauth`. Every Tinyauth user can sign in this way, whatever
 
 ### 3. The app's own login
 
-This needs `caddy` in `stacks` and a [private domain](./web-access.md#give-the-host-a-private-domain). Deploy only `myapp` afterwards.
+This needs `caddy` in `stacks` and a [private domain](./web-access.md#give-the-host-a-private-domain).
 
 ```yaml
 services:
@@ -210,16 +218,32 @@ services:
     labels:
       caddy: myapp.${DOMAIN}
       caddy.import: strip_login_cookie       # don't pass your Tinyauth session on to the app
-      caddy.reverse_proxy: myapp:8080
+      caddy.reverse_proxy: myapp:8080        # the service above, and the port it listens on inside the container
 networks:
   default:
-    name: stacks         # shared by the apps that have their own login
+    name: stacks
     external: true
 ```
 
-You can keep `ports:` as well.
+### An app with several containers
 
-Put the app's name in the name of every service: `myapp_db`, not `db`. The apps on `stacks` reach each other by these names, such as `http://ntfy:80`, so with two services called `db`, an app can end up in the other's database.
+The `networks:` block at the end of the file applies to every container in it, so an app and its database find each other without more lines. Only the container that people open gets the `caddy` labels.
+
+Give each service a name that no other app uses, such as `myapp_db` and not `db`. Containers find each other by these names, and Caddy is on the networks of all the apps. With two services of the same name, a request can end up at the wrong one.
+
+On `stacks`, the other apps can reach the database too, and only its password protects it. To keep it apart, put only the app on `stacks`:
+
+```yaml
+services:
+  myapp:
+    networks: [default, shared]   # default: the app's own network, which Compose makes
+  myapp_db:                       # no networks: line, so it is only on the app's own network
+    image: postgres:17.6
+networks:
+  shared:                         # in place of the default: block above
+    name: stacks
+    external: true
+```
 
 ## Keep its data backed up
 

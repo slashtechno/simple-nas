@@ -21,7 +21,7 @@ sequenceDiagram
   C->>A: the request, with alice's name in a header
 ```
 
-An app with no rule in [`app_users`](#decide-who-may-open-an-app) is closed to everyone. Each app behind the login has a [network that only Caddy shares](./apps.md#1-tinyauth-in-front), and Caddy removes Tinyauth's cookie before it passes a request on, so an app can't use your session to open the others.
+An app with no rule in [`app_users`](#decide-who-may-open-an-app) is closed to everyone. Each app behind the login has a [network that only Caddy shares](./apps.md#choose-how-people-sign-in), and Caddy removes Tinyauth's cookie before it passes a request on, so an app can't use your session to open the others.
 
 Each server runs its own Tinyauth, so you sign in once per server.
 
