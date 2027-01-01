@@ -110,7 +110,7 @@ Use this when an app's files and its database are both lost or damaged. Take bot
 
    ```bash
    rp local.restore <snapshot-id> --include /mnt/backup/stack-dumps --target /mnt/primary/restore-scratch
-   ls -lh /mnt/primary/restore-scratch/mnt/backup/stack-dumps
+   ls -lh /mnt/primary/restore-scratch/mnt/backup/stack-dumps/<app>
    ```
 
 4. For Garage, don't start it yet: follow [its own steps](#garage) with the dump from that folder, without the two `docker` commands, and run `docker compose up -d` at the end. For any other app, start it with `docker compose up -d`, and [restore its database](#2-restore-an-apps-database) from the newest dump of the app in that folder. An app without a dump is done after the start.
@@ -120,17 +120,17 @@ If the app's dump is a copy of its whole data folder (`myapp-data-*.tar.gz`, or 
 
 ## 2. Restore an app's database
 
-The last three dumps of each app are in `/mnt/backup/stack-dumps`, or in `/var/lib/backup-work/stack-dumps` if the server has only the cloud backup. The app must have been deployed, because the restore uses its containers. Its database may be new and empty.
+The last three dumps of each app are in `/mnt/backup/stack-dumps/<app>`, or in `/var/lib/backup-work/stack-dumps/<app>` if the server has only the cloud backup. The app must have been deployed, because the restore uses its containers. Its database may be new and empty.
 
-If you need an older dump, get it from an older snapshot: [restore the `stack-dumps` folder into a separate folder](#1-restore-files-or-a-folder). Don't put an old dump back in `stack-dumps`, because the next backup deletes all but the newest three there.
+If you need an older dump, get it from an older snapshot: [restore the `stack-dumps` folder into a separate folder](#1-restore-files-or-a-folder). Don't put an old dump back in `stack-dumps/<app>`, because the next backup deletes all but the newest three there. In some older snapshots the dumps of all apps are directly in `stack-dumps`.
 
 ### Immich
 
 This stops Immich, replaces its database and starts it again.
 
 ```bash
-ls -lh /mnt/backup/stack-dumps/immich-db-*.sql.gz        # choose a dump
-/opt/stacks/immich/restore.sh /mnt/backup/stack-dumps/immich-db-<timestamp>.sql.gz
+ls -lh /mnt/backup/stack-dumps/immich/immich-db-*.sql.gz        # choose a dump
+/opt/stacks/immich/restore.sh /mnt/backup/stack-dumps/immich/immich-db-<timestamp>.sql.gz
 ```
 
 ### Gitea
@@ -138,8 +138,8 @@ ls -lh /mnt/backup/stack-dumps/immich-db-*.sql.gz        # choose a dump
 This replaces Gitea's database, settings and repositories. **Anything pushed since the dump is lost**, so copy it somewhere first.
 
 ```bash
-ls -lh /mnt/backup/stack-dumps/gitea-dump-*.zip
-/opt/stacks/gitea/restore.sh /mnt/backup/stack-dumps/gitea-dump-<timestamp>.zip
+ls -lh /mnt/backup/stack-dumps/gitea/gitea-dump-*.zip
+/opt/stacks/gitea/restore.sh /mnt/backup/stack-dumps/gitea/gitea-dump-<timestamp>.zip
 ```
 
 If either restore fails, the app stays stopped. Fix the error it shows and run the command again.
@@ -153,7 +153,7 @@ On a new drive the metadata folder is empty, and a deploy of Garage stops until 
 ```bash
 docker stop garage
 mkdir -p /mnt/fast/garage-restore
-tar -xzf /mnt/backup/stack-dumps/garage-meta-<timestamp>.tar.gz -C /mnt/fast/garage-restore   # -x: unpack; -z: gzip; -f: this file; -C: into this folder
+tar -xzf /mnt/backup/stack-dumps/garage/garage-meta-<timestamp>.tar.gz -C /mnt/fast/garage-restore   # -x: unpack; -z: gzip; -f: this file; -C: into this folder
 META=/mnt/fast/appdata/garage/meta                     # the metadata folder in Garage's compose.yml
 sudo mv $META/db.lmdb $META/db.lmdb.old                # keep the current one until you know the restore worked
 sudo mkdir -p $META/db.lmdb
@@ -171,12 +171,12 @@ These are for an app with one of [the two `dump.sh` scripts from backups.md](./b
 **A Postgres database.** `--username` and the last word of the `psql` line are `DB_USER` and `DB_NAME` from that file.
 
 ```bash
-ls -lh /mnt/backup/stack-dumps/myapp-db-*.sql.gz   # choose a dump
+ls -lh /mnt/backup/stack-dumps/myapp/myapp-db-*.sql.gz   # choose a dump
 docker stop myapp                                  # every container that uses the database
 docker start myapp_db
 # gunzip -c: unpack into the pipe; -i: let psql read from the pipe
 # ON_ERROR_STOP and --single-transaction: if anything fails, nothing is changed
-gunzip -c /mnt/backup/stack-dumps/myapp-db-<timestamp>.sql.gz | docker exec -i myapp_db psql -v ON_ERROR_STOP=1 --single-transaction --username=myapp myapp
+gunzip -c /mnt/backup/stack-dumps/myapp/myapp-db-<timestamp>.sql.gz | docker exec -i myapp_db psql -v ON_ERROR_STOP=1 --single-transaction --username=myapp myapp
 docker start myapp                                 # when the line above has ended without an error
 ```
 
@@ -185,14 +185,14 @@ If `psql` can't connect, the database is still starting. Wait a few seconds and 
 **A copy of the app's data folder**, `myapp-data-*.tar.gz`. This replaces the whole folder:
 
 ```bash
-ls -lh /mnt/backup/stack-dumps/myapp-data-*.tar.gz   # choose a dump
+ls -lh /mnt/backup/stack-dumps/myapp/myapp-data-*.tar.gz   # choose a dump
 DATA=/mnt/fast/appdata/myapp                         # the folder on the server, from the app's compose.yml
 docker stop myapp
 sudo mv $DATA $DATA.old                              # keep the current one until you know the restore worked
 sudo mkdir $DATA
 sudo chown --reference=$DATA.old $DATA               # the same owner as before
 # -x: unpack; -z: gzip; -f: this file; -C: into this folder; --strip-components=1: without the top folder in the dump
-sudo tar -xzf /mnt/backup/stack-dumps/myapp-data-<timestamp>.tar.gz -C $DATA --strip-components=1
+sudo tar -xzf /mnt/backup/stack-dumps/myapp/myapp-data-<timestamp>.tar.gz -C $DATA --strip-components=1
 docker start myapp
 ```
 

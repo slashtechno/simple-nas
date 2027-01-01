@@ -176,7 +176,7 @@ You can keep an app running but manage it on the server with `docker compose`, w
 
 The folder, its `.env`, the containers and the web name stay. From then on:
 
-- **Its database is not dumped before a backup**, and `x-not-backed-up` doesn't apply. Its data is still copied, as part of the drive.
+- **`x-not-backed-up` doesn't apply**, so the backup copies all of its data on the drive. Its `dump.sh` still runs before every backup.
 - **A change in the vault doesn't reach it.** Edit its `.env` instead.
 - **"Sign in with Tinyauth" stops working** for Gitea and Immich, but their own passwords still work. To keep the button, [add the app to `tinyauth_config`](./apps.md#2-a-sign-in-with-tinyauth-button) yourself.
 

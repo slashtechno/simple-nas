@@ -13,9 +13,8 @@
     mode: "0440"
     validate: visudo -cf %s
 
-# The parent of every stack, then the scripts directory and the dump script directory inside it.
-# Several roles install into the last two, so they are created here once.
-- name: Create the base directory for stacks, scripts and dump scripts
+# The parent of every stack, then the scripts directory inside it. Several roles install into it, so it is created here once.
+- name: Create the directories for stacks and scripts
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
@@ -25,7 +24,6 @@
   loop:
     - "{{ stacks_dir }}"
     - "{{ scripts_dir }}"
-    - "{{ stack_dump_scripts_dir }}"
 
 - name: Install base packages
   ansible.builtin.apt:

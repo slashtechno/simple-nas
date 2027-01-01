@@ -1,7 +1,6 @@
 ---
 # Removes what the backup role installs, when both backups are off. The repositories, the dumps, the times of the last good runs
 # (/var/lib/backup), the password file, the rclone login and restic itself stay: restic alone can still open a repository.
-# The dump scripts in dump.d belong to the stacks: the stacks role removes each with its stack.
 - name: Remove the alert a failed job sends
   ansible.builtin.file:
     path: /etc/systemd/system/backup-alert@.service

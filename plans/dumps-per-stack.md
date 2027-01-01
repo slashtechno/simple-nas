@@ -1,0 +1,36 @@
+# A dump folder per app, and restic from GitHub
+
+> **Status: active plan. Delete this file when done; git history keeps it.** It records one owner's steps, not conventions: the rules are in AGENTS.md and the code.
+
+Waiting on the owner to deploy each host. The backup runs `/opt/stacks/<app>/dump.sh` and keeps the dumps in `stack-dumps/<app>/`. A host deployed before this has the scripts in `/opt/stacks/scripts/dump.d` and the dumps directly in `stack-dumps`.
+
+**The first deploy of each host must be a full one.** Any smaller one (`just deploy immich`, `just deploy backup`) installs the new `backup-before.sh`, which then finds no `dump.sh` for the other apps, and **backs up without a new dump of their databases and without an alert**. If the full deploy stops halfway, fix it and run it again before the next backup, at 02:00.
+
+For each host, pinas and pi4:
+
+1. Unlock it if it has encrypted folders, then deploy everything:
+
+   ```bash
+   just deploy '' --limit <host>
+   ```
+
+2. On the server, run a backup, and check that every app with a `dump.sh` has a new dump that is not almost empty:
+
+   ```bash
+   restic version                           # 0.20.0, from /usr/local/bin
+   ls /opt/stacks/*/dump.sh                 # the apps that must have a dump
+   sudo systemctl start backup-local        # returns when it is done
+   ls -lh /mnt/backup/stack-dumps/*/        # stack_dumps_dir, if the host sets it
+   ```
+
+3. Only then move the old dumps into the folders, and delete the old scripts and the distribution's restic:
+
+   ```bash
+   cd /mnt/backup/stack-dumps               # stack_dumps_dir, if the host sets it
+   for app in */; do app=${app%/}; find . -maxdepth 1 -type f -name "$app-*" -exec mv -n -t "$app" {} +; done
+   ls -l                                    # only folders are left; a file here is a dump of an app that is gone
+   rm -r /opt/stacks/scripts/dump.d
+   sudo apt remove restic
+   ```
+
+   The next backup keeps the newest three in each folder.

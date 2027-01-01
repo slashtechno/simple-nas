@@ -142,7 +142,7 @@ The backup jobs can read every file, including those that only root can read. A 
 
 ## Dump a database
 
-A copy of a running database's files may not work. So an app with a database needs a `dump.sh` in its folder, which runs before every backup and saves the data to a file. If backups are on, the deploy stops for an app with Postgres, MySQL or MariaDB that has none. **It can't see SQLite**, which many small apps use, so check that yourself.
+A copy of a running database's files may not work. So an app with a database needs a `dump.sh` in its folder, which runs before every backup and saves the data to a file. The backup runs the `dump.sh` in every folder under `/opt/stacks`, also for an app that you run by hand there. If backups are on, the deploy stops for an app with Postgres, MySQL or MariaDB that has none. **It can't see SQLite**, which many small apps use, so check that yourself.
 
 For Postgres, change the four names at the top:
 
@@ -154,7 +154,7 @@ STACK=myapp           # the app's folder name
 CONTAINER=myapp_db    # the database's container_name in compose.yml
 DB_USER=myapp         # its POSTGRES_USER
 DB_NAME=myapp         # its POSTGRES_DB
-DUMP="$1/$STACK-db-$(date +%Y%m%dT%H%M%S).sql.gz"   # $1 is the folder for dumps
+DUMP="$1/$STACK-db-$(date +%Y%m%dT%H%M%S).sql.gz"   # $1 is the folder for this app's dumps
 
 # After an unlock the database may still be starting: wait up to 2 minutes.
 timeout 120 bash -c "until docker exec $CONTAINER pg_isready --quiet --username=$DB_USER; do sleep 2; done"
@@ -204,14 +204,12 @@ Deploy the app, run a backup on the server, and check that the dump is not almos
 
 ```bash
 sudo systemctl start backup-local               # dumps the databases, then backs up; returns when it is done
-ls -lh /mnt/backup/stack-dumps/myapp-*          # with only the cloud backup: /var/lib/backup-work/stack-dumps
+ls -lh /mnt/backup/stack-dumps/myapp            # with only the cloud backup: /var/lib/backup-work/stack-dumps/myapp
 ```
 
 To get the data back, see [recover.md](./recover.md#an-app-of-your-own).
 
 If you don't mind losing the database, write only `exit 0` in `dump.sh`, and list the database's folder under `x-not-backed-up`.
-
-Don't name two apps with dumps `myapp` and `myapp-two`. The backup deletes the old dumps of `myapp` by looking for files that start with `myapp-`, so it would delete those of `myapp-two` as well.
 
 ## Set up the cloud repository
 
@@ -288,7 +286,7 @@ The alert "backup failed" quotes the first errors of the job. The full log is `j
 
 ### `ERROR: dump script <name> failed`
 
-The database of that app was not exported, usually because its container is stopped. Everything else was backed up, along with the app's older dumps. Start the app again, or take it out of `stacks` if you no longer use it.
+The database of that app was not exported, usually because its container is stopped. Everything else was backed up, along with the app's older dumps. Start the app again, or take it out of `stacks` if you no longer use it. For an app that you run by hand, delete its `dump.sh` in `/opt/stacks/<app>`.
 
 ### A job ends with exit 3
 

@@ -4,6 +4,7 @@
 # Usage: backup-before.sh local|cloud
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
+stacks_dir=$(dirname "$here")
 dump_dir={{ stack_dumps_dir | quote }}
 
 # require_mounted <path> <what would go wrong> [<what to do>]
@@ -41,24 +42,25 @@ if [ "${1:-}" = local ]; then
 fi
 
 {% endif %}
-# The database dumps, which the backup then copies. Each stack with a live database has a script in dump.d, which gets the dump
-# folder as $1 and names its output <stack>-* (docs/backups.md). A failed one alerts and does not stop the backup: everything
-# else, and that stack's older dumps, are still saved.
-mkdir -p "$dump_dir"
+# The database dumps, which the backup then copies. Each stack with a live database has a dump.sh in its folder, which gets a
+# folder of its own for its dumps as $1 (docs/backups.md). A failed one alerts and does not stop the backup: everything else, and
+# that stack's older dumps, are still saved.
 # A dump stopped from outside (the job's timeout, a reboot) leaves a .tmp file, which would be backed up every run. No dump is
 # being written now, since the backup jobs never run at once.
-rm -f "$dump_dir"/*.tmp
+rm -f "$dump_dir"/*/*.tmp
 shopt -s nullglob
-for script in "$here"/dump.d/*.sh; do
-  stack=$(basename "$script" .sh)
+for script in "$stacks_dir"/*/dump.sh; do
+  stack=$(basename "$(dirname "$script")")
+  stack_dumps="$dump_dir/$stack"
+  mkdir -p "$stack_dumps"
   echo "Dumping $stack"
-  if ! bash "$script" "$dump_dir"; then
+  if ! bash "$script" "$stack_dumps"; then
     echo "ERROR: dump script $stack failed" >&2
     "$here/alert.sh" system backup "dump failed" \
       "dump script $stack failed. The backup goes on, with that stack's older dumps. Log: journalctl -u backup-${1:-local} (docs/backups.md#error-dump-script-name-failed)" || true
-    rm -f "$dump_dir"/*.tmp   # what it left unfinished
+    rm -f "$stack_dumps"/*.tmp   # what it left unfinished
     continue   # keep the old dumps: they may be the only good ones
   fi
   # Keep the newest 3 dumps of this stack: their names end in the date.
-  find "$dump_dir" -maxdepth 1 -name "$stack-*" -type f | sort -r | tail -n +4 | while IFS= read -r old; do rm -f "$old"; done
+  find "$stack_dumps" -maxdepth 1 -type f | sort -r | tail -n +4 | while IFS= read -r old; do rm -f "$old"; done
 done

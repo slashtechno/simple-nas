@@ -1,5 +1,5 @@
 #!/bin/bash
-# Immich database dump. backup-before.sh runs it with the dump folder as $1, keeps the last 3 files named immich-*, and
+# Immich database dump. backup-before.sh runs it with the folder for immich's dumps as $1, keeps the last 3 files there, and
 # alerts if this fails. restore.sh and docs/recover.md depend on the file name immich-db-*.sql.gz.
 set -euo pipefail
 

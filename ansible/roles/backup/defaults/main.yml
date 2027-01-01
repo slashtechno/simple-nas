@@ -13,7 +13,7 @@ restic_extra_excludes: []
 # off Google Drive; it only helps once the fast and backup roles are different drives. Not backed up.
 # A host without a fast drive keeps it in the user's ~/.cache.
 restic_cache_dir: "{{ drive_mounts.fast ~ '/restic-cache' if 'fast' in drive_mounts else '/home/' ~ ansible_user ~ '/.cache/restic' }}"
-# Where the dump.d scripts write database dumps before each backup; the local backup includes this directory.
+# Where each stack's dump.sh writes its database dumps before a backup, in a folder per stack; the local backup includes this directory.
 # It is on the backup drive with a local backup, else on the root drive.
 stack_dumps_dir: "{{ drive_mounts.backup if backup_local_enabled | bool else '/var/lib/backup-work' }}/stack-dumps"
 # Where rclone keeps its remote's login. The cloud backup creates it and the backup lists never copy it.

@@ -69,11 +69,14 @@
     mode: "0644"
   when: (stack_src ~ '/compose.lists.yml.j2') is file
 
-- name: Remove a compose file that {{ stack }} no longer has
+# A dump.sh left behind would still run before every backup.
+- name: Remove a compose file or dump.sh that {{ stack }} no longer has
   ansible.builtin.file:
     path: "{{ stack_dest }}/{{ item }}"
     state: absent
-  loop: "{{ ['compose.lists.yml', 'compose.override.yml', 'compose.' ~ inventory_hostname ~ '.yml'] | difference(stack_files | map(attribute='name')) }}"
+  loop: >-
+    {{ ['compose.lists.yml', 'compose.override.yml', 'compose.' ~ inventory_hostname ~ '.yml', 'dump.sh']
+       | difference(stack_files | map(attribute='name')) | difference(stack_own_files | map(attribute='path')) }}
 
 # Compose does not look inside a file it mounts. With a checksum of them in a label, any deploy recreates a container that runs
 # with an older file, also after a deploy that stopped halfway. A file in a folder is not counted.
@@ -93,16 +96,6 @@
     group: "{{ ansible_user }}"
     mode: "0600"
   diff: false   # it holds secrets
-
-# main.yml removes it again when the stack leaves `stacks` or drops its dump.sh.
-- name: Install the {{ stack }} database dump
-  ansible.builtin.copy:
-    src: "{{ stack_src }}/dump.sh"
-    dest: "{{ stack_dump_scripts_dir }}/{{ stack }}.sh"
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0755"
-  when: (stack_src ~ '/dump.sh') is file
 
 # Once its compose file is in place: a folder marked earlier, by a first deploy that failed, would fail every later
 # deploy's removal of it (compose finds no project there).

@@ -64,12 +64,12 @@ Only `compose.yml` is required. For steps that Compose can't do, a folder can al
 | Other files and folders | Copies them as they are, such as a `Dockerfile` or a config file. It skips `README.md`, `tasks/` and templates (`*.j2`), which `before.yml` can use. |
 | `compose.lists.yml.j2` | [Adds a line for each item of a list](#repeat-lines-for-a-list) to `compose.yml`. |
 | `.env` | Writes it, from your settings and the vault. Don't make one yourself: the deploy stops if there is one. |
-| `dump.sh` | Installs it, to run before every backup. |
+| `dump.sh` | Copies it. The backup runs it on the server, before every run. |
 | | Starts the app with `docker compose up -d`. |
 | `setup.yml` | Runs its tasks after the start, for example to change settings through the app's API. |
 | `remove.yml` | Runs when you take the app out of `stacks`, to clean up things outside its folder. Keep the folder on the laptop until that deploy is done. |
 
-A file that you delete or rename on the laptop stays in `/opt/stacks/<name>` on the server. Delete it there too. Compose files are the exception: the deploy removes those itself.
+A file that you delete or rename on the laptop stays in `/opt/stacks/<name>` on the server. Delete it there too. Compose files and `dump.sh` are the exception: the deploy removes those itself.
 
 Read an app's folder before you use one that somebody else wrote. Its `before.yml`, `setup.yml` and `remove.yml` run as root on your server, and its `*.j2` files can read your vault.
 

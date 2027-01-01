@@ -38,7 +38,7 @@ stack_files: "{{ stack_dirs[stack] | compose_files(stacks_owner_dir ~ '/' ~ stac
 # Its other files, which a deploy copies as they are (docs/changing-the-code.md#the-files-a-stack-can-hold), [{path, src, ...}].
 stack_own_files: >-
   {{ lookup('community.general.filetree', stack_dirs[stack], wantlist=true) | selectattr('state', 'equalto', 'file')
-     | rejectattr('path', 'in', ['before.yml', 'check.yml', 'setup.yml', 'remove.yml', 'dump.sh', 'README.md'])
+     | rejectattr('path', 'in', ['before.yml', 'check.yml', 'setup.yml', 'remove.yml', 'README.md'])
      | rejectattr('path', 'match', '(compose[.].*yml|tasks/.*|.*[.]j2)$') | rejectattr('path', 'search', '__pycache__') | list }}
 
 # The file a deploy writes in each stack folder it creates (tasks/stack.yml). A deploy removes only folders that hold it, so
