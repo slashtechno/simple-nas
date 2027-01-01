@@ -191,18 +191,6 @@ To hand the app back:
    just deploy caddy,tinyauth,dozzle --limit pinas
    ```
 
-## Deploy from CI
-
-A CI service, such as GitHub Actions, can run `just deps` and `just deploy` instead of your laptop. There is no ready-made workflow for this. The job needs:
-
-- **The tools** for Linux from [setup.md](./setup.md#1-install-the-tools-on-the-laptop), including Docker's command line with Compose.
-- **`config/`**, cloned from [its git repository](./config.md#keep-config-in-git) into this repo's folder.
-- **The vault password**, written to `config/.vault-pass` from a secret of the CI service.
-- **An SSH key** that the servers accept, stored as a secret of the CI service. The job must write it to the path in `ansible_ssh_private_key_file` in `config/inventory.yml`.
-- **A way to reach the servers.** Tailscale has a GitHub Action that joins your tailnet with an OAuth client.
-
-Whoever controls the CI job controls your servers and can read your vault. Use an SSH key and a Tailscale client that are only for this job, so that you can revoke them on their own.
-
 ## If it breaks
 
 Find the first line that starts with `[ERROR]:`. [everyday-use.md](./everyday-use.md#a-deploy-failed) shows how to read it. Fix the cause and run the same deploy again.

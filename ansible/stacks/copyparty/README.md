@@ -128,23 +128,21 @@ Mount only the folder you need. A whole drive can include `appdata`, with your a
 
 ### Show another folder without a deploy
 
-To share one more folder until the next restart, make it appear inside a folder that Copyparty already shows (a bind mount). On the server:
+For a single file, copy it into a folder that Copyparty already shows. To show a whole folder without copying it, mount it inside one of those on the server. It stays until the next restart of the server:
 
 ```bash
-sudo mkdir /mnt/primary/shared/files/trip                                  # an empty folder inside a shared one
+sudo mkdir /mnt/primary/shared/files/trip
 sudo mount --bind -o ro /mnt/primary/trip /mnt/primary/shared/files/trip   # the folder to show, then where; ro: read-only
-docker restart copyparty                                                   # it sees the new mount only after a restart
+docker restart copyparty                                                   # it sees the mount only after a restart
 ```
 
-If the shared folder is in an [encrypted folder](../../../docs/encryption.md), remove this mount before you lock the encrypted folder, or the lock fails. To remove it:
+To remove it, which you must do before you lock an [encrypted folder](../../../docs/encryption.md) that it is in:
 
 ```bash
 sudo umount /mnt/primary/shared/files/trip
-sudo rmdir /mnt/primary/shared/files/trip   # rmdir deletes only an empty folder
-docker restart copyparty                     # until then, Copyparty still has the folder
+sudo rmdir /mnt/primary/shared/files/trip   # never rm -r: if the folder is still mounted without ro, that deletes the real files
+docker restart copyparty
 ```
-
-Never use `rm -r` on such a folder. If you left out `ro`, that deletes the real files.
 
 ## If it breaks
 
