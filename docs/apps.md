@@ -130,7 +130,7 @@ Values of your own go in `vars.yml`, or in the vault if they are secret. Start t
 | `myapp_port: 8080` in `vars.yml` | `${MYAPP_PORT}` |
 | `vault_myapp_password: "..."` in the vault | `${MYAPP_PASSWORD}` |
 
-Only `myapp` can use them. If the app's name has a `-`, write `_` in its place: `my-app` uses `my_app_port`. A value that is the same on every server can stand in the Compose file itself.
+Only `myapp` can use them; [a value for several apps](#share-a-value-between-apps) starts with `shared_`. If the app's name has a `-`, write `_` in its place: `my-app` uses `my_app_port`. A value that is the same on every server can stand in the Compose file itself.
 
 The deploy fills in these names for you:
 
@@ -155,6 +155,17 @@ vault_myapp_files_password: "{{ vault_users.myapp.password }}"   # becomes ${MYA
 Don't write a secret in `compose.yml` itself: that file is in git, and `just preview` prints its changes. For a real dollar sign in a Compose file, write `$$`. In the vault and in `vars.yml`, write it as it is.
 
 `just facts myapp` lists the names an app gets, under `env_names`.
+
+### Share a value between apps
+
+Start the name with `shared_` instead of an app's name, and every app's Compose file can use it:
+
+```yaml
+# config/host_vars/pinas/vars.yml, or config/group_vars/all/vars.yml for every server
+shared_login_host: auth-pinas.example.com   # becomes ${SHARED_LOGIN_HOST}
+```
+
+If both files set it, the server's own value is used. A secret goes in the vault as `vault_shared_<what>`. After you change the value, deploy every app that uses it.
 
 ### Follow a secret into a container
 

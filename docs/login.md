@@ -232,7 +232,7 @@ Before you do this, know that:
    just deploy caddy,tinyauth,cloudflared --limit pinas
    ```
 
-4. If you use a [provider login](#add-a-provider-login), change its callback URL to the new address. In your own apps with a "Sign in with Tinyauth" button, change the provider's address to `https://auth-pinas.example.com` and deploy them.
+4. If you use a [provider login](#add-a-provider-login), change its callback URL to the new address. In your own apps with a "Sign in with Tinyauth" button, change the provider's address to `https://auth-pinas.example.com` and deploy them. To write the address only once for all of them, [share it between the apps](./apps.md#share-a-value-between-apps).
 
 To go back to a private login page:
 

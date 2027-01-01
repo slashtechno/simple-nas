@@ -14,20 +14,20 @@ stack_shared_values:
 
 # The shipped stacks, ansible/stacks. The tests, which run from ansible/tests, set it to the same folder.
 stacks_shipped_dir: "{{ playbook_dir }}/stacks"
-# The lines of one stack, `stack`: each vault entry vault_<stack>_<what> as <STACK>_<WHAT>, and with a <stack>_alert_to
-# setting where its alerts go. Only the ones its compose files name.
+# The lines of one stack, `stack`; filter_plugins/env.py decides which names are its own, and that every stack has the shared_ ones.
+# Secrets: each vault entry vault_<stack>_<what> as <STACK>_<WHAT>, and with a <stack>_alert_to setting where its alerts go. Only
+# the ones its compose files name.
 stack_secret_env: >-
   {{ dict(stack_vault_names | zip(query('ansible.builtin.vars', *stack_vault_names))) | stack_secrets(stack, stack_names)
      | combine(alert_targets[stack | replace('-', '_')] | default({}) | alert_env(stack))
      | dict2items | selectattr('key', 'in', stack_names_used) | items2dict }}
-# Its settings: <stack>_<what> in vars.yml as <STACK>_<WHAT>. Only the ones its compose files name are looked up.
+# Its settings: <stack>_<what> in vars.yml as <STACK>_<WHAT>, and shared_<what>, which every stack can use.
+# Only the ones its compose files name are looked up.
 stack_setting_env: >-
   {{ dict(stack_setting_names | zip(query('ansible.builtin.vars', *stack_setting_names))) | stack_settings(stack, stack_names) }}
-stack_setting_names: >-
-  {{ query('ansible.builtin.varnames', '^' ~ stack | replace('-', '_') ~ '_')
-     | select('in', stack_names_used | map('lower') | list) | list }}
+stack_setting_names: "{{ query('ansible.builtin.varnames', '^(' ~ stack_names_used | join('|') | lower ~ ')$') }}"
 stack_names_used: "{{ stack_files | names_used(stack_dirs[stack]) }}"
-stack_vault_names: "{{ query('ansible.builtin.varnames', '^vault_' ~ stack | replace('-', '_') ~ '_') }}"
+stack_vault_names: "{{ query('ansible.builtin.varnames', '^vault_(' ~ stack_names_used | join('|') | lower ~ ')$') }}"
 # Every stack there is a folder for, on this host or not: vault_gitea_runner_token is gitea-runner's, also where only gitea runs.
 stack_names: "{{ [stacks_shipped_dir, stacks_owner_dir] | folders_in }}"
 

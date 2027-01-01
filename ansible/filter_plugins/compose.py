@@ -110,7 +110,7 @@ def _why_unset(name, stack):
     prefix = stack.replace("-", "_").upper()
     if name.startswith(f"{prefix}_ALERT_"):
         return f"${{{name}}} comes from the setting {prefix.lower()}_alert_to, which is not set (docs/alerts.md)."
-    if name.startswith(f"{prefix}_"):
+    if name.startswith((f"{prefix}_", "SHARED_")):
         return f"${{{name}}} has no value: set {name.lower()} in vars.yml, or vault_{name.lower()} in the vault if it is a secret."
     return (f"${{{name}}} is not one of the names a compose file can use (docs/apps.md#what-a-compose-file-can-use). Write a "
             f"plain value in its place, or ${{{prefix}_<WHAT>}} with {prefix.lower()}_<what> in vars.yml (a secret: "

@@ -14,6 +14,16 @@
   vars:
     misplaced: "{{ stacks_shipped_dir | misplaced_compose_files(stacks_owner_dir, groups['all']) }}"
 
+- name: Check no stack's own settings could be mistaken for shared ones
+  ansible.builtin.assert:
+    that: taken | length == 0
+    fail_msg: >-
+      Rename the stack folder {{ taken | join(', ') }}: settings that start with shared_ are for every app, so no app can be
+      named shared or start with shared- (docs/apps.md#share-a-value-between-apps).
+    quiet: true
+  vars:
+    taken: "{{ stack_names | select('match', '^shared([-_]|$)') | list }}"
+
 - name: Start with no stacks read
   ansible.builtin.set_fact:
     stack_compose: {}

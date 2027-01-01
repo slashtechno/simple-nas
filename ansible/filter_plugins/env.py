@@ -16,19 +16,22 @@ def folders_in(parents):
     return sorted({entry.name for parent in parents if os.path.isdir(parent) for entry in os.scandir(parent) if entry.is_dir()})
 
 
+def _gets(stack, name, stack_names):
+    """Whether `stack` may use the setting `name`: every stack a shared_ one, otherwise the stack with the longest matching name."""
+    owners = [other for other in stack_names if name.startswith(other.replace("-", "_") + "_")]
+    return name.startswith("shared_") or (bool(owners) and max(owners, key=len) == stack)
+
+
 def stack_secrets(vault, stack, stack_names):
     """The .env lines a stack gets from the vault, {NAME: value}: vault_immich_db_password is IMMICH_DB_PASSWORD.
 
     `vault` is {vault name: value}. A name belongs to the stack with the longest matching name, so vault_gitea_runner_token
-    is gitea-runner's when `stack_names` has both gitea and gitea-runner. An empty value gives no line.
+    is gitea-runner's when `stack_names` has both gitea and gitea-runner. vault_shared_<what> is every stack's. An empty value
+    gives no line.
     """
-    def prefix(name):
-        return f"vault_{name.replace('-', '_')}_"
-
     secrets = {}
     for name, value in vault.items():
-        owners = [other for other in stack_names if name.startswith(prefix(other))]
-        if not owners or max(owners, key=len) != stack or value in ("", None):
+        if not _gets(stack, name.removeprefix("vault_"), stack_names) or value in ("", None):
             continue
         secrets[name[len("vault_"):].upper()] = str(value)
     return secrets
@@ -38,11 +41,11 @@ def stack_settings(settings, stack, stack_names):
     """The .env lines a stack gets from vars.yml, {NAME: value}: myapp_port is MYAPP_PORT.
 
     `settings` is {setting name: value}. As with secrets, a name belongs to the stack with the longest matching name.
+    shared_<what> is every stack's.
     """
     lines = {}
     for name, value in settings.items():
-        owners = [other for other in stack_names if name.startswith(other.replace("-", "_") + "_")]
-        if not owners or max(owners, key=len) != stack or value in ("", None):
+        if not _gets(stack, name, stack_names) or value in ("", None):
             continue
         if isinstance(value, (list, dict)):
             raise AnsibleFilterError(f"{stack}: ${{{name.upper()}}} can't be filled in, because the setting {name} is a list or "

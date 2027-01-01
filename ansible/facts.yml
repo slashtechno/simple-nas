@@ -19,6 +19,11 @@
         name: storage
       when: false
 
+    - name: Load the backup settings
+      ansible.builtin.import_role:
+        name: backup
+      when: false
+
     - name: Read the stacks' compose files
       ansible.builtin.import_role:
         name: stacks
