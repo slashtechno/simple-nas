@@ -104,7 +104,9 @@ Port, version, memory limit, data folder, address and environment variables are 
 | File | Applies to |
 |---|---|
 | `config/stacks/<name>/compose.override.yml` | Every server |
-| `config/stacks/<name>/compose.<host>.yml` | One server, such as `compose.pinas.yml`. If both files set the same thing, this one is used. |
+| `config/stacks/<name>/compose.<host>.yml` | One server, such as `compose.pinas.yml` |
+
+`<host>` is the server's name in `config/inventory.yml`. A deploy to `pinas` looks for a file called exactly `compose.pinas.yml` and copies it to the server, next to `compose.yml`. Compose then merges `compose.yml`, `compose.override.yml` and `compose.pinas.yml` in that order, and where two of them set the same thing, the later one wins. A file named after a server that isn't in the inventory stops the deploy.
 
 ```yaml
 # config/stacks/gitea/compose.pinas.yml
