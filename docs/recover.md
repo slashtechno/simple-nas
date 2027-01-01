@@ -100,6 +100,12 @@ Use this when an app's files and its database are both lost or damaged. Take bot
 
 1. Stop the app on the server: `docker compose down` in its folder under `/opt/stacks`.
 2. Pick a snapshot with `rp local.snapshots`, and restore the app's folders from it to where they were, as the steps above show. They are under `volumes:` in the app's `compose.yml`. Most belong to root or another user, so use the [command with `sudo`](#restore-files-that-belong-to-root).
+
+   **Don't restore the folder of a Postgres, MySQL or MariaDB database**, such as `appdata/myapp/postgres`. Its contents come from the dump. If that folder is damaged or you are not sure, move it aside, so that the database starts empty in step 4:
+
+   ```bash
+   sudo mv /mnt/fast/appdata/myapp/postgres /mnt/fast/appdata/myapp/postgres.old   # delete it when the app works
+   ```
 3. Get the dump from that snapshot too, into a separate folder:
 
    ```bash
@@ -107,10 +113,10 @@ Use this when an app's files and its database are both lost or damaged. Take bot
    ls -lh /mnt/primary/restore-scratch/mnt/backup/stack-dumps
    ```
 
-4. Start the app with `docker compose up -d`, and [restore its database](#2-restore-an-apps-database) from the newest dump of the app in that folder. An app without a dump is done after the start.
+4. For Garage, don't start it yet: follow [its own steps](#garage) with the dump from that folder, without the two `docker` commands, and run `docker compose up -d` at the end. For any other app, start it with `docker compose up -d`, and [restore its database](#2-restore-an-apps-database) from the newest dump of the app in that folder. An app without a dump is done after the start.
 5. When the app works, delete `/mnt/primary/restore-scratch`, or the next backup includes it.
 
-If the app's dump is a copy of its whole data folder (`myapp-data-*.tar.gz`, or Gitea's `gitea-dump-*.zip`), skip step 2, because the dump has the files too.
+If the app's dump is a copy of its whole data folder (`myapp-data-*.tar.gz`, or Gitea's `gitea-dump-*.zip`), don't restore that folder in step 2, because the dump has its files too. Still restore the app's other folders.
 
 ## 2. Restore an app's database
 

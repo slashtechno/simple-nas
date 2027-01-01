@@ -3,6 +3,10 @@
 # A backup: sudo systemctl start backup-local, which can also read root-only files (docs/backups.md#root-only-files).
 version: "1"
 
+global:
+  # Named, because resticprofile looks in /usr/bin first and would run the distribution's older restic where that is installed.
+  restic-binary: /usr/local/bin/restic
+
 # Settings every profile below inherits.
 base:
   password-file: {{ restic_password_file }}

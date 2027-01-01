@@ -11,13 +11,12 @@
 - name: Install restic {{ restic_version }}
   when: ('restic ' ~ restic_version ~ ' ') not in restic_installed.stdout | default('')
   vars:
-    release: "https://github.com/restic/restic/releases/download/v{{ restic_version }}"
     architecture: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
   block:
     - name: Download restic
       ansible.builtin.get_url:
-        url: "{{ release }}/restic_{{ restic_version }}_linux_{{ architecture }}.bz2"
-        checksum: "sha256:{{ release }}/SHA256SUMS"
+        url: "https://github.com/restic/restic/releases/download/v{{ restic_version }}/restic_{{ restic_version }}_linux_{{ architecture }}.bz2"
+        checksum: "sha256:{{ restic_sha256[architecture] }}"
         dest: /usr/local/src/restic.bz2
         owner: root
         group: root
