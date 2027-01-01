@@ -106,7 +106,7 @@ Use this when an app's files and its database are both lost or damaged. Take bot
    ```bash
    sudo mv /mnt/fast/appdata/myapp/postgres /mnt/fast/appdata/myapp/postgres.old   # delete it when the app works
    ```
-3. Get the dump from that snapshot too, into a separate folder:
+3. Get the dump from that snapshot too, into a separate folder. If the server has only the cloud backup, write `/var/lib/backup-work/stack-dumps` in place of `/mnt/backup/stack-dumps`:
 
    ```bash
    rp local.restore <snapshot-id> --include /mnt/backup/stack-dumps --target /mnt/primary/restore-scratch

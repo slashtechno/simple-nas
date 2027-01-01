@@ -10,7 +10,7 @@ You need `vault_restic_password`, which `just setup` creates. **Keep a copy of i
 
 Copying a running database's files can give a broken copy, so each app with a database has [a `dump.sh`](#dump-a-database) that exports it to a file just before the backup.
 
-A systemd timer starts each backup. The scripts and lists it uses are in `/opt/stacks/scripts` on the server. A run goes like this:
+A systemd timer starts each backup. Its scripts and lists are in `/opt/stacks/scripts` on the server, and each app's `dump.sh` is in the app's folder, `/opt/stacks/<app>`. A run goes like this:
 
 1. If an encrypted folder is locked, the run is skipped, and starts when you unlock the folder.
 2. `backup-before.sh` checks that every drive is mounted, and stops the backup if one is missing. Then it runs each app's `dump.sh`.
