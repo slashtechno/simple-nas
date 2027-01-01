@@ -19,7 +19,7 @@
     that: taken | length == 0
     fail_msg: >-
       Rename the stack folder {{ taken | join(', ') }}: settings that start with shared_ are for every app, so no app can be
-      named shared or start with shared- (docs/apps.md#share-a-value-between-apps).
+      named shared or start with shared- (docs/apps.md#what-a-compose-file-can-use).
     quiet: true
   vars:
     taken: "{{ stack_names | select('match', '^shared([-_]|$)') | list }}"
