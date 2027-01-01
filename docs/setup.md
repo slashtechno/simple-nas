@@ -93,7 +93,7 @@ just preview '' --limit pinas   # '' means everything; shows what would change
 just deploy '' --limit pinas
 ```
 
-On a new server, [the preview can stop with an error](./deploy.md#preview-a-deploy) that the deploy doesn't have. If the deploy stops at Caddy because of the Tailscale address, the server hasn't joined the tailnet yet (step 5).
+On a new server, [the preview can stop with an error](./deploy.md#preview-a-deploy) that the deploy doesn't have.
 
 When it has worked, commit and push `config/`.
 

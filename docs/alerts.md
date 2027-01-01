@@ -59,7 +59,7 @@ just deploy base,encryption   # add scrutiny if a server runs it, and any app of
 
    Nobody else gets in. Always keep `ntfy_alerts`, because the alerts are sent with it.
 
-2. Check that each name is in [`vault_users`](./login.md#add-a-user-or-change-a-password), with a password. `just setup` made `you-phone` and `ntfy_alerts`. An entry with `tinyauth_login` can't be used, because the ntfy app can't show that login page.
+2. Check that each name is in [`vault_users`](./login.md#add-a-user-or-change-a-password).
 3. Deploy, and again after any change:
 
    ```bash

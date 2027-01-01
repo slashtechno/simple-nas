@@ -54,12 +54,7 @@ To get a message on your phone when a backup fails or is late, set `system_alert
 just backups pinas   # when each job last worked, this week's alerts, and when each runs next
 ```
 
-| It says | Meaning |
-|---|---|
-| `ok` | The last run worked. An app's database export can still have failed: look for `dump failed` in the alerts below it. |
-| `FAILED` | The last run failed. See [If it breaks](#if-it-breaks). |
-| `SKIPPED` | An [encrypted folder](./encryption.md) was locked or its drive was missing. The backup runs when you unlock the folder. |
-| `LATE` | It has not worked for [too long](#no-run-within-its-limit). |
+`ok` means that the last run worked. An app's database export can still have failed: look for `dump failed` in the alerts below it. For `FAILED`, see [If it breaks](#if-it-breaks).
 
 On the server, you can read a job's log or run it now:
 
@@ -104,8 +99,6 @@ restic_extra_excludes:                     # left out of both backups; quote eac
 
 The excludes use [restic's own syntax](https://restic.readthedocs.io/en/stable/040_backup.html#excluding-files). A `!` line can't bring back a file from a folder that is left out as a whole.
 
-If a folder in `restic_local_extra_paths` or `restic_cloud_extra_paths` doesn't exist, the backup saves everything else, [ends with exit 3](#a-job-ends-with-exit-3) and sends an alert.
-
 To leave out a folder of one app, list it in the app's Compose file under [`x-not-backed-up`](./apps.md#keep-its-data-backed-up). The apps that come with this repo already do this.
 
 If an app writes to a folder outside everything the local backup copies, the deploy stops, names the folder and says what to do. It doesn't notice a folder that one of your own exclude patterns leaves out. With only the cloud backup on, it doesn't check at all, so add the apps' folders to `restic_cloud_extra_paths` yourself.
@@ -131,8 +124,6 @@ For a folder deeper down, such as `a/b`, open each level in turn: `myapp/*`, `!m
 - Docker's images and named volumes.
 - The encrypted copy of an encrypted folder. The backup has the readable files instead, and the `gocryptfs.conf`.
 - The passwords of the backup and of the alerts, which are in your vault, and the Google Drive login.
-- Your own `restic_extra_excludes`.
-- The root drive, except for what the table names.
 
 `restic-excludes.txt` in `/opt/stacks/scripts` on the server has the full list, and `profiles.yaml` the folders that are copied.
 
@@ -277,7 +268,6 @@ To get data back from it, see [recover.md](./recover.md#5-restore-from-the-cloud
 
 - The local backup doesn't run while its drive is 95% full.
 - The local backup is one copy on one drive, and damage to it can go unnoticed until the next monthly check.
-- A run that was missed because the server was off starts at the next boot.
 - A job that is still running after 23 hours is stopped and counts as failed.
 
 ## If it breaks

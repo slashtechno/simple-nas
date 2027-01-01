@@ -26,8 +26,6 @@ If a setting is in both `vars.yml` files, the server's own value replaces the sh
 
 An app's port, version, memory limit and web name are not settings. They are in its [Compose file](./apps.md#change-a-shipped-stack). For an app of your own, that file can [use values from `vars.yml`](./apps.md#what-a-compose-file-can-use).
 
-If you misspell a setting, `just check-config` and every deploy print a `WARNING` with its name and carry on without it.
-
 ## The parts
 
 Write these in `config/host_vars/<host>/vars.yml`. Switching a part off removes what it set up, with [a few exceptions](./deploy.md#switch-a-part-off).
@@ -91,7 +89,7 @@ The file is decrypted while your editor is open and encrypted again when you clo
 - **An app's secret** is named `vault_<app>_<what>`, such as `vault_myapp_password`. The app's Compose file then [uses it](./apps.md#what-a-compose-file-can-use) as `${MYAPP_PASSWORD}`. Write each secret on its own line, not grouped under one `vault_myapp`. If the app gets the wrong value, [follow the secret](./apps.md#follow-a-secret-into-a-container).
 - **The other secrets** are explained in the comments of `config.example/`'s vault files.
 
-`just setup <host>` adds random values for secrets that are missing and never changes one you have. A deploy stops while a secret still holds a `change-me-…` example, because anyone can read the examples in this repo.
+`just setup <host>` adds random values for secrets that are missing and never changes one you have.
 
 The first line of a vault file must start with `$ANSIBLE_VAULT`. If it doesn't, the file is not encrypted. To encrypt it, run this in the `ansible/` folder:
 

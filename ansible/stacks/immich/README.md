@@ -26,7 +26,7 @@ If you [move the photos](../../../docs/drives.md#move-an-apps-data), copy the wh
 
 You can change Immich's options on its page **Administration → Settings**. To have some of them in git, write those in `vars.yml` as `immich_settings`. Each deploy of Immich then sets them again, also when you changed them in Immich, and leaves the others alone.
 
-This needs an API key, the same one as the "Sign in with Tinyauth" button. If you don't have it yet: as an admin in Immich, create a key that has only the permissions `systemConfig.read` and `systemConfig.update`. Put it in the server's vault as `vault_immich_api_key`. The deploy uses Immich's port 2283 for this, so keep it under `ports:`.
+This needs `vault_immich_api_key`, [the same API key](../../../docs/login.md#let-an-app-sign-in-through-tinyauth) as the "Sign in with Tinyauth" button. The deploy uses Immich's port 2283 for this, so keep it under `ports:`.
 
 The names are the same as in the file you get from **Export as JSON** on Immich's settings page. This example makes Immich lighter for a small server:
 
