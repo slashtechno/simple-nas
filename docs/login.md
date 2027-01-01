@@ -232,13 +232,15 @@ Before you do this, know that:
    just deploy caddy,tinyauth,cloudflared --limit pinas
    ```
 
+   If Gitea signs in through Tinyauth, run `docker restart gitea` on the server afterwards. Until then its button opens the old address.
+
 4. If you use a [provider login](#add-a-provider-login), change its callback URL to the new address. In your own apps with a "Sign in with Tinyauth" button, change the provider's address to `https://auth-pinas.example.com` and deploy them. A [`shared_` setting](./apps.md#what-a-compose-file-can-use) holds it for all of them.
 
 To go back to a private login page:
 
 1. Delete `config/stacks/tinyauth/compose.pinas.yml`. If it also has other changes of yours, delete only the two labels.
 2. In the server's `vars.yml`, delete the lines for `auth-pinas.example.com` and `myapp.example.com`. If `cloudflared_ingress` or `caddy_sites` has no entries left, delete that line too. Keep `"*"` in `app_users`, because the deploy stops without it.
-3. Deploy `caddy,tinyauth,cloudflared`, with `gitea`, `immich` and `homepage` if you run them. The deploy stops if a public name is still behind the login.
+3. Deploy `caddy,tinyauth,cloudflared`, with `gitea`, `immich` and `homepage` if you run them, then restart Gitea. The deploy stops if a public name is still behind the login.
 4. If you changed a provider's callback URL, or the provider's address in your own apps, change it back.
 
 The two public names then answer 404. [Delete their DNS records](./web-access.md#limits) in Cloudflare's dashboard.
