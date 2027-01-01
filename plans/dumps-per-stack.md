@@ -14,16 +14,18 @@ For each host, pinas and pi4:
    just deploy '' --limit <host>
    ```
 
+   An app you [run by hand](../docs/deploy.md#run-an-app-by-hand) gets no `dump.sh` from the deploy: copy it from its folder on the laptop into `/opt/stacks/<app>`.
+
 2. On the server, run a backup, and check that every app with a `dump.sh` has a new dump that is not almost empty:
 
    ```bash
-   restic version                           # 0.20.0, from /usr/local/bin
    ls /opt/stacks/*/dump.sh                 # the apps that must have a dump
    sudo systemctl start backup-local        # returns when it is done
+   resticprofile -c /opt/stacks/scripts/profiles.yaml local.version   # restic 0.20.0: the one the backups use
    ls -lh /mnt/backup/stack-dumps/*/        # stack_dumps_dir, if the host sets it
    ```
 
-3. Only then move the old dumps into the folders, and delete the old scripts and the distribution's restic:
+3. Only then move the old dumps into the folders (this needs app names where none starts with another's name and a `-`), and delete the old scripts and the distribution's restic:
 
    ```bash
    cd /mnt/backup/stack-dumps               # stack_dumps_dir, if the host sets it
