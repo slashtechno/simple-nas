@@ -2,11 +2,11 @@
 
 > **Status: active plan. Delete this file when done; git history keeps it.** It records one owner's steps, not conventions: the rules are in AGENTS.md and the code.
 
-Waiting until every host can have a full deploy. **Merge the branch `dumps-per-stack` only then.** The backup runs `/opt/stacks/<app>/dump.sh` and keeps the dumps in `stack-dumps/<app>/`. A host deployed before this has the scripts in `/opt/stacks/scripts/dump.d` and the dumps directly in `stack-dumps`.
+Waiting until pinas can have a full deploy. pi4 has no app with a `dump.sh`, so there only step 3 is left, without its `mv` line. The backup runs `/opt/stacks/<app>/dump.sh` and keeps the dumps in `stack-dumps/<app>/`. A host deployed before this has the scripts in `/opt/stacks/scripts/dump.d` and the dumps directly in `stack-dumps`.
 
 **The first deploy of each host must be a full one.** Any smaller one (`just deploy immich`, `just deploy backup`) installs the new `backup-before.sh`, which then finds no `dump.sh` for the other apps, and **backs up without a new dump of their databases and without an alert**. If the full deploy stops halfway, fix it and run it again before the next backup, at 02:00.
 
-For each host, pinas and pi4:
+For each host:
 
 1. Unlock it if it has encrypted folders, then deploy everything:
 
