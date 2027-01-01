@@ -10,6 +10,14 @@ You need `vault_restic_password`, which `just setup` creates. **Keep a copy of i
 
 Copying a running database's files can give a broken copy, so each app with a database has [a `dump.sh`](#dump-a-database) that exports it to a file just before the backup.
 
+A systemd timer starts each backup. The scripts and lists it uses are in `/opt/stacks/scripts` on the server. A run goes like this:
+
+1. If an encrypted folder is locked, the run is skipped, and starts when you unlock the folder.
+2. `backup-before.sh` checks that every drive is mounted, and stops the backup if one is missing. Then it runs each app's `dump.sh`.
+3. restic copies the folders in `profiles.yaml`, without what `restic-excludes.txt` lists.
+4. If every file could be read, restic deletes the snapshots that are older than you want to keep.
+5. If anything failed, you get an [alert](./alerts.md). A separate job checks every morning that no backup is late.
+
 A fire or a theft takes the local backup together with the server. The cloud backup survives that, but it leaves out your photos and other files until you [add them](#choose-what-is-backed-up).
 
 ## Switch backups on
@@ -48,7 +56,7 @@ just backups pinas   # when each job last worked, this week's alerts, and when e
 
 | It says | Meaning |
 |---|---|
-| `ok` | The last run worked. |
+| `ok` | The last run worked. An app's database export can still have failed: look for `dump failed` in the alerts below it. |
 | `FAILED` | The last run failed. See [If it breaks](#if-it-breaks). |
 | `SKIPPED` | An [encrypted folder](./encryption.md) was locked or its drive was missing. The backup runs when you unlock the folder. |
 | `LATE` | It has not worked for [too long](#no-run-within-its-limit). |
@@ -75,7 +83,7 @@ rp local.diff <old-id> <new-id>           # what changed between two snapshots
 
 | Data | Local | Cloud |
 |---|---|---|
-| Everything on the `fast` and `primary` drives | Yes | Only the folders you add |
+| The `fast` and `primary` drives, except [what is left out](#what-is-left-out) | Yes | Only the folders you add |
 | Database dumps | Yes | Yes |
 | Copyparty's share links | Yes | Yes |
 | `/opt/stacks`, with each app's Compose files and `.env` | No, a deploy writes it again | Yes |
@@ -96,11 +104,37 @@ restic_extra_excludes:                     # left out of both backups; quote eac
 
 The excludes use [restic's own syntax](https://restic.readthedocs.io/en/stable/040_backup.html#excluding-files). A `!` line can't bring back a file from a folder that is left out as a whole.
 
+If a folder in `restic_local_extra_paths` or `restic_cloud_extra_paths` doesn't exist, the backup saves everything else, [ends with exit 3](#a-job-ends-with-exit-3) and sends an alert.
+
 To leave out a folder of one app, list it in the app's Compose file under [`x-not-backed-up`](./apps.md#keep-its-data-backed-up). The apps that come with this repo already do this.
 
-If the local backup would miss a folder that an app writes to, the deploy stops, names it and says what to do. In `restic_extra_excludes`, write exactly the folder that the message names.
+If an app writes to a folder outside everything the local backup copies, the deploy stops, names the folder and says what to do. It doesn't notice a folder that one of your own exclude patterns leaves out. With only the cloud backup on, it doesn't check at all, so add the apps' folders to `restic_cloud_extra_paths` yourself.
 
-To see the final lists on the server, look at `profiles.yaml` and `restic-excludes.txt` in `/opt/stacks/scripts`.
+### Back up only one folder of an app
+
+Leave out everything in the app's folder, and then bring one folder back. `x-not-backed-up` can only leave things out, so this goes in the server's `vars.yml`, with the paths on the server:
+
+```yaml
+restic_extra_excludes:
+  - "/mnt/fast/appdata/myapp/*"       # /*: everything in the folder. Without it, the next line does nothing
+  - "!/mnt/fast/appdata/myapp/keep"   # except this folder; it must come second
+```
+
+**A folder that the app adds later is left out too, without a warning.** If you can, list the folders you don't need under `x-not-backed-up` instead.
+
+For a folder deeper down, such as `a/b`, open each level in turn: `myapp/*`, `!myapp/a`, `myapp/a/*`, `!myapp/a/b`, each with the full path.
+
+### What is left out
+
+- Every folder named `.cache`, and restic's own cache.
+- The live files of a database that has a dump, and whatever else an app lists under `x-not-backed-up`. To see an app's list, run `just facts myapp` on the laptop and look at `left_out_of_backup`.
+- Docker's images and named volumes.
+- The encrypted copy of an encrypted folder. The backup has the readable files instead, and the `gocryptfs.conf`.
+- The passwords of the backup and of the alerts, which are in your vault, and the Google Drive login.
+- Your own `restic_extra_excludes`.
+- The root drive, except for what the table names.
+
+`restic-excludes.txt` in `/opt/stacks/scripts` on the server has the full list, and `profiles.yaml` the folders that are copied.
 
 ### Root-only files
 
@@ -163,6 +197,8 @@ mv "$DUMP.tmp" "$DUMP"
 ```
 
 This dump is a copy of the app's whole folder, and the newest 3 dumps of each app are kept. Use it only for an app with little data.
+
+The backup also copies the live SQLite file, because it is in the app's folder. Restore from the dump, not from that copy.
 
 Deploy the app, run a backup on the server, and check that the dump is not almost empty:
 
@@ -256,10 +292,11 @@ The database of that app was not exported, usually because its container is stop
 
 ### A job ends with exit 3
 
-restic could not read some files. It saved everything else, and did not delete any old snapshots. The log names the files:
+restic could not read some files, or a folder it should copy doesn't exist. It saved everything else, and did not delete any old snapshots. The log names the files:
 
 - **`input/output error`**: the drive has damaged the file. Delete the file first, because a restore over it would try to read it and fail. Then [restore it](./recover.md#1-restore-files-or-a-folder) from the newest snapshot that has it, before that snapshot is deleted.
 - **`permission denied` on many files**: the backup was started by hand and not as its job ([root-only files](#root-only-files)).
+- **`does not exist, skipping`**: correct the folder in `restic_local_extra_paths` or `restic_cloud_extra_paths`, or remove it there, and deploy `backup`.
 - **Anything else**: fix the file's permissions, or leave it out with `restic_extra_excludes`.
 
 ### `backup-check failed`

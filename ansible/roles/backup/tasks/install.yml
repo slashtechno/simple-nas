@@ -2,11 +2,14 @@
 - name: Check the backup settings and drive
   ansible.builtin.import_tasks: check.yml
 
-- name: Install restic, and rclone for an rclone repository
+- name: Install bzip2, which unpacks restic, and rclone for an rclone repository
   ansible.builtin.apt:
-    name: "{{ ['restic'] + (['rclone'] if backup_uses_rclone | bool else []) }}"
+    name: "{{ ['bzip2'] + (['rclone'] if backup_uses_rclone | bool else []) }}"
     state: present
     update_cache: true
+
+- name: Install restic
+  ansible.builtin.import_tasks: restic.yml
 
 - name: Create the backup directories
   ansible.builtin.file:

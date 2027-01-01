@@ -18,6 +18,8 @@ restic_cache_dir: "{{ drive_mounts.fast ~ '/restic-cache' if 'fast' in drive_mou
 stack_dumps_dir: "{{ drive_mounts.backup if backup_local_enabled | bool else '/var/lib/backup-work' }}/stack-dumps"
 # Where rclone keeps its remote's login. The cloud backup creates it and the backup lists never copy it.
 rclone_config_dir: "/home/{{ ansible_user }}/.config/rclone"
+# The restic release installed from GitHub (https://github.com/restic/restic/releases).
+restic_version: "0.20.0"
 # The resticprofile release installed from GitHub (https://github.com/creativeprojects/resticprofile/releases).
 resticprofile_version: "0.35.0"
 

@@ -13,9 +13,9 @@
   ansible.builtin.assert:
     that: missing | length == 0
     fail_msg: >-
-      These data directories are outside every path the local backup copies, or in Docker's own storage, so the local backup would
-      skip them: {{ missing }}. Mount a folder on a data drive in place of a named volume; add any other folder (or its drive) to
-      restic_local_extra_paths (docs/backups.md).
-      To leave one out on purpose, add it to restic_extra_excludes, or name its path in the container under
-      x-not-backed-up in the app's compose file (docs/backups.md#choose-what-is-backed-up).
+      The local backup would miss {{ missing | with_stack_names(stack_compose) | join(', ') }}.
+      To back up a named volume, mount a folder such as ${FAST}/appdata/<app> in its place. To back up any other folder, add it to
+      restic_local_extra_paths. To leave an app's folder out on purpose, name its path in the container under x-not-backed-up in
+      the app's compose file; for any other folder, add exactly this path to restic_extra_excludes
+      (docs/backups.md#choose-what-is-backed-up).
     quiet: true

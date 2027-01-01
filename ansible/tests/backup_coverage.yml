@@ -36,10 +36,10 @@
         restic_extra_excludes: "{{ case.excludes | default([]) }}"
         expect: "{{ case.expect }}"
       loop:
-        - {expect: "['/not-backed-up/photos']"}
+        - {expect: "miss /not-backed-up/photos (immich)."}
         # Only an exact line leaves a folder out on purpose; a pattern may match it by accident.
-        - {excludes: ["/not-backed-up/*"], expect: "['/not-backed-up/photos']"}
-        - {excludes: [/not-backed-up/photos], encrypted: [/not-backed-up/vault], expect: "['/not-backed-up/vault', '/not-backed-up/.vault.gocryptfs']"}
+        - {excludes: ["/not-backed-up/*"], expect: "miss /not-backed-up/photos (immich)."}
+        - {excludes: [/not-backed-up/photos], encrypted: [/not-backed-up/vault], expect: "miss /not-backed-up/vault, /not-backed-up/.vault.gocryptfs."}
       loop_control:
         loop_var: case
         label: "{{ case.expect }}"
@@ -51,7 +51,7 @@
         check: ../roles/backup/tasks/check_coverage.yml
         docker_options: {data-root: /mnt/data/docker-root}
         backup_stack_dirs: [/mnt/data/appdata/myapp, /mnt/data/docker-root/volumes/myapp_data/_data]
-        expect: "['/mnt/data/docker-root/volumes/myapp_data/_data']"
+        expect: "miss /mnt/data/docker-root/volumes/myapp_data/_data."
 
     - name: Switch on only the cloud backup
       ansible.builtin.set_fact:

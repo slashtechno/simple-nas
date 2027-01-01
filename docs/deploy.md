@@ -100,7 +100,7 @@ just os-upgrade         # apt upgrade on every server
 just os-upgrade pinas   # on one server; add -K if it asks for the sudo password
 ```
 
-Only this command upgrades packages such as Docker, Tailscale, restic and the kernel. Upgrading Docker restarts the containers, so pick a quiet time. zellij and resticprofile don't come from apt: `just settings version` shows where their versions are set.
+Only this command upgrades packages such as Docker, Tailscale and the kernel. Upgrading Docker restarts the containers, so pick a quiet time. restic, resticprofile and zellij don't come from apt: `just settings version` shows where their versions are set.
 
 After a kernel or firmware upgrade, reboot the server and unlock its encrypted folders. On a Raspberry Pi, also [recreate the containers](#recreate-containers).
 

@@ -1,0 +1,33 @@
+---
+# restic's own release, not the distribution's package, which can be years older. Before 0.19, restic reported success when a
+# folder in restic_local_extra_paths or restic_cloud_extra_paths did not exist, and the good snapshots of it then aged out.
+- name: Look up the installed restic version
+  ansible.builtin.command: /usr/local/bin/restic version
+  register: restic_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install restic {{ restic_version }}
+  when: ('restic ' ~ restic_version ~ ' ') not in restic_installed.stdout | default('')
+  vars:
+    release: "https://github.com/restic/restic/releases/download/v{{ restic_version }}"
+    architecture: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+  block:
+    - name: Download restic
+      ansible.builtin.get_url:
+        url: "{{ release }}/restic_{{ restic_version }}_linux_{{ architecture }}.bz2"
+        checksum: "sha256:{{ release }}/SHA256SUMS"
+        dest: /usr/local/src/restic.bz2
+        owner: root
+        group: root
+        mode: "0644"
+
+    # Renamed into place, so a backup never starts half a program. ansible.builtin.unarchive does not unpack a single .bz2 file.
+    - name: Unpack restic
+      ansible.builtin.shell:
+        cmd: >-
+          bunzip2 -c /usr/local/src/restic.bz2 > /usr/local/bin/restic.new
+          && chmod 0755 /usr/local/bin/restic.new
+          && mv /usr/local/bin/restic.new /usr/local/bin/restic
+      changed_when: true

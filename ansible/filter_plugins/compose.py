@@ -154,6 +154,15 @@ def data_dirs(config):
     return list(dict.fromkeys(dirs))
 
 
+def with_stack_names(dirs, stack_compose):
+    """Each of `dirs` with the stacks that write to it, for a message: ['/data/photos (immich)']. A folder of no stack stays as it is."""
+    named = []
+    for directory in dirs:
+        stacks = [stack for stack, config in stack_compose.items() if directory in data_dirs(config)]
+        named.append(f"{directory} ({', '.join(stacks)})" if stacks else directory)
+    return named
+
+
 def databases_without_dump(stack_compose, stack_dirs):
     """The stacks that run a Postgres, MySQL or MariaDB image and have no dump.sh in their folder."""
     database = re.compile(r"(^|/)(postgres|postgresql|postgis|pgvector|mysql|mysql-server|mariadb)([:@]|$)")
@@ -313,6 +322,7 @@ class FilterModule:
             "host_path": host_path,
             "left_out_dirs": left_out_dirs,
             "data_dirs": data_dirs,
+            "with_stack_names": with_stack_names,
             "databases_without_dump": databases_without_dump,
             "stacks_behind_login": stacks_behind_login,
             "login_networks": login_networks,

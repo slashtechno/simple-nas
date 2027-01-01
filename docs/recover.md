@@ -5,6 +5,7 @@ How to get lost data back from the [backups](./backups.md). Find your case, read
 | What was lost | Go to |
 |---|---|
 | A file or a folder | [1. Restore files or a folder](#1-restore-files-or-a-folder) |
+| A whole app, with its files and database | [A whole app](#a-whole-app) |
 | An app's database | [2. Restore an app's database](#2-restore-an-apps-database) |
 | A whole drive | [3. Replace a lost drive](#3-replace-a-lost-drive) |
 | A whole server, or you are moving to new hardware | [4. Rebuild or move a host](#4-rebuild-or-move-a-host) |
@@ -62,7 +63,7 @@ It is done when the log says `restore.service: Deactivated successfully`. If it 
 2. Restore into a separate folder on a data drive, so you can look at the files first.
 
    ```bash
-   rp local.restore latest --include /mnt/primary/shared/files --target /mnt/primary/restore-scratch
+   rp local.restore <snapshot-id> --include /mnt/primary/shared/files --target /mnt/primary/restore-scratch
    ```
 
    The files are then in `/mnt/primary/restore-scratch/mnt/primary/shared/files`, because restic keeps the full path. Move what you need, then delete `restore-scratch`, or the next backup includes it.
@@ -70,7 +71,7 @@ It is done when the log says `restore.service: Deactivated successfully`. If it 
    Or restore straight back to where the files were. **This replaces the current files.** If an app uses them, stop it first with `docker compose down` in its folder under `/opt/stacks`, and start it again afterwards with `docker compose up -d`.
 
    ```bash
-   rp local.restore latest --include /mnt/primary/shared/files --target /
+   rp local.restore <snapshot-id> --include /mnt/primary/shared/files --target /
    ```
 
    If the files [belong to root](#restore-files-that-belong-to-root), or the path has [special characters](#restore-a-path-with-spaces-or-special-characters), this command doesn't work. Follow the link that fits.
@@ -92,6 +93,24 @@ sudo restic -r <repository> --password-file <password-file> restore <snapshot-id
 ```
 
 For a cloud backup on Google Drive, `restic` also needs the login. Write `sudo RCLONE_CONFIG="$HOME/.config/rclone/rclone.conf" restic` in place of `sudo restic`.
+
+### A whole app
+
+Use this when an app's files and its database are both lost or damaged. Take both from the same snapshot, because the database refers to the files.
+
+1. Stop the app on the server: `docker compose down` in its folder under `/opt/stacks`.
+2. Pick a snapshot with `rp local.snapshots`, and restore the app's folders from it to where they were, as the steps above show. They are under `volumes:` in the app's `compose.yml`. Most belong to root or another user, so use the [command with `sudo`](#restore-files-that-belong-to-root).
+3. Get the dump from that snapshot too, into a separate folder:
+
+   ```bash
+   rp local.restore <snapshot-id> --include /mnt/backup/stack-dumps --target /mnt/primary/restore-scratch
+   ls -lh /mnt/primary/restore-scratch/mnt/backup/stack-dumps
+   ```
+
+4. Start the app with `docker compose up -d`, and [restore its database](#2-restore-an-apps-database) from the newest dump of the app in that folder. An app without a dump is done after the start.
+5. When the app works, delete `/mnt/primary/restore-scratch`, or the next backup includes it.
+
+If the app's dump is a copy of its whole data folder (`myapp-data-*.tar.gz`, or Gitea's `gitea-dump-*.zip`), skip step 2, because the dump has the files too.
 
 ## 2. Restore an app's database
 
